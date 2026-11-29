@@ -818,7 +818,11 @@ go mod tidy
 checkout uses `main`. To develop an application against a local framework
 checkout, create it with `framework new NAME --framework ../mygo-framework`,
 which adds a `replace` directive. Import `.../settings` and a store such as
-`.../settings/sqlite` directly in any other application.
+`.../settings/sqlite` or `.../settings/jsonfile` directly in any other
+application. The JSON-file store keeps one human-readable object and has no
+interprocess lock: sequential writers share the file, overlapping writers are
+last-complete-rename-wins, and applications needing coordinated multi-writer
+transactions should use SQLite.
 
 Use MyGo's native `ui.View` for window content and native `mygo.json`
 configuration for packaging. The framework's `onevra/components` and
