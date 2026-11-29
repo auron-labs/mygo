@@ -8,8 +8,6 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
-
-	"github.com/egoist/mygo"
 )
 
 // Default returns the directory the application stores its data in. On desktop
@@ -18,7 +16,7 @@ import (
 // chooses, and name does not apply.
 func Default(name string) (string, error) {
 	return defaultPath(runtime.GOOS, name,
-		func() (string, error) { return mygo.App.Path(mygo.PathUserData) },
+		phoneUserData,
 		os.UserConfigDir)
 }
 
