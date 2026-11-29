@@ -143,14 +143,15 @@ default:
 
 ```go
 var flags, environment []settings.Override
-if *sortOrderFlag != "" {
+// Record sortOrderFlagSet with flag.Visit after flag.Parse.
+if sortOrderFlagSet {
 	override, err := settings.NewOverride(noteSortOrder, *sortOrderFlag)
 	if err != nil {
 		return fmt.Errorf("invalid sort order flag: %w", err)
 	}
 	flags = append(flags, override)
 }
-if value := os.Getenv("APP_NOTE_SORT_ORDER"); value != "" {
+if value, set := os.LookupEnv("APP_NOTE_SORT_ORDER"); set {
 	override, err := settings.NewOverride(noteSortOrder, value)
 	if err != nil {
 		return fmt.Errorf("invalid APP_NOTE_SORT_ORDER: %w", err)
@@ -471,8 +472,9 @@ shares the desktop service and database.
   levels are debug, info, success, warn and error; `logging.Success` writes
   the success level, which ranks between info and warn. The file rotates at
   10 MB and keeps three compressed backups for up to 28 days; change the
-  level, filename and retention with `logging.Options`. Attributes named authorization, cookie,
-  password, payload, request or response body, secret, settings, or token are
+  level, filename and retention with `logging.Options`. Attributes named
+  authorization, cookie, password, payload, request or response body, secret,
+  settings, or token are
   redacted, as is everything in a group with one of those names.
 - **Quit.** Quitting cancels the application context, then gives runtime
   shutdown up to 5 seconds before the process exits. Long-running work should
