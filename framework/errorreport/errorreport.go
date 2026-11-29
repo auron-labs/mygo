@@ -124,12 +124,27 @@ func Flush() {
 	}
 }
 
-// RecoverAndRepanic is deferred at the top of the program: it reports a panic
-// and panics again so the process still crashes with its stack trace. Defer
-// Flush before it so the report is delivered while the panic unwinds.
+// RecoverAndRepanic is deferred at the top of the program: it reports a panic,
+// flushes the report, and panics again so the process still crashes with its
+// stack trace. Flushing here means a panic in a goroutine is reported even
+// though the process exits without running main's deferred Flush. Normal exits
+// still need Flush for errors captured outside the panic path.
 func RecoverAndRepanic() {
 	if recovered := recover(); recovered != nil {
-		CapturePanic(recovered, "main", "runtime")
-		panic(recovered)
+		captureFlushAndRepanic(recovered, "main", "runtime")
 	}
+}
+
+// RecoverAndRepanicWithTags is RecoverAndRepanic for work outside main, tagged
+// with the operation and component that panicked.
+func RecoverAndRepanicWithTags(operation, component string) {
+	if recovered := recover(); recovered != nil {
+		captureFlushAndRepanic(recovered, operation, component)
+	}
+}
+
+func captureFlushAndRepanic(recovered any, operation, component string) {
+	CapturePanic(recovered, operation, component)
+	Flush()
+	panic(recovered)
 }
