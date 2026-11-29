@@ -62,7 +62,7 @@ func TestFileShapeIsHumanReadableAndDeterministic(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read settings file: %v", err)
 	}
-	want := "{\n  \"alpha\": 1,\n  \"zeta\": {\"nested\":true}\n}\n"
+	want := "{\n  \"alpha\": 1,\n  \"zeta\": {\n    \"nested\": true\n  }\n}\n"
 	if string(contents) != want {
 		t.Fatalf("settings file = %q, want %q", contents, want)
 	}
@@ -89,7 +89,7 @@ func TestWritePreservesUnknownKeys(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read settings file: %v", err)
 	}
-	want := "{\n  \"handEdited\": {\"nested\":true},\n  \"new\": 2,\n  \"other\": \"keep\"\n}\n"
+	want := "{\n  \"handEdited\": {\n    \"nested\": true\n  },\n  \"new\": 2,\n  \"other\": \"keep\"\n}\n"
 	if string(contents) != want {
 		t.Fatalf("settings file = %q, want unknown keys preserved in %q", contents, want)
 	}

@@ -23,7 +23,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"sort"
 	"sync"
 
 	"github.com/auron-labs/mygo-framework/v2/settings"
@@ -160,10 +159,13 @@ func (s *Store) loadObject() (map[string]json.RawMessage, error) {
 }
 
 // replaceObject encodes the complete object deterministically and atomically
-// renames it over the target. encodeObject writes nested values compactly on
-// one line so reads return the same bytes that were written.
+// renames it over the target. Reads compact formatted values before returning
+// them, keeping read bytes stable regardless of the file's indentation.
 func (s *Store) replaceObject(ctx context.Context, object map[string]json.RawMessage) error {
-	contents := encodeObject(object)
+	contents, err := encodeObject(object)
+	if err != nil {
+		return err
+	}
 	directory := filepath.Dir(s.path)
 	temporary, err := os.CreateTemp(directory, ".mygo-settings-*.tmp")
 	if err != nil {
@@ -203,31 +205,11 @@ func (s *Store) replaceObject(ctx context.Context, object map[string]json.RawMes
 	return nil
 }
 
-func encodeObject(object map[string]json.RawMessage) []byte {
-	if len(object) == 0 {
-		return []byte("{}\n")
+func encodeObject(object map[string]json.RawMessage) ([]byte, error) {
+	encoded, err := json.MarshalIndent(object, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("encode settings object: %w", err)
 	}
 
-	names := make([]string, 0, len(object))
-	for name := range object {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-
-	var encoded bytes.Buffer
-	encoded.WriteString("{\n")
-	for index, name := range names {
-		nameJSON, _ := json.Marshal(name)
-		encoded.WriteString("  ")
-		encoded.Write(nameJSON)
-		encoded.WriteString(": ")
-		encoded.Write(object[name])
-		if index != len(names)-1 {
-			encoded.WriteByte(',')
-		}
-		encoded.WriteByte('\n')
-	}
-	encoded.WriteString("}\n")
-
-	return encoded.Bytes()
+	return append(encoded, '\n'), nil
 }
