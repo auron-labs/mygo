@@ -24,8 +24,10 @@ const LevelSuccess = slog.LevelInfo + 2
 type Options struct {
 	Development bool
 	// Level is the lowest level written: debug, info, success, warn or error.
-	Level      slog.Level
-	Directory  string
+	Level     slog.Level
+	Directory string
+	// Filename is the rotating file's base name. An empty filename uses app.log.
+	Filename   string
 	MaxSizeMB  int
 	MaxBackups int
 	MaxAgeDays int
@@ -43,6 +45,7 @@ func DefaultOptions(development bool, directory string) Options {
 		Development: development,
 		Level:       level,
 		Directory:   directory,
+		Filename:    logFilename,
 		MaxSizeMB:   10,
 		MaxBackups:  3,
 		MaxAgeDays:  28,
@@ -67,12 +70,19 @@ func newLogger(options Options, stderr io.Writer) (*slog.Logger, io.Closer, erro
 	if options.MaxSizeMB <= 0 || options.MaxBackups < 0 || options.MaxAgeDays < 0 {
 		return nil, nil, errors.New("configure rotating logs: invalid retention values")
 	}
+	filename := options.Filename
+	if filename == "" {
+		filename = logFilename
+	}
+	if filepath.IsAbs(filename) || filename == "." || filename == ".." || strings.ContainsAny(filename, `/\\`) {
+		return nil, nil, fmt.Errorf("configure rotating logs: filename %q is not a base name", filename)
+	}
 	if err := os.MkdirAll(options.Directory, 0o700); err != nil {
 		return nil, nil, fmt.Errorf("create log directory: %w", err)
 	}
 
 	file := &lumberjack.Logger{
-		Filename:   filepath.Join(options.Directory, logFilename),
+		Filename:   filepath.Join(options.Directory, filename),
 		MaxSize:    options.MaxSizeMB,
 		MaxBackups: options.MaxBackups,
 		MaxAge:     options.MaxAgeDays,
