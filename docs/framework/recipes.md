@@ -57,11 +57,15 @@ Without it the Go and browser SDKs stay uninitialised and send nothing. The Go
 side initialises in `main` with `errorreport.Init`; `logging.ReportUnexpected`,
 failed and panicked `jobs` and startup failures report through
 `errorreport.Capture`. The page asks the bound `ErrorReporting.dsn()` service
-for the DSN at startup, so no DSN is compiled into the frontend. Call
-`errorreport.Flush()` before any new exit path.
+for the DSN at startup, so no DSN is compiled into the frontend.
+`errorreport.RecoverAndRepanic` flushes a panic event itself before re-panicking,
+so one deferred call is enough in `main` or in a goroutine; use
+`errorreport.RecoverAndRepanicWithTags` where the operation and component are
+not `main` and `runtime`. Normal exits still need `errorreport.Flush()` for
+ordinary captured errors: call it before any new exit path.
 
 A packaged build has no launch environment: compile the DSN in with
-`MYGO_LDFLAGS="-X github.com/auron-labs/mygo-framework/errorreport.buildDSN=<dsn>"`.
+`MYGO_LDFLAGS="-X github.com/auron-labs/mygo-framework/v2/errorreport.buildDSN=<dsn>"`.
 A build with a compiled-in DSN always reports to it, whatever `SENTRY_DSN`
 says; `mise run build` compiles in the `SENTRY_DSN` it is run with. Errors,
 and panics with any value, are sent with stack traces. Call `errorreport.SetEnabled(false)` when the
@@ -130,17 +134,55 @@ table. Do not create it with GORM `AutoMigrate`. Missing values return the key's
 declared default; invalid stored JSON returns an error.
 
 To let a command-line flag or environment variable override a stored value,
-read it yourself, wrap it with `settings.NewOverride(key, value)`, and pass the
-store through `settings.NewOverlay(store, flags, environment)` before calling
-`settings.New`. Reads then resolve flags, environment values, the stored value,
-and the key's default, in that order. Overrides are never saved: `Set` and
-`Delete` still change the stored value, but the override wins while it is in
-force.
+map it explicitly. The framework intentionally does not discover flag or
+environment names: the application owns that mapping, parses environment text
+into the key's type, and only turns values that were actually set into
+overrides. `settings.NewOverride` validates through the typed key, flags beat
+environment values, environment values beat storage, and storage beats the
+default:
+
+```go
+var flags, environment []settings.Override
+if *sortOrderFlag != "" {
+	override, err := settings.NewOverride(noteSortOrder, *sortOrderFlag)
+	if err != nil {
+		return fmt.Errorf("invalid sort order flag: %w", err)
+	}
+	flags = append(flags, override)
+}
+if value := os.Getenv("APP_NOTE_SORT_ORDER"); value != "" {
+	override, err := settings.NewOverride(noteSortOrder, value)
+	if err != nil {
+		return fmt.Errorf("invalid APP_NOTE_SORT_ORDER: %w", err)
+	}
+	environment = append(environment, override)
+}
+overlaid, err := settings.NewOverlay(store, flags, environment)
+if err != nil {
+	return err
+}
+values, err := settings.New(overlaid, noteSortOrder)
+```
+
+Overrides are never saved: `Set` and `Delete` still change the stored value,
+but the override wins while it is in force.
 
 To keep settings in their own file rather than the application database, use
 `settingsbbolt.Open(path)` from `github.com/auron-labs/mygo-framework/v2/settings/bbolt` as the store and
 close it on shutdown. It fails after one second if another process holds the
 file.
+
+For a human-readable preferences file, use `settingsjsonfile.New(path)` from
+`github.com/auron-labs/mygo-framework/v2/settings/jsonfile`. It keeps one JSON
+object in the file, preserves keys it does not know, writes owner-only files,
+and replaces the file atomically instead of writing it in place. There is no
+interprocess lock or transaction: sequential writers share the file because
+every write re-reads it, while overlapping writers are last-complete-rename-wins
+and one update can be lost. Rename atomicity is strongest on Unix-like systems
+and is not promised equally on every non-Unix or wasm filesystem; browser-hosted
+wasm also needs a host filesystem. A malformed hand edit blocks the store until
+repaired rather than being silently discarded. Applications needing coordinated
+multi-writer transactions should use the SQLite store.
 
 ## Read an OS-protected secret
 
@@ -423,11 +465,13 @@ shares the desktop service and database.
   Packaged builds also write `app.log`, at info level and above, to
   `~/Library/Logs/<app>` on macOS, `%LocalAppData%\<app>\Logs` on Windows,
   `$XDG_STATE_HOME/<app>` (default `~/.local/state/<app>`) on Linux, and the
-  `logs` folder of the data directory on iOS and Android. The levels are
-  debug, info, success, warn and error; `logging.Success` writes the success
-  level, which ranks between info and warn. The file rotates at 10 MB and
-  keeps three compressed backups for up to 28 days; change the level and
-  retention with `logging.Options`. Attributes named authorization, cookie,
+  `logs` folder of the data directory on iOS and Android. Set
+  `logging.Options.Filename` to another base name, such as `daemon.log`, when
+  two processes share one log directory; path-like names are rejected. The
+  levels are debug, info, success, warn and error; `logging.Success` writes
+  the success level, which ranks between info and warn. The file rotates at
+  10 MB and keeps three compressed backups for up to 28 days; change the
+  level, filename and retention with `logging.Options`. Attributes named authorization, cookie,
   password, payload, request or response body, secret, settings, or token are
   redacted, as is everything in a group with one of those names.
 - **Quit.** Quitting cancels the application context, then gives runtime
