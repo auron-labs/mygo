@@ -568,7 +568,7 @@ The Go side reports unexpected errors and panics to Sentry when a DSN is
 configured: a DSN compiled into the build, or else `SENTRY_DSN` in the
 environment the app is launched from. With no DSN the SDK is not initialised
 and nothing is sent. Only errors are reported, with stack traces: no tracing,
-profiling, session replay or breadcrumbs. `github.com/auron-labs/mygo-framework/errorreport` wraps
+profiling, session replay or breadcrumbs. `github.com/auron-labs/mygo-framework/v2/errorreport` wraps
 `sentry-go` and is shared with the web starter.
 
 ```sh
@@ -590,9 +590,13 @@ their own settings.
 
 Reported: errors returned from `run` (startup failures), failed and panicked
 background jobs (`jobs.Manager`), a failed preference save when closing, and a
-panic that reaches `main`. Cancelled jobs are not reported. Events are flushed
-before the process exits, and the home directory is replaced with `~` in error
-text; on iOS and Android the app data directory becomes `<app data>`.
+panic that reaches `errorreport.RecoverAndRepanic`. The panic recovery flushes
+its own event before re-panicking, so one deferred call also works in a
+goroutine; use `errorreport.RecoverAndRepanicWithTags` to give that work its
+operation and component. Normal exits still flush explicitly so ordinary
+captured errors are delivered. Cancelled jobs are not reported. The home
+directory is replaced with `~` in error text; on iOS and Android the app data
+directory becomes `<app data>`.
 
 ## Logs and support bundles
 
@@ -601,7 +605,9 @@ location: `~/Library/Logs/<app>` on macOS, `%LocalAppData%\<app>\Logs` on
 Windows, `$XDG_STATE_HOME/<app>` (default `~/.local/state/<app>`) on Linux and
 the `logs` folder of the app data directory on iOS and Android. With
 `-data-dir` they go to `logs/` inside that directory instead. The file rotates
-at 10 MB with three compressed backups kept for up to 28 days; the
+at 10 MB with three compressed backups kept for up to 28 days. Set
+`logging.Options.Filename` to another base name, such as `daemon.log`, when two
+processes share one log directory; path-like names are rejected. The
 standard `log` package writes there too. **Save support bundle...** is a button
 in the window, and also an item in the desktop **Help** menu. It writes a zip
 with the app version, operating system, migration status and those logs, with
@@ -812,7 +818,11 @@ go mod tidy
 checkout uses `main`. To develop an application against a local framework
 checkout, create it with `framework new NAME --framework ../mygo-framework`,
 which adds a `replace` directive. Import `.../settings` and a store such as
-`.../settings/sqlite` directly in any other application.
+`.../settings/sqlite` or `.../settings/jsonfile` directly in any other
+application. The JSON-file store keeps one human-readable object and has no
+interprocess lock: sequential writers share the file, overlapping writers are
+last-complete-rename-wins, and applications needing coordinated multi-writer
+transactions should use SQLite.
 
 Use MyGo's native `ui.View` for window content and native `mygo.json`
 configuration for packaging. The framework's `onevra/components` and

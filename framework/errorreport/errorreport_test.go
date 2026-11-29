@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/getsentry/sentry-go"
 )
@@ -45,6 +46,48 @@ func (c *collector) all() string {
 	return strings.Join(c.bodies, "\n")
 }
 
+type blockingCollector struct {
+	mu           sync.Mutex
+	bodies       []string
+	received     chan struct{}
+	release      chan struct{}
+	receivedOnce sync.Once
+	releaseOnce  sync.Once
+}
+
+func newBlockingCollector() *blockingCollector {
+	return &blockingCollector{
+		received: make(chan struct{}),
+		release:  make(chan struct{}),
+	}
+}
+
+func (c *blockingCollector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	body, _ := io.ReadAll(r.Body)
+	c.mu.Lock()
+	c.bodies = append(c.bodies, r.URL.Path+"\n"+string(body))
+	c.mu.Unlock()
+	c.receivedOnce.Do(func() { close(c.received) })
+	<-c.release
+	_, _ = w.Write([]byte("{}"))
+}
+
+func (c *blockingCollector) all() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return strings.Join(c.bodies, "\n")
+}
+
+func (c *blockingCollector) releaseAll() {
+	c.releaseOnce.Do(func() { close(c.release) })
+}
+
+func exerciseRecoverAndRepanicWithTags(value any, operation, component string) (panicked any) {
+	defer func() { panicked = recover() }()
+	defer RecoverAndRepanicWithTags(operation, component)
+	panic(value)
+}
+
 func TestDeliversErrorsAndPanicsToTheConfiguredDSN(t *testing.T) {
 	reset(t)
 	events := &collector{}
@@ -75,6 +118,64 @@ func TestDeliversErrorsAndPanicsToTheConfiguredDSN(t *testing.T) {
 		if !strings.Contains(sent, want) {
 			t.Errorf("delivered events do not contain %q:\n%s", want, sent)
 		}
+	}
+}
+
+func TestRecoverAndRepanicFlushesBeforeRepanicking(t *testing.T) {
+	reset(t)
+	events := newBlockingCollector()
+	server := httptest.NewServer(events)
+	t.Cleanup(server.Close)
+	t.Cleanup(events.releaseAll)
+	t.Setenv(dsnEnvironment, fmt.Sprintf("http://public@%s/42", server.Listener.Addr()))
+	if err := Init("1.2.3"); err != nil {
+		t.Fatal(err)
+	}
+
+	finished := make(chan any, 1)
+	go func() {
+		finished <- exerciseRecoverAndRepanicWithTags("worker exploded", "sync.run", "worker")
+	}()
+
+	select {
+	case <-events.received:
+	case <-time.After(2 * time.Second):
+		t.Fatal("panic event was not sent to Sentry")
+	}
+	select {
+	case panicked := <-finished:
+		t.Fatalf("re-panicked with %v before the Sentry flush completed", panicked)
+	default:
+	}
+
+	events.releaseAll()
+	var panicked any
+	select {
+	case panicked = <-finished:
+	case <-time.After(2 * time.Second):
+		t.Fatal("panic recovery did not finish after the flush completed")
+	}
+	if panicked != "worker exploded" {
+		t.Fatalf("re-panicked value = %v, want worker exploded", panicked)
+	}
+
+	sent := events.all()
+	for _, want := range []string{"worker exploded", `"operation":"sync.run"`, `"component":"worker"`} {
+		if !strings.Contains(sent, want) {
+			t.Errorf("delivered panic event does not contain %q:\n%s", want, sent)
+		}
+	}
+}
+
+func TestRecoverAndRepanicRepanicksWithoutDSN(t *testing.T) {
+	reset(t)
+	t.Setenv(dsnEnvironment, "")
+	if err := Init("1.2.3"); err != nil {
+		t.Fatal(err)
+	}
+
+	if panicked := exerciseRecoverAndRepanicWithTags("worker exploded", "sync.run", "worker"); panicked != "worker exploded" {
+		t.Fatalf("re-panicked value = %v, want worker exploded", panicked)
 	}
 }
 

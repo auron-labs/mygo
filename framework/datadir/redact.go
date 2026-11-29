@@ -4,8 +4,6 @@ import (
 	"os"
 	"runtime"
 	"strings"
-
-	"github.com/egoist/mygo"
 )
 
 // Redactor returns a function that replaces the paths identifying the user in
@@ -13,7 +11,7 @@ import (
 // directory becomes <app data>. Resolve it once and reuse it for many strings.
 func Redactor() func(string) string {
 	return redactor(runtime.GOOS,
-		func() (string, error) { return mygo.App.Path(mygo.PathUserData) },
+		phoneUserData,
 		os.UserHomeDir)
 }
 

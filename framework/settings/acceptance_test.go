@@ -10,6 +10,7 @@ import (
 	"github.com/auron-labs/mygo-framework/v2/database/migrations"
 	"github.com/auron-labs/mygo-framework/v2/settings"
 	settingsbbolt "github.com/auron-labs/mygo-framework/v2/settings/bbolt"
+	settingsjsonfile "github.com/auron-labs/mygo-framework/v2/settings/jsonfile"
 	settingssqlite "github.com/auron-labs/mygo-framework/v2/settings/sqlite"
 )
 
@@ -25,6 +26,7 @@ func TestPersistentBackendsTypedAcceptance(t *testing.T) {
 	}{
 		{name: "SQLite", extension: "sqlite", open: openSQLite},
 		{name: "bbolt", extension: "bbolt", open: openBbolt},
+		{name: "JSON file", extension: "json", open: openJSONFile},
 	}
 
 	for _, backend := range backends {
@@ -159,4 +161,15 @@ func openBbolt(t *testing.T, path string) (settings.Store, func()) {
 			t.Errorf("close bbolt settings: %v", err)
 		}
 	}
+}
+
+func openJSONFile(t *testing.T, path string) (settings.Store, func()) {
+	t.Helper()
+
+	store, err := settingsjsonfile.New(path)
+	if err != nil {
+		t.Fatalf("new JSON file settings: %v", err)
+	}
+
+	return store, func() {}
 }

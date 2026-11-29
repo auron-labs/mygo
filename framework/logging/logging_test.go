@@ -74,6 +74,59 @@ func TestPackagedLoggerWritesStderrAndRotatingFile(t *testing.T) {
 	}
 }
 
+func TestPackagedLoggerUsesConfiguredFilename(t *testing.T) {
+	t.Parallel()
+
+	directory := t.TempDir()
+	options := DefaultOptions(false, directory)
+	options.Filename = "daemon.log"
+	logger, closer, err := newLogger(options, &bytes.Buffer{})
+	if err != nil {
+		t.Fatalf("create packaged logger: %v", err)
+	}
+	logger.Info("daemon ready")
+	if err := closer.Close(); err != nil {
+		t.Fatalf("close packaged logger: %v", err)
+	}
+
+	//nolint:gosec // The test reads only its own temporary directory.
+	output, err := os.ReadFile(filepath.Join(directory, "daemon.log"))
+	if err != nil {
+		t.Fatalf("read custom log file: %v", err)
+	}
+	if !strings.Contains(string(output), "daemon ready") {
+		t.Fatalf("custom log file = %q, want the log record", output)
+	}
+	if _, err := os.Stat(filepath.Join(directory, logFilename)); !os.IsNotExist(err) {
+		t.Fatalf("default log file exists or could not be checked: %v", err)
+	}
+}
+
+func TestEmptyLogFilenameFallsBackToDefault(t *testing.T) {
+	t.Parallel()
+
+	directory := t.TempDir()
+	options := DefaultOptions(false, directory)
+	options.Filename = ""
+	logger, closer, err := newLogger(options, &bytes.Buffer{})
+	if err != nil {
+		t.Fatalf("create packaged logger: %v", err)
+	}
+	logger.Info("fallback ready")
+	if err := closer.Close(); err != nil {
+		t.Fatalf("close packaged logger: %v", err)
+	}
+
+	//nolint:gosec // The test reads only its own temporary directory.
+	output, err := os.ReadFile(filepath.Join(directory, logFilename))
+	if err != nil {
+		t.Fatalf("read fallback log file: %v", err)
+	}
+	if !strings.Contains(string(output), "fallback ready") {
+		t.Fatalf("fallback log file = %q, want the log record", output)
+	}
+}
+
 func TestReportUnexpectedLogsOnceAndIgnoresCancellation(t *testing.T) {
 	t.Parallel()
 
@@ -120,17 +173,25 @@ func TestReportUnexpectedLogsOnceAndIgnoresCancellation(t *testing.T) {
 func TestPackagedLoggerRejectsInvalidOptions(t *testing.T) {
 	t.Parallel()
 
-	tests := map[string]Options{
-		"missing directory": DefaultOptions(false, ""),
-		"invalid max size": {
-			Directory: t.TempDir(),
-			MaxSizeMB: -1,
-		},
+	absolute := filepath.Join(string(filepath.Separator), "tmp", "app.log")
+	tests := []struct {
+		name  string
+		alter func(*Options)
+	}{
+		{"missing directory", func(options *Options) { options.Directory = "" }},
+		{"invalid max size", func(options *Options) { options.MaxSizeMB = -1 }},
+		{"absolute filename", func(options *Options) { options.Filename = absolute }},
+		{"current directory filename", func(options *Options) { options.Filename = "." }},
+		{"parent directory filename", func(options *Options) { options.Filename = ".." }},
+		{"slash in filename", func(options *Options) { options.Filename = "nested/app.log" }},
+		{"backslash in filename", func(options *Options) { options.Filename = `nested\app.log` }},
 	}
-	for name, options := range tests {
-		t.Run(name, func(t *testing.T) {
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
+			options := DefaultOptions(false, t.TempDir())
+			test.alter(&options)
 			if _, _, err := newLogger(options, &bytes.Buffer{}); err == nil {
 				t.Fatal("create packaged logger error = nil, want validation error")
 			}
