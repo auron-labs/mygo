@@ -805,8 +805,7 @@ func (h *windowHost) retryLater() {
 }
 
 // capture renders the last frame in memory: built now where none was yet,
-// or where one waits for the window to show (holdFrame, waitsOutOfSight),
-// so that a window out of sight shows what it shows now; or where the
+// or when a frame is pending, so capture includes the latest state; or where the
 // glyph atlases, which every window shares, moved or forgot the glyphs it
 // draws since it was painted, as another window making room in them does
 // (System.MakeRoom), as repaintParts tells: its text would show what took
@@ -816,7 +815,7 @@ func (h *windowHost) retryLater() {
 // none.
 func (h *windowHost) capture() (int, int, []byte) {
 	rt := h.rt
-	if h.last == nil || rt.held || h.waitsOutOfSight() || atlasGenerations(h.last) != rt.atlases || rt.transient || rt.partTransient > 0 {
+	if h.last == nil || rt.held || h.frameAsked && !h.unshown || atlasGenerations(h.last) != rt.atlases || rt.transient || rt.partTransient > 0 {
 		h.rt.runFrame()
 	}
 	s := h.last
