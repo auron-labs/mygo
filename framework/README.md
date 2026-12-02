@@ -26,7 +26,7 @@ path in that flag to `github.com/auron-labs/mygo-framework/v2/errorreport`.
 - Git
 - The native libraries required by MyGo on your operating system
 
-The manifests pin MyGo 0.10.0 and the frontend toolchain. Run
+The manifests pin MyGo 0.11.1 and the frontend toolchain. Run
 `framework doctor` inside a generated project to check the local MyGo build
 requirements.
 
