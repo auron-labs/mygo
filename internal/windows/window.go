@@ -651,6 +651,9 @@ func (w *window) message(m uint32, wp, lp uintptr) (uintptr, bool) {
 			return r, true
 		}
 	}
+	if m == wmMouseActivate && !w.focusable() {
+		return maNoActivate, true
+	}
 	if m == wmMouseActivate && (w.ownsFocusableFlyout() || !w.active && w.opts.ConsumeActivationClick && loword(lp) == htClient) {
 		if w.surface != nil {
 			w.surface.eatActivationRelease(hiword(lp))
@@ -1359,14 +1362,24 @@ func (w *window) SetAlwaysOnTop(v bool) {
 
 func (w *window) IsAlwaysOnTop() bool { return windowLong(w.hwnd, gwlExStyle)&wsExTopmost != 0 }
 
+func (w *window) focusable() bool {
+	if w.opts == nil {
+		return true
+	}
+	if f := w.opts.Flyout; f != nil {
+		return f.Focusable
+	}
+	return w.opts.Focusable
+}
+
 func (w *window) Show() {
+	if !w.focusable() {
+		w.ShowInactive()
+		return
+	}
 	if w.surface != nil && w.surface.cloaked && w.surface.drawn && !w.IsVisible() {
 		w.surface.uncloak()
 		defer w.surface.fillUnder()
-	}
-	if f := w.opts.Flyout; f != nil && !f.Focusable {
-		procShowWindow.Call(w.hwnd, swShowNoActivate)
-		return
 	}
 	if w.showMaximized {
 		w.showMaximized = false
@@ -1435,6 +1448,9 @@ func (w *window) Focus() {
 		w.Show() // never activated
 		return
 	}
+	if !w.focusable() {
+		return
+	}
 	if w.IsMinimized() {
 		procShowWindow.Call(w.hwnd, swRestore)
 	}
@@ -1451,6 +1467,9 @@ func (w *window) Blur() {
 }
 
 func (w *window) IsFocused() bool {
+	if !w.focusable() {
+		return false
+	}
 	if w.host != nil {
 		return w.focused
 	}
