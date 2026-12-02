@@ -33,7 +33,7 @@ func TestCreateProjectWritesPinnedSupportedTemplate(t *testing.T) {
 		"app/mcp/runtime.go":                         {`net.JoinHostPort("127.0.0.1"`, "Stateless:", "NewCrossOriginProtection", "requireBearerToken", "Shutdown(ctx context.Context)"},
 		"app/mcp/support.go":                         {"jsonschema.For", "problem.FromError", "StructuredContent"},
 		"app/ui/notes.go":                            {"mygo.NewEvent", `"notes:changed"`, "NewNoteChangedCallback"},
-		"main.go":                                    {"MYGO_MCP_ENABLED", "MYGO_MCP_PORT", "MYGO_MCP_DISCLOSE"},
+		"main.go":                                    {"MYGO_MCP_ENABLED", "MYGO_MCP_PORT", "MYGO_MCP_DISCLOSE", "PageOptions{PinchZoom: true, ZoomControl: true}"},
 		"cmd/appctl/main.go":                         {`"acme-notes/internal/appctl"`, "migrations.FS()"},
 		"internal/appctl/database.go":                {"InspectMigrations", "Migrate"},
 		"internal/appctl/root.go":                    {"data-directory"},
