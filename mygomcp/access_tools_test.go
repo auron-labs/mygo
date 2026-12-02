@@ -1,19 +1,48 @@
 package mygomcp
 
 import (
+	"go/constant"
+	"go/types"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	"golang.org/x/tools/go/packages"
 )
 
+// TestRoleNamesComplete reads the ui package's own constants, so a role that a
+// MyGo upgrade adds fails here instead of being reported as role_N.
 func TestRoleNamesComplete(t *testing.T) {
-	for r := ui.RoleAuto; r <= ui.RoleComplementary; r++ {
-		if roleNames[r] == "" {
-			t.Errorf("role %d has no name", r)
+	loaded, err := packages.Load(&packages.Config{Context: t.Context(), Mode: packages.NeedName | packages.NeedTypes}, "github.com/egoist/mygo/ui")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loaded) != 1 || len(loaded[0].Errors) != 0 {
+		t.Fatalf("load the ui package: %v", loaded)
+	}
+	scope := loaded[0].Types.Scope()
+	roleType := scope.Lookup("Role")
+	if roleType == nil {
+		t.Fatal("ui.Role not found")
+	}
+	roles, last := 0, int64(0)
+	for _, name := range scope.Names() {
+		c, ok := scope.Lookup(name).(*types.Const)
+		if !ok || !c.Exported() || !types.Identical(c.Type(), roleType.Type()) {
+			continue
+		}
+		value, exact := constant.Int64Val(c.Val())
+		if !exact {
+			t.Fatalf("ui.%s is not an integer", name)
+		}
+		roles, last = roles+1, max(last, value)
+		if value >= int64(len(roleNames)) || roleNames[value] == "" {
+			t.Errorf("ui.%s (%d) has no name", name, value)
 		}
 	}
-	if len(roleNames) != int(ui.RoleComplementary)+1 {
-		t.Error("roleNames does not end at the last ui role")
+	if roles == 0 {
+		t.Fatal("no ui.Role constants found")
+	}
+	if len(roleNames) != int(last)+1 {
+		t.Errorf("roleNames has %d entries, the last ui role is %d", len(roleNames), last)
 	}
 }
 
