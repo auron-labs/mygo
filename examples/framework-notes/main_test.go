@@ -2,11 +2,40 @@ package main
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 
 	appMCP "github.com/auron-labs/mygo-framework/v2/app/mcp"
+	"github.com/auron-labs/mygo-framework/v2/app/profile"
+	"github.com/auron-labs/mygo-framework/v2/datadir"
+
+	"github.com/egoist/mygo"
 )
+
+// MyGo writes crash.log to PathLogs, and nowhere when an overridden directory
+// is missing, so the support bundle depends on both.
+func TestKeepCrashLogUsesTheApplicationLogDirectory(t *testing.T) {
+	// Every variable the platforms derive the user directories from.
+	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "AppData", "LocalAppData"} {
+		t.Setenv(name, t.TempDir())
+	}
+	t.Cleanup(func() { mygo.App.SetPath(mygo.PathLogs, "") })
+
+	keepCrashLog()
+
+	want, err := datadir.Logs(profile.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := mygo.App.Path(mygo.PathLogs)
+	if err != nil || got != want {
+		t.Fatalf("PathLogs = %q, %v, want %q", got, err, want)
+	}
+	if info, err := os.Stat(want); err != nil || !info.IsDir() {
+		t.Fatalf("log directory %q was not created: %v", want, err)
+	}
+}
 
 func TestMCPOptionsFromEnvironment(t *testing.T) {
 	t.Parallel()

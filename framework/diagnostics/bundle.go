@@ -28,7 +28,8 @@ const maxLogBytes = 20 << 20
 type Options struct {
 	// Version is the application version.
 	Version string
-	// LogDirectory holds the rotating logs written by package logging.
+	// LogDirectory holds the rotating logs written by package logging, and
+	// crash.log when the application sets MyGo's PathLogs to it.
 	LogDirectory string
 	// DatabasePath and Migrations describe the schema state; both are optional.
 	DatabasePath string
@@ -37,9 +38,11 @@ type Options struct {
 
 // Write writes the bundle as a zip archive to w. Parts that cannot be read are
 // recorded in the bundle instead of failing it, since the bundle exists to
-// diagnose a broken installation. Logs are already free of secrets by
-// package logging; the home directory, and on phones the application data
-// directory, are replaced here as well, because they identify the user.
+// diagnose a broken installation. Every file in the log directory is bundled.
+// Logs written by package logging are already free of secrets; crash.log, which
+// the Go runtime writes, is not, so a panic message appears as it was raised.
+// The home directory, and on phones the application data directory, are
+// replaced in all of them, because they identify the user.
 func Write(ctx context.Context, w io.Writer, options Options) (err error) {
 	archive := zip.NewWriter(w)
 	defer func() { err = errors.Join(err, archive.Close()) }()

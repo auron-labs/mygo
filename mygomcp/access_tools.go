@@ -65,7 +65,7 @@ var roleNames = [...]string{
 	ui.RoleSearch: "search", ui.RoleArticle: "article", ui.RoleNavigation: "navigation", ui.RoleGrid: "grid",
 	ui.RoleTreeGrid: "tree_grid", ui.RoleListBox: "list_box", ui.RoleOption: "option", ui.RoleDeletion: "deletion",
 	ui.RoleInsertion: "insertion", ui.RoleTabPanel: "tab_panel", ui.RoleMain: "main", ui.RoleBanner: "banner",
-	ui.RoleContentInfo: "content_info", ui.RoleComplementary: "complementary",
+	ui.RoleContentInfo: "content_info", ui.RoleComplementary: "complementary", ui.RoleForm: "form",
 }
 
 var roleByName = func() map[string]ui.Role {

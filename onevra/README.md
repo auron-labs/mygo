@@ -13,7 +13,7 @@ Requires Go 1.27.3 or newer. From your application's module:
 go get github.com/auron-labs/mygo-framework/v2@latest
 ```
 
-Onevra shares the framework's release tags and currently uses MyGo v0.10.0.
+Onevra shares the framework's release tags and currently uses MyGo v0.11.1.
 Pin a framework tag for reproducible builds. There is no separate Onevra module
 or `replace` directive to configure.
 
@@ -54,6 +54,17 @@ func main() {
 Create windows inside `mygo.App.WhenReady`. Applications own mutable state,
 persistence, asynchronous work, and application lifetime. Components compose
 MyGo primitives; MyGo owns rendering, input, and native integration.
+
+Key a control that needs a stable identity, such as one in a list, before
+building it:
+
+```go
+components.Button(c.Key(item.ID), "Open", components.ButtonSecondary)
+```
+
+Components read their state while they are built, so `.Key(item.ID)` chained
+on the returned element can come too late: since MyGo 0.11 an app logs it and a
+`ui.Tester` panics.
 
 | Package | Purpose |
 | --- | --- |

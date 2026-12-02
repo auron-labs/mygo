@@ -297,6 +297,9 @@ func run(dataDir string) (err error) {
 	// The standard log package writes through the default logger, so the
 	// existing log calls reach the rotating file.
 	slog.SetDefault(logger)
+	// MyGo writes crash.log, the panic that ends a packaged app, here too, so
+	// the support bundle holds it.
+	mygo.App.SetPath(mygo.PathLogs, logDir)
 	ctx := context.Background()
 	db, values, err := openPreferences(ctx, dataDir)
 	if err != nil {
