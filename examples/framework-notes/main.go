@@ -46,6 +46,7 @@ func runApp() error {
 		return nil
 	}
 	mygo.App.SetName(profile.Name)
+	keepCrashLog()
 	applicationRuntime := bootstrap.New()
 	applicationContext, cancelApplication := context.WithCancel(context.Background())
 	bindGenerated(applicationRuntime)
@@ -95,6 +96,21 @@ func runApp() error {
 		return fmt.Errorf("run application: %w", err)
 	}
 	return nil
+}
+
+// keepCrashLog has MyGo write crash.log, which holds the panic that ends a
+// packaged application, to the log directory the support bundle reads. MyGo
+// writes none into a directory set with SetPath that does not exist.
+func keepCrashLog() {
+	paths, err := profile.Resolve("")
+	if err == nil {
+		err = os.MkdirAll(paths.LogDirectory, 0o700)
+	}
+	if err != nil {
+		log.Printf("crash log is not kept with the application logs: %v", err)
+		return
+	}
+	mygo.App.SetPath(mygo.PathLogs, paths.LogDirectory)
 }
 
 // suspendRuntime saves state the system may end the app before it can: the SQLite

@@ -33,7 +33,7 @@ func TestCreateProjectWritesPinnedSupportedTemplate(t *testing.T) {
 		"app/mcp/runtime.go":                         {`net.JoinHostPort("127.0.0.1"`, "Stateless:", "NewCrossOriginProtection", "requireBearerToken", "Shutdown(ctx context.Context)"},
 		"app/mcp/support.go":                         {"jsonschema.For", "problem.FromError", "StructuredContent"},
 		"app/ui/notes.go":                            {"mygo.NewEvent", `"notes:changed"`, "NewNoteChangedCallback"},
-		"main.go":                                    {"MYGO_MCP_ENABLED", "MYGO_MCP_PORT", "MYGO_MCP_DISCLOSE", "PageOptions{PinchZoom: true, ZoomControl: true}"},
+		"main.go":                                    {"MYGO_MCP_ENABLED", "MYGO_MCP_PORT", "MYGO_MCP_DISCLOSE", "PageOptions{PinchZoom: true, ZoomControl: true}", "keepCrashLog()", "mygo.App.SetPath(mygo.PathLogs, paths.LogDirectory)"},
 		"cmd/appctl/main.go":                         {`"acme-notes/internal/appctl"`, "migrations.FS()"},
 		"internal/appctl/database.go":                {"InspectMigrations", "Migrate"},
 		"internal/appctl/root.go":                    {"data-directory"},
@@ -138,7 +138,7 @@ func TestCreateSidebarNativeProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	for path, expected := range map[string][]string{
-		"main.go":                  {`"github.com/auron-labs/mygo-framework/v2/onevra/shells/sidebar"`, "sidebar.NewShell", "s.shellOptions()", `"acme-side"`, "OnClose", "PreventDefault", "mygo.KeepState(&s.kept)", "newLifecycleHelper", "AttachWindow", "WasOpenedAtLogin", "OnActivate"},
+		"main.go":                  {`"github.com/auron-labs/mygo-framework/v2/onevra/shells/sidebar"`, "sidebar.NewShell", "s.shellOptions()", `"acme-side"`, "OnClose", "PreventDefault", "mygo.KeepState(&s.kept)", "newLifecycleHelper", "AttachWindow", "WasOpenedAtLogin", "OnActivate", "mygo.App.SetPath(mygo.PathLogs, logDir)"},
 		"sidebar.go":               {`StateKey: "main"`, "MinWidth: minWidth", "LeftToolbar: s.footer", "s.updateView(c)"},
 		"layout.go":                {"railBreakpoint", "SetLeftWidth", "c.Size()"},
 		"pages.go":                 {"homePage", "importPage", "settingsPage"},
@@ -210,7 +210,7 @@ func TestCreateNativeProject(t *testing.T) {
 	for path, expected := range map[string][]string{
 		"go.mod":                 {"module acme-native", "go 1.27.3", "github.com/egoist/mygo v0.11.1", "tool (", "github.com/egoist/mygo/cmd/mygo", "github.com/auron-labs/mygo-framework/v2/cmd/framework"},
 		"mygo.json":              {`"name": "Acme Native"`, `"identifier": "com.example.acmenative"`, `"urlSchemes": ["acme-native"]`, `"minimumSystemVersion": "17.0"`, `"minSdk": 26`},
-		"main.go":                {`"github.com/auron-labs/mygo-framework/v2/database"`, `"github.com/auron-labs/mygo-framework/v2/settings/sqlite"`, `"github.com/auron-labs/mygo-framework/v2/onevra/components"`, `"github.com/auron-labs/mygo-framework/v2/onevra/shells/plain"`, `"acme-native"`, "plain.NewShell", "OnClose", "PreventDefault", `"data-dir"`, "RequestSingleInstanceLock", "OnOpenURL", "newLifecycleHelper", "AttachWindow", "WasOpenedAtLogin", "OnActivate"},
+		"main.go":                {`"github.com/auron-labs/mygo-framework/v2/database"`, `"github.com/auron-labs/mygo-framework/v2/settings/sqlite"`, `"github.com/auron-labs/mygo-framework/v2/onevra/components"`, `"github.com/auron-labs/mygo-framework/v2/onevra/shells/plain"`, `"acme-native"`, "plain.NewShell", "OnClose", "PreventDefault", `"data-dir"`, "RequestSingleInstanceLock", "OnOpenURL", "newLifecycleHelper", "AttachWindow", "WasOpenedAtLogin", "OnActivate", "mygo.App.SetPath(mygo.PathLogs, logDir)"},
 		"main_test.go":           {"TestOpenPreferencesMigratesAndPersists", "TestSaveFailureIsVisibleAndBlocksClose", "TestCloseToTrayPreferenceUpdatesAndPersists", "TestLoginLaunchShowDecision"},
 		"importjob.go":           {`"github.com/auron-labs/mygo-framework/v2/jobs"`, "sampleImport", "DroppedFiles", "Dialog.Open"},
 		"updates.go":             {"mygo.Updater.Enabled()", "checkForUpdates"},

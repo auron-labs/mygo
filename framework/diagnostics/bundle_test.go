@@ -67,6 +67,11 @@ func TestBundleHoldsVersionMigrationsAndRedactedLogs(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// The Go runtime writes crash.log, so package logging never sees it.
+	if err := os.WriteFile(filepath.Join(logs, "crash.log"), []byte("panic: open "+filepath.Join(home, "notes.db")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
 	var bundle bytes.Buffer
 	err = Write(t.Context(), &bundle, Options{Version: "1.4.2", LogDirectory: logs, DatabasePath: databasePath, Migrations: migrations})
 	if err != nil {
@@ -82,6 +87,9 @@ func TestBundleHoldsVersionMigrationsAndRedactedLogs(t *testing.T) {
 	}
 	if got := files["logs/app.log"]; !strings.Contains(got, "open ~") || strings.Contains(got, home) {
 		t.Errorf("log = %q, want the home directory replaced", got)
+	}
+	if got := files["logs/crash.log"]; !strings.Contains(got, "panic: open ~") || strings.Contains(got, home) {
+		t.Errorf("crash log = %q, want the home directory replaced", got)
 	}
 	if files["logs/app-2026-01-01.log"] != "older line\n" {
 		t.Errorf("rotated log = %q", files["logs/app-2026-01-01.log"])
