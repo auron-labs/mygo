@@ -55,6 +55,17 @@ Create windows inside `mygo.App.WhenReady`. Applications own mutable state,
 persistence, asynchronous work, and application lifetime. Components compose
 MyGo primitives; MyGo owns rendering, input, and native integration.
 
+Key a control that needs a stable identity, such as one in a list, before
+building it:
+
+```go
+components.Button(c.Key(item.ID), "Open", components.ButtonSecondary)
+```
+
+Components read their state while they are built, so `.Key(item.ID)` chained
+on the returned element can come too late: since MyGo 0.11 an app logs it and a
+`ui.Tester` panics.
+
 | Package | Purpose |
 | --- | --- |
 | [`components`](components/doc.go) | Themed controls, lists, tables, menus, and dialogs |

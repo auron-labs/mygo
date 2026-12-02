@@ -19,6 +19,63 @@ Update framework imports and any `go.mod` tool directives to
 release workflow injects a Sentry DSN with `MYGO_LDFLAGS`, update the package
 path in that flag to `github.com/auron-labs/mygo-framework/v2/errorreport`.
 
+## Upgrading to MyGo 0.11
+
+The framework now requires MyGo 0.11.1. Update `github.com/egoist/mygo`,
+`mygo-cli` and `mygo-runtime` together, and check these changes in behavior:
+
+- **Native UI keys.** Key a control before building it, with `c.Key(id)`.
+  `.Key(id)` chained after something that already read the element's state,
+  such as `components.Button`, `NumberInput`, `Calendar`, `ColorPicker`,
+  `HoldToConfirm` or `Rating`, is logged by an app and panics in `ui.Tester`:
+
+  ```go
+  components.Button(c.Key(item.ID), "Open", components.ButtonSecondary)
+  ```
+
+- **Unfocused selections.** A `ui.List`, `ui.Table` or `ui.Outline` without the
+  keyboard focus shows its chosen rows in gray. Row content that turns
+  `AccentText` when chosen should follow MyGo's
+  [migration guide](https://github.com/egoist/mygo/blob/v0.11.1/docs/ui/migration.md#v011).
+- **Zoom on Windows.** Pages no longer zoom with Ctrl+wheel or Ctrl+Plus/Minus
+  unless the window sets `Page: mygo.PageOptions{ZoomControl: true}`, as the web
+  starter now does.
+- **Plugins.** The `render`, `fetch`, `preferences`, `audio`, `camera` and
+  `i18n` plugins changed behavior; see the breaking changes in the
+  [MyGo 0.11.0 release notes](https://github.com/egoist/mygo/releases/tag/v0.11.0).
+
+New projects include the two additions below; native starters bind no methods,
+so they need only the first. Existing applications add them by hand.
+
+**Crash log.** MyGo writes the panic that ends a packaged app to `crash.log` in
+`mygo.PathLogs`, which is often not the directory package `logging` writes to:
+it differs on Linux and Windows, and on macOS when the app's name differs from
+the name given to `datadir`. Point it there before `mygo.App.Run`, so support
+bundles include it. The directory must exist, or MyGo writes no crash log:
+
+```go
+// Web applications, after mygo.App.SetName.
+if paths, err := profile.Resolve(""); err == nil && os.MkdirAll(paths.LogDirectory, 0o700) == nil {
+	mygo.App.SetPath(mygo.PathLogs, paths.LogDirectory)
+}
+
+// Native applications, after logging.New has created logDir.
+mygo.App.SetPath(mygo.PathLogs, logDir)
+```
+
+**Panics in bound methods.** MyGo turns them into call errors, so
+`errorreport` does not see them. Register a middleware before `mygo.App.Run`:
+
+```go
+func reportCallPanics(ctx context.Context, call mygo.CallInfo, next func(context.Context) (any, error)) (any, error) {
+	defer errorreport.RecoverAndRepanicWithTags(call.Method, "ipc")
+	return next(ctx)
+}
+
+// Before mygo.App.Run.
+mygo.Intercept(reportCallPanics)
+```
+
 ## Requirements
 
 - Go 1.27.3 or newer

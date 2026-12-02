@@ -468,7 +468,10 @@ shares the desktop service and database.
   `$XDG_STATE_HOME/<app>` (default `~/.local/state/<app>`) on Linux, and the
   `logs` folder of the data directory on iOS and Android. Set
   `logging.Options.Filename` to another base name, such as `daemon.log`, when
-  two processes share one log directory; path-like names are rejected. The
+  two processes share one log directory; path-like names are rejected. A
+  packaged app also has MyGo write `crash.log`, the panic that ended it, to
+  this directory, because the starters set `mygo.PathLogs` to it; support
+  bundles include it, and attribute redaction does not apply to it. The
   levels are debug, info, success, warn and error; `logging.Success` writes
   the success level, which ranks between info and warn. The file rotates at
   10 MB and keeps three compressed backups for up to 28 days; change the

@@ -26,8 +26,9 @@ const (
 // size. Ask Clicked whether it was clicked; give it other content with Children
 // and an empty label. The label is also the accessible name. ButtonLink uses
 // text height without padding or a background and supports RichText composition;
-// its children must be text. For stable identity, key a parent container rather
-// than this element: interaction styling is resolved during construction.
+// its children must be text. For stable identity, call c.Key before
+// constructing the button, or key a parent container: interaction styling is
+// resolved during construction, so Key chained on the result is too late.
 func Button(c *ui.Context, label string, variant ButtonVariant) ui.Element {
 	if variant == ButtonLink {
 		return dimmed(ui.Link(c, label, ""))

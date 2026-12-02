@@ -673,6 +673,15 @@ captured errors are delivered. Cancelled jobs are not reported. The home
 directory is replaced with `~` in error text; on iOS and Android the app data
 directory becomes `<app data>`.
 
+MyGo recovers a panic in a bound method and fails the page's call with it, so it
+does not reach the recovery above. The web starter reports these with
+`desktop.ReportCallPanics`, a `mygo.Middleware` registered with
+`mygo.Intercept` before `App.Run`; the report is tagged with the
+`Service.Method` name as its operation and `ipc` as its component. Sending it
+can delay the failed call by up to 2 seconds. Native starters bind no methods
+and need none. [Upgrading to MyGo 0.11](../README.md#upgrading-to-mygo-011)
+has the code for an existing application.
+
 ## Logs and support bundles
 
 The native starter writes its logs to `app.log` in the operating system's log
@@ -683,9 +692,20 @@ the `logs` folder of the app data directory on iOS and Android. With
 at 10 MB with three compressed backups kept for up to 28 days. Set
 `logging.Options.Filename` to another base name, such as `daemon.log`, when two
 processes share one log directory; path-like names are rejected. The
-standard `log` package writes there too. **Save support bundle...** is a button
+standard `log` package writes there too.
+
+A packaged app also keeps `crash.log` in the same directory: the starter sets
+MyGo's `PathLogs` to it, and MyGo writes the panic or fatal error that ends the
+app there, with its goroutines' stacks. Builds run with `mygo dev`, `go run` or
+`go test` write none. The file starts empty, so a bundle holds an empty
+`crash.log` when nothing has crashed, and it starts over at launch once it
+passes 1 MiB. The redaction of sensitive log attributes does not apply to it: a
+panic message appears as it was raised, so do not put secrets or user content
+in one.
+
+**Save support bundle...** is a button
 in the window, and also an item in the desktop **Help** menu. It writes a zip
-with the app version, operating system, migration status and those logs, with
+with the app version, operating system, migration status and those files, with
 the home directory replaced by `~` and, on iOS and Android, the app data
 directory by `<app data>`, for the user to attach to a bug report. On phones it
 writes the zip to a temporary file and hands it to `Dialog.SaveCopy`, which
