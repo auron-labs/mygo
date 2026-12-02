@@ -53,6 +53,7 @@ func runApp() error {
 	mygo.Bind(desktop.NewErrorReporting())
 	draft := desktop.NewNoteDraft()
 	mygo.Bind(draft)
+	mygo.Intercept(desktop.ReportCallPanics)
 	quitStage := desktop.NewQuitStage(
 		cancelApplication,
 		applicationRuntime.Shutdown,
