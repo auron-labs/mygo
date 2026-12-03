@@ -44,6 +44,9 @@ func TestNativeConfiguration(t *testing.T) {
 	if !o.Hidden || o.TitleBarStyle != mygo.TitleBarHidden || o.Frameless || o.HideWindowButtons != (runtime.GOOS == "windows") {
 		t.Fatalf("unexpected native chrome: %+v", o)
 	}
+	if o.Panel {
+		t.Fatal("default shell is a panel")
+	}
 	if o.Width < o.MinWidth || o.Height < o.MinHeight {
 		t.Fatal("initial window violates minimum")
 	}
@@ -55,6 +58,19 @@ func TestNativeConfiguration(t *testing.T) {
 	}
 	if o := newShell(ShellOptions{StateKey: "settings"}).nativeOptions(); o.StateKey != "settings" {
 		t.Fatalf("state key: %q", o.StateKey)
+	}
+	panel := newShell(ShellOptions{Panel: true, StateKey: "launcher-panel"}).nativeOptions()
+	if !panel.Panel {
+		t.Fatal("panel option did not reach the native window")
+	}
+	if !panel.HideWindowButtons {
+		t.Fatal("panel did not hide native window buttons")
+	}
+	if panel.TrafficLightPosition != nil {
+		t.Fatalf("panel placed traffic lights: %+v", panel.TrafficLightPosition)
+	}
+	if panel.StateKey != "launcher-panel" {
+		t.Fatalf("panel state key: %q", panel.StateKey)
 	}
 }
 
@@ -122,6 +138,24 @@ func TestCaptionActionsAndTheme(t *testing.T) {
 	ui.NewTester(s.view, 760, 560)
 	if !dark {
 		t.Fatal("theme not installed before content")
+	}
+}
+
+func TestPanelCaptionCloseOnly(t *testing.T) {
+	s := newShell(ShellOptions{Panel: true})
+	w := &testWindow{}
+	s.host = w
+	tt := ui.NewTester(s.captionButtons, 400, 60)
+	for _, absent := range []string{"Minimize window", "Maximize window", "Restore window"} {
+		if _, ok := tt.Find(absent); ok {
+			t.Fatalf("panel drew %s", absent)
+		}
+	}
+	if err := tt.Click("Close window"); err != nil {
+		t.Fatal(err)
+	}
+	if w.closed != 1 {
+		t.Fatalf("panel close action: %+v", w)
 	}
 }
 
