@@ -143,7 +143,7 @@ func TestCaptionActionsAndTheme(t *testing.T) {
 
 func TestPanelCaptionCloseOnly(t *testing.T) {
 	s := newShell(ShellOptions{Panel: true})
-	w := &testWindow{}
+	w := &testWindow{maximized: true}
 	s.host = w
 	tt := ui.NewTester(s.captionButtons, 400, 60)
 	for _, absent := range []string{"Minimize window", "Maximize window", "Restore window"} {
