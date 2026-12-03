@@ -30,9 +30,23 @@ type ShellOptions struct {
 	// maximized or full-screen state under this key and restore them at
 	// creation. MyGo stores them in its user-data directory, or in the store
 	// set with mygo.App.SetWindowStateStore. Use a distinct key per window kind.
+	// A summoned panel normally leaves it empty and repositions itself on the
+	// pointer's display before every Show; if a panel uses one, make it unique
+	// to that panel window kind.
 	StateKey string
 	// Hidden allows the application to install lifecycle handlers before showing.
 	Hidden bool
+	// Panel makes the window a MyGo panel, as for a launcher, quick entry or
+	// scratchpad: it floats above the windows of all apps, on every Space or
+	// virtual desktop, stays out of the Dock, taskbar and app switcher, and on
+	// macOS takes the keyboard without activating the app. Panels cannot be
+	// minimized, maximized or go full screen, so the shell hides the native
+	// window controls on desktops; on Windows it draws only the working Close
+	// caption button. It draws no replacement close control on macOS or Linux.
+	// The shell does not register a global shortcut, hide on blur or turn close
+	// into hide: the application owns that lifecycle through Window, typically
+	// creating the panel Hidden and repositioning it before every Show.
+	Panel bool
 	// HeaderLeading builds optional leading header content, such as a segmented
 	// tab list. It replaces the header title, which remains the native window
 	// title; build a title inside it if the header should also show one. It runs
@@ -40,9 +54,9 @@ type ShellOptions struct {
 	// phones draw no header.
 	HeaderLeading func(*ui.Context)
 	// HeaderActions builds optional trailing controls at the right of the
-	// header, before the Windows caption buttons, such as a Settings action. It
-	// runs on the UI thread and must not start background work. Desktops only:
-	// phones draw no header.
+	// header, before the Windows caption buttons (only Close for a panel), such
+	// as a Settings action. It runs on the UI thread and must not start
+	// background work. Desktops only: phones draw no header.
 	HeaderActions func(*ui.Context)
 	// Content is automatically inset below the draggable window-control area on
 	// desktops, and by the phone's safe area on phones. Dialogs inherit the
@@ -79,15 +93,16 @@ type windowHost interface {
 	Title() string
 }
 
-// NewShell hides the standard title bar, retaining native macOS/Linux window
-// controls and composing Onevra caption buttons on Windows. It does not show a
-// title or add navigation, persistence, or application lifecycle policies;
-// StateKey delegates window geometry to MyGo.
+// NewShell hides the standard title bar. Regular windows retain native
+// macOS/Linux window controls and compose Onevra caption buttons on Windows;
+// panels hide the native controls on desktops, with only Close composed on
+// Windows. It does not show a title or add navigation, persistence, or
+// application lifecycle policies; StateKey delegates window geometry to MyGo.
 func NewShell(options ShellOptions) *Shell {
 	s := newShell(options)
 	s.window = mygo.NewWindow(s.nativeOptions())
 	s.host = s.window
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS == "windows" && !s.options.Panel {
 		s.window.OnMaximize(s.refresh)
 		s.window.OnUnmaximize(s.refresh)
 	}
@@ -113,11 +128,21 @@ func newShell(o ShellOptions) *Shell {
 
 func (s *Shell) nativeOptions() mygo.WindowOptions {
 	o := s.options
-	return mygo.WindowOptions{
-		Title: o.Title, Width: o.Width, Height: o.Height, MinWidth: o.MinWidth, MinHeight: o.MinHeight, Hidden: o.Hidden, StateKey: o.StateKey,
-		TitleBarStyle: mygo.TitleBarHidden, HideWindowButtons: runtime.GOOS == "windows",
-		TrafficLightPosition: &mygo.Point{X: 16, Y: 16}, Content: ui.View(s.view),
+	hideWindowButtons := runtime.GOOS == "windows"
+	if o.Panel {
+		switch runtime.GOOS {
+		case "darwin", "linux", "windows":
+			hideWindowButtons = true
+		}
 	}
+	options := mygo.WindowOptions{
+		Title: o.Title, Width: o.Width, Height: o.Height, MinWidth: o.MinWidth, MinHeight: o.MinHeight, Hidden: o.Hidden, StateKey: o.StateKey,
+		TitleBarStyle: mygo.TitleBarHidden, HideWindowButtons: hideWindowButtons, Panel: o.Panel, Content: ui.View(s.view),
+	}
+	if !o.Panel {
+		options.TrafficLightPosition = &mygo.Point{X: 16, Y: 16}
+	}
+	return options
 }
 
 // Window exposes native events and operations. Do not replace its content.
@@ -184,8 +209,14 @@ func (s *Shell) view(c *ui.Context) {
 			if runtime.GOOS == "darwin" && bar.Left > 0 {
 				leftInset += 16
 			}
-			ui.Row(c).Key("header").Absolute().Top(0).Left(0).Right(0).Height(height).
-				Padding(6, max(8, bar.Right), 6, leftInset).AlignItems(ui.Center).DragWindow().Children(func() {
+			header := ui.Row(c).Key("header").Absolute().Top(0).Left(0).Right(0).Height(height).
+				Padding(6, max(8, bar.Right), 6, leftInset).AlignItems(ui.Center).DragWindow()
+			if s.options.Panel {
+				// Panels cannot maximize, so their header keeps the double click from
+				// reaching the title-bar behavior of DragWindow.
+				header.WindowDoubleClicked()
+			}
+			header.Children(func() {
 				if s.options.HeaderLeading != nil {
 					ui.Row(c).Key("header-leading").Grow(1).MinWidth(0).FillHeight().AlignItems(ui.Center).Clip().Children(func() {
 						s.options.HeaderLeading(c)
@@ -234,15 +265,17 @@ func captionButton(c *ui.Context, icon *ui.SVG, name string) ui.Element {
 func (s *Shell) captionButtons(c *ui.Context) {
 	w, m := s.host, l10n.In(c.Locale())
 	ui.Row(c).Key("window-controls").Shrink(0).Gap(4).Children(func() {
-		if captionButton(c, lucide.Minus(), m.Text("minimizeWindow")).Clicked() && w != nil {
-			w.Minimize()
-		}
-		icon, name := lucide.Square(), m.Text("maximizeWindow")
-		if w != nil && w.IsMaximized() {
-			icon, name = lucide.Copy(), m.Text("restoreWindow")
-		}
-		if captionButton(c, icon, name).MaximizeButton().Clicked() && w != nil {
-			w.ToggleMaximize()
+		if !s.options.Panel {
+			if captionButton(c, lucide.Minus(), m.Text("minimizeWindow")).Clicked() && w != nil {
+				w.Minimize()
+			}
+			icon, name := lucide.Square(), m.Text("maximizeWindow")
+			if w != nil && w.IsMaximized() {
+				icon, name = lucide.Copy(), m.Text("restoreWindow")
+			}
+			if captionButton(c, icon, name).MaximizeButton().Clicked() && w != nil {
+				w.ToggleMaximize()
+			}
 		}
 		if captionButton(c, lucide.X(), m.Text("closeWindow")).Clicked() && w != nil {
 			w.Close()
