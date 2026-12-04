@@ -3,7 +3,7 @@ package ui
 import (
 	"math"
 
-	"github.com/egoist/mygo/internal/text"
+	"github.com/auron-labs/mygo/internal/text"
 )
 
 // The layout is CSS flexbox, or grid (grid.go), with box-sizing:

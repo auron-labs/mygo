@@ -24,10 +24,10 @@ import (
 	"unsafe"
 	"weak"
 
-	"github.com/egoist/mygo/internal/gpu"
-	"github.com/egoist/mygo/internal/gpu/d3d11/device"
-	"github.com/egoist/mygo/internal/pacing"
-	"github.com/egoist/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/gpu"
+	"github.com/auron-labs/mygo/internal/gpu/d3d11/device"
+	"github.com/auron-labs/mygo/internal/pacing"
+	"github.com/auron-labs/mygo/internal/scene"
 )
 
 var (

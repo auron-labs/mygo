@@ -8,10 +8,10 @@ import (
 	"math"
 	"slices"
 
-	"github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/internal/surface"
-	"github.com/egoist/mygo/transfer"
+	"github.com/auron-labs/mygo/i18n"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/surface"
+	"github.com/auron-labs/mygo/transfer"
 )
 
 // Content is what a window shows in place of a web page: a user interface

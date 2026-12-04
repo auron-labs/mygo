@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 type testDriver struct {

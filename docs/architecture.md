@@ -6742,7 +6742,7 @@ make it work, and phones a fourth:
   a default icon at `resources/icon.png`, fetches modules, installs the
   JavaScript dependencies with Bun and generates the client. package.json
   runs the CLI from mygo-cli (`bun run dev`, `bun run build`), or with
-  `go run github.com/egoist/mygo/cmd/mygo` for `-mygo <checkout>`, whose
+  `go run github.com/auron-labs/mygo/cmd/mygo` for `-mygo <checkout>`, whose
   go.mod replaces the module with the checkout. mygo.config.ts imports
   `defineConfig` from mygo-cli, or from the checkout's `packages/cli` by a
   relative path between real locations, and sets `devUrl`, `devCommand` and
@@ -7033,7 +7033,7 @@ make it work, and phones a fourth:
   been down for hours at a time, and its mirrors then redirect to it, so
   it is not the only source; a host that sends no response headers within
   30 s gives way to the next. Updating NSIS means publishing the copy (see
-  [Releasing](https://github.com/egoist/mygo/blob/main/docs/architecture.md#releasing)). Other systems skip the
+  [Releasing](https://github.com/auron-labs/mygo/blob/main/docs/architecture.md#releasing)). Other systems skip the
   installer without NSIS: its zip holds Windows programs only. A signed
   app gets a signed uninstaller too, as with Tauri: `!uninstfinalize`
   (NSIS 3.08 and later) makes makensis run `mygo sign-uninstaller` on the
@@ -7426,8 +7426,8 @@ To check a change, build both apps as the benchmarks do, before and
 after, on each platform it touches:
 
 ```sh
-go build -trimpath -tags mygo_noinspector -ldflags "-s -w -X github.com/egoist/mygo.production=1" -o /tmp/counter-native ./examples/counter-native
-GOOS=windows go build -trimpath -tags mygo_noinspector -ldflags "-s -w -H=windowsgui -X github.com/egoist/mygo.production=1" -o /tmp/hello.exe ./examples/hello
+go build -trimpath -tags mygo_noinspector -ldflags "-s -w -X github.com/auron-labs/mygo.production=1" -o /tmp/counter-native ./examples/counter-native
+GOOS=windows go build -trimpath -tags mygo_noinspector -ldflags "-s -w -H=windowsgui -X github.com/auron-labs/mygo.production=1" -o /tmp/hello.exe ./examples/hello
 ```
 
 When an app grows, `go tool nm -size -sort size` on a build without `-s

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 // TestScript checks the bridge configured for one window: the source

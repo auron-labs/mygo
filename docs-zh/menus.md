@@ -294,7 +294,7 @@ tray.OnClick(win.Show)
 mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)
 ```
 
-关于能打开原生 UI 窗口的图标，见[菜单栏示例](https://github.com/egoist/mygo/tree/main/examples/menubar-native)。它在 macOS 和 Windows 上不设置托盘菜单，用 `OnClick` 切换一个用 `Tray.Bounds` 定位的无边框窗口，并在 `OnBlur` 或 Escape 时隐藏它。在 Linux 上，一个 AppIndicator 菜单项打开同一个窗口。
+关于能打开原生 UI 窗口的图标，见[菜单栏示例](https://github.com/auron-labs/mygo/tree/main/examples/menubar-native)。它在 macOS 和 Windows 上不设置托盘菜单，用 `OnClick` 切换一个用 `Tray.Bounds` 定位的无边框窗口，并在 `OnBlur` 或 Escape 时隐藏它。在 Linux 上，一个 AppIndicator 菜单项打开同一个窗口。
 
 ## 快捷键
 

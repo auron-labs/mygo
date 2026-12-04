@@ -15,9 +15,9 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/egoist/mygo/internal/gpu"
-	"github.com/egoist/mygo/internal/gpu/gputest"
-	"github.com/egoist/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/gpu"
+	"github.com/auron-labs/mygo/internal/gpu/gputest"
+	"github.com/auron-labs/mygo/internal/scene"
 )
 
 // unavailable ends a test for which Metal cannot be used: it skips it, or, where

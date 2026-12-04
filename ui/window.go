@@ -9,14 +9,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/internal/pacing"
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/internal/raster"
-	"github.com/egoist/mygo/internal/scene"
-	"github.com/egoist/mygo/internal/surface"
-	"github.com/egoist/mygo/internal/text"
-	"github.com/egoist/mygo/transfer"
+	"github.com/auron-labs/mygo/i18n"
+	"github.com/auron-labs/mygo/internal/pacing"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/raster"
+	"github.com/auron-labs/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/surface"
+	"github.com/auron-labs/mygo/internal/text"
+	"github.com/auron-labs/mygo/transfer"
 )
 
 // Content is a user interface for a window, the value of

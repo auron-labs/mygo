@@ -1,6 +1,6 @@
 package mobile
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 // SwipeAction is a button a SwipeRow reveals.
 type SwipeAction struct {

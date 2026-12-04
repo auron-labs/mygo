@@ -16,10 +16,10 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/internal/wait"
-	_ "github.com/egoist/mygo/plugins/automation"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/internal/wait"
+	_ "github.com/auron-labs/mygo/plugins/automation"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // automationApp is the app TestAutomation and TestAutomationCLI drive

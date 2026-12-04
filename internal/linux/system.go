@@ -15,8 +15,8 @@ import (
 
 	"github.com/ebitengine/purego"
 
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/transfer"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/transfer"
 )
 
 var (

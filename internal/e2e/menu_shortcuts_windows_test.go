@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo"
-	win "github.com/egoist/mygo/internal/windows"
-	"github.com/egoist/mygo/transfer"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo"
+	win "github.com/auron-labs/mygo/internal/windows"
+	"github.com/auron-labs/mygo/transfer"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // The shortcuts of the app's menu items work in a window of native UI, as

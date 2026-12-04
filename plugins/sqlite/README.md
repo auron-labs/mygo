@@ -12,8 +12,8 @@ they need no plugin registration and close their own connections.
 
 ```go
 import (
-    "github.com/egoist/mygo"
-    "github.com/egoist/mygo/plugins/sqlite"
+    "github.com/auron-labs/mygo"
+    "github.com/auron-labs/mygo/plugins/sqlite"
 )
 
 func main() {

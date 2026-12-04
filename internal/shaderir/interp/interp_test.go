@@ -4,9 +4,9 @@ import (
 	"math"
 	"testing"
 
-	"github.com/egoist/mygo/internal/shader"
-	"github.com/egoist/mygo/internal/shaderir"
-	"github.com/egoist/mygo/internal/shaderir/interp"
+	"github.com/auron-labs/mygo/internal/shader"
+	"github.com/auron-labs/mygo/internal/shaderir"
+	"github.com/auron-labs/mygo/internal/shaderir/interp"
 )
 
 func compile(t *testing.T, src string) (*shaderir.Program, *interp.Program) {

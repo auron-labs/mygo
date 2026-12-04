@@ -1,6 +1,6 @@
 # 启动器
 
-Spotlight、Raycast、Alfred、PowerToys Run 和 Ulauncher 这类启动器，都能通过快捷键随时唤出，在当前应用上方接收输入，用完即可快速收起。MyGo 提供了构建启动器所需的功能：用于显示界面的[面板](windows.md#面板)、唤出面板的[全局快捷键](native.md#全局快捷键)、可供搜索的[已安装应用](native.md#shell)列表及图标，以及不显示 Dock 图标、驻留在[托盘](menus.md#托盘图标)中的应用模式。[`examples/launcher`](https://github.com/egoist/mygo/tree/main/examples/launcher) 演示了如何用原生 UI 将它们组合起来：
+Spotlight、Raycast、Alfred、PowerToys Run 和 Ulauncher 这类启动器，都能通过快捷键随时唤出，在当前应用上方接收输入，用完即可快速收起。MyGo 提供了构建启动器所需的功能：用于显示界面的[面板](windows.md#面板)、唤出面板的[全局快捷键](native.md#全局快捷键)、可供搜索的[已安装应用](native.md#shell)列表及图标，以及不显示 Dock 图标、驻留在[托盘](menus.md#托盘图标)中的应用模式。[`examples/launcher`](https://github.com/auron-labs/mygo/tree/main/examples/launcher) 演示了如何用原生 UI 将它们组合起来：
 
 ```sh
 go run ./examples/launcher

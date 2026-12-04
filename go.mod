@@ -1,4 +1,4 @@
-module github.com/egoist/mygo
+module github.com/auron-labs/mygo
 
 go 1.27.3
 

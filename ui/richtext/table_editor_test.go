@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/transfer"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/transfer"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // shots is where the tests leave their pictures, when set.

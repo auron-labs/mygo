@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/i18n"
+	"github.com/auron-labs/mygo/ui"
 )
 
 const wheelRow = 36

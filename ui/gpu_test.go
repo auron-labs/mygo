@@ -9,10 +9,10 @@ import (
 	"time"
 	"weak"
 
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/internal/scene"
-	"github.com/egoist/mygo/internal/surface"
-	"github.com/egoist/mygo/transfer"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/surface"
+	"github.com/auron-labs/mygo/transfer"
 )
 
 // testSurface is a surface that counts the frames drawn in memory.

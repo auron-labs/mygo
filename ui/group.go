@@ -5,7 +5,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/egoist/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/scene"
 )
 
 // Opacity fades an element and what is inside it as one group, as CSS's

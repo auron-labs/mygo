@@ -6,8 +6,8 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/egoist/mygo/internal/raster"
-	"github.com/egoist/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/raster"
+	"github.com/auron-labs/mygo/internal/scene"
 )
 
 // A stationary or translated rounded card clips its content and hard children without uploading a whole-card mask.

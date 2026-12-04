@@ -7,9 +7,9 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/egoist/mygo/transfer"
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/markdown"
+	"github.com/auron-labs/mygo/transfer"
+	"github.com/auron-labs/mygo/ui"
+	"github.com/auron-labs/mygo/ui/markdown"
 )
 
 // dump writes the paragraphs of t, their styles and runs, to compare.

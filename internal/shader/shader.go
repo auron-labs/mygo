@@ -27,7 +27,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/egoist/mygo/internal/shaderir"
+	"github.com/auron-labs/mygo/internal/shaderir"
 )
 
 type variable struct {

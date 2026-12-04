@@ -19,8 +19,8 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/internal/surface"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/surface"
 )
 
 // TitleBarStyle selects how the title bar of a framed window looks.

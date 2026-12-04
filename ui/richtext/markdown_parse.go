@@ -4,8 +4,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/egoist/mygo/internal/rope"
-	"github.com/egoist/mygo/ui/markdown/parser"
+	"github.com/auron-labs/mygo/internal/rope"
+	"github.com/auron-labs/mygo/ui/markdown/parser"
 )
 
 // ParseMarkdown returns the attributed text of Markdown, CommonMark with

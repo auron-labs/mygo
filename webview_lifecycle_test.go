@@ -5,8 +5,8 @@ package mygo
 import (
 	"testing"
 
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/internal/surface"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/surface"
 )
 
 // TestWebViewLifecycle checks a web view's own methods: the window it is

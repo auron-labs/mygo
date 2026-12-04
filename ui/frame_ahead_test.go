@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/scene"
 )
 
 // aheadHost is a Tester's host that may ask for frames ahead, as

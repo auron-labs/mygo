@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/internal/raster"
-	"github.com/egoist/mygo/internal/surface"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/raster"
+	"github.com/auron-labs/mygo/internal/surface"
 )
 
 // occludedSurface is a testSurface that can be out of sight, counting the

@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/egoist/mygo/internal/wait"
+	"github.com/auron-labs/mygo/internal/wait"
 )
 
 // allocsPerRun is testing.AllocsPerRun for the tests that count what code

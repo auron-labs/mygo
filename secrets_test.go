@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 func TestSecrets(t *testing.T) {

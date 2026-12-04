@@ -14,9 +14,9 @@ import (
 	"log"
 	"strings"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/plugins/sfsymbols"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/plugins/sfsymbols"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // fewNames are what the window shows where the system lists no symbols,

@@ -17,10 +17,10 @@ import (
 	"time"
 	"weak"
 
-	"github.com/egoist/mygo/internal/fake"
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/internal/wait"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/internal/fake"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/wait"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // contentWindow creates a window showing view and draws its first frame.

@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "com.github.egoist.mygo.plugins.sqlite.internal.sqlitecore"
+    namespace = "com.github.auron_labs.mygo.plugins.sqlite.internal.sqlitecore"
     defaultConfig {
         externalNativeBuild {
             cmake {

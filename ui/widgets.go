@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/internal/imagesrc"
+	"github.com/auron-labs/mygo/internal/imagesrc"
 )
 
 // Box creates a container that lays its children out in a column.

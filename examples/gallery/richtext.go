@@ -1,8 +1,8 @@
 package main
 
 import (
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/richtext"
+	"github.com/auron-labs/mygo/ui"
+	"github.com/auron-labs/mygo/ui/richtext"
 )
 
 // sampleNote is the text the Rich Text page starts with.

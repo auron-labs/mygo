@@ -39,10 +39,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/egoist/mygo/plugins/terminal/internal/pty"
-	"github.com/egoist/mygo/plugins/terminal/internal/vt"
-	"github.com/egoist/mygo/transfer"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/plugins/terminal/internal/pty"
+	"github.com/auron-labs/mygo/plugins/terminal/internal/vt"
+	"github.com/auron-labs/mygo/transfer"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // Padding is the room around a terminal's grid, in DIPs (Options.Padding).

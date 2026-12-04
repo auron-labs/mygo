@@ -14,8 +14,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/internal/wait"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/internal/wait"
 )
 
 // Without a loader DLL next to the executable, as here, MyGo loads the

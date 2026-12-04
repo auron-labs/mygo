@@ -8,9 +8,9 @@ package main
 import (
 	"log"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/plugins/terminal"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/plugins/terminal"
+	"github.com/auron-labs/mygo/ui"
 )
 
 func main() {

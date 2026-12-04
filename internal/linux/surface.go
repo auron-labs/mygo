@@ -13,9 +13,9 @@ import (
 
 	"github.com/ebitengine/purego"
 
-	"github.com/egoist/mygo/internal/gpu/gl"
-	"github.com/egoist/mygo/internal/pacing"
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/gpu/gl"
+	"github.com/auron-labs/mygo/internal/pacing"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 // The surface of a window that shows content MyGo draws itself is a

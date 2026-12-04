@@ -61,7 +61,7 @@ This is a code example.
   const fetch = assets.get("/docs/plugins/fetch.md")!
   expect(fetch).toContain("https://mygo.egoist.dev/docs/ui.md#input")
   expect(fetch).toContain("https://mygo.egoist.dev/docs/ui.md?view=all#input")
-  expect(fetch).toContain("https://github.com/egoist/mygo/blob/main/app.go")
+  expect(fetch).toContain("https://github.com/auron-labs/mygo/blob/main/app.go")
   expect(fetch).toContain("[External](https://example.com)")
   expect(fetch).toContain("[Local](#options)")
   expect(fetch).toContain("| Method | GET")
@@ -78,12 +78,12 @@ This is a code example.
 })
 
 test("shared link rules keep HTML docs URLs and repository links intact", () => {
-  const links = { docsDir: "/repo/docs", repoDir: "/repo", repoUrl: "https://github.com/egoist/mygo" }
+  const links = { docsDir: "/repo/docs", repoDir: "/repo", repoUrl: "https://github.com/auron-labs/mygo" }
   const file = "/repo/docs/ui/button.md"
   expect(rewriteHref("README.md#views", file, links)).toBe("/docs/ui#views")
   expect(rewriteHref("../README.md", file, links)).toBe("/docs")
-  expect(rewriteHref("../../ui/button.go", file, links)).toBe("https://github.com/egoist/mygo/blob/main/ui/button.go")
-  expect(rewriteHref("../../examples", file, links)).toBe("https://github.com/egoist/mygo/tree/main/examples")
+  expect(rewriteHref("../../ui/button.go", file, links)).toBe("https://github.com/auron-labs/mygo/blob/main/ui/button.go")
+  expect(rewriteHref("../../examples", file, links)).toBe("https://github.com/auron-labs/mygo/tree/main/examples")
   for (const href of ["#input", "/docs/ui", "https://example.com", "//example.com", "mailto:hello@example.com"]) {
     expect(rewriteHref(href, file, links)).toBe(href)
   }

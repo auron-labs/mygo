@@ -6,7 +6,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/egoist/mygo/internal/raster"
+	"github.com/auron-labs/mygo/internal/raster"
 )
 
 // countBlue counts the pixels of img that are mostly blue.

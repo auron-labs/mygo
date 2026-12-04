@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "com.github.egoist.mygo.native_.internal.roundtrip"
+    namespace = "com.github.auron_labs.mygo.native_.internal.roundtrip"
 }
 
 dependencies {

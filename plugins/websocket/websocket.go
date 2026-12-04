@@ -27,8 +27,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/netproxy"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/netproxy"
 )
 
 // Options configure the plugin.

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/egoist/mygo"
+	"github.com/auron-labs/mygo"
 )
 
 func TestFilter(t *testing.T) {

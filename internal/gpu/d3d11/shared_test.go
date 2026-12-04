@@ -7,10 +7,10 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/egoist/mygo/internal/gpu/d3d11/device"
-	"github.com/egoist/mygo/internal/gpu/gputest"
-	"github.com/egoist/mygo/internal/scene"
-	"github.com/egoist/mygo/internal/wait"
+	"github.com/auron-labs/mygo/internal/gpu/d3d11/device"
+	"github.com/auron-labs/mygo/internal/gpu/gputest"
+	"github.com/auron-labs/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/wait"
 )
 
 // newRendererFor makes a renderer drawing s into a window of its own.

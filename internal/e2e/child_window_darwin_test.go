@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/internal/darwin"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/internal/darwin"
 )
 
 // inFrontOf reports whether a shows in front of b.

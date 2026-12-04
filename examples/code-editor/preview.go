@@ -4,8 +4,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
+	"github.com/auron-labs/mygo/ui"
+	"github.com/auron-labs/mygo/ui/editor"
 )
 
 var (

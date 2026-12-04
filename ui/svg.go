@@ -8,9 +8,9 @@ import (
 	"math"
 	"sync/atomic"
 
-	"github.com/egoist/mygo/internal/scene"
-	"github.com/egoist/mygo/internal/svg"
-	"github.com/egoist/mygo/internal/text"
+	"github.com/auron-labs/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/svg"
+	"github.com/auron-labs/mygo/internal/text"
 )
 
 // SVG is a vector image: an icon, a logo, an illustration. It stays sharp

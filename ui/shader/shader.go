@@ -57,11 +57,11 @@ import (
 	"regexp"
 	"sync"
 
-	"github.com/egoist/mygo/internal/scene"
-	"github.com/egoist/mygo/internal/shader"
-	"github.com/egoist/mygo/internal/shaderir"
-	"github.com/egoist/mygo/internal/shaderir/interp"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/shader"
+	"github.com/auron-labs/mygo/internal/shaderir"
+	"github.com/auron-labs/mygo/internal/shaderir/interp"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // Shader is a compiled shader, which draws in any window, from any

@@ -18,11 +18,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/internal/l10n"
-	"github.com/egoist/mygo/internal/wait"
+	"github.com/auron-labs/mygo/internal/l10n"
+	"github.com/auron-labs/mygo/internal/wait"
 
-	"github.com/egoist/mygo/internal/fake"
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/fake"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 // testDocs makes documents of plain text, .txt, in their own user data,

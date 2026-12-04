@@ -4,7 +4,7 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 // A finger edits text as phones have it: a word chosen by holding it, handles

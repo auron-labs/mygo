@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/internal/shader"
-	"github.com/egoist/mygo/internal/shaderir"
+	"github.com/auron-labs/mygo/internal/shader"
+	"github.com/auron-labs/mygo/internal/shaderir"
 )
 
 // TestTypeShapes checks what the types say of themselves: how many words

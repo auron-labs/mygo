@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/egoist/mygo/internal/diff"
-	"github.com/egoist/mygo/internal/rope"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/internal/diff"
+	"github.com/auron-labs/mygo/internal/rope"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // Buffer is the text an editor edits, with its undo history and its

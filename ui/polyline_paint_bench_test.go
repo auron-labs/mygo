@@ -5,7 +5,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/egoist/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/scene"
 )
 
 // BenchmarkStrokePolylinePaint records changing opaque polylines in a GPU

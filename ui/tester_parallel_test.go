@@ -8,8 +8,8 @@ import (
 	"testing"
 	"weak"
 
-	"github.com/egoist/mygo/internal/text"
-	"github.com/egoist/mygo/internal/wait"
+	"github.com/auron-labs/mygo/internal/text"
+	"github.com/auron-labs/mygo/internal/wait"
 	"golang.org/x/image/font/gofont/gomono"
 )
 

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/scene"
 )
 
 func init() {
@@ -147,7 +147,7 @@ func TestCodeChanged(t *testing.T) {
 // may hold a handle that reaches all of a window's elements.
 func TestFrameworkPointers(t *testing.T) {
 	defer func(m string) { ownModule = m }(ownModule)
-	ownModule = "github.com/egoist/mygo"
+	ownModule = "github.com/auron-labs/mygo"
 	a := &inner{Name: "x"}
 	type holder struct {
 		in  *inner

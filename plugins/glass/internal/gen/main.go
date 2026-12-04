@@ -16,7 +16,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/egoist/mygo/internal/gpu"
+	"github.com/auron-labs/mygo/internal/gpu"
 )
 
 // shader is a shader to compile, and the variables holding its code and

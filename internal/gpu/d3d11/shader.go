@@ -9,8 +9,8 @@ import (
 	"syscall"
 	"unsafe"
 
-	"github.com/egoist/mygo/internal/gpu"
-	"github.com/egoist/mygo/internal/gpu/d3d11/device"
+	"github.com/auron-labs/mygo/internal/gpu"
+	"github.com/auron-labs/mygo/internal/gpu/d3d11/device"
 )
 
 //go:embed shader.hlsl

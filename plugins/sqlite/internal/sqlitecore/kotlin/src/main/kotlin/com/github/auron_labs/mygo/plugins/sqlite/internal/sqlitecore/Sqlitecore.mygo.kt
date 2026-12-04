@@ -6,7 +6,7 @@
 
 @file:Suppress("unused", "UNUSED_PARAMETER", "UNUSED_VARIABLE", "RedundantVisibilityModifier", "FunctionName", "ClassName", "LocalVariableName")
 
-package com.github.egoist.mygo.plugins.sqlite.internal.sqlitecore
+package com.github.auron_labs.mygo.plugins.sqlite.internal.sqlitecore
 
 import dev.mygo.GoFunc
 import dev.mygo.NativeBuffer

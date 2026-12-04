@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // diffSide shows a side of a diff in an editor.

@@ -17,8 +17,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/transfer"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/transfer"
 )
 
 // ErrNoReply makes Window.CallAsyncFunction never call back, like a

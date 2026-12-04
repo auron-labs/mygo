@@ -18,9 +18,9 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/ui"
+	"github.com/auron-labs/mygo/ui/editor"
 )
 
 // file is a file of the example: its text as it was, and the buffer and

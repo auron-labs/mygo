@@ -7,11 +7,11 @@ import (
 	"time"
 	"weak"
 
-	"github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/internal/scene"
-	"github.com/egoist/mygo/internal/text"
-	"github.com/egoist/mygo/transfer"
+	"github.com/auron-labs/mygo/i18n"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/text"
+	"github.com/auron-labs/mygo/transfer"
 )
 
 // host is where a runtime's frames go: a window's surface, or memory for

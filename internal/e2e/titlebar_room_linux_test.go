@@ -6,10 +6,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/internal/linux"
-	"github.com/egoist/mygo/internal/wait"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/internal/linux"
+	"github.com/auron-labs/mygo/internal/wait"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // The room the window controls take over the page of a window with a

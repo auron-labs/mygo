@@ -3,7 +3,7 @@ package raster
 import (
 	"image"
 
-	"github.com/egoist/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/scene"
 )
 
 // Layer draws scenes over what an image holds already, one after another,

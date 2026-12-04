@@ -7,9 +7,9 @@ import (
 	"runtime"
 	"sync"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/internal/nativehost"
-	"github.com/egoist/mygo/internal/texture"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/internal/nativehost"
+	"github.com/auron-labs/mygo/internal/texture"
 )
 
 // The status of a result, in the block that carries it both ways.

@@ -5,8 +5,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/egoist/mygo/internal/text"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/internal/text"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // Reveal is how Stream shows text as it comes: rather than in the bursts

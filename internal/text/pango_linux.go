@@ -19,8 +19,8 @@ import (
 	"unicode/utf8"
 	"unsafe"
 
+	"github.com/auron-labs/mygo/internal/scene"
 	"github.com/ebitengine/purego"
-	"github.com/egoist/mygo/internal/scene"
 	"github.com/go-text/typesetting/segmenter"
 )
 

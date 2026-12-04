@@ -5,9 +5,9 @@ package e2e
 import (
 	"testing"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/internal/darwin"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/internal/darwin"
+	"github.com/auron-labs/mygo/ui"
 )
 
 func TestPopoverAppearanceFollowsAppInsteadOfAnchor(t *testing.T) {

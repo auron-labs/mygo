@@ -27,9 +27,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/plugins/render"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/plugins/render"
+	"github.com/auron-labs/mygo/ui"
 )
 
 const (

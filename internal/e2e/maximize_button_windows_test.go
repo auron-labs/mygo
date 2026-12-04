@@ -5,9 +5,9 @@ package e2e
 import (
 	"testing"
 
-	"github.com/egoist/mygo"
-	win "github.com/egoist/mygo/internal/windows"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo"
+	win "github.com/auron-labs/mygo/internal/windows"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // The maximize button a view draws, in a window without the system's

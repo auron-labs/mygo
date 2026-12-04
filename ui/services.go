@@ -4,7 +4,7 @@ import (
 	"strings"
 	"weak"
 
-	"github.com/egoist/mygo/transfer"
+	"github.com/auron-labs/mygo/transfer"
 )
 
 // Services provides persistent window services for custom controls and

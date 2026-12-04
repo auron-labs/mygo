@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/egoist/mygo/internal/raster"
+	"github.com/auron-labs/mygo/internal/raster"
 )
 
 // The accelerated case records the scene a GPU would receive, then draws it

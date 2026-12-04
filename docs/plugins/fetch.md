@@ -17,8 +17,8 @@ Use the plugin in Go:
 
 ```go
 import (
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/plugins/fetch"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/plugins/fetch"
 )
 
 func main() {

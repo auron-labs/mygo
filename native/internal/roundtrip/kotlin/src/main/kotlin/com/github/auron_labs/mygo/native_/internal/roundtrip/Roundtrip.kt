@@ -1,4 +1,4 @@
-package com.github.egoist.mygo.native_.internal.roundtrip
+package com.github.auron_labs.mygo.native_.internal.roundtrip
 
 import android.graphics.RectF
 import dev.mygo.NativeBuffer

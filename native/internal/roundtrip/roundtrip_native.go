@@ -13,13 +13,13 @@ import (
 	_runtime "runtime"
 	"time"
 
-	"github.com/egoist/mygo/native"
-	_native "github.com/egoist/mygo/native"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/native"
+	_native "github.com/auron-labs/mygo/native"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // _module describes the module to the runtime.
-var _module = &_native.Module{Name: "Roundtrip", Symbol: "roundtrip", Langs: []string{"swift", "kotlin", "rust", "zig"}, SwiftOS: []string{"macos", "ios"}, MinMacOS: "13", MinIOS: "16", Kotlin: "com.github.egoist.mygo.native_.internal.roundtrip.MygoModule", Dir: _dir(), Errors: []*_native.Error{ErrNamed}, Deps: []string{}}
+var _module = &_native.Module{Name: "Roundtrip", Symbol: "roundtrip", Langs: []string{"swift", "kotlin", "rust", "zig"}, SwiftOS: []string{"macos", "ios"}, MinMacOS: "13", MinIOS: "16", Kotlin: "com.github.auron_labs.mygo.native_.internal.roundtrip.MygoModule", Dir: _dir(), Errors: []*_native.Error{ErrNamed}, Deps: []string{}}
 
 // _dir returns the package's directory when the binary knows it, where
 // mygo dev builds the implementation for go test and go run.

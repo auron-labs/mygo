@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/internal/gpu/gputest"
-	"github.com/egoist/mygo/internal/gpu/metal"
-	"github.com/egoist/mygo/internal/scene"
-	"github.com/egoist/mygo/internal/shaderir"
-	"github.com/egoist/mygo/internal/shaderir/interp"
-	"github.com/egoist/mygo/internal/shaderir/msl"
+	"github.com/auron-labs/mygo/internal/gpu/gputest"
+	"github.com/auron-labs/mygo/internal/gpu/metal"
+	"github.com/auron-labs/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/shaderir"
+	"github.com/auron-labs/mygo/internal/shaderir/interp"
+	"github.com/auron-labs/mygo/internal/shaderir/msl"
 )
 
 // TestMetal draws a shader with the Metal renderer, its Metal function

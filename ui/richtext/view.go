@@ -9,10 +9,10 @@ import (
 	"unsafe"
 	"weak"
 
-	"github.com/egoist/mygo/internal/l10n"
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/internal/rope"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/internal/l10n"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/rope"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // EditorOptions configure an Editor.

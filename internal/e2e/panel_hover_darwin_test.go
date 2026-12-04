@@ -6,9 +6,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/internal/darwin"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/internal/darwin"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // A panel's native UI hears the pointer while another app is active, as

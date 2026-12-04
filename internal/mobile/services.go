@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/egoist/mygo/internal/mobile/wire"
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/internal/unsupported"
-	"github.com/egoist/mygo/transfer"
+	"github.com/auron-labs/mygo/internal/mobile/wire"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/unsupported"
+	"github.com/auron-labs/mygo/transfer"
 )
 
 type appController struct {

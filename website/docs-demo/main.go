@@ -16,8 +16,8 @@ import (
 	"os"
 	"slices"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // demos are the demos by name, the page of docs/ui they preview: "button"

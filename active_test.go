@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/internal/fake"
-	"github.com/egoist/mygo/internal/surface"
+	"github.com/auron-labs/mygo/internal/fake"
+	"github.com/auron-labs/mygo/internal/surface"
 )
 
 // activeContent is a Content that records what its window tells of its

@@ -11,7 +11,7 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/egoist/mygo/internal/schemestream"
+	"github.com/auron-labs/mygo/internal/schemestream"
 )
 
 func comInit(t *testing.T) {

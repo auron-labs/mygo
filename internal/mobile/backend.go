@@ -30,9 +30,9 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/egoist/mygo/internal/mobile/wire"
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/internal/unsupported"
+	"github.com/auron-labs/mygo/internal/mobile/wire"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/unsupported"
 )
 
 var errUnsupported = platform.Unsupported("mygo: " + runtime.GOOS + " does not support this")

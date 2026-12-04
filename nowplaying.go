@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 // NowPlayingModule shows what the app plays where the system shows media,

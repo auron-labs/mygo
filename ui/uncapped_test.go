@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/internal/pacing"
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/internal/surface"
+	"github.com/auron-labs/mygo/internal/pacing"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/surface"
 )
 
 // uncapped has frames uncapped (MYGO_UNCAPPED) for the rest of the test.

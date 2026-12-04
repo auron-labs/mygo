@@ -9,10 +9,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/egoist/mygo/transfer"
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/markdown/parser"
-	"github.com/egoist/mygo/ui/richtext"
+	"github.com/auron-labs/mygo/transfer"
+	"github.com/auron-labs/mygo/ui"
+	"github.com/auron-labs/mygo/ui/markdown/parser"
+	"github.com/auron-labs/mygo/ui/richtext"
 )
 
 const (

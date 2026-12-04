@@ -6,9 +6,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/egoist/mygo/internal/l10n"
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/markdown/parser"
+	"github.com/auron-labs/mygo/internal/l10n"
+	"github.com/auron-labs/mygo/ui"
+	"github.com/auron-labs/mygo/ui/markdown/parser"
 )
 
 // imageEntry is an image loading or loaded.

@@ -12,7 +12,7 @@
 #include "sqlite3.h"
 
 #define EXPORT JNIEXPORT __attribute__((visibility("default")))
-#define FN(name) Java_com_github_egoist_mygo_plugins_sqlite_internal_sqlitecore_SQLite_##name
+#define FN(name) Java_com_github_auron_1labs_mygo_plugins_sqlite_internal_sqlitecore_SQLite_##name
 
 // The results of prepare that are no code of SQLite's.
 enum { NO_STATEMENT = -1, MORE_STATEMENTS = -2 };

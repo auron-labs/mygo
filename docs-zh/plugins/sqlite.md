@@ -8,8 +8,8 @@ SQLite 插件为网页和 Go 提供本地数据库，包括原生 UI 应用。�
 
 ```go
 import (
-    "github.com/egoist/mygo"
-    "github.com/egoist/mygo/plugins/sqlite"
+    "github.com/auron-labs/mygo"
+    "github.com/auron-labs/mygo/plugins/sqlite"
 )
 
 func main() {
@@ -114,6 +114,6 @@ go run ./cmd/mygo native build -target host plugins/sqlite/internal/sqlitecore
 
 在模块未构建的平台上，插件的测试会跳过。`mygo native build -upload` 为每个平台发布它（见[发布模块](../native-modules.md#发布模块)）。
 
-关于发布版本资源的上传与编译选项，见[插件 README](https://github.com/egoist/mygo/tree/main/plugins/sqlite)。SQLite 上游的 [C API](https://www.sqlite.org/c3ref/intro.html) 描述它的 SQL 行为。
+关于发布版本资源的上传与编译选项，见[插件 README](https://github.com/auron-labs/mygo/tree/main/plugins/sqlite)。SQLite 上游的 [C API](https://www.sqlite.org/c3ref/intro.html) 描述它的 SQL 行为。
 
 <!-- repository-only:end -->

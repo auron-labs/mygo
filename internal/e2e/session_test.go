@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/internal/wait"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/internal/wait"
 )
 
 // sessionServer serves a page titled "sessions" and, at /echo, the

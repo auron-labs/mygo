@@ -9,8 +9,8 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // englishProse returns a long English paragraph of at least n runes.

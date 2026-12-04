@@ -6,7 +6,7 @@ import (
 	"image"
 	"testing"
 
-	"github.com/egoist/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/scene"
 )
 
 func imagePixelsFixture(w, h int) *scene.Image {

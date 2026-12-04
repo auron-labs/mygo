@@ -15,7 +15,7 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/egoist/mygo/internal/nativelib"
+	"github.com/auron-labs/mygo/internal/nativelib"
 )
 
 func TestSnakeCase(t *testing.T) {

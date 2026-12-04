@@ -22,10 +22,10 @@ import (
 	"testing"
 	"text/template"
 
-	"github.com/egoist/mygo/internal/shaderir"
-	"github.com/egoist/mygo/internal/shaderir/glsl"
-	"github.com/egoist/mygo/internal/shaderir/hlsl"
-	"github.com/egoist/mygo/internal/shaderir/msl"
+	"github.com/auron-labs/mygo/internal/shaderir"
+	"github.com/auron-labs/mygo/internal/shaderir/glsl"
+	"github.com/auron-labs/mygo/internal/shaderir/hlsl"
+	"github.com/auron-labs/mygo/internal/shaderir/msl"
 )
 
 func walkSwizzlingExprs(p *shaderir.Program, f func(e *shaderir.Expr)) {

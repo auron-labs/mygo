@@ -8,9 +8,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/internal/darwin"
-	"github.com/egoist/mygo/internal/wait"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/internal/darwin"
+	"github.com/auron-labs/mygo/internal/wait"
 )
 
 // recentDocumentRecorded reports whether path is among the app's recent

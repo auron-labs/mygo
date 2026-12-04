@@ -15,8 +15,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/egoist/mygo/internal/fake"
-	"github.com/egoist/mygo/internal/wait"
+	"github.com/auron-labs/mygo/internal/fake"
+	"github.com/auron-labs/mygo/internal/wait"
 )
 
 // singleInstanceTestHelper is the instance that the helper process of the

@@ -3,7 +3,7 @@ package mygo
 import (
 	"fmt"
 
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 // FindOptions configures Page.FindInPage.

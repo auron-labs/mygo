@@ -4,7 +4,7 @@
   "description": "The Windows arm64 binary of mygo-cli",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/egoist/mygo.git",
+    "url": "git+https://github.com/auron-labs/mygo.git",
     "directory": "packages/cli/npm/win32-arm64"
   },
   "license": "MIT",

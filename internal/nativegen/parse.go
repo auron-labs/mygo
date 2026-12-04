@@ -19,9 +19,9 @@ import (
 )
 
 const (
-	nativePath = "github.com/egoist/mygo/native"
-	mygoPath   = "github.com/egoist/mygo"
-	uiPath     = "github.com/egoist/mygo/ui"
+	nativePath = "github.com/auron-labs/mygo/native"
+	mygoPath   = "github.com/auron-labs/mygo"
+	uiPath     = "github.com/auron-labs/mygo/ui"
 )
 
 // Diag is a problem with the Go side of a module, at a line of it.

@@ -6,8 +6,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/egoist/mygo/internal/download"
-	"github.com/egoist/mygo/internal/nativelib"
+	"github.com/auron-labs/mygo/internal/download"
+	"github.com/auron-labs/mygo/internal/nativelib"
 )
 
 // fetch downloads a published library into the user's cache, for programs

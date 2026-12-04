@@ -15,7 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/egoist/mygo/internal/uivet"
+	"github.com/auron-labs/mygo/internal/uivet"
 )
 
 type vetPackage struct {
@@ -176,7 +176,7 @@ func analyzeVetUI(dir string, stderr io.Writer, report func(string, uivet.Diagno
 	})
 	for _, pkg := range packages {
 		path := basePath(pkg.ImportPath)
-		if path == "github.com/egoist/mygo/ui" {
+		if path == "github.com/auron-labs/mygo/ui" {
 			continue
 		}
 		var files []*ast.File

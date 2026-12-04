@@ -6,8 +6,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/egoist/mygo/internal/rope"
-	"github.com/egoist/mygo/internal/text"
+	"github.com/auron-labs/mygo/internal/rope"
+	"github.com/auron-labs/mygo/internal/text"
 )
 
 // Selection is a selection of an editor: the text from Anchor to

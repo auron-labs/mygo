@@ -5,8 +5,8 @@ package e2e
 import (
 	"testing"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/internal/darwin"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/internal/darwin"
 )
 
 // allowsPictureInPicture reports whether a window's page lets its videos

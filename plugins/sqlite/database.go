@@ -12,8 +12,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/egoist/mygo/native"
-	"github.com/egoist/mygo/plugins/sqlite/internal/sqlitecore"
+	"github.com/auron-labs/mygo/native"
+	"github.com/auron-labs/mygo/plugins/sqlite/internal/sqlitecore"
 )
 
 // ErrClosed is returned when an operation uses a closed database.

@@ -3,9 +3,9 @@
 package ui
 
 import (
-	i18n "github.com/egoist/mygo/i18n"
-	platform "github.com/egoist/mygo/internal/platform"
-	transfer "github.com/egoist/mygo/transfer"
+	i18n "github.com/auron-labs/mygo/i18n"
+	platform "github.com/auron-labs/mygo/internal/platform"
+	transfer "github.com/auron-labs/mygo/transfer"
 	image "image"
 	time "time"
 )

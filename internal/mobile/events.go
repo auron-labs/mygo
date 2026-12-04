@@ -7,8 +7,8 @@ import (
 	"runtime"
 	"runtime/debug"
 
-	"github.com/egoist/mygo/internal/mobile/wire"
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/mobile/wire"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 // handle handles an event of the host on the main thread and returns the

@@ -3,10 +3,10 @@ package richtext
 import (
 	"unicode/utf8"
 
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/internal/rope"
-	"github.com/egoist/mygo/internal/text"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/rope"
+	"github.com/auron-labs/mygo/internal/text"
+	"github.com/auron-labs/mygo/ui"
 )
 
 const scrollbarWidth = 10

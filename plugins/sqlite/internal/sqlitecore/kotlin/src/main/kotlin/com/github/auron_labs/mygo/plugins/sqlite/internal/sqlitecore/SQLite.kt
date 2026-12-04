@@ -1,4 +1,4 @@
-package com.github.egoist.mygo.plugins.sqlite.internal.sqlitecore
+package com.github.auron_labs.mygo.plugins.sqlite.internal.sqlitecore
 
 // SQLite's C API, as much as the module calls, in libsqlitecore.so
 // (src/main/c): connections and statements are their pointers, text is

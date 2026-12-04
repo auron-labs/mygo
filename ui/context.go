@@ -2,15 +2,15 @@ package ui
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/platform"
 	"hash/maphash"
 	"math/bits"
 	"reflect"
 	"time"
 
-	"github.com/egoist/mygo/internal/scene"
-	"github.com/egoist/mygo/internal/text"
-	"github.com/egoist/mygo/transfer"
+	"github.com/auron-labs/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/text"
+	"github.com/auron-labs/mygo/transfer"
 )
 
 // Context builds a window's user interface for one frame. The window's

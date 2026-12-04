@@ -17,12 +17,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/internal/wait"
-	"github.com/egoist/mygo/plugins/fetch"
-	"github.com/egoist/mygo/plugins/sqlite"
-	"github.com/egoist/mygo/plugins/watch"
-	"github.com/egoist/mygo/plugins/websocket"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/internal/wait"
+	"github.com/auron-labs/mygo/plugins/fetch"
+	"github.com/auron-labs/mygo/plugins/sqlite"
+	"github.com/auron-labs/mygo/plugins/watch"
+	"github.com/auron-labs/mygo/plugins/websocket"
 )
 
 // pluginsPage loads the plugins' JavaScript packages, as built, with an

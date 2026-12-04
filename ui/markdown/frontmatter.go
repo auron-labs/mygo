@@ -3,9 +3,9 @@ package markdown
 import (
 	"math"
 
-	"github.com/egoist/mygo/internal/l10n"
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/markdown/parser"
+	"github.com/auron-labs/mygo/internal/l10n"
+	"github.com/auron-labs/mygo/ui"
+	"github.com/auron-labs/mygo/ui/markdown/parser"
 )
 
 // EnableFrontmatter reads YAML or TOML front matter and shows it as a

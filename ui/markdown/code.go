@@ -3,9 +3,9 @@ package markdown
 import (
 	"time"
 
-	"github.com/egoist/mygo/internal/l10n"
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
+	"github.com/auron-labs/mygo/internal/l10n"
+	"github.com/auron-labs/mygo/ui"
+	"github.com/auron-labs/mygo/ui/editor"
 )
 
 // CodeBlockView is a code block as Options.CodeBlock and Options.Code build

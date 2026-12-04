@@ -10,9 +10,9 @@ import (
 	"log"
 	"strings"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/plugins/glass"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/plugins/glass"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // The ids of the pages, which are the sidebar's selection.

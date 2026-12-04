@@ -13,8 +13,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/egoist/mygo/internal/keepstate"
-	"github.com/egoist/mygo/internal/surface"
+	"github.com/auron-labs/mygo/internal/keepstate"
+	"github.com/auron-labs/mygo/internal/surface"
 )
 
 // Under mygo dev, a change of the code restarts the app, and Go can't carry a

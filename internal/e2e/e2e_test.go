@@ -32,10 +32,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/internal/wait"
-	"github.com/egoist/mygo/plugins/glass"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/internal/wait"
+	"github.com/auron-labs/mygo/plugins/glass"
+	"github.com/auron-labs/mygo/ui"
 )
 
 type Greeter struct{}

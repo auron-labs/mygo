@@ -10,7 +10,7 @@ import (
 	"unicode/utf16"
 	"unsafe"
 
-	"github.com/egoist/mygo/transfer"
+	"github.com/auron-labs/mygo/transfer"
 )
 
 func TestTransferDataUnicodeText(t *testing.T) {

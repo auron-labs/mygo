@@ -5,7 +5,7 @@ package linux
 import (
 	"slices"
 
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 // The fingers' taps, scrolls and pinches are platform.TouchGesture's

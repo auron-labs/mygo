@@ -4,6 +4,8 @@
 
 **Desktop apps in Go, with native UI or a web frontend.**
 
+This is a fork of [github.com/egoist/mygo](https://github.com/egoist/mygo).
+
 Sponsored by:
 
 <p align="center">
@@ -122,7 +124,7 @@ bun run dev
 An app of native UI needs Go alone:
 
 ```sh
-go run github.com/egoist/mygo/cmd/mygo@latest init -template native my-app
+go run github.com/auron-labs/mygo/cmd/mygo@latest init -template native my-app
 cd my-app
 go tool mygo dev
 ```

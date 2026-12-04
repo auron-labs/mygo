@@ -21,11 +21,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/plugins/glass"
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/command"
-	"github.com/egoist/mygo/ui/richtext"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/plugins/glass"
+	"github.com/auron-labs/mygo/ui"
+	"github.com/auron-labs/mygo/ui/command"
+	"github.com/auron-labs/mygo/ui/richtext"
 )
 
 type gallery struct {
@@ -958,7 +958,7 @@ func (g *gallery) controls(c *ui.Context) {
 			if share.Button.Clicked() {
 				c.Toast("Shared")
 			}
-			ui.Link(c, "Open mygo.dev", "https://github.com/egoist/mygo")
+			ui.Link(c, "Open mygo.dev", "https://github.com/auron-labs/mygo")
 		})
 		ui.Text(c, "Tab moves the focus; Enter or Space presses the focused button.").TextColor(t.TextMuted)
 	})

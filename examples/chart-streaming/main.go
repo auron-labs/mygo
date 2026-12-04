@@ -9,9 +9,9 @@ import (
 	"math"
 	"time"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/chart"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/ui"
+	"github.com/auron-labs/mygo/ui/chart"
 )
 
 type waveform struct {

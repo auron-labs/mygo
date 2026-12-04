@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/internal/linux"
-	"github.com/egoist/mygo/internal/wait"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/internal/linux"
+	"github.com/auron-labs/mygo/internal/wait"
 )
 
 // programName is the helper process of TestProgramNameByALink: it prints

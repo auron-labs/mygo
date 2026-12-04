@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/internal/wait"
+	"github.com/auron-labs/mygo/internal/wait"
 )
 
 // TestLoopInsideQueuedFunction checks that a function on the main thread

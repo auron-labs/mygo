@@ -8,7 +8,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/egoist/mygo"
+	"github.com/auron-labs/mygo"
 )
 
 const pluginID = "biometrics"

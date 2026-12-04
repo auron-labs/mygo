@@ -11,7 +11,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/egoist/mygo.git",
+    "url": "git+https://github.com/auron-labs/mygo.git",
     "directory": "plugins/fetch"
   },
   "license": "MIT",

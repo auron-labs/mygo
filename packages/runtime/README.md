@@ -1,6 +1,6 @@
 # mygo-runtime
 
-Typed access to the runtime of [MyGo](https://github.com/egoist/mygo) apps,
+Typed access to the runtime of [MyGo](https://github.com/auron-labs/mygo) apps,
 for their web frontends.
 
 MyGo injects its runtime into every page of an app as `window.mygo`. This

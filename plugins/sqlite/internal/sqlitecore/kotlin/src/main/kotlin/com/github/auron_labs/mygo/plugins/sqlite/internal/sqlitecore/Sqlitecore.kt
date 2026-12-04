@@ -1,4 +1,4 @@
-package com.github.egoist.mygo.plugins.sqlite.internal.sqlitecore
+package com.github.auron_labs.mygo.plugins.sqlite.internal.sqlitecore
 
 import dev.mygo.NativeClosedException
 import dev.mygo.NativeException

@@ -9,9 +9,9 @@ import (
 	"time"
 	"weak"
 
-	"github.com/egoist/mygo/internal/imagesrc"
-	"github.com/egoist/mygo/internal/scene"
-	"github.com/egoist/mygo/internal/text"
+	"github.com/auron-labs/mygo/internal/imagesrc"
+	"github.com/auron-labs/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/text"
 )
 
 // Painter draws an element's own content in Element.Draw and DrawOver

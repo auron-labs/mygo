@@ -5,8 +5,8 @@ package e2e
 import (
 	"testing"
 
-	"github.com/egoist/mygo"
-	win "github.com/egoist/mygo/internal/windows"
+	"github.com/auron-labs/mygo"
+	win "github.com/auron-labs/mygo/internal/windows"
 )
 
 // WebView2's own keys, as F5 and Ctrl+R, which reload the page without

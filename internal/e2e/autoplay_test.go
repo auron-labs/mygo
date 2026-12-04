@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/internal/wait"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/internal/wait"
 )
 
 // autoplayPage plays 30 seconds of silence, unmuted, as soon as it loads,

@@ -1,8 +1,8 @@
 package mobile
 
 import (
-	"github.com/egoist/mygo/internal/mobile/wire"
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/mobile/wire"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 // The navigation of phones (platform.NavigationBackend): the host's tab

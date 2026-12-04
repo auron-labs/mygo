@@ -13,8 +13,8 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // counter is the app's state.

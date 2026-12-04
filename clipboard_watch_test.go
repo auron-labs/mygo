@@ -6,8 +6,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/transfer"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/transfer"
 )
 
 func watchClipboard(t *testing.T, fn func()) func() {

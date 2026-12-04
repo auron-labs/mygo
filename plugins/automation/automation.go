@@ -9,9 +9,9 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/internal/surface"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/surface"
 )
 
 // init listens on the socket MYGO_AUTOMATION names, if any, before any

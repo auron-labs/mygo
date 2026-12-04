@@ -1,7 +1,7 @@
 package mobile
 
 import (
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // SheetOptions are how a Sheet rests.

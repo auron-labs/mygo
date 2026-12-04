@@ -12,8 +12,8 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/egoist/mygo/internal/bridge"
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/bridge"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 // What windows say to the bridge in their pages, and what they hear from

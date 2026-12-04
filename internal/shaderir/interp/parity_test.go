@@ -6,9 +6,9 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/egoist/mygo/internal/scene"
-	"github.com/egoist/mygo/internal/shaderir"
-	"github.com/egoist/mygo/internal/shaderir/interp"
+	"github.com/auron-labs/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/shaderir"
+	"github.com/auron-labs/mygo/internal/shaderir/interp"
 )
 
 // noiseSource is a shader of what textures computed in shaders are made

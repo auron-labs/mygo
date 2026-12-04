@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/internal/wait"
-	"github.com/egoist/mygo/plugins/updater/internal/frontend"
-	"github.com/egoist/mygo/plugins/updater/internal/markdown"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/internal/wait"
+	"github.com/auron-labs/mygo/plugins/updater/internal/frontend"
+	"github.com/auron-labs/mygo/plugins/updater/internal/markdown"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // session is a frontend.Session that records what the window does.

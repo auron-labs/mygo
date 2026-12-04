@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/internal/text"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/internal/text"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // recordShapes records the texts the editors shape until the test ends.

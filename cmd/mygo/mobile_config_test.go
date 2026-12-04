@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	androidHost "github.com/egoist/mygo/internal/mobile/android"
+	androidHost "github.com/auron-labs/mygo/internal/mobile/android"
 )
 
 func solidPNG(t *testing.T, size int, c color.Color) []byte {

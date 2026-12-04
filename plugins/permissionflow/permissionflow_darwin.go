@@ -18,9 +18,9 @@ import (
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/internal/l10n"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/i18n"
+	"github.com/auron-labs/mygo/internal/l10n"
 )
 
 // macOS keeps the permissions in TCC, which the frameworks ask: the

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/internal/linux"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/internal/linux"
 )
 
 // TestTrayActivation checks that a panel's activation, the double click on

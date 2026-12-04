@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/internal/media"
-	"github.com/egoist/mygo/internal/wait"
+	"github.com/auron-labs/mygo/internal/media"
+	"github.com/auron-labs/mygo/internal/wait"
 )
 
 // TestFailedStays checks that a video AVFoundation gives no picture for

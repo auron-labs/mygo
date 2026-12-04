@@ -5,7 +5,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/egoist/mygo/internal/text"
+	"github.com/auron-labs/mygo/internal/text"
 )
 
 // markAt is a glyph a text drew: its pen, and the baseline it sits on,

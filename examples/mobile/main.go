@@ -14,22 +14,22 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/audio"
-	"github.com/egoist/mygo/plugins/background"
-	"github.com/egoist/mygo/plugins/biometrics"
-	"github.com/egoist/mygo/plugins/camera"
-	"github.com/egoist/mygo/plugins/imagepicker"
-	"github.com/egoist/mygo/plugins/location"
-	"github.com/egoist/mygo/plugins/maps"
-	"github.com/egoist/mygo/plugins/permissionflow"
-	"github.com/egoist/mygo/plugins/preferences"
-	"github.com/egoist/mygo/plugins/sensors"
-	"github.com/egoist/mygo/plugins/sqlite"
-	"github.com/egoist/mygo/plugins/videoplayer"
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/mobile"
-	"github.com/egoist/mygo/ui/netimage"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/audio"
+	"github.com/auron-labs/mygo/plugins/background"
+	"github.com/auron-labs/mygo/plugins/biometrics"
+	"github.com/auron-labs/mygo/plugins/camera"
+	"github.com/auron-labs/mygo/plugins/imagepicker"
+	"github.com/auron-labs/mygo/plugins/location"
+	"github.com/auron-labs/mygo/plugins/maps"
+	"github.com/auron-labs/mygo/plugins/permissionflow"
+	"github.com/auron-labs/mygo/plugins/preferences"
+	"github.com/auron-labs/mygo/plugins/sensors"
+	"github.com/auron-labs/mygo/plugins/sqlite"
+	"github.com/auron-labs/mygo/plugins/videoplayer"
+	"github.com/auron-labs/mygo/ui"
+	"github.com/auron-labs/mygo/ui/mobile"
+	"github.com/auron-labs/mygo/ui/netimage"
 )
 
 type app struct {
@@ -332,7 +332,7 @@ func (a *app) system(c *ui.Context) {
 			mobile.Section(c, "The system", func() {
 				if mobile.ListRow(c.Key("share"), mobile.RowOptions{Title: "Share", Subtitle: "Text and a link", Disclosure: true}).Clicked() {
 					go func() {
-						if err := mygo.Share(mygo.ShareOptions{Text: "Made with MyGo", URL: "https://github.com/egoist/mygo"}); err != nil {
+						if err := mygo.Share(mygo.ShareOptions{Text: "Made with MyGo", URL: "https://github.com/auron-labs/mygo"}); err != nil {
 							log.Print(err)
 						}
 					}()

@@ -25,7 +25,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/egoist/mygo/internal/shaderir"
+	"github.com/auron-labs/mygo/internal/shaderir"
 )
 
 func canTruncateToInteger(v gconstant.Value) bool {

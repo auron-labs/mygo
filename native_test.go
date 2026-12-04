@@ -7,9 +7,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/internal/surface"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/surface"
+	"github.com/auron-labs/mygo/ui"
 )
 
 type pluginViewSpy struct {

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // accessDiff returns 60 lines and the same with line 20 changed, line 40

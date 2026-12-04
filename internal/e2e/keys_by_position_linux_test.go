@@ -6,9 +6,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/internal/linux"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/internal/linux"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // TestKeysByPositionGTK presses keys through XTEST, as a keyboard does, and sees

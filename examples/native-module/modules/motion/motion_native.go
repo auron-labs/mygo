@@ -8,8 +8,8 @@ import (
 	_filepath "path/filepath"
 	_runtime "runtime"
 
-	"github.com/egoist/mygo/native"
-	_native "github.com/egoist/mygo/native"
+	"github.com/auron-labs/mygo/native"
+	_native "github.com/auron-labs/mygo/native"
 )
 
 // _module describes the module to the runtime.

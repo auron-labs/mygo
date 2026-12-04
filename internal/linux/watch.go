@@ -3,8 +3,8 @@
 package linux
 
 import (
-	"github.com/egoist/mygo/internal/inotify"
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/inotify"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 func (*Backend) NewFileWatch(notify func(platform.FileWatchNotice)) (platform.FileWatch, error) {

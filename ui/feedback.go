@@ -1,7 +1,7 @@
 package ui
 
 import (
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 // checkGroup is a CheckboxGroup being built: the values of its check boxes.

@@ -1,7 +1,7 @@
 package ui
 
 import (
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/platform"
 	"slices"
 	"strings"
 	"testing"

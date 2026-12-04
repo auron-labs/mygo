@@ -6,8 +6,8 @@ import (
 	"image/draw"
 	"slices"
 
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/transfer"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/transfer"
 )
 
 // DragOptions configures a native data source. See package transfer for

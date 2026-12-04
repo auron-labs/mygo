@@ -7,7 +7,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 // event handles a surface event on the main thread. It reports whether

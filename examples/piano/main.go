@@ -11,9 +11,9 @@ import (
 	"log"
 	"time"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/audio"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/audio"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // The keyboard spans three octaves, C3 to C6, in MIDI note numbers.

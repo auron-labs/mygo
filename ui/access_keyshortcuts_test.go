@@ -4,7 +4,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // TestAccessKeyShortcuts reads the keys that press elements

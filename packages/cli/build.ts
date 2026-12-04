@@ -22,7 +22,7 @@ export const goTargets: Record<string, [goos: string, goarch: string]> = {
 
 const osNames: Record<string, string> = { darwin: "macOS", linux: "Linux", win32: "Windows" };
 
-const repository = { type: "git", url: "git+https://github.com/egoist/mygo.git" };
+const repository = { type: "git", url: "git+https://github.com/auron-labs/mygo.git" };
 
 /** Returns mygo.Version, which every package is released with. */
 export async function version(): Promise<string> {

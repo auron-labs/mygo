@@ -3,7 +3,7 @@ package mygo
 import (
 	"bytes"
 
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 // AuthRequest is passed to the auth handler of a window (SetAuthHandler):

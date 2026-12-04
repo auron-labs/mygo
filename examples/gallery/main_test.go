@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/i18n"
+	"github.com/auron-labs/mygo/ui"
 )
 
 func TestSidebarNavigation(t *testing.T) {

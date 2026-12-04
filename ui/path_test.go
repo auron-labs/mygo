@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/internal/raster"
-	"github.com/egoist/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/raster"
+	"github.com/auron-labs/mygo/internal/scene"
 )
 
 // TestPathsLargerThanAMaskDraw fills and strokes paths 2480 DIPs wide at

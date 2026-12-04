@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/internal/diff"
-	"github.com/egoist/mygo/internal/wait"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/internal/diff"
+	"github.com/auron-labs/mygo/internal/wait"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // checkHunks checks that hunks turn old's lines into new's.

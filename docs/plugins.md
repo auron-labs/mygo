@@ -49,9 +49,9 @@ JavaScript package whose functions call them. The app uses the Go half with
 
 ```go
 import (
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/plugins/fetch"
-	"github.com/egoist/mygo/plugins/websocket"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/plugins/fetch"
+	"github.com/auron-labs/mygo/plugins/websocket"
 )
 
 func main() {

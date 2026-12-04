@@ -18,9 +18,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/egoist/mygo/internal/i18ngen"
-	"github.com/egoist/mygo/internal/nativegen"
-	"github.com/egoist/mygo/internal/nativelib"
+	"github.com/auron-labs/mygo/internal/i18ngen"
+	"github.com/auron-labs/mygo/internal/nativegen"
+	"github.com/auron-labs/mygo/internal/nativelib"
 )
 
 // buildInputs is what building the app reads, which is what mygo dev

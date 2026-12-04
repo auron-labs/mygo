@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/internal/wait"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/internal/wait"
+	"github.com/auron-labs/mygo/ui"
 )
 
 func picture(t *testing.T, w, h int) []byte {

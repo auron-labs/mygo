@@ -6,8 +6,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/egoist/mygo/internal/raster"
-	"github.com/egoist/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/raster"
+	"github.com/auron-labs/mygo/internal/scene"
 )
 
 // clipMaskSlot is a retained clip mask. Masks outlive the frames that

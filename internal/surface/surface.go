@@ -4,9 +4,9 @@
 package surface
 
 import (
-	"github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/transfer"
+	"github.com/auron-labs/mygo/i18n"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/transfer"
 )
 
 // Conn is a window's side of the connection. Package mygo fills it before

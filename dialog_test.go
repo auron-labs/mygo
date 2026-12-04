@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 // TestDialogFiltersByType passes a filter's MIME types, wildcards too, to

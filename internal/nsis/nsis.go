@@ -15,7 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/egoist/mygo/internal/download"
+	"github.com/auron-labs/mygo/internal/download"
 )
 
 // Release is the NSIS that mygo build downloads: the official zip,

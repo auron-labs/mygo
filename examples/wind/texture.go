@@ -5,8 +5,8 @@ import (
 	"math"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/shader"
+	"github.com/auron-labs/mygo/ui"
+	"github.com/auron-labs/mygo/ui/shader"
 )
 
 // The grid: cells cellSize DIPs wide and twice as high, at least minCols

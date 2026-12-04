@@ -7,8 +7,8 @@ import (
 	"syscall/js"
 	"time"
 
-	"github.com/egoist/mygo/internal/media"
-	"github.com/egoist/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/media"
+	"github.com/auron-labs/mygo/internal/scene"
 )
 
 // In browsers, a video element plays the video, not in the page: it

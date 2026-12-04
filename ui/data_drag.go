@@ -4,9 +4,9 @@ import (
 	"image"
 	"slices"
 
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/internal/raster"
-	"github.com/egoist/mygo/transfer"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/raster"
+	"github.com/auron-labs/mygo/transfer"
 )
 
 type dataSource struct {

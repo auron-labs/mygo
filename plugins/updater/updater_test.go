@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/internal/wait"
-	"github.com/egoist/mygo/plugins/updater/internal/markdown"
+	"github.com/auron-labs/mygo/internal/wait"
+	"github.com/auron-labs/mygo/plugins/updater/internal/markdown"
 )
 
 // harness runs the updater without windows: its open function records the sessions

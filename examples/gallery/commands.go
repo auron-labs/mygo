@@ -1,8 +1,8 @@
 package main
 
 import (
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/command"
+	"github.com/auron-labs/mygo/ui"
+	"github.com/auron-labs/mygo/ui/command"
 )
 
 // commandPalette navigates the gallery from anywhere, without rebuilding

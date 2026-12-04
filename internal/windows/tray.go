@@ -14,8 +14,8 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/egoist/mygo/internal/accelerator"
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/accelerator"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 // notifyIconData is NOTIFYICONDATAW.

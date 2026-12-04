@@ -3,8 +3,8 @@ package ui
 import (
 	"unicode/utf8"
 
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/internal/text"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/text"
 )
 
 func (ed *editor) selection() (int, int) {

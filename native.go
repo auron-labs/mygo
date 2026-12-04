@@ -6,8 +6,8 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/internal/surface"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/surface"
 )
 
 // NativePlugin is a plugin's native code on phones: the Swift and Kotlin it

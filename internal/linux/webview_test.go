@@ -5,7 +5,7 @@ package linux
 import (
 	"testing"
 
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 // TestShapeRegion checks the region that shapes a surface's area with

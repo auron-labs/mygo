@@ -4,7 +4,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/egoist/mygo/internal/text"
+	"github.com/auron-labs/mygo/internal/text"
 )
 
 type editKind uint8

@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // accessOf returns what assistive technology sees of the element of role

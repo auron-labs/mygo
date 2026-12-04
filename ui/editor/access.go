@@ -3,7 +3,7 @@ package editor
 import (
 	"sort"
 
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 // What assistive technology reads of an editor besides its text

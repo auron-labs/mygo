@@ -13,8 +13,8 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/egoist/mygo"
-	fetch "github.com/egoist/mygo/internal/download"
+	"github.com/auron-labs/mygo"
+	fetch "github.com/auron-labs/mygo/internal/download"
 )
 
 // nativeLibraries is the format of mygo-plugin.json.

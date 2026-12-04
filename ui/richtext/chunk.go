@@ -8,8 +8,8 @@ import (
 	"unicode/utf8"
 	"unsafe"
 
-	"github.com/egoist/mygo/internal/rope"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/internal/rope"
+	"github.com/auron-labs/mygo/ui"
 	"golang.org/x/text/unicode/bidi"
 )
 

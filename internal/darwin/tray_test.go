@@ -9,7 +9,7 @@ import (
 	"image/png"
 	"testing"
 
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 func testPNG(t *testing.T, c color.NRGBA) []byte {

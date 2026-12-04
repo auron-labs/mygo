@@ -3,7 +3,7 @@ package ui_test
 import (
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // box builds a w×h box named label, which Tester.Find finds.

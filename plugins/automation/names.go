@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/egoist/mygo/internal/accelerator"
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/accelerator"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 // roleNames are the names of platform.AccessRole's roles, in their order.

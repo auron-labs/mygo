@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/internal/wait"
+	"github.com/auron-labs/mygo/internal/wait"
 )
 
 // TestMain lets the test binary play a development build of an app for

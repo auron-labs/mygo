@@ -3,7 +3,7 @@ package windows
 import (
 	"strings"
 
-	"github.com/egoist/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/platform"
 )
 
 const (

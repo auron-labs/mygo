@@ -6,8 +6,8 @@
 
 // `vite dev` serves the history of the checkout at /api/contributors.json.
 export const dataUrl: string = import.meta.env.DEV ? "/api/contributors.json" : "https://raw.githubusercontent.com/egoist/mygo/contributors/contributors.json"
-export const dataFile = "https://github.com/egoist/mygo/blob/contributors/contributors.json"
-export const scriptFile = "https://github.com/egoist/mygo/blob/main/scripts/contributors.ts"
+export const dataFile = "https://github.com/auron-labs/mygo/blob/contributors/contributors.json"
+export const scriptFile = "https://github.com/auron-labs/mygo/blob/main/scripts/contributors.ts"
 
 export type Author = { name: string; login?: string; avatar?: string; bot?: boolean }
 

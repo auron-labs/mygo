@@ -3,7 +3,7 @@ package richtext
 import (
 	"bytes"
 	"fmt"
-	"github.com/egoist/mygo/transfer"
+	"github.com/auron-labs/mygo/transfer"
 	"runtime"
 	"slices"
 	"strings"
@@ -11,7 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // richTester builds a RichTextEditor of doc filling a window, focused at

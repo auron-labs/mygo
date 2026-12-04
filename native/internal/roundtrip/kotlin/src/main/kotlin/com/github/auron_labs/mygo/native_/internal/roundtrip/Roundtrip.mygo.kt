@@ -6,7 +6,7 @@
 
 @file:Suppress("unused", "UNUSED_PARAMETER", "UNUSED_VARIABLE", "RedundantVisibilityModifier", "FunctionName", "ClassName", "LocalVariableName")
 
-package com.github.egoist.mygo.native_.internal.roundtrip
+package com.github.auron_labs.mygo.native_.internal.roundtrip
 
 import dev.mygo.GoFunc
 import dev.mygo.NativeBuffer

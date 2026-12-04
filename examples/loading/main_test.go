@@ -3,8 +3,8 @@ package main
 import (
 	"testing"
 
-	"github.com/egoist/mygo/plugins/loading"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/plugins/loading"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // The gallery shows every indicator, named, and its options change them.

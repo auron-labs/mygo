@@ -17,9 +17,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/egoist/mygo/internal/accelerator"
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/transfer"
+	"github.com/auron-labs/mygo/internal/accelerator"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/transfer"
 )
 
 var errLoopStopped = errors.New("mygo: the event loop has stopped")

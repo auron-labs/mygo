@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/egoist/mygo/internal/wait"
+	"github.com/auron-labs/mygo/internal/wait"
 )
 
 // TestConPTYClearScreen clears the screen of PowerShell, whose prompt sat

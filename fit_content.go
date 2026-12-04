@@ -3,8 +3,8 @@ package mygo
 import (
 	"math"
 
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/internal/surface"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/surface"
 )
 
 // fitContent is what a window that takes the size of its page's content

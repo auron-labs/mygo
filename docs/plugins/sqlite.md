@@ -16,8 +16,8 @@ shown [below](#from-go-or-native-ui).
 
 ```go
 import (
-    "github.com/egoist/mygo"
-    "github.com/egoist/mygo/plugins/sqlite"
+    "github.com/auron-labs/mygo"
+    "github.com/auron-labs/mygo/plugins/sqlite"
 )
 
 func main() {
@@ -175,7 +175,7 @@ The plugin's tests skip where it is not built. `mygo native build -upload`
 publishes it for every platform (see
 [Publish a module](../native-modules.md#publish-a-module)).
 
-See [the plugin README](https://github.com/egoist/mygo/tree/main/plugins/sqlite)
+See [the plugin README](https://github.com/auron-labs/mygo/tree/main/plugins/sqlite)
 for release-asset publication and compile options. SQLite's upstream
 [C API](https://www.sqlite.org/c3ref/intro.html) describes its SQL behavior.
 

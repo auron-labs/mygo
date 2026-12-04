@@ -4,11 +4,11 @@ import (
 	"math"
 	"strings"
 
-	"github.com/egoist/mygo/internal/imagesrc"
-	"github.com/egoist/mygo/internal/platform"
-	"github.com/egoist/mygo/internal/scene"
-	"github.com/egoist/mygo/internal/text"
-	transfer "github.com/egoist/mygo/transfer"
+	"github.com/auron-labs/mygo/internal/imagesrc"
+	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/text"
+	transfer "github.com/auron-labs/mygo/transfer"
 )
 
 // Align positions children along an axis: Justify places them along the

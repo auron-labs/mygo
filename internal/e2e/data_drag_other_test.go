@@ -3,8 +3,8 @@
 package e2e
 
 import (
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/transfer"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/transfer"
 )
 
 func dropNativeData(*mygo.Window, float64, float64, transfer.Data, transfer.Operation) (transfer.Operation, bool, bool) {

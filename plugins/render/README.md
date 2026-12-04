@@ -1,13 +1,13 @@
 # render
 
-Videos of [MyGo](https://github.com/egoist/mygo)'s native UI: a
+Videos of [MyGo](https://github.com/auron-labs/mygo)'s native UI: a
 composition is a view of package `ui` that builds each frame from the
 frame's number, drawn on the GPU (Metal, Direct3D 11, OpenGL through EGL)
 or the CPU, and encoded with the system's encoders, with sound, into MP4,
 QuickTime or WebM; or into PNGs and JPEGs.
 
 ```go
-import "github.com/egoist/mygo/plugins/render"
+import "github.com/auron-labs/mygo/plugins/render"
 
 comp := render.Composition{
 	Width: 1920, Height: 1080, FPS: 30, Frames: 90, Scale: 2,

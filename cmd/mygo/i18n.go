@@ -11,9 +11,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/internal/i18ngen"
-	"github.com/egoist/mygo/internal/l10n"
+	"github.com/auron-labs/mygo/i18n"
+	"github.com/auron-labs/mygo/internal/i18ngen"
+	"github.com/auron-labs/mygo/internal/l10n"
 )
 
 func runI18n(args []string) error {

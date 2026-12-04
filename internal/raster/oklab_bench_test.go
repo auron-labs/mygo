@@ -3,7 +3,7 @@ package raster
 import (
 	"testing"
 
-	"github.com/egoist/mygo/internal/scene"
+	"github.com/auron-labs/mygo/internal/scene"
 )
 
 // A sidebar-sized gradient, mixed in Oklab and in sRGB.

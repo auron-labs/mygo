@@ -13,7 +13,7 @@ test("platformPackage names the package of each platform", () => {
   expect(platformPackage("darwin", "arm64")).toBe("@egoist/mygo-cli-darwin-arm64");
   expect(platformPackage("win32", "x64")).toBe("@egoist/mygo-cli-win32-x64");
   expect(platformName("linux-x64")).toBe(platformPackage("linux", "x64"));
-  expect(() => platformPackage("freebsd", "x64")).toThrow(/go install github.com\/egoist\/mygo\/cmd\/mygo@v/);
+  expect(() => platformPackage("freebsd", "x64")).toThrow(/go install github.com\/auron-labs\/mygo\/cmd\/mygo@v/);
   expect(Object.keys(goTargets).sort()).toEqual([...platforms].sort());
 });
 
