@@ -24,7 +24,7 @@ func TestCreateProjectWritesPinnedSupportedTemplate(t *testing.T) {
 	}
 	checks := map[string][]string{
 		"go.mod":                                     {"module acme-notes", "github.com/auron-labs/mygo " + Version, "gorm.io/gorm v1.31.2", "tool (", "github.com/auron-labs/mygo/framework/cmd/framework"},
-		"package.json":                               {`"name": "acme-notes"`, `"packageManager": "bun@1.4.2"`, `"mygo-cli": "0.11.1"`, `"dev:ios": "mygo dev -platform ios"`, `"dev:android": "mygo dev -platform android"`},
+		"package.json":                               {`"name": "acme-notes"`, `"packageManager": "bun@1.4.2"`, `"dev:ios": "go tool mygo dev -platform ios"`, `"dev:android": "go tool mygo dev -platform android"`},
 		"mygo.config.ts":                             {`name: "Acme Notes"`, `identifier: "com.example.acmenotes"`, `ios: { team: "ABCDE12345"`, `android: { keystore: "upload.jks"`},
 		"app/desktop/error_reporting.go":             {"func (*ErrorReporting) DSN", "func ReportCallPanics", "errorreport.RecoverAndRepanicWithTags(call.Method, \"ipc\")"},
 		"src/framework/errorReporting.ts":            {"startErrorReporting"},
@@ -40,7 +40,7 @@ func TestCreateProjectWritesPinnedSupportedTemplate(t *testing.T) {
 		"database/migrations/00001_create_notes.sql": {"-- +goose Up", "CREATE TABLE notes"},
 		"database/migrations/00002_create_mygo_framework_settings.sql": {"-- +goose Up", "CREATE TABLE mygo_framework_settings"},
 		"src/framework/form.ts":           {"export const createForm"},
-		".github/workflows/release.yml":   {"bun run build", "buildDSN"},
+		".github/workflows/release.yml":   {"go tool mygo build", "framework/errorreport.buildDSN"},
 		"internal/appctl/support.go":      {"support-bundle"},
 		"src/main.ts":                     {"events.notesChanged.on", "stopNoteChanges"},
 		"AGENTS.md":                       {"go tool framework make feature NAME", "Never hand-edit"},

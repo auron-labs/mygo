@@ -21,8 +21,8 @@ path in that flag to `github.com/auron-labs/mygo/framework/errorreport`.
 
 ## Upgrading to MyGo 0.11
 
-The framework now requires MyGo 0.11.1. Update `github.com/auron-labs/mygo`,
-`mygo-cli` and `mygo-runtime` together, and check these changes in behavior:
+The framework now requires MyGo 0.11.1. Update `github.com/auron-labs/mygo`
+and `mygo-runtime` together (apps run the CLI as `go tool mygo`), and check these changes in behavior:
 
 - **Native UI keys.** Key a control before building it, with `c.Key(id)`.
   `.Key(id)` chained after something that already read the element's state,
