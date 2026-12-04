@@ -121,9 +121,9 @@ The editor edits as Zed does, with the commands bound to the same keys
 - **Several carets.** Cmd+D selects the next occurrence of the selection,
   or the word at the caret; Cmd+Shift+L all of them; Cmd+Alt+Up and Down
   add a caret on the line above or below; Alt+click adds a caret, and
-  Alt+Shift+drag selects a column. Typing, deleting and every command act
-  at each caret, and Escape goes back to one. Cmd+U undoes a change of the
-  selections.
+  Alt+Shift+drag selects a column, as a middle drag does on every non-empty
+  line, at the end of a shorter one. Typing, deleting and every command act at each caret, and Escape
+  goes back to one. Cmd+U undoes a change of the selections.
 - **Selections by structure.** Ctrl+Shift+Right selects the word, then
   the string or brackets around it, and on out; Ctrl+Shift+Left goes back.
 - **Lines.** Alt+Up and Down move lines, Alt+Shift+Up and Down duplicate

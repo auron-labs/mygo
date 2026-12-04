@@ -170,6 +170,18 @@ func (ed *editor) pointerDown(ev ui.InputEvent) bool {
 	ed.pointer, ed.pointerIn = ui.Point{X: ev.X, Y: ev.Y}, true
 	ed.region = ed.regionAt(ev.X, ev.Y)
 	ed.hover.close()
+	if ev.Button == 2 && ed.region == regionText {
+		// A middle drag selects columns, putting a caret on each
+		// non-empty line when it goes straight down.
+		cx, cy := ed.toContent(ev.X, ev.Y)
+		ed.endGroup()
+		ed.wholeWord = false
+		ed.gesture = gesture{active: true, mode: 3, button: 2, nonEmpty: true, colStart: ui.Point{X: cx, Y: float32(cy)}}
+		// The primary button alone moves the focus.
+		ed.refocus = true
+		ed.columnSelect(cx, cy)
+		return true
+	}
 	if ev.Button != 0 {
 		// The secondary button keeps a selection under it for the menu.
 		if ev.Button == 1 {
@@ -359,7 +371,11 @@ func (ed *editor) columnSelect(x float32, y float64) {
 			a := l.start + l.fromDisp(v.dispAt(l, r, x0))
 			b := l.start + l.fromDisp(v.dispAt(l, r, x))
 			// Lines ending before the columns start are left out.
-			if v.xOf(l, r, len(l.disp)) >= min(x0, x)-v.charWidth/2 || line == l0 {
+			take := v.xOf(l, r, len(l.disp)) >= min(x0, x)-v.charWidth/2 || line == l0
+			if g.nonEmpty {
+				take = v.text.LineStart(line) != v.text.LineEnd(line)
+			}
+			if take {
 				ed.nextID++
 				sels = append(sels, sel{anchor: a, head: b, goal: x, id: ed.nextID})
 			}
@@ -379,7 +395,7 @@ func (ed *editor) pointerMove(ev ui.InputEvent) bool {
 		ed.dragScrollbar(ev)
 		return true
 	}
-	if ed.gesture.active && ev.Button == 0 {
+	if ed.gesture.active && ev.Button == ed.gesture.button {
 		ed.dragTo(ed.toContent(ev.X, ev.Y))
 		return true
 	}

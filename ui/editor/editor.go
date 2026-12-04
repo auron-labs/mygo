@@ -321,6 +321,12 @@ type gesture struct {
 	add      bool // added to the selections, which keep the others
 	others   []sel
 	colStart ui.Point
+	// button is the pointer button the gesture follows: 0, or 2 for a
+	// middle drag's columns.
+	button int
+	// nonEmpty takes every non-empty line into the columns, one ending
+	// before them at its end, and leaves empty lines out, the press's too.
+	nonEmpty bool
 	// drag, set by startDrag, takes the drag's points in place of the
 	// text's selection.
 	drag func(cx float32, cy float64)

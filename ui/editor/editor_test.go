@@ -521,6 +521,30 @@ func TestCodeEditorColumnSelectWheel(t *testing.T) {
 	}
 }
 
+// A middle drag straight down puts a caret on each non-empty line, the
+// press's too, at the end of one too short, and takes the focus.
+func TestCodeEditorMiddleDragCarets(t *testing.T) {
+	st := &State{Buffer: NewBuffer("abcd\n\nabcd\nab\nabcd")}
+	ct := &editorTest{t: t, st: st}
+	ct.tt = ui.NewTester(func(c *ui.Context) { View(c, st).Fill() }, 600, 400)
+	ct.tt.Frame()
+	ed := &st.ed
+	lh, cw := ed.view.lineHeight, ed.view.charWidth
+	drag := func(x, y0, y1 float32) {
+		ct.tt.PressButton(2, x, y0)
+		ct.tt.Move(x, y1)
+		ct.tt.ReleaseButton(2, x, y1)
+		ct.tt.Frame()
+	}
+	drag(ed.textX, lh*1.5, lh*3.5)
+	ct.typ("-")
+	ct.want("abcd\n\n-|abcd\n-|ab\nabcd")
+
+	drag(ed.textX+cw*4, lh/2, lh*3.5)
+	ct.typ("+")
+	ct.want("abcd+|\n\n-abc+|d\n-ab+|\nabcd")
+}
+
 func TestCodeEditorLines(t *testing.T) {
 	ct := newEditorTest(t, "go", "one\ntw|o\nthree")
 	ct.key(ui.Alt, ui.KeyUp)
