@@ -48,3 +48,11 @@ Dependabot opens one grouped weekly pull request (`.github/dependabot.yml`), and
 - Paths: `.github/dependabot.yml`, `.agents/skills/`, `.claude/skills/`
 - Check: none
 - Upstream changes: skip changes to these paths.
+
+## Middle-drag column selection in the code editor
+
+A middle-button drag in the code editor selects columns, with a caret on every non-empty line (ending at the line's end when it is shorter) and none on empty lines.
+
+- Paths: `ui/editor/editor.go` (`gesture.button`, `gesture.nonEmpty`), `ui/editor/input.go` (`pointerDown`, `columnSelect`, `pointerMove`), `ui/editor/editor_test.go`, `docs/ui/code-editor.md`
+- Check: `go test ./ui/editor`
+- Upstream changes: port upstream's changes to multi-cursor input (`MultiCursorModifier`) onto this gesture; keep the middle drag.
