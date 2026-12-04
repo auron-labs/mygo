@@ -208,6 +208,19 @@ framework safely. Read it before changing anything under `internal/`.
 Keeping policy in the core is what lets `internal/fake` test almost all
 behavior without a GUI, and keeps each backend a thin translation layer.
 
+## The framework, Onevra and mygomcp
+
+This fork carries three trees above `package mygo` and `ui`: `framework/`
+(packages for an app's data directory, settings, logging, jobs, error reports
+and diagnostics, with the `framework` CLI and the project generator), `onevra/`
+(a component library on `ui`) and `mygomcp/` (an MCP server that drives a
+running app). Their guides are in [docs/framework](framework/). They import
+`mygo` and `ui`; nothing below them imports them (`mygo`, `ui`, the backends
+and the plugins), so an app that does not use them does not pay for them.
+`framework`'s headless packages (`datadir`, `errorreport`, `logging`,
+`diagnostics`, `jobs`) import no MyGo package outside the framework, and build
+for browsers.
+
 ## Threading model
 
 Cocoa and GTK must be driven from the thread that started the process. The

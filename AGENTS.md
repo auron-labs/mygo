@@ -54,19 +54,33 @@ wire protocol, TypeScript generation, and the checklist for adding features.
   in the PR, and find its cause with `-dumpdep` ("Binary size" in the
   architecture guide).
 
+## The fork's framework
+
+This fork (`github.com/auron-labs/mygo`) also carries `framework/` (app
+framework: packages, the `framework` CLI and the project generator), `onevra/`
+(component library on `ui`), `mygomcp/` (MCP server for driving apps), their
+examples (`examples/framework-*`) and `docs/framework/`. They are fork-only:
+upstream never touches them. They sit on top of `mygo` and `ui`; nothing below
+imports them, so apps pay only for what they use. Generated apps build with
+the fork's CLI (`go tool mygo`), not the npm `mygo-cli`, whose build does not
+set this module's `production` flag.
+
 ## Commands
 
 ```sh
 go build ./... && GOOS=linux go build ./... && GOOS=windows go build ./...  # all must pass
 go vet ./... && GOOS=linux go vet ./... && GOOS=windows go vet ./...
 go vet -tags mygo_noinspector ./...        # production builds, without the inspector of native UI
-GOOS=js GOARCH=wasm go vet $(GOOS=js GOARCH=wasm go list ./... | grep -v /cmd/mygo)  # browsers, all but the CLI
+GOOS=js GOARCH=wasm go vet $(GOOS=js GOARCH=wasm go list ./... | grep -vE '/cmd/mygo|/framework/settings$|/framework/settings/bbolt$|/framework/jobs/jobsettings$')  # browsers, all but the CLI and what imports bbolt
 GOOS=ios GOARCH=arm64 CGO_ENABLED=1 CC="$(xcrun --sdk iphoneos --find clang) -isysroot $(xcrun --sdk iphoneos --show-sdk-path) -arch arm64" go vet ./...  # iPhones (Xcode)
 GOOS=android GOARCH=arm64 CGO_ENABLED=1 CC=$NDK/toolchains/llvm/prebuilt/darwin-x86_64/bin/aarch64-linux-android26-clang go vet ./...  # Android (the NDK)
 go test ./...                              # core (fake backend), tsgen, CLI, accelerator
 go build -trimpath -tags mygo_noinspector -ldflags "-s -w -X github.com/auron-labs/mygo.production=1" -o /tmp/counter-native ./examples/counter-native  # an app's release size, as the benchmarks build it
 MYGO_E2E=1 go test ./internal/e2e          # real GUI tests (macOS desktop session)
 bun install && bun run test && bun run typecheck   # the workspace, from the root
+(cd examples/framework-notes && go run ../../framework/cmd/framework generate --check)  # the Notes app's generated code is current
+MYGO_GENERATOR_ACCEPTANCE=1 go test -count=1 ./framework/internal/generator  # generated projects build, test and generate (Go, Bun)
+for p in datadir errorreport logging diagnostics jobs; do go list -deps ./framework/$p; done | grep -E '^github\.com/auron-labs/mygo(/|$)' | grep -vE '^github\.com/auron-labs/mygo/framework/'  # headless packages: must print nothing
 bun run build                              # build internal/bridge/bridge.js and the npm packages' dist/
 bun run --cwd packages/cli binaries        # cross-compile the CLI into the mygo-cli platform packages
 go run ./cmd/mygo generate examples/todo   # regenerate an example's TypeScript client

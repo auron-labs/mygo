@@ -70,3 +70,11 @@ git show --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(?!/releas
 - Paths: `go.mod` and every Go import, `cmd/mygo` (the `-X github.com/auron-labs/mygo.production=1` flag), `packages/cli/index.js`, the Kotlin of `native/internal/roundtrip` and `plugins/sqlite/internal/sqlitecore`
 - Check: `git grep -nI 'egoist/mygo' -- ':!.fork'` lists only `/releases/` URLs, other repositories and the credit; `go build ./... && go test ./internal/nativegen`
 - Upstream changes: use the pipeline above instead of `upstream apply`'s plain cherry-pick; when `git apply --3way` leaves conflicts, resolve them on the rewritten text. Skip no part of an upstream change for this rule.
+
+## Fork-only trees
+
+`framework/` (the app framework, its `framework` CLI and project generator), `onevra/` (a component library on `ui`), `mygomcp/` (an MCP server for driving apps), `examples/framework-*/` and `docs/framework/` come from the former `mygo-framework` repository. Generated apps build with the fork's CLI (`go tool mygo`), not the npm `mygo-cli`, because only the fork's CLI sets `-X github.com/auron-labs/mygo.production=1`; they keep the npm `mygo-runtime`.
+
+- Paths: `framework/`, `onevra/`, `mygomcp/`, `examples/framework-*/`, `docs/framework/`, `.github/workflows/framework-phones.yml`
+- Check: `go test ./framework/... ./onevra/... ./mygomcp/... ./examples/framework-...`, and `MYGO_GENERATOR_ACCEPTANCE=1 go test -count=1 ./framework/internal/generator`
+- Upstream changes: upstream never touches these. When an upstream change to the APIs of `mygo` or `ui` breaks them, fix them in the same replay.
