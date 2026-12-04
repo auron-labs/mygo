@@ -56,3 +56,17 @@ A middle-button drag in the code editor selects columns, with a caret on every n
 - Paths: `ui/editor/editor.go` (`gesture.button`, `gesture.nonEmpty`), `ui/editor/input.go` (`pointerDown`, `columnSelect`, `pointerMove`), `ui/editor/editor_test.go`, `docs/ui/code-editor.md`
 - Check: `go test ./ui/editor`
 - Upstream changes: port upstream's changes to multi-cursor input (`MultiCursorModifier`) onto this gesture; keep the middle drag.
+
+## Module path
+
+The fork's module is `github.com/auron-labs/mygo`, not `github.com/egoist/mygo`, so upstream's commits are applied with the path rewritten, not cherry-picked as they are (a plain cherry-pick conflicts on most import blocks). The rewrite keeps `/releases/` URLs, which fetch upstream's prebuilt assets, other repositories such as `github.com/egoist/mygo-showcase`, and the credit to upstream in `README.md`; `.fork/` is never rewritten. The Kotlin package of a native module follows its import path (`com.github.auron_labs.mygo`), and so does its JNI name (`com_github_auron_1labs_mygo`). Replay a commit from its full sha, keeping its author, date and message and the `(cherry picked from commit ...)` line that marks it as accounted for:
+
+```sh
+SHA=<full upstream sha>
+git show --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(?!/releases/)}{github.com/auron-labs/mygo}g; s{com\.github\.egoist\.mygo}{com.github.auron_labs.mygo}g; s{com/github/egoist/mygo}{com/github/auron_labs/mygo}g; s{com_github_egoist_mygo}{com_github_auron_1labs_mygo}g' | git apply --3way --index
+{ git log -1 --format=%B $SHA; echo; echo "(cherry picked from commit $SHA)"; } | git commit -F - --author="$(git log -1 --format='%an <%ae>' $SHA)" --date="$(git log -1 --format=%aI $SHA)"
+```
+
+- Paths: `go.mod` and every Go import, `cmd/mygo` (the `-X github.com/auron-labs/mygo.production=1` flag), `packages/cli/index.js`, the Kotlin of `native/internal/roundtrip` and `plugins/sqlite/internal/sqlitecore`
+- Check: `git grep -nI 'egoist/mygo' -- ':!.fork'` lists only `/releases/` URLs, other repositories and the credit; `go build ./... && go test ./internal/nativegen`
+- Upstream changes: use the pipeline above instead of `upstream apply`'s plain cherry-pick; when `git apply --3way` leaves conflicts, resolve them on the rewritten text. Skip no part of an upstream change for this rule.
