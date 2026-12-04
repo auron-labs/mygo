@@ -125,11 +125,30 @@ jobs:
           GOOS=linux GOARCH=386 go build ./...
           # Browsers run native UI; the CLI is for desktops.
           export GOOS=js GOARCH=wasm
-          go build $(go list -f '{{if .GoFiles}}{{.ImportPath}}{{end}}' ./... | grep -v /cmd/mygo)
-          go vet $(go list ./... | grep -v /cmd/mygo)
+          # The framework's bbolt store does not build for browsers, nor do
+          # the tests of the packages that import it.
+          go build $(go list -f '{{if .GoFiles}}{{.ImportPath}}{{end}}' ./... | grep -vE '/cmd/mygo|/framework/settings/bbolt$')
+          go vet $(go list ./... | grep -vE '/cmd/mygo|/framework/settings$|/framework/settings/bbolt$|/framework/jobs/jobsettings$')
           go test -exec "$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./internal/web ./internal/gpu/gl
           # The canvas engine's line breaking, with a canvas of its test's.
           go test -exec "$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -run 'TestCanvas|TestKeepWords|TestClusterRunHost' ./internal/text
+      # The framework's headless packages run in browsers and on servers: they
+      # import nothing of MyGo outside the framework, and build everywhere.
+      - name: Check the framework's headless packages
+        if: runner.os == 'Linux'
+        run: |
+          for p in datadir errorreport logging diagnostics jobs; do
+            bad=$(go list -deps ./framework/$p | grep -E '^github\.com/auron-labs/mygo(/|$)' | grep -vE '^github\.com/auron-labs/mygo/framework/' || true)
+            if [ -n "$bad" ]; then
+              echo "framework/$p imports MyGo packages:" >&2
+              echo "$bad" >&2
+              exit 1
+            fi
+          done
+          GOOS=js GOARCH=wasm CGO_ENABLED=0 go build ./framework/datadir ./framework/errorreport ./framework/logging ./framework/diagnostics ./framework/jobs ./framework/settings ./framework/settings/jsonfile
+          for target in linux/amd64 darwin/arm64 windows/amd64; do
+            GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go build ./framework/settings/jsonfile
+          done
       # Phones link with their own toolchains (cgo): Xcode's clang for iOS,
       # the NDK's for Android, which the macOS runners have.
       - name: Vet iOS and Android
@@ -249,6 +268,22 @@ jobs:
         run: go test -tags mygo_noinspector ./ui .
       - run: bun run test
       - run: bun run typecheck
+      # The framework: the generated starters build, test and generate on
+      # every platform, and the Notes app's generated code and web client are
+      # current.
+      - name: Test the framework's generated projects
+        env:
+          MYGO_GENERATOR_ACCEPTANCE: 1
+        run: go test -count=1 ./framework/internal/generator
+      - name: Check the Notes app's generated code
+        working-directory: examples/framework-notes
+        run: go run ../../framework/cmd/framework generate --check
+      - name: Test the Notes app's web client
+        if: runner.os == 'Linux'
+        working-directory: examples/framework-notes
+        run: |
+          bun test tests/web
+          bun run build:web
       - name: GUI tests
         if: runner.os != 'Linux'
         env:
