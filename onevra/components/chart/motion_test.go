@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/auron-labs/mygo-framework/v2/onevra/theme"
-	"github.com/egoist/mygo/ui"
-	base "github.com/egoist/mygo/ui/chart"
+	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/ui"
+	base "github.com/auron-labs/mygo/ui/chart"
 )
 
 func TestDataMotionRetargetAndReset(t *testing.T) {

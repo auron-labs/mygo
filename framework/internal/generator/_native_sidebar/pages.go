@@ -4,8 +4,8 @@ import (
 	"mygo-framework/locales"
 	"strings"
 
-	"github.com/auron-labs/mygo-framework/v2/onevra/icons/lucide"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // Navigation ids. Add a page by adding an id, a view file and a route below.

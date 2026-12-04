@@ -1,6 +1,6 @@
 package shaders
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 // SignalField fills its parent with a sparse grid of dots that breathe with
 // slow noise, gather light around the pointer and pulse outward where it

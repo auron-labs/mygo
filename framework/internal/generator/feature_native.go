@@ -61,8 +61,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-	"github.com/auron-labs/mygo-framework/v2/onevra/components"
+	"github.com/auron-labs/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/components"
 	"gorm.io/gorm"
 )
 
@@ -168,8 +168,8 @@ import (
 
 	"{{.FrameworkModule}}/database"
 
-	"github.com/egoist/mygo/ui"
-	"github.com/auron-labs/mygo-framework/v2/onevra/theme"
+	"github.com/auron-labs/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/theme"
 )
 
 func open{{.Name}}TestStore(t *testing.T) *{{.Name}}Store {

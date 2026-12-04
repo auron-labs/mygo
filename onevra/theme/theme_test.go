@@ -3,7 +3,7 @@ package theme
 import (
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 func TestPalettes(t *testing.T) {

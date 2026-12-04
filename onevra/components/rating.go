@@ -3,7 +3,7 @@ package components
 import (
 	"math"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // RatingControl retains value changes separately from Element styling.

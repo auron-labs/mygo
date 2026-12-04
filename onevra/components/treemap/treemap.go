@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/auron-labs/mygo-framework/v2/onevra/components"
-	"github.com/egoist/mygo/plugins/glass"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/plugins/glass"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // Node is one rectangle. ID must be nonempty, unique and stable across

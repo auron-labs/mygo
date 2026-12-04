@@ -1,6 +1,6 @@
 package components
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 // Checkbox creates a check box toggling *checked, with a label. The label
 // is also the accessible name.

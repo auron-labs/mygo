@@ -1,6 +1,6 @@
 package components
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 // Sidebar creates a transparent column of SidebarSections. Place it inside a
 // ui.Scroll when scrolling is needed. Applications own its width, titlebar

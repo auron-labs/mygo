@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/auron-labs/mygo-framework/v2/jobs"
+	"github.com/auron-labs/mygo/framework/jobs"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/ui"
 )
 
 func TestNavigationSelectsPages(t *testing.T) {

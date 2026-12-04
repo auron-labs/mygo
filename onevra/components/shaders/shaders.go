@@ -14,8 +14,8 @@ import (
 	"math"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/shader"
+	"github.com/auron-labs/mygo/ui"
+	"github.com/auron-labs/mygo/ui/shader"
 )
 
 // Options configure a background. Zero values take the defaults.

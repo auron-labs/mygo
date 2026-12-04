@@ -25,7 +25,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/auron-labs/mygo-framework/v2/settings"
+	"github.com/auron-labs/mygo/framework/settings"
 )
 
 // Store serializes access to one JSON settings file. It retains no file handle,

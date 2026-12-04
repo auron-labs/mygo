@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/auron-labs/mygo-framework/v2/httpclient"
+	"github.com/auron-labs/mygo/framework/httpclient"
 )
 
 func expireDiskMetadata(t *testing.T, dir, rawURL string) {

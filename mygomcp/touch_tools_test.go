@@ -3,7 +3,7 @@ package mygomcp
 import (
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 type touchState struct {

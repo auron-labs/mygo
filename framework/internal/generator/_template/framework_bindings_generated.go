@@ -5,7 +5,7 @@ import (
 	"mygo-framework/app/bootstrap"
 	"mygo-framework/app/desktop"
 
-	"github.com/egoist/mygo"
+	"github.com/auron-labs/mygo"
 )
 
 func bindGenerated(applicationRuntime *bootstrap.Bootstrap) {

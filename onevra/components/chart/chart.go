@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/auron-labs/mygo-framework/v2/onevra/components"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // Series holds values aligned with Data.Labels. Missing and non-finite values

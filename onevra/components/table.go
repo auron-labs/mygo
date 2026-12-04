@@ -5,7 +5,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // TableState keeps the column layout and sort order of a Table or

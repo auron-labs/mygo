@@ -3,9 +3,9 @@ package desktop
 import (
 	"context"
 
-	"github.com/auron-labs/mygo-framework/v2/errorreport"
+	"github.com/auron-labs/mygo/framework/errorreport"
 
-	"github.com/egoist/mygo"
+	"github.com/auron-labs/mygo"
 )
 
 // ErrorReporting tells pages where to report their errors.

@@ -5,8 +5,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-	base "github.com/egoist/mygo/ui/chart"
+	"github.com/auron-labs/mygo/ui"
+	base "github.com/auron-labs/mygo/ui/chart"
 )
 
 const dataProgress = "onevra.chart.data.progress"

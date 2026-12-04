@@ -11,7 +11,7 @@ import (
 // TestRoleNamesComplete reads the ui package's own constants, so a role that a
 // MyGo upgrade adds fails here instead of being reported as role_N.
 func TestRoleNamesComplete(t *testing.T) {
-	loaded, err := packages.Load(&packages.Config{Context: t.Context(), Mode: packages.NeedName | packages.NeedTypes}, "github.com/egoist/mygo/ui")
+	loaded, err := packages.Load(&packages.Config{Context: t.Context(), Mode: packages.NeedName | packages.NeedTypes}, "github.com/auron-labs/mygo/ui")
 	if err != nil {
 		t.Fatal(err)
 	}

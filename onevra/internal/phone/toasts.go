@@ -1,8 +1,8 @@
 package phone
 
 import (
-	"github.com/auron-labs/mygo-framework/v2/onevra/components"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // ToastOptions returns o with the window's covered edge added to its Inset,

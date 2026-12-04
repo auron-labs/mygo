@@ -4,7 +4,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 func TestAllIcons(t *testing.T) {

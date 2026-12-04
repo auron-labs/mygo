@@ -15,9 +15,9 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/auron-labs/mygo-framework/v2/httpclient"
+	"github.com/auron-labs/mygo/framework/httpclient"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 const (

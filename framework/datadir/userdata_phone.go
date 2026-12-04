@@ -2,7 +2,7 @@
 
 package datadir
 
-import "github.com/egoist/mygo"
+import "github.com/auron-labs/mygo"
 
 // phoneUserData resolves the sandboxed per-application data directory. It is
 // compiled only on phones so headless desktop and wasm packages never link the

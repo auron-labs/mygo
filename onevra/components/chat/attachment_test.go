@@ -4,7 +4,7 @@ import (
 	"image"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 func TestAttachmentPreview(t *testing.T) {

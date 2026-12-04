@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/egoist/mygo"
+	"github.com/auron-labs/mygo"
 )
 
 // DefaultShutdownTimeout bounds the shutdown work started from OnQuit when

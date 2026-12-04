@@ -24,8 +24,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/chart"
+	"github.com/auron-labs/mygo/ui"
+	"github.com/auron-labs/mygo/ui/chart"
 )
 
 // Kind is how a series is drawn.

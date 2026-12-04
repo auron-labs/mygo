@@ -4,9 +4,9 @@ import (
 	"math"
 	"slices"
 
-	"github.com/auron-labs/mygo-framework/v2/onevra/components"
-	"github.com/egoist/mygo/ui"
-	base "github.com/egoist/mygo/ui/chart"
+	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/ui"
+	base "github.com/auron-labs/mygo/ui/chart"
 )
 
 // Donut draws proportional slices. Hover, arrow keys, Home/End and legend

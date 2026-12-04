@@ -1,6 +1,6 @@
 package components
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 // pickerTrigger shares the TextBox-like face of date and time pickers.
 func pickerTrigger(c *ui.Context, icon *ui.SVG) ui.Element {

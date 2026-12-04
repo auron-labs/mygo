@@ -1,6 +1,6 @@
 package components
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 // TextOptions selects editing behavior without adding input decoration.
 type TextOptions struct {

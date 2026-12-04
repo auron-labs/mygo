@@ -34,7 +34,7 @@ func TestGeneratedPhoneBuilds(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		framework += ".exe"
 	}
-	runAcceptanceCommand(t, repository, "go", "build", "-o", framework, "./cmd/framework")
+	runAcceptanceCommand(t, repository, "go", "build", "-o", framework, "./framework/cmd/framework")
 
 	for _, starter := range []struct {
 		name      string

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/egoist/mygo/i18n"
+	"github.com/auron-labs/mygo/i18n"
 )
 
 func messages(t *testing.T, tag string) map[string]any {

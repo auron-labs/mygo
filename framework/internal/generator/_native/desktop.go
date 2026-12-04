@@ -12,14 +12,14 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/auron-labs/mygo-framework/v2/database"
-	"github.com/auron-labs/mygo-framework/v2/diagnostics"
-	"github.com/auron-labs/mygo-framework/v2/errorreport"
-	"github.com/auron-labs/mygo-framework/v2/jobs"
-	"github.com/auron-labs/mygo-framework/v2/lifecycle"
-	"github.com/auron-labs/mygo-framework/v2/state"
+	"github.com/auron-labs/mygo/framework/database"
+	"github.com/auron-labs/mygo/framework/diagnostics"
+	"github.com/auron-labs/mygo/framework/errorreport"
+	"github.com/auron-labs/mygo/framework/jobs"
+	"github.com/auron-labs/mygo/framework/lifecycle"
+	"github.com/auron-labs/mygo/framework/state"
 
-	"github.com/egoist/mygo"
+	"github.com/auron-labs/mygo"
 )
 
 // importLinkHost is the host of the deep link that selects an import folder:

@@ -13,14 +13,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/auron-labs/mygo-framework/v2/database"
-	"github.com/auron-labs/mygo-framework/v2/jobs"
-	"github.com/auron-labs/mygo-framework/v2/locales"
-	"github.com/auron-labs/mygo-framework/v2/state"
+	"github.com/auron-labs/mygo/examples/framework-notes/locales"
+	"github.com/auron-labs/mygo/framework/database"
+	"github.com/auron-labs/mygo/framework/jobs"
+	"github.com/auron-labs/mygo/framework/state"
 
-	"github.com/auron-labs/mygo-framework/v2/onevra/theme"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // newScreen returns a screen whose preferences are never persisted.

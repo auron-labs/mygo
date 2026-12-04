@@ -1,8 +1,8 @@
 package components
 
 import (
-	"github.com/egoist/mygo/plugins/glass"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/plugins/glass"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // Popover builds a non-modal panel anchored below anchor, flipping above it when

@@ -18,7 +18,7 @@ package lucide
 import (
 	"sync"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // Zero-value caches avoid package initializers rooting unused SVG resources.

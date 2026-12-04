@@ -4,7 +4,7 @@ package components
 import (
 	"runtime"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // TreeVirtualizedState keeps keyed expansion, list selection and scrolling.

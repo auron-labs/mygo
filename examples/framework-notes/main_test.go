@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	appMCP "github.com/auron-labs/mygo-framework/v2/app/mcp"
-	"github.com/auron-labs/mygo-framework/v2/app/profile"
-	"github.com/auron-labs/mygo-framework/v2/datadir"
+	appMCP "github.com/auron-labs/mygo/examples/framework-notes/app/mcp"
+	"github.com/auron-labs/mygo/examples/framework-notes/app/profile"
+	"github.com/auron-labs/mygo/framework/datadir"
 
-	"github.com/egoist/mygo"
+	"github.com/auron-labs/mygo"
 )
 
 // MyGo writes crash.log to PathLogs, and nowhere when an overridden directory

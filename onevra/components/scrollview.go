@@ -1,6 +1,6 @@
 package components
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 // ScrollAxes selects the directions in which a ScrollView can scroll.
 type ScrollAxes uint8

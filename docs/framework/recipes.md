@@ -1,8 +1,8 @@
 # Capability recipes
 
-These task guides use the reference application in this repository. Run the Go
-commands from the repository root. Framework packages are imported from
-`github.com/auron-labs/mygo-framework/v2`; application packages start with the
+These task guides use the reference application in `examples/framework-notes`.
+Run the Go commands from that directory. Framework packages are imported from
+`github.com/auron-labs/mygo/framework`; application packages start with the
 `module` value from `go.mod`. After importing a framework package for the first
 time, run `go mod tidy` to add its dependencies.
 
@@ -65,7 +65,7 @@ not `main` and `runtime`. Normal exits still need `errorreport.Flush()` for
 ordinary captured errors: call it before any new exit path.
 
 A packaged build has no launch environment: compile the DSN in with
-`MYGO_LDFLAGS="-X github.com/auron-labs/mygo-framework/v2/errorreport.buildDSN=<dsn>"`.
+`MYGO_LDFLAGS="-X github.com/auron-labs/mygo/framework/errorreport.buildDSN=<dsn>"`.
 A build with a compiled-in DSN always reports to it, whatever `SENTRY_DSN`
 says; `mise run build` compiles in the `SENTRY_DSN` it is run with. Errors,
 and panics with any value, are sent with stack traces. Call `errorreport.SetEnabled(false)` when the
@@ -86,9 +86,9 @@ package bootstrap
 import (
 	"fmt"
 
-	"github.com/auron-labs/mygo-framework/v2/database"
-	"github.com/auron-labs/mygo-framework/v2/settings"
-	settingssqlite "github.com/auron-labs/mygo-framework/v2/settings/sqlite"
+	"github.com/auron-labs/mygo/framework/database"
+	"github.com/auron-labs/mygo/framework/settings"
+	settingssqlite "github.com/auron-labs/mygo/framework/settings/sqlite"
 
 	"github.com/samber/do/v2"
 )
@@ -169,12 +169,12 @@ Overrides are never saved: `Set` and `Delete` still change the stored value,
 but the override wins while it is in force.
 
 To keep settings in their own file rather than the application database, use
-`settingsbbolt.Open(path)` from `github.com/auron-labs/mygo-framework/v2/settings/bbolt` as the store and
+`settingsbbolt.Open(path)` from `github.com/auron-labs/mygo/framework/settings/bbolt` as the store and
 close it on shutdown. It fails after one second if another process holds the
 file.
 
 For a human-readable preferences file, use `settingsjsonfile.New(path)` from
-`github.com/auron-labs/mygo-framework/v2/settings/jsonfile`. It keeps one JSON
+`github.com/auron-labs/mygo/framework/settings/jsonfile`. It keeps one JSON
 object in the file, preserves keys it does not know, writes owner-only files,
 and replaces the file atomically instead of writing it in place. There is no
 interprocess lock or transaction: sequential writers share the file because
@@ -213,9 +213,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/auron-labs/mygo-framework/v2/app/profile"
-	"github.com/auron-labs/mygo-framework/v2/secrets"
-	mygosecrets "github.com/auron-labs/mygo-framework/v2/secrets/mygo"
+	"github.com/auron-labs/mygo/examples/framework-notes/app/profile"
+	"github.com/auron-labs/mygo/framework/secrets"
+	mygosecrets "github.com/auron-labs/mygo/framework/secrets/mygo"
 )
 ```
 
@@ -260,7 +260,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/auron-labs/mygo-framework/v2/httpclient"
+	"github.com/auron-labs/mygo/framework/httpclient"
 )
 ```
 

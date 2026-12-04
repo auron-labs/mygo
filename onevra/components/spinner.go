@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // SpinnerVariant selects the appearance of an indeterminate activity indicator.

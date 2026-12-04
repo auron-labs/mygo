@@ -10,7 +10,7 @@ import (
 	"runtime"
 	"unicode/utf8"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 const (

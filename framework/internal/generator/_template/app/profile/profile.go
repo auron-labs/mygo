@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/auron-labs/mygo-framework/v2/datadir"
+	"github.com/auron-labs/mygo/framework/datadir"
 )
 
 const (

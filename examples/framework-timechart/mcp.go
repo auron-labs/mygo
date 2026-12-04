@@ -1,9 +1,9 @@
 package main
 
 import (
-	mygomcp "github.com/auron-labs/mygo-framework/v2/mygomcp"
-	"github.com/auron-labs/mygo-framework/v2/onevra/theme"
-	"github.com/egoist/mygo/ui"
+	mygomcp "github.com/auron-labs/mygo/mygomcp"
+	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/ui"
 )
 
 func fixture() mygomcp.Fixture {

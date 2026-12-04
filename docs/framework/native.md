@@ -36,8 +36,8 @@ restores scroll offsets on its own. Its headless tests and MCP fixture cover
 navigation and the rail. The rest of the starter (preferences, jobs, updates, menu) is the plain starter's.
 
 The starter pins MyGo v0.11.1 and imports the maintained Onevra packages from
-`github.com/auron-labs/mygo-framework/v2/onevra`, versioned with the framework.
-See [Onevra installation and migration](../onevra/README.md) for use in existing
+`github.com/auron-labs/mygo/onevra`, versioned with the framework.
+See [Onevra installation and migration](../../onevra/README.md) for use in existing
 applications. The plain starter includes a Onevra plain shell, retained Go view
 state, and typed settings in SQLite.
 The shell stays hidden until its first frame is drawn, so it opens with its
@@ -75,7 +75,7 @@ keeps working on resume.
 
 ## Background lifecycle
 
-`github.com/auron-labs/mygo-framework/v2/lifecycle` adds the desktop
+`github.com/auron-labs/mygo/framework/lifecycle` adds the desktop
 background behavior used by both native starters. Construct it before
 `App.Run` with an options struct, then attach the app's main window:
 
@@ -161,8 +161,8 @@ platform.
 The same example is available from this checkout:
 
 ```sh
-go run ./examples/native
-go test ./examples/native
+go run ./examples/framework-native
+go test ./examples/framework-native
 ```
 
 On desktop its preference directory is `mygo-framework-native`; iOS and Android
@@ -170,7 +170,7 @@ use MyGo's directory for the app inside the sandbox.
 
 ## Background jobs
 
-`github.com/auron-labs/mygo-framework/v2/jobs` runs named, cancellable jobs with
+`github.com/auron-labs/mygo/framework/jobs` runs named, cancellable jobs with
 progress. It has no UI dependency, so the web starter can import it too.
 
 ```go
@@ -315,7 +315,7 @@ In tests, `ui.Tester.DropFiles` delivers the same events as a real drop.
 ## PDF reports
 
 A native `ui.View` cannot be exported to PDF: `Page.PrintToPDF` only prints web
-pages. `github.com/auron-labs/mygo-framework/v2/pdfreport` lays out report PDFs directly instead. It is
+pages. `github.com/auron-labs/mygo/framework/pdfreport` lays out report PDFs directly instead. It is
 pure Go (builds with `CGO_ENABLED=0`), wraps
 [`signintech/gopdf`](https://github.com/signintech/gopdf), and is imported by
 native projects only. Its embedded Go fonts cover Latin scripts; embed another
@@ -337,14 +337,14 @@ repeats its header row there; a chart stays whole on one page. Content errors
 Not included: images, cell wrapping inside tables, other page sizes, pie or bar
 charts.
 
-`go run ./examples/report -o report.pdf` writes a one-page report with a table
+`go run ./examples/framework-report -o report.pdf` writes a one-page report with a table
 and a line chart.
 
 ## Large tables and long lists
 
 Onevra's `components.TableVirtualized` and `components.List` build only the rows
 on screen, so the cost of a frame does not grow with the number of rows. Run
-`go test -bench . ./examples/tablebench` to measure them on your hardware.
+`go test -bench . ./examples/framework-tablebench` to measure them on your hardware.
 
 - Your `cell` and `row` callbacks run during layout and must index into data
   already in memory. Sorting, filtering or querying 100,000 rows belongs in a
@@ -354,7 +354,7 @@ on screen, so the cost of a frame does not grow with the number of rows. Run
 
 ## Remote images
 
-`github.com/auron-labs/mygo-framework/v2/imagecache` loads remote avatars and
+`github.com/auron-labs/mygo/framework/imagecache` loads remote avatars and
 icons for native views without doing network, disk, or decode work in the view
 builder. It fetches through the framework's `httpclient`, stores response bytes
 in a bounded disk cache, decodes on worker goroutines, keeps decoded images in
@@ -429,7 +429,7 @@ privacy workflows rather than from a view builder.
 
 ## Time-series charts
 
-`github.com/auron-labs/mygo-framework/v2/timechart` draws continuous time series: a clock-aligned time
+`github.com/auron-labs/mygo/framework/timechart` draws continuous time series: a clock-aligned time
 (or plain numeric) x-axis, line, step and min/max band series, point and
 interval event markers, and a hover crosshair with a readout. Wheel or pinch
 zooms around the cursor, dragging pans, and a double click resets; with the
@@ -484,11 +484,11 @@ flow.Close()
   numbers. The y-axis fits the visible data unless `YMin`/`YMax` fix it;
   `FormatY` formats its labels and the readout.
 
-`examples/timechart` stacks three linked charts over a synthetic eight-hour,
+`examples/framework-timechart` stacks three linked charts over a synthetic eight-hour,
 25 Hz night (720,000 samples per channel). Run it with
-`go run ./examples/timechart`, or serve it to an MCP client with
-`go run ./examples/timechart -mcp 127.0.0.1:8080`.
-`go test -bench . ./examples/timechart` measures a full frame and the provider
+`go run ./examples/framework-timechart`, or serve it to an MCP client with
+`go run ./examples/framework-timechart -mcp 127.0.0.1:8080`.
+`go test -bench . ./examples/framework-timechart` measures a full frame and the provider
 work done off the UI thread.
 
 ## Assistant sidebar
@@ -538,7 +538,7 @@ case r.Agent != "":
   turn's folding. Changing `Conversation` resets the scroll and folding.
 - **Turns.** Give each request one `chat.TurnOptions` with a stable `ID`.
   `Prompt` and `Final` are views, so render text with
-  `github.com/egoist/mygo/ui/markdown` or anything else. The sidebar keeps
+  `github.com/auron-labs/mygo/ui/markdown` or anything else. The sidebar keeps
   step groups and expanded activities open across frames, keyed by their IDs,
   so turns can be rebuilt from application data every frame.
 - **Running.** Run the agent off the UI thread and apply its events with
@@ -612,7 +612,7 @@ cannot write is left to MyGo, which reports it as a failed install.
 
 ## Profiles
 
-`github.com/auron-labs/mygo-framework/v2/profiles` gives each named profile its own SQLite file,
+`github.com/auron-labs/mygo/framework/profiles` gives each named profile its own SQLite file,
 `<data dir>/profiles/<name>.db`, opened with the same `database.Open` and
 migrations as the preferences database. The helper is not wired into the
 starter's window.
@@ -643,7 +643,7 @@ The Go side reports unexpected errors and panics to Sentry when a DSN is
 configured: a DSN compiled into the build, or else `SENTRY_DSN` in the
 environment the app is launched from. With no DSN the SDK is not initialised
 and nothing is sent. Only errors are reported, with stack traces: no tracing,
-profiling, session replay or breadcrumbs. `github.com/auron-labs/mygo-framework/v2/errorreport` wraps
+profiling, session replay or breadcrumbs. `github.com/auron-labs/mygo/framework/errorreport` wraps
 `sentry-go` and is shared with the web starter.
 
 ```sh
@@ -655,7 +655,7 @@ Compile the DSN in with `MYGO_LDFLAGS`; the release workflow does this from a
 to it, whatever `SENTRY_DSN` says at run time.
 
 ```sh
-MYGO_LDFLAGS="-X github.com/auron-labs/mygo-framework/v2/errorreport.buildDSN=https://<key>@<host>/<project>" go tool mygo build
+MYGO_LDFLAGS="-X github.com/auron-labs/mygo/framework/errorreport.buildDSN=https://<key>@<host>/<project>" go tool mygo build
 ```
 
 When a DSN is configured, the native starter shows **Send error reports** in the
@@ -679,7 +679,7 @@ does not reach the recovery above. The web starter reports these with
 `mygo.Intercept` before `App.Run`; the report is tagged with the
 `Service.Method` name as its operation and `ipc` as its component. Sending it
 can delay the failed call by up to 2 seconds. Native starters bind no methods
-and need none. [Upgrading to MyGo 0.11](../README.md#upgrading-to-mygo-011)
+and need none. [Upgrading to MyGo 0.11](../../framework/README.md#upgrading-to-mygo-011)
 has the code for an existing application.
 
 ## Logs and support bundles
@@ -720,7 +720,7 @@ files, to a draft release. Publish the draft and installed apps offer the
 update. The workflow needs `updates.github` in the app's configuration and the
 update signing key in the `MYGO_UPDATER_PRIVATE_KEY` secret, as described in
 [Signed updates](#signed-updates). It builds unsigned installers; MyGo's
-[GitHub Actions guide](https://github.com/egoist/mygo/blob/main/docs/github-actions.md)
+[GitHub Actions guide](https://github.com/auron-labs/mygo/blob/main/docs/github-actions.md)
 adds macOS and Windows code signing.
 
 ## Continuous integration
@@ -736,7 +736,7 @@ checks locally with `golangci-lint run` and `go tool mygo generate`.
 
 ## Reactive state
 
-`github.com/auron-labs/mygo-framework/v2/state` holds values that views, background goroutines and
+`github.com/auron-labs/mygo/framework/state` holds values that views, background goroutines and
 storage share, and tells subscribers when they change. Both starters include
 it, and the native starter keeps its preferences in a cell. It uses only the
 standard library.
@@ -861,7 +861,7 @@ Generated native projects include a headless MCP harness for their real view:
 go run . -mcp 127.0.0.1:8080
 ```
 
-From this checkout, use `go run ./examples/native -mcp 127.0.0.1:8080`.
+From this checkout, use `go run ./examples/framework-native -mcp 127.0.0.1:8080`.
 Connect an MCP client using Streamable HTTP to `http://127.0.0.1:8080/mcp`.
 Ask it to list sessions, inspect the view, click **Toggle compact spacing**,
 and capture a screenshot. Stop the harness with Ctrl+C.
@@ -874,7 +874,7 @@ authentication, so keep it local.
 
 MyGo MCP operates on isolated native fixtures. It cannot control running windows,
 OS dialogs, or webviews. The web starter's authenticated service MCP server is
-separate. See the [MyGo MCP agent guide](https://github.com/auron-labs/mygo-framework/blob/main/mygomcp/docs/AGENT_GUIDE.md)
+separate. See the [MyGo MCP agent guide](https://github.com/auron-labs/mygo/blob/main/mygomcp/docs/AGENT_GUIDE.md)
 for tools and observation rules. The included MCP integration test covers
 discovery, inspection, checkbox interaction, screenshots, fixture isolation,
 and shutdown over a real loopback connection.
@@ -901,17 +901,17 @@ web project (no `mygo.json`) still gets the web feature scaffold.
 ## Reusing the packages in a separate application
 
 Generated applications import the framework packages from
-`github.com/auron-labs/mygo-framework/v2`, so they are versioned with Go modules
+`github.com/auron-labs/mygo/framework`, so they are versioned with Go modules
 and update with `go get`:
 
 ```sh
-go get github.com/auron-labs/mygo-framework/v2@latest
+go get github.com/auron-labs/mygo@latest
 go mod tidy
 ```
 
 `framework new` pins the release the CLI was installed from; a CLI built from a
 checkout uses `main`. To develop an application against a local framework
-checkout, create it with `framework new NAME --framework ../mygo-framework`,
+checkout, create it with `framework new NAME --framework ../mygo`,
 which adds a `replace` directive. Import `.../settings` and a store such as
 `.../settings/sqlite` or `.../settings/jsonfile` directly in any other
 application. The JSON-file store keeps one human-readable object and has no

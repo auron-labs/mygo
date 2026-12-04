@@ -12,14 +12,14 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/auron-labs/mygo-framework/v2/timechart"
+	"github.com/auron-labs/mygo/framework/timechart"
 
-	mygomcp "github.com/auron-labs/mygo-framework/v2/mygomcp"
-	"github.com/auron-labs/mygo-framework/v2/onevra/components"
-	"github.com/auron-labs/mygo-framework/v2/onevra/shells/plain"
-	"github.com/auron-labs/mygo-framework/v2/onevra/theme"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo"
+	mygomcp "github.com/auron-labs/mygo/mygomcp"
+	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/onevra/shells/plain"
+	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/ui"
 )
 
 const (

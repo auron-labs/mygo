@@ -4,10 +4,10 @@ package desktop
 import (
 	"context"
 	"fmt"
-	requests "github.com/auron-labs/mygo-framework/v2/app/requests"
-	services "github.com/auron-labs/mygo-framework/v2/app/services"
-	"github.com/auron-labs/mygo-framework/v2/problem"
-	appRuntime "github.com/auron-labs/mygo-framework/v2/runtime"
+	requests "github.com/auron-labs/mygo/examples/framework-notes/app/requests"
+	services "github.com/auron-labs/mygo/examples/framework-notes/app/services"
+	"github.com/auron-labs/mygo/framework/problem"
+	appRuntime "github.com/auron-labs/mygo/framework/runtime"
 	"log/slog"
 	"time"
 )

@@ -1,6 +1,6 @@
 package components
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 // NativeSelectOption associates an application value with localized menu text.
 // Values should be unique. Disabled options remain visible but cannot be chosen.

@@ -3,7 +3,7 @@ package main
 import (
 	"math"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 const (

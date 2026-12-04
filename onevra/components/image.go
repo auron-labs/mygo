@@ -1,6 +1,6 @@
 package components
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 // Image displays a decoded *ui.Bitmap or *ui.SVG in its own colors.
 // Applications own loading, decoding, caching and errors; reuse decoded assets

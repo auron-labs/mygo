@@ -1,7 +1,7 @@
 // Table behavior is adapted from MyGo v0.4.1 (MIT); see LICENSE.mygo.
 package components
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 // TableVirtualizedState keeps a virtualized table's column layout, sort order,
 // row selection and scrolling. Use one state per table and do not copy it after

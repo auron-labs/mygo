@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/auron-labs/mygo-framework/v2/onevra/icons/lucide"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/ui"
 )
 
 func TestShellLeftHeader(t *testing.T) {

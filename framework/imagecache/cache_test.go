@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/auron-labs/mygo-framework/v2/httpclient"
+	"github.com/auron-labs/mygo/framework/httpclient"
 )
 
 func testPNG(t *testing.T, width, height int, fill color.Color) []byte {

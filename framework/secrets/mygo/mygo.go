@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/auron-labs/mygo-framework/v2/secrets"
+	"github.com/auron-labs/mygo/framework/secrets"
 
-	mygoplatform "github.com/egoist/mygo"
+	mygoplatform "github.com/auron-labs/mygo"
 )
 
 type platformSecrets interface {

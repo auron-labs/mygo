@@ -25,7 +25,7 @@ func TestGeneratedProjectAcceptance(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		framework += ".exe"
 	}
-	runAcceptanceCommand(t, repository, "go", "build", "-o", framework, "./cmd/framework")
+	runAcceptanceCommand(t, repository, "go", "build", "-o", framework, "./framework/cmd/framework")
 	runAcceptanceCommand(t, directory, framework, "new", "AcceptanceApp", "--framework", repository)
 
 	project := filepath.Join(directory, "acceptance-app")
@@ -99,7 +99,7 @@ func repositoryRoot(t *testing.T) string {
 	if !ok {
 		t.Fatal("resolve acceptance test source path")
 	}
-	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
+	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..", ".."))
 }
 
 func runAcceptanceCommand(t *testing.T, directory, name string, arguments ...string) string {
@@ -229,12 +229,12 @@ import (
 	"testing"
 
 	"acceptance-app/database/migrations"
-	"github.com/auron-labs/mygo-framework/v2/httpclient"
-	appdb "github.com/auron-labs/mygo-framework/v2/database"
-	secretmemory "github.com/auron-labs/mygo-framework/v2/secrets/memory"
-	"github.com/auron-labs/mygo-framework/v2/settings"
-	settingsbolt "github.com/auron-labs/mygo-framework/v2/settings/bbolt"
-	settingssqlite "github.com/auron-labs/mygo-framework/v2/settings/sqlite"
+	"github.com/auron-labs/mygo/framework/httpclient"
+	appdb "github.com/auron-labs/mygo/framework/database"
+	secretmemory "github.com/auron-labs/mygo/framework/secrets/memory"
+	"github.com/auron-labs/mygo/framework/settings"
+	settingsbolt "github.com/auron-labs/mygo/framework/settings/bbolt"
+	settingssqlite "github.com/auron-labs/mygo/framework/settings/sqlite"
 )
 
 func TestGeneratedFrameworkCapabilities(t *testing.T) {

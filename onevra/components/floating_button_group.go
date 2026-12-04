@@ -3,7 +3,7 @@ package components
 import (
 	"time"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // FloatingButtonGroupVariant selects the tray of a FloatingButtonGroup.

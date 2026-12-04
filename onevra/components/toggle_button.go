@@ -1,6 +1,6 @@
 package components
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 // ToggleButton creates a button that toggles *on by click or focused Space.
 // Changed reports user changes. The label is also the accessible name; for

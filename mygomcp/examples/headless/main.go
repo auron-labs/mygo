@@ -9,9 +9,9 @@ import (
 	"os/signal"
 	"syscall"
 
-	mygomcp "github.com/auron-labs/mygo-framework/v2/mygomcp"
-	"github.com/auron-labs/mygo-framework/v2/mygomcp/internal/demo"
-	"github.com/egoist/mygo/ui"
+	mygomcp "github.com/auron-labs/mygo/mygomcp"
+	"github.com/auron-labs/mygo/mygomcp/internal/demo"
+	"github.com/auron-labs/mygo/ui"
 )
 
 func main() {

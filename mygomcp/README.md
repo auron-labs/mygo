@@ -19,14 +19,14 @@ module replacement, reflection, or unsafe access is used.
 From your application's Go module:
 
 ```sh
-go get github.com/auron-labs/mygo-framework/v2@latest
+go get github.com/auron-labs/mygo@latest
 ```
 
-MyGo MCP is the `mygomcp` package of the `github.com/auron-labs/mygo-framework/v2`
-module and is versioned with it. See [releases](https://github.com/auron-labs/mygo-framework/releases)
+MyGo MCP is the `mygomcp` package of the `github.com/auron-labs/mygo`
+module and is versioned with it. See [releases](https://github.com/auron-labs/mygo/releases)
 for version history; pin a specific tag in `go get` when you need reproducible setup.
 If accessing a private copy, configure Git authentication and include
-`github.com/auron-labs/mygo-framework` in your existing `GOPRIVATE` setting first.
+`github.com/auron-labs/mygo` in your existing `GOPRIVATE` setting first.
 
 ## Start a harness
 
@@ -42,8 +42,8 @@ import (
     "os"
     "os/signal"
 
-    mygomcp "github.com/auron-labs/mygo-framework/v2/mygomcp"
-    "github.com/egoist/mygo/ui"
+    mygomcp "github.com/auron-labs/mygo/mygomcp"
+    "github.com/auron-labs/mygo/ui"
 )
 
 func main() {
@@ -409,7 +409,7 @@ mise run build
 ```
 
 Use `mise run format` to apply formatting and lint fixes. To try the included
-demo, run `go run ./examples/headless -listen 127.0.0.1:8080`.
+demo, run `go run ./mygomcp/examples/headless -listen 127.0.0.1:8080`.
 See [verification notes](VERIFICATION.md) for recorded checks.
 Maintainers can follow the [release guide](docs/RELEASING.md) to publish versions.
 // refused_by: modify_delete_guard · collision: none (no common ancestor text)

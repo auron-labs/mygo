@@ -3,7 +3,7 @@ package sidebar
 import (
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // The right sidebar spans the window's height beside the content; the

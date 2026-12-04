@@ -4,7 +4,7 @@ package demo
 import (
 	"time"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // State is owned by the caller's UI execution path.

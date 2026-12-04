@@ -5,7 +5,7 @@ building local-first [MyGo](https://mygo.egoist.dev/) desktop apps in Go. It
 adds a predictable application layout, SQLite and GORM persistence, Goose
 migrations, validation, explicit dependency injection, structured logging,
 typed settings, OS secrets, outbound HTTP helpers, form state, generators,
-[Onevra native UI packages](onevra/README.md), and optional MCP tools without
+[Onevra native UI packages](../onevra/README.md), and optional MCP tools without
 replacing MyGo's runtime or IPC.
 
 The included Notes app is the working reference. It persists notes in one
@@ -15,13 +15,13 @@ down its listener and storage in dependency order.
 ## Upgrading from v1
 
 Update framework imports and any `go.mod` tool directives to
-`github.com/auron-labs/mygo-framework/v2`, then run `go mod tidy`. If your
+`github.com/auron-labs/mygo/framework`, then run `go mod tidy`. If your
 release workflow injects a Sentry DSN with `MYGO_LDFLAGS`, update the package
-path in that flag to `github.com/auron-labs/mygo-framework/v2/errorreport`.
+path in that flag to `github.com/auron-labs/mygo/framework/errorreport`.
 
 ## Upgrading to MyGo 0.11
 
-The framework now requires MyGo 0.11.1. Update `github.com/egoist/mygo`,
+The framework now requires MyGo 0.11.1. Update `github.com/auron-labs/mygo`,
 `mygo-cli` and `mygo-runtime` together, and check these changes in behavior:
 
 - **Native UI keys.** Key a control before building it, with `c.Key(id)`.
@@ -36,7 +36,7 @@ The framework now requires MyGo 0.11.1. Update `github.com/egoist/mygo`,
 - **Unfocused selections.** A `ui.List`, `ui.Table` or `ui.Outline` without the
   keyboard focus shows its chosen rows in gray. Row content that turns
   `AccentText` when chosen should follow MyGo's
-  [migration guide](https://github.com/egoist/mygo/blob/v0.11.1/docs/ui/migration.md#v011).
+  [migration guide](https://github.com/auron-labs/mygo/blob/v0.11.1/docs/ui/migration.md#v011).
 - **Zoom on Windows.** Pages no longer zoom with Ctrl+wheel or Ctrl+Plus/Minus
   unless the window sets `Page: mygo.PageOptions{ZoomControl: true}`, as the web
   starter now does.
@@ -93,8 +93,8 @@ Install the current CLI from a checkout. Ensure Go's binary directory is on
 your `PATH`.
 
 ```sh
-cd /path/to/mygo-framework
-go install ./cmd/framework
+cd /path/to/mygo
+go install ./framework/cmd/framework
 framework --version
 ```
 
@@ -128,7 +128,7 @@ phones adding the settings by hand.
 
 Onevra is maintained in this module under `onevra/`, alongside `mygomcp`.
 Import its components, themes, shells, and icons directly in any MyGo app; see
-[installation and migration](onevra/README.md).
+[installation and migration](../onevra/README.md).
 
 Create a native starter with Onevra components and persisted preferences:
 
@@ -146,12 +146,12 @@ notification routing, and synchronous bounded shutdown through the public
 `lifecycle` package.
 
 Native projects use the pinned Go MyGo tool for development, diagnostics, and
-packaging. They also include [MyGo MCP](mygomcp/README.md)
+packaging. They also include [MyGo MCP](../mygomcp/README.md)
 for headless UI inspection, interaction, and screenshots. Start the harness with
 `go run . -mcp 127.0.0.1:8080` and connect an MCP client to
 `http://127.0.0.1:8080/mcp` using Streamable HTTP.
 
-See the [native guide](docs/native.md) for reactive state, persistence,
+See the [native guide](../docs/framework/native.md) for reactive state, persistence,
 translations, signed updates, profiles, folder import, PDF reports, large
 lists, platform support, testing, and using framework packages in another
 application. In a native project `framework make feature NAME` writes a native
@@ -161,7 +161,7 @@ view, store, migration and test instead.
 
 Set `SENTRY_DSN` to send unexpected Go errors, panics and (in the web starter)
 uncaught frontend errors to Sentry. With no DSN nothing is initialised or sent.
-See [Reporting errors](docs/native.md#reporting-errors).
+See [Reporting errors](../docs/framework/native.md#reporting-errors).
 
 ## Add the first feature
 
@@ -216,10 +216,10 @@ for the pinned MyGo options.
 
 ## Learn the framework
 
-- [Capability recipes](docs/recipes.md) show settings, secrets, HTTP, forms,
+- [Capability recipes](../docs/framework/recipes.md) show settings, secrets, HTTP, forms,
   migrations, MCP exposure, runtime defaults, and the verification commands.
-- [Native applications](docs/native.md) cover the native Go UI starter.
-- [Phones and tablets](docs/mobile.md) cover prerequisites, devices, building,
+- [Native applications](../docs/framework/native.md) cover the native Go UI starter.
+- [Phones and tablets](../docs/framework/mobile.md) cover prerequisites, devices, building,
   signing and publishing on iOS and Android.
 
 The framework intentionally has no Goravel dependency, mandatory UI server,
@@ -228,7 +228,7 @@ second file watcher.
 
 ## Development
 
-See [development and releases](docs/development.md) for mise setup, repository
+See [development and releases](../docs/framework/development.md) for mise setup, repository
 hooks, checks, builds, and the release-please workflow.
 
 ## License

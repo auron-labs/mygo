@@ -4,7 +4,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/egoist/mygo/ui/chart"
+	"github.com/auron-labs/mygo/ui/chart"
 )
 
 // timeSteps are the tick spacings, in seconds, that line up with the clock.

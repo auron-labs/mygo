@@ -1,6 +1,6 @@
 package components
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 // RichText composes styled spans and inline Text or ButtonLink children into a
 // single wrapping paragraph. Zero span fields inherit the surrounding style.

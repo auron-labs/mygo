@@ -2,10 +2,10 @@
 package main
 
 import (
-	"github.com/auron-labs/mygo-framework/v2/app/bootstrap"
-	"github.com/auron-labs/mygo-framework/v2/app/desktop"
+	"github.com/auron-labs/mygo/examples/framework-notes/app/bootstrap"
+	"github.com/auron-labs/mygo/examples/framework-notes/app/desktop"
 
-	"github.com/egoist/mygo"
+	"github.com/auron-labs/mygo"
 )
 
 func bindGenerated(applicationRuntime *bootstrap.Bootstrap) {

@@ -3,7 +3,7 @@ package components
 import (
 	"math"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // ArrowPosition places a Collapsible's arrow immediately beside its label.

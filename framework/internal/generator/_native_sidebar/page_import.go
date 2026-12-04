@@ -1,9 +1,9 @@
 package main
 
 import (
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 
-	"github.com/auron-labs/mygo-framework/v2/jobs"
+	"github.com/auron-labs/mygo/framework/jobs"
 )
 
 // importPage is the sample import: folder picker, drop zone and job progress.

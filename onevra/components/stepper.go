@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // Stepper motion: a jump across several steps fills or drains its connectors

@@ -4,8 +4,8 @@ import (
 	"math"
 	"time"
 
-	"github.com/auron-labs/mygo-framework/v2/onevra/components"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // shimmerPeriod is how long the highlight takes to cross the text and rest.

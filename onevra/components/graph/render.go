@@ -4,8 +4,8 @@ import (
 	"math"
 	"time"
 
-	"github.com/auron-labs/mygo-framework/v2/onevra/components/gesture"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/components/gesture"
+	"github.com/auron-labs/mygo/ui"
 )
 
 const (

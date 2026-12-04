@@ -2,7 +2,7 @@
 
 package lucide
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 // AArrowDown returns the Lucide a-arrow-down icon.
 // It parses once on first use and returns the same shared SVG on subsequent calls.

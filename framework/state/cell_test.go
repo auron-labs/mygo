@@ -5,7 +5,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/auron-labs/mygo-framework/v2/state"
+	"github.com/auron-labs/mygo/framework/state"
 )
 
 func TestConcurrentWritersDeliverMonotonicValues(t *testing.T) {

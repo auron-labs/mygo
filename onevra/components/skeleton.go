@@ -3,8 +3,8 @@ package components
 import (
 	"time"
 
-	"github.com/auron-labs/mygo-framework/v2/onevra/internal/l10n"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/internal/l10n"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // SkeletonOptions shapes a Skeleton placeholder: Lines of text, 3 when zero

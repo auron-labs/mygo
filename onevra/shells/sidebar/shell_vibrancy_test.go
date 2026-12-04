@@ -3,8 +3,8 @@ package sidebar
 import (
 	"testing"
 
-	"github.com/auron-labs/mygo-framework/v2/onevra/theme"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // Exercise effective material changes, not host OS assumptions. This includes

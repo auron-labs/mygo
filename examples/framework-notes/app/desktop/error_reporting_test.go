@@ -11,9 +11,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/auron-labs/mygo-framework/v2/errorreport"
+	"github.com/auron-labs/mygo/framework/errorreport"
 
-	"github.com/egoist/mygo"
+	"github.com/auron-labs/mygo"
 )
 
 func TestReportCallPanicsPassesResultsThrough(t *testing.T) {

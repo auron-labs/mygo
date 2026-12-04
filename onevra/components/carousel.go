@@ -4,9 +4,9 @@ import (
 	"math"
 	"time"
 
-	"github.com/auron-labs/mygo-framework/v2/onevra/icons/lucide"
-	"github.com/auron-labs/mygo-framework/v2/onevra/internal/l10n"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/onevra/internal/l10n"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // CarouselState is the application-owned state of a Carousel.

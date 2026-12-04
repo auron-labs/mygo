@@ -1,6 +1,6 @@
 package components
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 // IconButtonStyle selects an icon button's face.
 type IconButtonStyle int

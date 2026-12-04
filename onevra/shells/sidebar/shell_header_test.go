@@ -3,7 +3,7 @@ package sidebar
 import (
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 func TestShellFloatingHeader(t *testing.T) {

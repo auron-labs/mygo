@@ -36,7 +36,7 @@ Tests run separately from pre-commit.
 | `mise run build` | Package the reference desktop app through MyGo |
 
 Desktop development and packaging also need the native libraries required by
-MyGo on your operating system. Run `mise exec -- go run ./cmd/framework doctor`
+MyGo on your operating system. Run `mise exec -- go run ./framework/cmd/framework doctor`
 to inspect those requirements. CI runs checks, generated-file verification,
 tests, and the frontend build on Linux; it does not launch or package a desktop
 window.
@@ -69,12 +69,12 @@ to the pinned Go and Bun dependencies.
 
 The native starter's messages are in
 `internal/generator/_native/locales/en.json`, and `locales/` holds the same
-catalog for `examples/native`. After editing the starter's catalog, copy it and
+catalog for `examples/framework-native`. After editing the starter's catalog, copy it and
 regenerate the Go accessors with the MyGo version pinned in `go.mod`:
 
 ```sh
 cp internal/generator/_native/locales/en.json locales/en.json
-mise exec -- go run github.com/egoist/mygo/cmd/mygo generate internal/generator/_native
+mise exec -- go run github.com/auron-labs/mygo/cmd/mygo generate internal/generator/_native
 cp internal/generator/_native/locales/catalog_gen.go locales/catalog_gen.go
 ```
 
@@ -85,7 +85,7 @@ The sidebar variant (`framework new NAME --native --shell sidebar`) is an overla
 path in `_native/` and add the rest. It has its own `locales/en.json`, which must
 contain every key of the plain catalog because the shared files still use them.
 Regenerate `catalog_gen.go` the same way, with the sidebar catalog in a scratch
-directory that has the starter's `mygo.json`. `examples/native` mirrors only the
+directory that has the starter's `mygo.json`. `examples/framework-native` mirrors only the
 plain starter. Changes to the plain `main.go` need mirroring in the overlay's.
 
 The native starter's `_native/mise.toml` pins Go and `golangci-lint` for the

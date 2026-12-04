@@ -4,8 +4,8 @@ import (
 	"path"
 	"strings"
 
-	"github.com/auron-labs/mygo-framework/v2/onevra/icons/lucide"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // fileKind is a file type's icon and color; a zero color inherits the text

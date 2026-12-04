@@ -11,7 +11,7 @@ package gesture
 import (
 	"math"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // Device is what produced a scroll.

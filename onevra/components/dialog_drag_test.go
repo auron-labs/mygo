@@ -3,7 +3,7 @@ package components
 import (
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 func TestDialogWindowDragStrip(t *testing.T) {

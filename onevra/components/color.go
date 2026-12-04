@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/auron-labs/mygo-framework/v2/onevra/icons/lucide"
-	"github.com/egoist/mygo/plugins/glass"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/plugins/glass"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // ColorControl exposes layout and an input-driven Changed result. Keep this

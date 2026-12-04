@@ -9,13 +9,13 @@ package plain
 import (
 	"runtime"
 
-	"github.com/auron-labs/mygo-framework/v2/onevra/internal/l10n"
-	"github.com/auron-labs/mygo-framework/v2/onevra/internal/phone"
+	"github.com/auron-labs/mygo/onevra/internal/l10n"
+	"github.com/auron-labs/mygo/onevra/internal/phone"
 
-	"github.com/auron-labs/mygo-framework/v2/onevra/components"
-	"github.com/auron-labs/mygo-framework/v2/onevra/icons/lucide"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // ShellOptions configures a single-content window. Builders and Shell methods

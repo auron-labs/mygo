@@ -1,6 +1,6 @@
 package components
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 // toolbarFace returns the raised face of a chosen segment or toolbar control,
 // with its hover and pressed shades and its cast shadow: a lighter surface in

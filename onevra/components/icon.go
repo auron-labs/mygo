@@ -1,6 +1,6 @@
 package components
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 // Icon creates an SVG icon from a parsed asset or a named accessor such as
 // lucide.Search (without calling it). Accessors run synchronously when the

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	mygomcp "github.com/auron-labs/mygo-framework/v2/mygomcp"
+	mygomcp "github.com/auron-labs/mygo/mygomcp"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 

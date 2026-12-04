@@ -1,9 +1,9 @@
 package command
 
 import (
-	"github.com/auron-labs/mygo-framework/v2/onevra/components"
-	"github.com/auron-labs/mygo-framework/v2/onevra/internal/l10n"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/onevra/internal/l10n"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // CommandDialog hosts CommandView in Onevra's modal surface. Call every

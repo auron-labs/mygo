@@ -3,8 +3,8 @@ package components
 import (
 	"fmt"
 
-	"github.com/egoist/mygo/plugins/glass"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/plugins/glass"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // ScrollEdgeStyle selects what separates a ScrollEdgeBar from the content

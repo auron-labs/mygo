@@ -3,8 +3,8 @@ package components
 import (
 	"testing"
 
-	"github.com/auron-labs/mygo-framework/v2/onevra/theme"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/ui"
 )
 
 func TestNumberInputStepperInnerCorners(t *testing.T) {

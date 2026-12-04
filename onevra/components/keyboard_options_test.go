@@ -3,7 +3,7 @@ package components
 import (
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // MyGo's headless Tester does not read an editor's keyboard traits back, so

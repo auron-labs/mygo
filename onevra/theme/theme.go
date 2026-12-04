@@ -1,6 +1,6 @@
 package theme
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 // Onevra pairs warm white and warm charcoal surfaces with a terracotta accent.
 // Dark mode lifts the accent for legibility without changing its color family.

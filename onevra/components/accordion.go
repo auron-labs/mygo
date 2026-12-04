@@ -1,6 +1,6 @@
 package components
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 // AccordionGroup builds the items of one Accordion. It is valid only inside
 // the Accordion callback; nested accordions have independent groups.

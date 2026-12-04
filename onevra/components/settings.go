@@ -3,8 +3,8 @@ package components
 import (
 	"strings"
 
-	"github.com/auron-labs/mygo-framework/v2/onevra/icons/lucide"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // SettingsState is application-owned presentation state, independent of setting values.

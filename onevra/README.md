@@ -1,7 +1,7 @@
 # Onevra
 
 Native UI components for MyGo, maintained as packages of
-`github.com/auron-labs/mygo-framework/v2`. Use the controls, themes, shells, and
+`github.com/auron-labs/mygo`. Use the controls, themes, shells, and
 Lucide icons in any MyGo application; framework bootstrap and persistence are
 optional.
 
@@ -10,7 +10,7 @@ optional.
 Requires Go 1.27.3 or newer. From your application's module:
 
 ```sh
-go get github.com/auron-labs/mygo-framework/v2@latest
+go get github.com/auron-labs/mygo@latest
 ```
 
 Onevra shares the framework's release tags and currently uses MyGo v0.11.1.
@@ -25,11 +25,11 @@ package main
 import (
     "log"
 
-    "github.com/auron-labs/mygo-framework/v2/onevra/components"
-    "github.com/auron-labs/mygo-framework/v2/onevra/shells/plain"
-    "github.com/auron-labs/mygo-framework/v2/onevra/theme"
-    "github.com/egoist/mygo"
-    "github.com/egoist/mygo/ui"
+    "github.com/auron-labs/mygo/onevra/components"
+    "github.com/auron-labs/mygo/onevra/shells/plain"
+    "github.com/auron-labs/mygo/onevra/theme"
+    "github.com/auron-labs/mygo"
+    "github.com/auron-labs/mygo/ui"
 )
 
 func main() {
@@ -70,14 +70,14 @@ on the returned element can come too late: since MyGo 0.11 an app logs it and a
 | --- | --- |
 | [`components`](components/doc.go) | Themed controls, lists, tables, menus, and dialogs |
 | `components/chart`, `components/graph`, `components/treemap` | Data visualizations |
-| `components/chat`, `components/command`, `components/flow` | Chat views and an [assistant sidebar](../docs/native.md#assistant-sidebar), command palette, and flow views |
+| `components/chat`, `components/command`, `components/flow` | Chat views and an [assistant sidebar](../docs/framework/native.md#assistant-sidebar), command palette, and flow views |
 | `components/gesture`, `components/shaders` | Gesture handling and visual effects |
 | [`theme`](theme/doc.go) | Optional Onevra palettes and frame theme setup |
 | `shells/plain`, `shells/sidebar` | Native window shells |
 | [`icons/lucide`](icons/lucide/doc.go) | Lazily parsed Lucide SVG icons |
 
-See the [native application guide](../docs/native.md),
-[native example](../examples/native), and [time chart example](../examples/timechart)
+See the [native application guide](../docs/framework/native.md),
+[native example](../examples/framework-native), and [time chart example](../examples/framework-timechart)
 for state, persistence, headless testing, and MCP integration.
 
 ## Phones and touchscreens
@@ -130,7 +130,7 @@ Desktop-only on phones, or compact:
 ## Migrate from upstream
 
 Replace the import prefix `github.com/oneo-me/onevra/source` with
-`github.com/auron-labs/mygo-framework/v2/onevra` throughout your application,
+`github.com/auron-labs/mygo/onevra` throughout your application,
 then run `go mod tidy`. Package names and exported APIs are preserved from
 upstream release 0.2026.19. Update all imports together: named types from the
 old and new paths are distinct Go types. Dependencies exposing upstream Onevra
@@ -148,7 +148,7 @@ It was last synced with
 [release 0.2026.19 (`dee6fec4954dc3c958890236bcdf2e79d2c4a802`)](https://github.com/oneo-me/onevra/tree/dee6fec4954dc3c958890236bcdf2e79d2c4a802/source).
 The next sync starts from that commit.
 
-From the framework root, run `go test ./onevra/...`. These packages also run
+From the repository root, run `go test ./onevra/...`. These packages also run
 through the framework's normal tests and builds.
 
 Generated Lucide accessors retain their [pinned provenance](icons/lucide/upstream.json).

@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/egoist/mygo/plugins/glass"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/plugins/glass"
+	"github.com/auron-labs/mygo/ui"
 )
 
 func TestKnobUsesClearOnlyWhileHeld(t *testing.T) {

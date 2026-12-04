@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/auron-labs/mygo-framework/v2/mygomcp/internal/demo"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/mygomcp/internal/demo"
+	"github.com/auron-labs/mygo/ui"
 )
 
 func TestUnmodifiedPublicTester(t *testing.T) {

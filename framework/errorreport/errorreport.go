@@ -1,7 +1,7 @@
 // Package errorreport sends unexpected errors and panics, with stack traces,
 // to Sentry. Nothing is initialised or sent unless a DSN is configured: a DSN
 // compiled in with
-// -ldflags "-X github.com/auron-labs/mygo-framework/v2/errorreport.buildDSN=...",
+// -ldflags "-X github.com/auron-labs/mygo/framework/errorreport.buildDSN=...",
 // which always wins, or else SENTRY_DSN in the process environment.
 package errorreport
 
@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/auron-labs/mygo-framework/v2/datadir"
+	"github.com/auron-labs/mygo/framework/datadir"
 
 	"github.com/getsentry/sentry-go"
 )

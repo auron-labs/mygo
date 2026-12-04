@@ -9,7 +9,7 @@
 # `android.keystore`, its passwords from the MYGO_ANDROID_KEYSTORE_PASSWORD and
 # MYGO_ANDROID_KEY_PASSWORD secrets.
 # Signing and notarizing for other machines:
-# https://github.com/egoist/mygo/blob/main/docs/github-actions.md
+# https://github.com/auron-labs/mygo/blob/main/docs/github-actions.md
 name: Release
 
 on:
@@ -55,5 +55,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
-          MYGO_LDFLAGS: -X github.com/auron-labs/mygo-framework/v2/errorreport.buildDSN=${{ secrets.SENTRY_DSN }}
+          MYGO_LDFLAGS: -X github.com/auron-labs/mygo/framework/errorreport.buildDSN=${{ secrets.SENTRY_DSN }}
         run: go tool mygo build -platform "${{ matrix.platform }}" -upload

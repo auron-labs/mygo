@@ -5,7 +5,7 @@ package locales
 import (
 	"embed"
 
-	"github.com/egoist/mygo/i18n"
+	"github.com/auron-labs/mygo/i18n"
 )
 
 //go:embed *.json

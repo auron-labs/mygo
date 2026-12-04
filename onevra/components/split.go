@@ -3,7 +3,7 @@ package components
 import (
 	"math"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // Orientation describes the arrangement of a control's parts, such as a

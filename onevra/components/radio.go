@@ -1,6 +1,6 @@
 package components
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 // Radio creates a radio button that selects value into *selected, with a
 // label. The label is also the accessible name.

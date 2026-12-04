@@ -1,7 +1,7 @@
 // Collection behavior is adapted from MyGo v0.3.3 (MIT); see LICENSE.mygo.
 package components
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 type (
 	treeScopeKey struct{}

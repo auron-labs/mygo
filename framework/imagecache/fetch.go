@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/auron-labs/mygo-framework/v2/httpclient"
+	"github.com/auron-labs/mygo/framework/httpclient"
 
 	"github.com/go-resty/resty/v2"
 )

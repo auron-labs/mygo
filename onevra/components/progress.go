@@ -3,7 +3,7 @@ package components
 import (
 	"math"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // Progress creates a horizontal progress bar. Values in [0, 1] show completion;

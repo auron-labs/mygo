@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/auron-labs/mygo-framework/v2/onevra/components/flow"
-	"github.com/auron-labs/mygo-framework/v2/onevra/theme"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/components/flow"
+	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/ui"
 )
 
 func ExampleView() {

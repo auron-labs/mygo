@@ -3,7 +3,7 @@ package components
 import (
 	"math"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // PixelGridOptions configures a canvas grid in device-independent pixels.

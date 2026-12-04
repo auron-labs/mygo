@@ -3,9 +3,9 @@ package command_test
 import (
 	"runtime"
 
-	"github.com/auron-labs/mygo-framework/v2/onevra/components"
-	"github.com/auron-labs/mygo-framework/v2/onevra/components/command"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/onevra/components/command"
+	"github.com/auron-labs/mygo/ui"
 )
 
 func ExampleCommandDialog() {

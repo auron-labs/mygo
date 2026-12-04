@@ -3,7 +3,7 @@ package components
 import (
 	"time"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // BadgeTone selects a badge's status color.

@@ -1,8 +1,8 @@
 package sidebar
 
 import (
-	"github.com/auron-labs/mygo-framework/v2/onevra/internal/l10n"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/internal/l10n"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // resizeHandle uses MyGo's pointer capture and keyboard input, overlaid on

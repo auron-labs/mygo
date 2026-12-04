@@ -3,8 +3,8 @@
 A native MyGo application with Onevra components and typed SQLite preferences.
 
 Onevra is maintained in the framework module and uses its release version.
-Import UI packages from `github.com/auron-labs/mygo-framework/v2/onevra/...`; see
-[the Onevra guide](https://github.com/auron-labs/mygo-framework/blob/main/onevra/README.md).
+Import UI packages from `github.com/auron-labs/mygo/onevra/...`; see
+[the Onevra guide](https://github.com/auron-labs/mygo/blob/main/onevra/README.md).
 
 Requires Go 1.27.3 and the native libraries required by MyGo for your platform.
 
@@ -76,7 +76,7 @@ Stop it with Ctrl+C; restart it to reset the fixture.
 The listener requires an explicit loopback IP and port. It has no authentication;
 keep it local and use test state and services when extending `nativeFixture` in
 `mcp.go`. Headless fixtures cannot control a running desktop window, OS dialogs,
-or webviews. See the [MyGo MCP agent guide](https://github.com/auron-labs/mygo-framework/blob/main/mygomcp/docs/AGENT_GUIDE.md)
+or webviews. See the [MyGo MCP agent guide](https://github.com/auron-labs/mygo/blob/main/mygomcp/docs/AGENT_GUIDE.md)
 for tool inputs and observation rules.
 
 User-visible strings live in `locales/en.json`; views call the generated
@@ -92,7 +92,7 @@ repository. `profiles/` keeps one SQLite file per named profile.
 `go tool framework make feature NAME` adds a native view, store, migration and test.
 
 On a phone the window is one scrolling page inside the system's bars. Run it
-with `go tool framework dev -platform ios|android`; [the mobile guide](https://github.com/auron-labs/mygo-framework/blob/main/docs/mobile.md)
+with `go tool framework dev -platform ios|android`; [the mobile guide](https://github.com/auron-labs/mygo/blob/main/docs/framework/mobile.md)
 covers prerequisites, signing and publishing.
 
 Set `SENTRY_DSN` to send unexpected errors and panics to Sentry; without it

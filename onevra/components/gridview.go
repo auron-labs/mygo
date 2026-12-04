@@ -1,6 +1,6 @@
 package components
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 // GridState keeps selection and scrolling for a GridView. Keep one state per
 // grid; do not copy it after first use. Keys must be unique and comparable.

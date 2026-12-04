@@ -16,9 +16,15 @@ import (
 //go:embed all:_template all:_native all:_native_sidebar
 var projectTemplate embed.FS
 
-// FrameworkModule is the module path generated applications import for the
-// framework packages.
-const FrameworkModule = "github.com/auron-labs/mygo-framework/v2"
+// Module is the Go module that holds MyGo and the framework, and Version the
+// release generated applications require from it.
+const (
+	Module  = "github.com/auron-labs/mygo"
+	Version = "v0.11.1-auron.1"
+)
+
+// FrameworkModule is the import path prefix of the framework packages.
+const FrameworkModule = Module + "/framework"
 
 // ProjectConfig selects the parent directory and new project name.
 type ProjectConfig struct {
@@ -81,7 +87,7 @@ func CreateProject(ctx context.Context, config ProjectConfig) (_ ProjectResult, 
 
 	title := titleFromSnake(name.Snake)
 	replacer := strings.NewReplacer(
-		FrameworkModule, FrameworkModule,
+		"__MYGO_VERSION__", Version,
 		"__PROJECT_TITLE__", title,
 		"__PROJECT_SLUG__", slug,
 		"__PROJECT_IDENTIFIER__", "com.example."+strings.ReplaceAll(name.Snake, "_", ""),

@@ -1,8 +1,8 @@
 package flow
 
 import (
-	"github.com/auron-labs/mygo-framework/v2/onevra/components"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // CardRadius rounds Card's corners; the selection ring follows it.

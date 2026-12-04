@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/auron-labs/mygo-framework/v2/jobs"
+	"github.com/auron-labs/mygo/framework/jobs"
 )
 
 func TestImportNotificationPageIsInertInThePlainStarter(t *testing.T) {

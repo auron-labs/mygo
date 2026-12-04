@@ -23,7 +23,7 @@ func TestCreateProjectWritesPinnedSupportedTemplate(t *testing.T) {
 		t.Fatalf("result = %+v", result)
 	}
 	checks := map[string][]string{
-		"go.mod":                                     {"module acme-notes", "github.com/egoist/mygo v0.11.1", "gorm.io/gorm v1.31.2", "tool (", "github.com/auron-labs/mygo-framework/v2/cmd/framework"},
+		"go.mod":                                     {"module acme-notes", "github.com/auron-labs/mygo " + Version, "gorm.io/gorm v1.31.2", "tool (", "github.com/auron-labs/mygo/framework/cmd/framework"},
 		"package.json":                               {`"name": "acme-notes"`, `"packageManager": "bun@1.4.2"`, `"mygo-cli": "0.11.1"`, `"dev:ios": "mygo dev -platform ios"`, `"dev:android": "mygo dev -platform android"`},
 		"mygo.config.ts":                             {`name: "Acme Notes"`, `identifier: "com.example.acmenotes"`, `ios: { team: "ABCDE12345"`, `android: { keystore: "upload.jks"`},
 		"app/desktop/error_reporting.go":             {"func (*ErrorReporting) DSN", "func ReportCallPanics", "errorreport.RecoverAndRepanicWithTags(call.Method, \"ipc\")"},
@@ -67,7 +67,7 @@ func TestCreateProjectWritesPinnedSupportedTemplate(t *testing.T) {
 		if readErr != nil {
 			return fmt.Errorf("read created project file: %w", readErr)
 		}
-		if strings.Contains(strings.ReplaceAll(string(content), FrameworkModule, ""), "mygo-framework") {
+		if strings.Contains(string(content), "mygo-framework") {
 			t.Errorf("%s retains the template module name", path)
 		}
 		return nil
@@ -138,7 +138,7 @@ func TestCreateSidebarNativeProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	for path, expected := range map[string][]string{
-		"main.go":                  {`"github.com/auron-labs/mygo-framework/v2/onevra/shells/sidebar"`, "sidebar.NewShell", "s.shellOptions()", `"acme-side"`, "OnClose", "PreventDefault", "mygo.KeepState(&s.kept)", "newLifecycleHelper", "AttachWindow", "WasOpenedAtLogin", "OnActivate", "mygo.App.SetPath(mygo.PathLogs, logDir)"},
+		"main.go":                  {`"github.com/auron-labs/mygo/onevra/shells/sidebar"`, "sidebar.NewShell", "s.shellOptions()", `"acme-side"`, "OnClose", "PreventDefault", "mygo.KeepState(&s.kept)", "newLifecycleHelper", "AttachWindow", "WasOpenedAtLogin", "OnActivate", "mygo.App.SetPath(mygo.PathLogs, logDir)"},
 		"sidebar.go":               {`StateKey: "main"`, "MinWidth: minWidth", "LeftToolbar: s.footer", "s.updateView(c)"},
 		"layout.go":                {"railBreakpoint", "SetLeftWidth", "c.Size()"},
 		"pages.go":                 {"homePage", "importPage", "settingsPage"},
@@ -173,7 +173,7 @@ func TestCreateSidebarNativeProject(t *testing.T) {
 		t.Errorf("sidebar starter includes package.json: %v", err)
 	}
 	if os.Getenv(generatorAcceptanceEnvironment) == "1" {
-		runAcceptanceCommand(t, result.Path, "go", "mod", "edit", "-require="+FrameworkModule+"@v2.0.0", "-replace="+FrameworkModule+"="+repositoryRoot(t))
+		runAcceptanceCommand(t, result.Path, "go", "mod", "edit", "-require="+Module+"@"+Version, "-replace="+Module+"="+repositoryRoot(t))
 		runAcceptanceCommand(t, result.Path, "go", "mod", "tidy")
 		runAcceptanceCommand(t, result.Path, "go", "tool", "framework", "--version")
 		runAcceptanceCommand(t, result.Path, "go", "test", "-mod=readonly", "./...")
@@ -208,11 +208,11 @@ func TestCreateNativeProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	for path, expected := range map[string][]string{
-		"go.mod":                 {"module acme-native", "go 1.27.3", "github.com/egoist/mygo v0.11.1", "tool (", "github.com/egoist/mygo/cmd/mygo", "github.com/auron-labs/mygo-framework/v2/cmd/framework"},
+		"go.mod":                 {"module acme-native", "go 1.27.3", "github.com/auron-labs/mygo " + Version, "tool (", "github.com/auron-labs/mygo/cmd/mygo", "github.com/auron-labs/mygo/framework/cmd/framework"},
 		"mygo.json":              {`"name": "Acme Native"`, `"identifier": "com.example.acmenative"`, `"urlSchemes": ["acme-native"]`, `"minimumSystemVersion": "17.0"`, `"minSdk": 26`},
-		"main.go":                {`"github.com/auron-labs/mygo-framework/v2/database"`, `"github.com/auron-labs/mygo-framework/v2/settings/sqlite"`, `"github.com/auron-labs/mygo-framework/v2/onevra/components"`, `"github.com/auron-labs/mygo-framework/v2/onevra/shells/plain"`, `"acme-native"`, "plain.NewShell", "OnClose", "PreventDefault", `"data-dir"`, "RequestSingleInstanceLock", "OnOpenURL", "newLifecycleHelper", "AttachWindow", "WasOpenedAtLogin", "OnActivate", "mygo.App.SetPath(mygo.PathLogs, logDir)"},
+		"main.go":                {`"github.com/auron-labs/mygo/framework/database"`, `"github.com/auron-labs/mygo/framework/settings/sqlite"`, `"github.com/auron-labs/mygo/onevra/components"`, `"github.com/auron-labs/mygo/onevra/shells/plain"`, `"acme-native"`, "plain.NewShell", "OnClose", "PreventDefault", `"data-dir"`, "RequestSingleInstanceLock", "OnOpenURL", "newLifecycleHelper", "AttachWindow", "WasOpenedAtLogin", "OnActivate", "mygo.App.SetPath(mygo.PathLogs, logDir)"},
 		"main_test.go":           {"TestOpenPreferencesMigratesAndPersists", "TestSaveFailureIsVisibleAndBlocksClose", "TestCloseToTrayPreferenceUpdatesAndPersists", "TestLoginLaunchShowDecision"},
-		"importjob.go":           {`"github.com/auron-labs/mygo-framework/v2/jobs"`, "sampleImport", "DroppedFiles", "Dialog.Open"},
+		"importjob.go":           {`"github.com/auron-labs/mygo/framework/jobs"`, "sampleImport", "DroppedFiles", "Dialog.Open"},
 		"updates.go":             {"mygo.Updater.Enabled()", "checkForUpdates"},
 		"locales/en.json":        {"compactSpacing", "closeToTray", "openAtLogin"},
 		"locales/catalog_gen.go": {"func CompactSpacing()", "func CloseToTray()", "func OpenAtLogin()"},
@@ -234,7 +234,7 @@ func TestCreateNativeProject(t *testing.T) {
 		}
 	}
 	if os.Getenv(generatorAcceptanceEnvironment) == "1" {
-		runAcceptanceCommand(t, result.Path, "go", "mod", "edit", "-require="+FrameworkModule+"@v2.0.0", "-replace="+FrameworkModule+"="+repositoryRoot(t))
+		runAcceptanceCommand(t, result.Path, "go", "mod", "edit", "-require="+Module+"@"+Version, "-replace="+Module+"="+repositoryRoot(t))
 		runAcceptanceCommand(t, result.Path, "go", "mod", "tidy")
 		runAcceptanceCommand(t, result.Path, "go", "tool", "framework", "--version")
 		runAcceptanceCommand(t, result.Path, "go", "test", "-mod=readonly", "./...")

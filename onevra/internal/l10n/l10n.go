@@ -9,7 +9,7 @@ import (
 	"io/fs"
 	"strings"
 
-	"github.com/egoist/mygo/i18n"
+	"github.com/auron-labs/mygo/i18n"
 )
 
 // Namespace prefixes the keys with which applications override these messages.

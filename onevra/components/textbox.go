@@ -1,6 +1,6 @@
 package components
 
-import "github.com/egoist/mygo/ui"
+import "github.com/auron-labs/mygo/ui"
 
 // TextBoxOptions configures TextBox and TextBoxBuffer editing behavior and appearance.
 type TextBoxOptions struct {

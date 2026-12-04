@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"log/slog"
 
-	requests "github.com/auron-labs/mygo-framework/v2/app/requests"
-	services "github.com/auron-labs/mygo-framework/v2/app/services"
+	requests "github.com/auron-labs/mygo/examples/framework-notes/app/requests"
+	services "github.com/auron-labs/mygo/examples/framework-notes/app/services"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )

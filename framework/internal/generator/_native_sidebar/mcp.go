@@ -3,12 +3,12 @@ package main
 import (
 	"context"
 
-	"github.com/auron-labs/mygo-framework/v2/jobs"
-	"github.com/auron-labs/mygo-framework/v2/state"
+	"github.com/auron-labs/mygo/framework/jobs"
+	"github.com/auron-labs/mygo/framework/state"
 
-	mygomcp "github.com/auron-labs/mygo-framework/v2/mygomcp"
-	"github.com/auron-labs/mygo-framework/v2/onevra/theme"
-	"github.com/egoist/mygo/ui"
+	mygomcp "github.com/auron-labs/mygo/mygomcp"
+	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/ui"
 )
 
 func nativeFixture() mygomcp.Fixture {

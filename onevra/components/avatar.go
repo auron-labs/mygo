@@ -4,8 +4,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/auron-labs/mygo-framework/v2/onevra/internal/l10n"
-	"github.com/egoist/mygo/ui"
+	"github.com/auron-labs/mygo/onevra/internal/l10n"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // AvatarStatus is the presence an Avatar shows with a corner dot.

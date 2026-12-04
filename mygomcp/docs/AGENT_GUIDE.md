@@ -35,7 +35,7 @@ Requires Go 1.27.3 or later (the pinned MyGo requirement). Go's automatic
 toolchain selection can download it. No desktop session or CGO is required on Linux.
 
 ```sh
-go run ./examples/headless -listen 127.0.0.1:8080
+go run ./mygomcp/examples/headless -listen 127.0.0.1:8080
 ```
 
 Configure an MCP client for **Streamable HTTP** at `http://127.0.0.1:8080/mcp`.
@@ -71,14 +71,14 @@ port forward in front of this endpoint.
 Add the library to your Go module:
 
 ```sh
-go get github.com/auron-labs/mygo-framework/v2@latest
+go get github.com/auron-labs/mygo@latest
 ```
 
 If using a private copy, configure Git authentication and include this module in
 your existing `GOPRIVATE` setting before installation and updates. Import it as:
 
 ```go
-import mygomcp "github.com/auron-labs/mygo-framework/v2/mygomcp"
+import mygomcp "github.com/auron-labs/mygo/mygomcp"
 ```
 
 Put the harness in a separate entry point, or behind a development build tag,
@@ -99,7 +99,7 @@ err := mygomcp.Run(ctx, "127.0.0.1:8080", []mygomcp.Fixture{fixture})
 ```
 
 The constructor and cleanup in that snippet are project-specific, not package
-APIs. A complete compilable example is in [`examples/headless`](../examples/headless/main.go).
+APIs. A complete compilable example is in [`examples/headless`](../mygomcp/examples/headless/main.go).
 It and the tests share the same [application view](../internal/demo/view.go).
 It includes navigation, an editable field, button and primary+Enter submission,
 and a delayed visible update using tester time.
