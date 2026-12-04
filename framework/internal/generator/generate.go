@@ -167,7 +167,7 @@ func Generate(ctx context.Context, config GenerateConfig) (GenerateResult, error
 }
 
 func renderGeneratedFiles(directory string, methods []Method) ([]generatedFile, error) {
-	modulePath, err := readModuleDirective(directory)
+	modulePath, err := appImportPath(directory)
 	if err != nil {
 		return nil, err
 	}
@@ -476,7 +476,7 @@ import (
 {{- if .Services }}
 	"{{.DesktopPath}}"
 
-	"github.com/egoist/mygo"
+	"github.com/auron-labs/mygo"
 {{- end }}
 )
 

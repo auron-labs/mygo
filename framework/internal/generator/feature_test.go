@@ -172,12 +172,12 @@ func featureFixture(t *testing.T) string {
 go 1.27.3
 
 require (
-	github.com/auron-labs/mygo-framework/v2 v2.0.0
+	github.com/auron-labs/mygo v0.0.0
 	gorm.io/gorm v0.0.0
 )
 
 replace (
-	github.com/auron-labs/mygo-framework/v2 => ./stubs/framework
+	github.com/auron-labs/mygo => ./stubs/framework
 	gorm.io/gorm => ./stubs/gorm
 )
 `
@@ -185,7 +185,7 @@ replace (
 		t.Fatal(err)
 	}
 	frameworkDirectory := filepath.Join(directory, "stubs", "framework")
-	validationDirectory := filepath.Join(frameworkDirectory, "validation")
+	validationDirectory := filepath.Join(frameworkDirectory, "framework", "validation")
 	if err := os.MkdirAll(validationDirectory, 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +198,7 @@ func (v *Validator) Struct(any) error { return nil }
 	if err := os.WriteFile(filepath.Join(validationDirectory, "validation.go"), []byte(validation), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(frameworkDirectory, "go.mod"), []byte("module "+FrameworkModule+"\n\ngo 1.27.3\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(frameworkDirectory, "go.mod"), []byte("module "+Module+"\n\ngo 1.27.3\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	stubDirectory := filepath.Join(directory, "stubs", "gorm")
@@ -243,4 +243,25 @@ func containsString(values []string, expected string) bool {
 		}
 	}
 	return false
+}
+
+func TestAppImportPathFindsEnclosingModule(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.test/big\n\ngo 1.27.3\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	app := filepath.Join(root, "examples", "notes")
+	if err := os.MkdirAll(app, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for directory, want := range map[string]string{root: "example.test/big", app: "example.test/big/examples/notes"} {
+		got, err := appImportPath(directory)
+		if err != nil || got != want {
+			t.Errorf("appImportPath(%s) = %q, %v; want %q", directory, got, err, want)
+		}
+	}
+	if _, err := appImportPath(filepath.Join(t.TempDir(), "missing")); err == nil {
+		t.Error("appImportPath without any go.mod succeeded")
+	}
 }

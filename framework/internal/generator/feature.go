@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 )
@@ -48,7 +49,7 @@ func ScaffoldFeature(ctx context.Context, config FeatureConfig) (_ FeatureResult
 	if err != nil {
 		return FeatureResult{}, err
 	}
-	modulePath, err := readModuleDirective(directory)
+	modulePath, err := appImportPath(directory)
 	if err != nil {
 		return FeatureResult{}, err
 	}
@@ -108,10 +109,44 @@ func ScaffoldFeature(ctx context.Context, config FeatureConfig) (_ FeatureResult
 	return FeatureResult{Files: created, Generated: generated}, nil
 }
 
-func readModuleDirective(directory string) (string, error) {
-	path := filepath.Join(directory, "go.mod")
-	// #nosec G304 -- path is the fixed module file under the selected project directory.
-	file, err := os.Open(path)
+// appImportPath returns the import path of the application in directory: the
+// module path of the nearest enclosing go.mod plus the directory's position
+// below it, so an application can live inside a larger module.
+func appImportPath(directory string) (string, error) {
+	absolute, err := filepath.Abs(directory)
+	if err != nil {
+		return "", fmt.Errorf("resolve application directory: %w", err)
+	}
+	root := absolute
+	for {
+		if _, err := os.Stat(filepath.Join(root, "go.mod")); err == nil {
+			break
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return "", fmt.Errorf("inspect go.mod: %w", err)
+		}
+		parent := filepath.Dir(root)
+		if parent == root {
+			return "", fmt.Errorf("open go.mod: no go.mod in %s or any parent directory", absolute)
+		}
+		root = parent
+	}
+	modulePath, err := readModuleDirective(filepath.Join(root, "go.mod"))
+	if err != nil {
+		return "", err
+	}
+	relative, err := filepath.Rel(root, absolute)
+	if err != nil {
+		return "", fmt.Errorf("locate application in its module: %w", err)
+	}
+	if relative == "." {
+		return modulePath, nil
+	}
+	return path.Join(modulePath, filepath.ToSlash(relative)), nil
+}
+
+func readModuleDirective(modFile string) (string, error) {
+	// #nosec G304 -- modFile is the go.mod found above the selected project directory.
+	file, err := os.Open(modFile)
 	if err != nil {
 		return "", fmt.Errorf("open go.mod: %w", err)
 	}
