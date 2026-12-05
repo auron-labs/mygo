@@ -4,6 +4,11 @@
 
 ## Install
 
+In this fork, run the CLI with Go, as below: `go run`, `go install`, or
+`go tool mygo` in a project. The npm package `mygo-cli` is upstream MyGo's
+build: it creates apps on upstream's module, and its builds do not mark
+this fork's apps as production builds.
+
 Projects with a web frontend depend on the CLI as the `mygo-cli` npm
 package, which holds a prebuilt binary for macOS, Linux and Windows on
 arm64 and x64, and run it from their scripts:

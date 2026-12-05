@@ -116,13 +116,15 @@ func TestFramelessWindowDrawingAll(t *testing.T) {
 	}{
 		{name: "frameless, shadowless, fixed", opts: platform.WindowOptions{Frameless: true}, popup: true},
 		{name: "panel drawing all", opts: platform.WindowOptions{Frameless: true, Panel: true}, popup: true},
-		{name: "panel with a shadow", opts: platform.WindowOptions{Frameless: true, Panel: true, HasShadow: true}, rounds: true},
+		// A frameless window that cannot be resized, minimized or maximized
+		// is a popup whatever its shadow or corners (styles).
+		{name: "panel with a shadow", opts: platform.WindowOptions{Frameless: true, Panel: true, HasShadow: true}, popup: true, rounds: true},
 		{name: "resizable panel", opts: platform.WindowOptions{Frameless: true, Panel: true, Resizable: true}, rounds: true},
 		{name: "framed panel", opts: platform.WindowOptions{Panel: true}, rounds: true},
-		{name: "frameless with a shadow", opts: platform.WindowOptions{Frameless: true, HasShadow: true}},
+		{name: "frameless with a shadow", opts: platform.WindowOptions{Frameless: true, HasShadow: true}, popup: true},
 		{name: "frameless, resizable", opts: platform.WindowOptions{Frameless: true, Resizable: true}},
-		{name: "rounded frameless", opts: platform.WindowOptions{Frameless: true, CornerRadius: 12}, rounds: true},
-		{name: "rounded panel", opts: platform.WindowOptions{Frameless: true, Panel: true, CornerRadius: 12}, rounds: true},
+		{name: "rounded frameless", opts: platform.WindowOptions{Frameless: true, CornerRadius: 12}, popup: true, rounds: true},
+		{name: "rounded panel", opts: platform.WindowOptions{Frameless: true, Panel: true, CornerRadius: 12}, popup: true, rounds: true},
 		{name: "framed", opts: platform.WindowOptions{}},
 	} {
 		t.Run(test.name, func(t *testing.T) {

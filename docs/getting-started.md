@@ -27,12 +27,11 @@ program, which Go runs without installing it:
 go run github.com/auron-labs/mygo/cmd/mygo@latest init my-app
 ```
 
-Projects with a web frontend also depend on it through npm, as the
-`mygo-cli` package, so Bun or npm create one too:
-
-```sh
-bunx mygo-cli init my-app      # or: npx mygo-cli init my-app
-```
+The npm package `mygo-cli` is upstream MyGo's build of the CLI: `bunx
+mygo-cli init` creates an app on upstream's module, not on this fork. The
+scripts of a project that `mygo init` creates with a web frontend still
+run it, so for a web app that this fork's CLI builds, start from the
+[framework](../framework/README.md#create-and-run-an-app) (`framework new`).
 
 You can also install the CLI with Go, which puts `mygo` on your `PATH`:
 

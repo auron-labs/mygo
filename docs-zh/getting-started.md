@@ -17,11 +17,7 @@ MyGo 应用用 Go 编写，窗口可以显示系统 webview 中的 Web 前端，
 go run github.com/auron-labs/mygo/cmd/mygo@latest init my-app
 ```
 
-带 Web 前端的项目还通过 npm 依赖它，即 `mygo-cli` 包，所以用 Bun 或 npm 也能创建项目：
-
-```sh
-bunx mygo-cli init my-app      # or: npx mygo-cli init my-app
-```
+npm 包 `mygo-cli` 是上游 MyGo 构建的 CLI：`bunx mygo-cli init` 创建的应用基于上游的模块，而不是这个分支。`mygo init` 创建的带 Web 前端的项目，其脚本仍然运行它，所以要用这个分支的 CLI 构建 Web 应用，请从[框架](../framework/README.md#create-and-run-an-app)开始（`framework new`）。
 
 你也可以用 Go 安装 CLI，它会把 `mygo` 放进你的 `PATH`：
 

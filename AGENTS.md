@@ -42,7 +42,8 @@ wire protocol, TypeScript generation, and the checklist for adding features.
   per signature at startup and route by user data, never per window or call.
 - **Apps pay only for what they use.** A feature must not grow apps that
   don't use it: `examples/counter-native` (native UI) and `examples/hello`
-  (webview) are measured on every push. What every app reaches (`App.Run`,
+  (webview) are the apps to measure, by hand (upstream's CI measures them
+  on every push; this fork has no benchmarks workflow). What every app reaches (`App.Run`,
   windows, the default menus, `init` functions, the backends' methods)
   must not call into opt-in features: reach them through functions their
   constructor registers (as `linkedDocuments`), and keep heavy
@@ -115,7 +116,7 @@ go generate ./cmd/mygo                     # the Mandarin readings of slugs (cmd
 go generate ./internal/l10n                # MyGo's own strings: their functions, and the packages of translations in locales/
 go generate ./plugins/glass                # recompile the glass plugin's shaders (on macOS, and on Windows)
 bun run --cwd website dev                  # the website, with docs/ at /docs (see website/README.md)
-bun scripts/bench.ts run [--e2e]           # benchmarks and app sizes, medians of 6 runs (CI: bench.yml, /measures)
+bun scripts/bench.ts run [--e2e]           # benchmarks and app sizes, medians of 6 runs (by hand: the fork has no benchmarks workflow)
 go run ./benchmarks/run -out benchmarks/results.json  # MyGo, GPUI, GPUI Fast and egui on the same apps, for /benchmarks (opens windows, on a real Mac)
 go run ./internal/idlemem app...           # apps' memory once idle, with their webviews' processes
 go run ./internal/inputlatency             # native UI's input-to-screen latency on macOS (opens windows)
@@ -129,8 +130,10 @@ Windows GUI tests need Windows with the WebView2 Runtime (a GitHub Actions
 
 - Never write `[skip ci]` (or `[ci skip]`, `[no ci]`) in a commit message,
   not even quoted in its body: GitHub skips the push's workflows, CI and
-  benchmarks included, and Cloudflare the website's deploy. Only the
-  benchmarks branch's commits say it.
+  the release among them.
+- Write commit subjects as conventional commits (`fix(ui): ...`,
+  `feat(framework): ...`, `feat!:` for a breaking change): release-please
+  makes the changelog and the next version from them.
 - New behavior goes into `package mygo` first; backends only translate
   `internal/platform` calls to native ones. Implement every platform method in
   `darwin`, `linux`, `windows`, `web`, `mobile`, `fake` and `unsupported`.
@@ -209,13 +212,16 @@ Windows GUI tests need Windows with the WebView2 Runtime (a GitHub Actions
   whenever its sources change, and keep the generated clients of examples
   (`examples/*/src/mygo.ts`) up to date. Built frontends are not
   committed: `mygo build` embeds them.
-- `mygo-runtime` (`packages/runtime`) and `mygo-cli` (`packages/cli`, with
-  its per-platform packages in `packages/cli/npm`) are released to npm with
-  the same version as the Go module (`mygo.Version`, also the CLI's
-  `version`), which `bun scripts/version.ts <version>` sets everywhere; the
-  template depends on both. Pushing a `v<version>` tag releases everything
-  (`.github/workflows/release.yml`, see "Releasing" in the architecture
-  guide); never commit the CLI's binaries.
+- A release is a tag of the Go module, in a version line of the fork's
+  own: release-please opens the release pull request, and merging it tags
+  and publishes (`.github/workflows/release.yml`, see "Releasing" in the
+  architecture guide). Never tag by hand, and never push upstream's `v*`
+  tags here. `mygo.Version`, the CLI's `version` and the versions of
+  `mygo-runtime` (`packages/runtime`), `mygo-cli` (`packages/cli`, with
+  its per-platform packages in `packages/cli/npm`) and the plugins' npm
+  packages stay upstream's, which only its release commits change (`bun
+  scripts/version.ts <version>`): the fork publishes nothing to npm, and
+  apps install upstream's `mygo-runtime`. Never commit the CLI's binaries.
 - Native libraries of apps and plugins (Rust crates, Zig packages, C) are
   named in the binding package's `mygo-plugin.json` (`internal/nativelib`)
   and loaded and bound with package `ffi`, never with a loader of their

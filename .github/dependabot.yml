@@ -25,9 +25,6 @@ updates:
 
   - package-ecosystem: cargo
     directories:
-      - /benchmarks/egui
-      - /benchmarks/gpui
-      - /benchmarks/gpui-fast
       - /examples/rust-native/adder/rust
       - /native/internal/roundtrip/rust
     multi-ecosystem-group: dependencies

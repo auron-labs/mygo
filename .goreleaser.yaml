@@ -1,0 +1,11 @@
+version: 2
+
+# The module is the release: apps require it and run its CLIs as Go tools
+# (go tool mygo, go tool framework), so there is nothing to build.
+builds:
+  - skip: true
+
+release:
+  draft: true
+  use_existing_draft: true
+  mode: keep-existing # release-please's notes

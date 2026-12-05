@@ -1,5 +1,10 @@
 # MyGo documentation
 
+These are the guides of [Auron Labs' fork](../README.md) of MyGo, whose
+module is `github.com/auron-labs/mygo`. The fork adds an application
+framework, a component library and an MCP server: see
+[The framework](#the-framework).
+
 MyGo builds desktop apps in Go. Each window shows one of two kinds of
 interface, and one app can have windows of both:
 
@@ -153,6 +158,21 @@ components, from buttons to tables.
 - [GitHub Actions](github-actions.md): a workflow that builds, signs and
   notarizes the apps of every platform, and publishes them with their
   updates, when you push a tag.
+
+## The framework
+
+- [The framework](../framework/README.md): its packages, the web starter
+  and the `framework` CLI.
+- [Native apps](framework/native.md): the native starter and the packages
+  behind it.
+- [Recipes](framework/recipes.md): common tasks, in the Notes app.
+- [Phones](framework/mobile.md): iOS and Android builds.
+- [Onevra](../onevra/README.md): components, themes, shells and icons for
+  native UI.
+- [MyGo MCP](../mygomcp/README.md): tools with which an MCP client
+  inspects and drives an app's views.
+- [Development](framework/development.md): working on the framework
+  itself.
 
 ## Official plugins
 

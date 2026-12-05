@@ -37,9 +37,9 @@ A mouse's back and forward buttons over a web view reach the surface as `KeyBack
 
 A frameless window that cannot be resized, minimized or maximized is a `WS_POPUP` without caption or frame, so it can be thinner than a title bar (Windows keeps overlapped windows at least `SM_CYMIN` tall). webar's bars depend on it.
 
-- Paths: `internal/windows/window.go` (`styles`), `internal/windows/styles_test.go`
-- Check: `GOOS=windows go vet ./internal/windows`; on Windows, `go test -run TestFixedFramelessWindowIsAPopup ./internal/windows` and a 24px frameless window shows 24px tall.
-- Upstream changes: take upstream's changes to window styles and keep this case.
+- Paths: `internal/windows/window.go` (`styles`), `internal/windows/styles_test.go`, `internal/windows/window_frame_test.go` (`TestFramelessWindowDrawingAll`: such a window is a popup with a shadow or rounded corners too, which upstream's is not)
+- Check: `GOOS=windows go vet ./internal/windows`; on Windows, `go test -run 'TestFixedFramelessWindowIsAPopup|TestFramelessWindowDrawingAll' ./internal/windows` and a 24px frameless window shows 24px tall.
+- Upstream changes: take upstream's changes to window styles and keep this case, in upstream's tests of the styles too. Upstream makes a frameless window without a shadow a popup itself (`drawsAll`): once the apps that need thin windows set `DisableShadow`, drop this change.
 
 ## Repository tooling
 
@@ -48,6 +48,22 @@ Dependabot opens one grouped weekly pull request (`.github/dependabot.yml`), and
 - Paths: `.github/dependabot.yml`, `.agents/skills/`, `.claude/skills/`
 - Check: none
 - Upstream changes: skip changes to these paths.
+
+## Releases and workflows
+
+A release is a tag of the Go module in a version line of the fork's own, which release-please makes through `auron-labs/release-actions`; nothing is published to npm, and `mygo.Version` and the npm packages' versions stay upstream's. Upstream's workflows that feed its website and its npm packages are not here: `bench.yml`, `comparison.yml`, `contributors.yml`, `website.yml`, and its `release.yml`, replaced by the fork's.
+
+- Paths: `.github/workflows/release.yml`, `release-please-config.json`, `.release-please-manifest.json`, `.goreleaser.yaml`, `CHANGELOG.md`, `framework/internal/generator/project.go` (`Version`)
+- Check: `goreleaser check`
+- Upstream changes: skip changes to the five workflows above, and take the rest of an upstream release commit (`mygo.Version`, the `package.json` versions, `bun.lock`). Port changes to `ci.yml`. Never push upstream's `v*` tags to origin: their commits declare upstream's module path, and Go resolves `@latest` to the highest release tag.
+
+## Documentation for the fork
+
+The entry points say what the fork is and how to install it: its CLIs run with Go (`go run`, `go tool mygo`, `go tool framework`), not from upstream's npm `mygo-cli`, and its releases and workflows are the fork's.
+
+- Paths: `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, `docs/README.md` (the introduction, "The framework"), `docs/getting-started.md` and `docs/cli.md` ("Install"), `docs/github-actions.md` ("With release-actions"), `docs/architecture.md` ("Benchmarks", "Comparison with other frameworks", "Releasing"), and the same passages of `docs-zh/getting-started.md` and `docs-zh/cli.md`
+- Check: none
+- Upstream changes: port upstream's changes around these passages and keep them. `website/`, `benchmarks/` and the rest of `docs/` and `docs-zh/` are upstream's, taken as they are.
 
 ## Middle-drag column selection in the code editor
 
@@ -59,7 +75,7 @@ A middle-button drag in the code editor selects columns, with a caret on every n
 
 ## Module path
 
-The fork's module is `github.com/auron-labs/mygo`, not `github.com/egoist/mygo`, so upstream's commits are applied with the path rewritten, not cherry-picked as they are (a plain cherry-pick conflicts on most import blocks). The rewrite keeps `/releases/` URLs, which fetch upstream's prebuilt assets, other repositories such as `github.com/egoist/mygo-showcase`, and the credit to upstream in `README.md`; `.fork/` is never rewritten. The Kotlin package of a native module follows its import path (`com.github.auron_labs.mygo`), and so does its JNI name (`com_github_auron_1labs_mygo`). Replay a commit from its full sha, keeping its author, date and message and the `(cherry picked from commit ...)` line that marks it as accounted for:
+The fork's module is `github.com/auron-labs/mygo`, not `github.com/egoist/mygo`, so upstream's commits are applied with the path rewritten, not cherry-picked as they are (a plain cherry-pick conflicts on most import blocks). The rewrite keeps `/releases/` URLs, which fetch upstream's prebuilt assets, other repositories such as `github.com/egoist/mygo-showcase`, and the credit to upstream in `README.md` and `CONTRIBUTING.md`; `.fork/` is never rewritten. The Kotlin package of a native module follows its import path (`com.github.auron_labs.mygo`), and so does its JNI name (`com_github_auron_1labs_mygo`). Replay a commit from its full sha, keeping its author, date and message and the `(cherry picked from commit ...)` line that marks it as accounted for:
 
 ```sh
 SHA=<full upstream sha>

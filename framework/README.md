@@ -1,7 +1,8 @@
 # MyGo application framework
 
-This repository is a framework module and reference application for
-building local-first [MyGo](https://mygo.egoist.dev/) desktop apps in Go. It
+These packages are the application framework of this fork of
+[MyGo](../README.md), with a reference application
+(`examples/framework-notes`), for building local-first desktop apps in Go. It
 adds a predictable application layout, SQLite and GORM persistence, Goose
 migrations, validation, explicit dependency injection, structured logging,
 typed settings, OS secrets, outbound HTTP helpers, form state, generators,
@@ -89,14 +90,15 @@ requirements.
 
 ## Create and run an app
 
-Install the current CLI from a checkout. Ensure Go's binary directory is on
-your `PATH`.
+Install the CLI. Ensure Go's binary directory is on your `PATH`.
 
 ```sh
-cd /path/to/mygo
-go install ./framework/cmd/framework
+go install github.com/auron-labs/mygo/framework/cmd/framework@latest
 framework --version
 ```
+
+From a checkout of this repository, `go install ./framework/cmd/framework`
+installs the CLI as it is there.
 
 Create the app from the directory that should contain it:
 

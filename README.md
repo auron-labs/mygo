@@ -4,22 +4,20 @@
 
 **Desktop apps in Go, with native UI or a web frontend.**
 
-This is a fork of [github.com/egoist/mygo](https://github.com/egoist/mygo).
+This is [Auron Labs](https://github.com/auron-labs)' fork of
+[MyGo](https://github.com/egoist/mygo), kept current with upstream. It is
+MyGo under the module path `github.com/auron-labs/mygo`, with:
 
-Sponsored by:
-
-<p align="center">
-  <a href="https://openuptime.app/?utm_source=github&utm_medium=sponsor&utm_campaign=mygo">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://openuptime.app/sponsor/banner-dark.png">
-      <img width="600" alt="OpenUptime: open-source uptime monitoring and status pages" src="https://openuptime.app/sponsor/banner-light.png">
-    </picture>
-  </a>
-</p>
-
-<p align="center">
-  <a href="https://mygo.egoist.dev/sponsors">Become a sponsor</a>
-</p>
+- **[An application framework](framework/README.md)**: a project layout,
+  SQLite persistence with migrations, settings, secrets, logging, error
+  reporting, background jobs and generators, behind the `framework` CLI
+  that creates, runs and builds apps.
+- **[Onevra](onevra/README.md)**: components, themes, shells and icons for
+  native UI.
+- **[MyGo MCP](mygomcp/README.md)**: tools with which an MCP client
+  inspects and drives an app's views.
+- A few [changes ahead of upstream](.fork/LOCAL.md), such as several
+  documents in one window.
 
 ---
 
@@ -112,16 +110,22 @@ func main() {
 
 ## Getting started
 
-With [Go](https://go.dev/dl/) 1.27.3+ and [Bun](https://bun.sh), create an app
-with a web frontend:
+You need [Go](https://go.dev/dl/) 1.27.3 or later, and [Bun](https://bun.sh)
+for an app with a web frontend.
+
+An app on the framework, with a web frontend:
 
 ```sh
-bunx mygo-cli init my-app      # or: npx mygo-cli init my-app
-cd my-app
-bun run dev
+go run github.com/auron-labs/mygo/framework/cmd/framework@latest new my-notes
+cd my-notes
+bun install --frozen-lockfile
+go tool framework dev
 ```
 
-An app of native UI needs Go alone:
+`framework new my-app --native` creates one with native UI instead, which
+needs Go alone.
+
+MyGo without the framework, with native UI:
 
 ```sh
 go run github.com/auron-labs/mygo/cmd/mygo@latest init -template native my-app
@@ -129,7 +133,32 @@ cd my-app
 go tool mygo dev
 ```
 
-Read the [documentation](docs/README.md).
+Apps run the CLIs as Go tools (`go tool mygo`, `go tool framework`), at the
+version their `go.mod` pins. The npm package `mygo-cli` is upstream's build
+of the CLI and creates apps on upstream's module, not on this fork.
+
+## Documentation
+
+- [MyGo](docs/README.md): windows, native UI, the frontend, menus,
+  packaging and updates.
+- The framework: [its packages and the web starter](framework/README.md),
+  [native apps](docs/framework/native.md),
+  [recipes](docs/framework/recipes.md) and
+  [phones](docs/framework/mobile.md).
+- [Releasing an app with GitHub Actions](docs/github-actions.md).
+
+## Versions
+
+Releases are tagged `vX.Y.Z` here, in a version line of the fork's own:
+see the [releases](https://github.com/auron-labs/mygo/releases).
+`mygo.Version`, which `mygo version`
+prints, is the upstream MyGo release the fork is based on, and the version
+of upstream's npm packages (`mygo-runtime`, the plugins') that apps
+install.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

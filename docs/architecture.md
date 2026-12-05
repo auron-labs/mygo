@@ -7210,7 +7210,7 @@ a longer timeout only makes that rarer. So:
   still otherwise, so animations, delays and double clicks don't depend
   on the machine.
 - Performance is measured by counts (steps, allocations) in tests, by
-  time only in benchmarks, which `bench.yml` tracks.
+  time only in benchmarks (`scripts/bench.ts`).
 - Checks that nothing happens (`select` on `time.After` with nothing to
   fail) may wait a short while: a slow machine can only make them miss
   a bug, never fail right code.
@@ -7228,10 +7228,11 @@ after it are not affected. A test that changes them undoes it in a cleanup.
 
 ### Benchmarks
 
-`.github/workflows/bench.yml` measures every push to main on GitHub's
-macOS, Linux and Windows runners, and the website shows the results at
-[/measures](https://mygo.egoist.dev/measures). `scripts/bench.ts`
-runs them:
+Upstream measures every push to its main on GitHub's macOS, Linux and
+Windows runners, and its website shows the results at
+[/measures](https://mygo.egoist.dev/measures). This fork has no such
+workflow: run them by hand, before and after a change that can slow or
+grow apps. `scripts/bench.ts` runs them:
 
 ```sh
 bun scripts/bench.ts run                 # every package's Go benchmarks, and app sizes
@@ -7266,7 +7267,7 @@ The benchmarks of `internal/e2e` time the real backend: a page calling Go
 windows opening until their DOM is ready or their native UI has built a
 frame (`WindowOpen`, `ContentWindowOpen`).
 
-The workflow's last job merges the results into the `benchmarks` branch
+Upstream's workflow merges the results into its `benchmarks` branch
 (`bun scripts/bench.ts merge`): `history/<yyyy-mm-dd>.json` keeps every
 commit measured that day, a line each, and `latest.json` the last 300
 commits by series, which the page fetches from raw.githubusercontent.com
@@ -7394,7 +7395,6 @@ GPUI Fast and egui, and `go run ./benchmarks/run`, which measures them from outs
 process: see `benchmarks/README.md`. It runs by hand on a real Mac, and
 `benchmarks/results.json`, which it writes, is what the website's
 [/benchmarks](https://mygo.egoist.dev/benchmarks) page shows.
-`.github/workflows/comparison.yml` only checks that the apps build and run.
 An app of a scene does what the others do, each the usual way of its
 framework: a scene changes in all of them, or in none.
 
@@ -7452,27 +7452,41 @@ every method.
 
 ## Releasing
 
-The Go module, the CLI and the npm packages share one version:
+A release of this fork is a tag of the Go module, `vX.Y.Z`: apps require
+that version and run its CLIs as Go tools (`go tool mygo`, `go tool
+framework`), so there is nothing else to build or upload. The fork has a
+version line of its own, which started after the upstream release it
+forked from. `mygo.Version` and the CLI's `version` stay the upstream MyGo
+release the code is based on, which is also the version of upstream's npm
+packages that apps install (`mygo-runtime`, the plugins'). The fork
+publishes none of them: `scripts/version.ts` and `scripts/publish.ts` are
+upstream's, and only its release commits, replayed here, change those
+versions.
 
-```sh
-bun scripts/version.ts 0.2.0   # mygo.Version, the CLI, every package.json and bun.lock
-git commit -am "Release 0.2.0" && git tag v0.2.0 && git push origin main v0.2.0
-```
+`.github/workflows/release.yml` runs
+[release-actions](https://github.com/auron-labs/release-actions) on every
+push to main. release-please reads the conventional commits since the
+last release and keeps a release pull request current, with the next
+version, `CHANGELOG.md` and the version generated apps require (`Version`
+in `framework/internal/generator/project.go`). Merging it creates the tag
+and a draft GitHub release, which the workflow publishes. The workflow
+needs a packager, so GoReleaser runs with nothing to build
+(`.goreleaser.yaml`).
 
-The tag starts `.github/workflows/release.yml`, which checks that the tag
-matches the versions (`bun scripts/version.ts --check`) and runs
-`bun scripts/publish.ts --provenance`: it publishes mygo-runtime and the
-plugins' packages while it builds the CLI's binaries, each platform package
-once its binary is built, then mygo-cli once npm serves them to package
-managers, skipping versions already on npm, prereleases under the `next`
-dist-tag. npm serves a package minutes after accepting it ("Your package
-is being processed"), and a package manager installs mygo-cli without a platform
-package it cannot fetch; bun then keeps that package out while its lockfile
-lacks it, even with `--force`. The workflow then asks the Go module proxy
-for the tag and creates the GitHub release.
+Only commits whose subject is a conventional commit reach the changelog
+and move the version (`feat:`, `fix:`, `perf:`, `feat!:`), upstream's
+replayed ones among them; before 1.0 a breaking change moves the minor
+version. To release another version than the one computed, add
+`Release-As: X.Y.Z` to the body of a commit on main.
 
-It does not run the tests again: `ci.yml` runs them on every push to main,
-for every platform, GUI tests included, so tag a commit whose CI passed.
+Never tag by hand, and never push upstream's `v*` tags to this
+repository: their commits declare upstream's module path, and Go resolves
+`@latest` to the highest release tag whatever commit it names, as `go run
+github.com/auron-labs/mygo/cmd/mygo@latest` does.
+
+The release does not run the tests again: `ci.yml` runs them on every
+push to main, for every platform, GUI tests included, so merge the
+release pull request when main's CI passed.
 Before the tests, each job downloads what they would download into the
 user's cache otherwise (`go run ./internal/prefetch`): the plugins'
 native libraries for its platform, and NSIS on Windows. It keeps them in
@@ -7480,26 +7494,9 @@ the Actions cache, under a key of the files that pin them (the plugins'
 `mygo-plugin.json` and `internal/nsis/nsis.go`), so that the tests do
 not depend on the network.
 
-The NSIS that `mygo build` downloads (`Release` in `internal/nsis/nsis.go`)
-has a copy on a release of this repository, which a new version of NSIS
-needs before a MyGo release that pins it. Download the official zip,
-check that its SHA-256 is the one `Release` pins, and publish it,
-without making the release the latest:
-
-```sh
-curl -fLO https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13.zip
-sha256sum nsis-3.13.zip
-gh release create nsis-3.13 nsis-3.13.zip --latest=false --title "NSIS 3.13" \
-  --notes "The official NSIS 3.13 zip, which mygo build downloads on Windows."
-```
-
-The tag starts no workflow, and the Go module proxy ignores it.
-
-npm authenticates the workflow as a trusted publisher of each package
-(`release.yml` of this repository, set in the package's settings on npm),
-which npm allows only for packages that exist: the first release uses an
-`NPM_TOKEN` secret of the repository instead. `bun scripts/publish.ts
---dry-run` shows what would be published.
+The plugins' native libraries and the NSIS that `mygo build` downloads
+(`Release` in `internal/nsis/nsis.go`) are files of releases of upstream's
+repository, which the URLs here still name.
 
 ## Adding a feature
 

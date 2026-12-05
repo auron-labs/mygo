@@ -4,6 +4,8 @@
 
 ## 安装
 
+在这个分支中，请用 Go 运行 CLI，如下文所示：`go run`、`go install`，或在项目中用 `go tool mygo`。npm 包 `mygo-cli` 是上游 MyGo 的构建：它创建的应用基于上游的模块，它的构建也不会把这个分支的应用标记为生产构建。
+
 有 Web 前端的项目把 CLI 作为 `mygo-cli` npm 包依赖。该包包含 macOS、Linux 和 Windows 上 arm64 与 x64 的预编译二进制文件，项目在自己的脚本中运行它：
 
 ```sh

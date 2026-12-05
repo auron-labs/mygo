@@ -7,6 +7,43 @@ its own, at the same time. MyGo needs no cgo, so Ubuntu runners make the
 Windows apps as well as the Linux ones; the macOS app needs a macOS runner,
 because signing, notarization and disk images need macOS.
 
+## With release-actions
+
+Apps on this fork can leave the workflow to
+[release-actions](https://github.com/auron-labs/release-actions), a
+reusable workflow. release-please keeps a release pull request current
+from the conventional commits on main, and merging it builds the apps of
+every platform and publishes them with their signed updates. It does not
+sign or notarize the apps themselves, as the workflow of this page does.
+
+```yaml
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  release:
+    uses: auron-labs/release-actions/.github/workflows/release.yml@v1
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    with:
+      packager: mygo
+    secrets:
+      MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+```
+
+It needs `mygo.json` with a `version`, which release-please updates, and
+`updates.github` naming the repository; the CLI as a tool in `go.mod`,
+for `go tool mygo`; and a `release-please-config.json` with `"draft":
+true` and `"force-tag-creation": true`. Its README lists the inputs, the
+secrets and how to add files of your own to a release.
+
 ## The workflow
 
 With `updates.github` in the configuration, save this as
