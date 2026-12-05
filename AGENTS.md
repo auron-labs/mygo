@@ -23,7 +23,7 @@ wire protocol, TypeScript generation, and the checklist for adding features.
   (`packages/bridge`, `packages/runtime`, `packages/cli` with its platform
   packages, the plugins' packages in `plugins/`, and examples with a frontend, which keep it at their root like
   the project template, and `website`); Bun also installs and runs the template's scripts
-  (Vite, the mygo-cli package). Nothing in an app may need Bun at run time.
+  (Vite). Nothing in an app may need Bun at run time.
 - **Scope:** system webview on macOS, Linux and Windows (WebView2), on
   iOS and Android (`internal/mobile`, with Swift and Kotlin hosts), and
   native UI that MyGo draws itself (`WindowOptions.Content`, package `ui`;

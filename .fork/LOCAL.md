@@ -57,6 +57,14 @@ A release is a tag of the Go module in a version line of the fork's own, which r
 - Check: `goreleaser check`
 - Upstream changes: skip changes to the five workflows above, and take the rest of an upstream release commit (`mygo.Version`, the `package.json` versions, `bun.lock`). Port changes to `ci.yml`. Never push upstream's `v*` tags to origin: their commits declare upstream's module path, and Go resolves `@latest` to the highest release tag.
 
+## The web template runs the CLI as a Go tool
+
+`mygo init`'s web project has the CLI as a tool of its module, like the native one, and its `package.json` scripts run `go tool mygo`: upstream's template installs the npm `mygo-cli`, whose build creates and builds apps on upstream's module. `mygo.config.ts` is a plain default export, without `defineConfig`, so it imports nothing from `mygo-cli`.
+
+- Paths: `cmd/mygo/init.go` (`templateData`, `runInit`), `cmd/mygo/template/web/package.json.tmpl`, `cmd/mygo/template/web/mygo.config.ts.tmpl`, `cmd/mygo/cli_test.go` (`TestTemplate`), `docs/configuration.md` (the examples), `docs/github-actions.md` (the NSIS cache), `docs/architecture.md` (`init`), and the same passages of `docs-zh/configuration.md` and `docs-zh/github-actions.md`
+- Check: `go test -run TestTemplate ./cmd/mygo`
+- Upstream changes: take upstream's changes to the template and `init`, and keep the scripts on `go tool mygo` and the configuration free of `mygo-cli`. `moduleSpecifier`, which upstream uses for `-mygo` checkouts' `defineConfig`, is gone here.
+
 ## Documentation for the fork
 
 The entry points say what the fork is and how to install it: its CLIs run with Go (`go run`, `go tool mygo`, `go tool framework`), not from upstream's npm `mygo-cli`, and its releases and workflows are the fork's.

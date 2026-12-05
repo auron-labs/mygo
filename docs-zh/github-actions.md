@@ -188,7 +188,7 @@ export default defineConfig({
 
 在 Windows 这一行的 `Build and upload` 之前加一个步骤，按签名服务的文档登录。Windows 运行器上的步骤默认在 PowerShell 中运行，除非设置了 `shell: bash`。
 
-每次在新的运行器上运行时，`mygo build` 都会下载 NSIS。可以在 `Build and upload` 之前加一个步骤，改为把它保存在 Actions 缓存中，这样构建既不用下载，也不用访问提供下载的主机。锁文件固定了 mygo-cli 的版本，mygo-cli 又固定了 NSIS 的版本：
+每次在新的运行器上运行时，`mygo build` 都会下载 NSIS。可以在 `Build and upload` 之前加一个步骤，改为把它保存在 Actions 缓存中，这样构建既不用下载，也不用访问提供下载的主机。`go.mod` 固定了 CLI 的版本，CLI 又固定了 NSIS 的版本：
 
 ```yaml
       - name: Cache NSIS
@@ -196,10 +196,8 @@ export default defineConfig({
         uses: actions/cache@v6
         with:
           path: ~\AppData\Local\mygo\nsis-*
-          key: nsis-${{ hashFiles('bun.lock') }}
+          key: nsis-${{ hashFiles('go.sum') }}
 ```
-
-在原生 UI 项目中，`go.mod` 固定了 CLI：缓存键改用 `hashFiles('go.sum')`。
 
 ## 检查版本
 

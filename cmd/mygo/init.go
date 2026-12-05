@@ -10,7 +10,6 @@ import (
 	"image/png"
 	"io/fs"
 	"math"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -29,11 +28,6 @@ type templateData struct {
 	Identifier string
 	// Runtime is the version of the mygo-runtime npm package.
 	Runtime string
-	// CLI is the version of the mygo-cli npm package, which runs mygo in
-	// the scripts of package.json, and Mygo the command they run.
-	CLI, Mygo string
-	// ConfigImport is the module mygo.config.ts imports defineConfig from.
-	ConfigImport string
 }
 
 // The templates of mygo init: a TypeScript frontend, and native UI.
@@ -42,12 +36,12 @@ const (
 	nativeTemplate = "native"
 )
 
-// cliTool is the package of the CLI, which projects of native UI depend on
-// as a tool of their module.
+// cliTool is the package of the CLI, which projects depend on as a tool of
+// their module: the web template's scripts run it with go tool mygo.
 const cliTool = "github.com/auron-labs/mygo/cmd/mygo"
 
 func runInit(args []string) error {
-	flags := newFlags("init", "[flags] <dir>", "Creates a new MyGo project. The web template has a TypeScript frontend built\nwith Vite: Bun installs its dependencies, the mygo-cli package among them,\nand runs its scripts, bun run dev and bun run build. The native template\nshows a user interface MyGo draws itself, written in Go with package ui:\nthe module has the CLI as a tool, for go tool mygo dev and go tool mygo\nbuild.")
+	flags := newFlags("init", "[flags] <dir>", "Creates a new MyGo project. The web template has a TypeScript frontend built\nwith Vite: Bun installs its dependencies and runs its scripts, bun run dev\nand bun run build. The native template shows a user interface MyGo draws\nitself, written in Go with package ui. Both modules have the CLI as a\ntool, which the scripts run: go tool mygo dev and go tool mygo build.")
 	name := flags.String("name", "", "application name (default: directory name)")
 	module := flags.String("module", "", "Go module path (default: directory name)")
 	local := flags.String("mygo", "", "path to a local checkout of MyGo to use via a replace directive")
@@ -69,10 +63,9 @@ func runInit(args []string) error {
 	if *tmpl == nativeTemplate {
 		return initNative(dir, data, *local)
 	}
-	data.Runtime, data.CLI, data.Mygo, data.ConfigImport = "^"+version, "^"+version, "mygo", "mygo-cli"
+	data.Runtime = "^" + version
 	if *local != "" {
-		// The packages of the local checkout, like the Go module, and its
-		// CLI, which go run builds from the replaced module.
+		// The runtime of the local checkout, like the Go module.
 		checkout, err := filepath.Abs(*local)
 		if err != nil {
 			return err
@@ -82,15 +75,10 @@ func runInit(args []string) error {
 			return fmt.Errorf("the packages of %s are not built: run bun install && bun run build there first", checkout)
 		}
 		data.Runtime = "file:" + runtime
-		data.CLI, data.Mygo = "", "go run github.com/auron-labs/mygo/cmd/mygo"
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return err
-		}
-		data.ConfigImport = moduleSpecifier(dir, filepath.Join(checkout, "packages", "cli", "index.js"))
 	}
 
 	logf("Creating %s", dir)
-	if err := writeProject(dir, webTemplate, data, *local, false); err != nil {
+	if err := writeProject(dir, webTemplate, data, *local, true); err != nil {
 		return err
 	}
 
@@ -200,32 +188,6 @@ func relPath(dir string) string {
 		}
 	}
 	return dir
-}
-
-// moduleSpecifier returns how a module in dir imports the file target: a
-// relative path between their real locations, which runtimes resolve
-// imports from, or a file URL where there is none, as between the drives
-// of Windows.
-func moduleSpecifier(dir, target string) string {
-	if real, err := filepath.EvalSymlinks(dir); err == nil {
-		dir = real
-	}
-	if real, err := filepath.EvalSymlinks(target); err == nil {
-		target = real
-	}
-	rel, err := filepath.Rel(dir, target)
-	if err != nil {
-		path := filepath.ToSlash(target)
-		if !strings.HasPrefix(path, "/") {
-			path = "/" + path // C:/…
-		}
-		return (&url.URL{Scheme: "file", Path: path}).String()
-	}
-	rel = filepath.ToSlash(rel)
-	if !strings.HasPrefix(rel, "../") {
-		rel = "./" + rel
-	}
-	return rel
 }
 
 // templateFuncs are the functions of the templates: json renders a value

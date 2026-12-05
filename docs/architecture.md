@@ -42,8 +42,8 @@ framework safely. Read it before changing anything under `internal/`.
   compiles, so every file of a backend, and of the text engine it pairs
   with, names the backend's architectures in its build constraint.
 - **Bun is dev tooling only.** It builds and tests the TypeScript bridge, and
-  installs and runs the web template's tools (Vite, TypeScript, the
-  mygo-cli package); projects of native UI need none. Nothing Bun-related
+  installs and runs the web template's tools (Vite, TypeScript); projects
+  of native UI need none. Nothing Bun-related
   ships in an app.
 - **Great DX over API parity.** The API has the feel of Electron (app
   lifecycle, windows, menus, dialogs) but is Go-first: typed IPC with a
@@ -6753,12 +6753,11 @@ make it work, and phones a fourth:
 - `init` renders `cmd/mygo/template`: a Go module and a TypeScript frontend
   built with Vite, side by side at the project root like the examples, draws
   a default icon at `resources/icon.png`, fetches modules, installs the
-  JavaScript dependencies with Bun and generates the client. package.json
-  runs the CLI from mygo-cli (`bun run dev`, `bun run build`), or with
-  `go run github.com/auron-labs/mygo/cmd/mygo` for `-mygo <checkout>`, whose
-  go.mod replaces the module with the checkout. mygo.config.ts imports
-  `defineConfig` from mygo-cli, or from the checkout's `packages/cli` by a
-  relative path between real locations, and sets `devUrl`, `devCommand` and
+  JavaScript dependencies with Bun and generates the client. go.mod has
+  the CLI as a tool, which package.json runs (`go tool mygo dev`, behind
+  `bun run dev`); for `-mygo <checkout>` go.mod replaces the module with
+  the checkout and mygo-runtime is the checkout's. mygo.config.ts is a
+  plain default export, without imports, and sets `devUrl`, `devCommand` and
   `buildCommand` (the `dev:web` and `build:web` scripts, which run Vite and
   never mygo), `frontendDist` (Vite's `dist`) and `out` (`build`, so the two
   do not meet); `vite.config.ts` pins the dev server to the port of `devUrl`

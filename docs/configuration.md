@@ -1,14 +1,10 @@
 # Configuration
 
 `mygo.config.ts`, at the root of a project, describes the app and how the
-CLI develops and builds it. Its default export is the configuration, typed
-by `defineConfig` from the `mygo-cli` package that projects depend on, so
-editors complete and document every field:
+CLI develops and builds it. Its default export is the configuration:
 
 ```ts
-import { defineConfig } from "mygo-cli";
-
-export default defineConfig({
+export default {
   name: "My App",
   slug: "my-app",
   identifier: "com.example.myapp",
@@ -31,7 +27,7 @@ export default defineConfig({
   macos: { signingIdentity: "Developer ID Application: Jane Doe (TEAMID)" },
   windows: { certificate: "certs/code-signing.pfx" },
   linux: { maintainer: "Jane Doe <jane@example.com>" },
-});
+};
 ```
 
 Every field is optional. The configuration can also be JSON, in
@@ -201,16 +197,15 @@ export may also be a function, which can be async, of the command running
 (`"dev"`, `"build"`, `"generate"` or `"init"`):
 
 ```ts
-import { defineConfig } from "mygo-cli";
 import pkg from "./package.json" with { type: "json" };
 
-export default defineConfig(({ command }) => ({
+export default ({ command }) => ({
   name: command === "dev" ? "My App (dev)" : "My App",
   version: pkg.version,
   macos: {
     signingIdentity: process.env.MACOS_SIGNING_IDENTITY ?? "-",
   },
-}));
+});
 ```
 
 ## How it runs

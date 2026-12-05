@@ -1,11 +1,9 @@
 # 配置
 
-`mygo.config.ts` 位于项目根目录，描述应用及 CLI 的开发、构建方式。默认导出即为配置，项目依赖的 `mygo-cli` 包通过 `defineConfig` 提供类型，让编辑器能补全字段并显示相应文档：
+`mygo.config.ts` 位于项目根目录，描述应用及 CLI 的开发、构建方式。默认导出即为配置：
 
 ```ts
-import { defineConfig } from "mygo-cli";
-
-export default defineConfig({
+export default {
   name: "My App",
   slug: "my-app",
   identifier: "com.example.myapp",
@@ -28,7 +26,7 @@ export default defineConfig({
   macos: { signingIdentity: "Developer ID Application: Jane Doe (TEAMID)" },
   windows: { certificate: "certs/code-signing.pfx" },
   linux: { maintainer: "Jane Doe <jane@example.com>" },
-});
+};
 ```
 
 每个字段都是可选的。配置也可以是 JSON，放在 [mygo.json](#mygojson) 中，正如[原生 UI](ui/README.md) 的项目那样：它们没有 JavaScript，也没有要开发或构建的前端，所以会省略[前端](#开发与前端)的字段。
@@ -153,16 +151,15 @@ export default defineConfig({
 配置本身就是代码，可以计算字段值，例如从 package.json 读取版本，或从 CI 环境中读取签名身份。默认导出也可以是同步或异步函数，参数为当前运行的命令（`"dev"`、`"build"`、`"generate"` 或 `"init"`）：
 
 ```ts
-import { defineConfig } from "mygo-cli";
 import pkg from "./package.json" with { type: "json" };
 
-export default defineConfig(({ command }) => ({
+export default ({ command }) => ({
   name: command === "dev" ? "My App (dev)" : "My App",
   version: pkg.version,
   macos: {
     signingIdentity: process.env.MACOS_SIGNING_IDENTITY ?? "-",
   },
-}));
+});
 ```
 
 ## 如何运行

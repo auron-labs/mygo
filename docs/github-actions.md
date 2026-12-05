@@ -283,8 +283,8 @@ Windows runners unless they set `shell: bash`.
 
 `mygo build` downloads NSIS on every run of a fresh runner. A step before
 "Build and upload" keeps it in the Actions cache instead, so builds need
-neither the download nor the hosts it comes from. The lockfile pins
-mygo-cli, which pins NSIS:
+neither the download nor the hosts it comes from. `go.mod` pins the CLI,
+which pins NSIS:
 
 ```yaml
       - name: Cache NSIS
@@ -292,11 +292,8 @@ mygo-cli, which pins NSIS:
         uses: actions/cache@v6
         with:
           path: ~\AppData\Local\mygo\nsis-*
-          key: nsis-${{ hashFiles('bun.lock') }}
+          key: nsis-${{ hashFiles('go.sum') }}
 ```
-
-In a project of native UI, `go.mod` pins the CLI: key the cache on
-`hashFiles('go.sum')`.
 
 ## Checking the version
 

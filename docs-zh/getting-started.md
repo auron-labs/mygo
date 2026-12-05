@@ -17,7 +17,7 @@ MyGo 应用用 Go 编写，窗口可以显示系统 webview 中的 Web 前端，
 go run github.com/auron-labs/mygo/cmd/mygo@latest init my-app
 ```
 
-npm 包 `mygo-cli` 是上游 MyGo 构建的 CLI：`bunx mygo-cli init` 创建的应用基于上游的模块，而不是这个分支。`mygo init` 创建的带 Web 前端的项目，其脚本仍然运行它，所以要用这个分支的 CLI 构建 Web 应用，请从[框架](../framework/README.md#create-and-run-an-app)开始（`framework new`）。
+npm 包 `mygo-cli` 是上游 MyGo 构建的 CLI：`bunx mygo-cli init` 创建的应用基于上游的模块，而不是这个分支。
 
 你也可以用 Go 安装 CLI，它会把 `mygo` 放进你的 `PATH`：
 
@@ -37,7 +37,7 @@ mygo init my-app
 ```
 my-app/
 ├── main.go          the app: its windows and the Go code the page calls
-├── go.mod
+├── go.mod           把 CLI 作为工具
 ├── mygo.config.ts   the app's name, identifier and version, and how to build it
 ├── package.json     the scripts, and the frontend's dependencies
 ├── index.html       the page
@@ -52,6 +52,8 @@ my-app/
 ```
 
 构建产物写入 `dist/`（前端）和 `build/`（打包好的应用），开发版应用写入 `.mygo/`；`.gitignore` 会把它们排除在外。`mygo.config.ts` 的字段见[配置](configuration.md)。
+
+`package.json` 的脚本把 CLI 作为模块的工具运行，即 `go tool mygo`，与下面的原生模板相同。
 
 ### 原生 UI
 
@@ -73,7 +75,7 @@ my-app/
 
 ```sh
 cd my-app
-bun run dev        # a web frontend: runs mygo dev
+bun run dev        # a web frontend: runs go tool mygo dev
 go tool mygo dev   # native UI
 ```
 

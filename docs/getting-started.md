@@ -28,10 +28,7 @@ go run github.com/auron-labs/mygo/cmd/mygo@latest init my-app
 ```
 
 The npm package `mygo-cli` is upstream MyGo's build of the CLI: `bunx
-mygo-cli init` creates an app on upstream's module, not on this fork. The
-scripts of a project that `mygo init` creates with a web frontend still
-run it, so for a web app that this fork's CLI builds, start from the
-[framework](../framework/README.md#create-and-run-an-app) (`framework new`).
+mygo-cli init` creates an app on upstream's module, not on this fork.
 
 You can also install the CLI with Go, which puts `mygo` on your `PATH`:
 
@@ -52,7 +49,7 @@ mygo init my-app
 ```
 my-app/
 ├── main.go          the app: its windows and the Go code the page calls
-├── go.mod
+├── go.mod           with the CLI as a tool
 ├── mygo.config.ts   the app's name, identifier and version, and how to build it
 ├── package.json     the scripts, and the frontend's dependencies
 ├── index.html       the page
@@ -69,6 +66,9 @@ my-app/
 Builds go to `dist/` (the frontend) and `build/` (the packaged apps), and
 the development app to `.mygo/`; `.gitignore` leaves them out. See
 [configuration](configuration.md) for the fields of `mygo.config.ts`.
+
+The scripts of `package.json` run the CLI as a tool of the module, `go
+tool mygo`, like the native template below.
 
 ### Native UI
 
@@ -94,7 +94,7 @@ mygo` runs it at the version `go.mod` pins, which
 
 ```sh
 cd my-app
-bun run dev        # a web frontend: runs mygo dev
+bun run dev        # a web frontend: runs go tool mygo dev
 go tool mygo dev   # native UI
 ```
 

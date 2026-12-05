@@ -9,25 +9,15 @@ In this fork, run the CLI with Go, as below: `go run`, `go install`, or
 build: it creates apps on upstream's module, and its builds do not mark
 this fork's apps as production builds.
 
-Projects with a web frontend depend on the CLI as the `mygo-cli` npm
-package, which holds a prebuilt binary for macOS, Linux and Windows on
-arm64 and x64, and run it from their scripts:
+Projects have the CLI as a
+[tool](https://go.dev/doc/modules/managing-dependencies#tools) of their
+module, which `go tool mygo` runs at the version `go.mod` pins. The scripts
+of a project with a web frontend run it:
 
 ```sh
-bun add -d mygo-cli    # or: npm install -D mygo-cli
-bun run dev            # "dev": "mygo dev" in package.json
-bunx mygo doctor       # any command, in the project
+bun run dev            # "dev": "go tool mygo dev" in package.json
+go tool mygo doctor    # any command, in the project
 ```
-
-Outside a project, run `bunx mygo-cli` or `npx mygo-cli`, e.g.
-`bunx mygo-cli init my-app`: npm has an unrelated package named `mygo`, so
-`bunx mygo` would run it where mygo-cli is not installed. `npm install -g
-mygo-cli` puts `mygo` on your `PATH`. `MYGO_CLI_BINARY` makes the package
-run another build of the CLI.
-
-Projects of [native UI](ui/README.md) have no npm packages: their `go.mod` has
-the CLI as a [tool](https://go.dev/doc/modules/managing-dependencies#tools),
-which `go tool mygo` runs at the version it pins.
 
 The CLI is a Go program, which Go runs too, without installing it:
 

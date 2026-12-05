@@ -6,17 +6,12 @@
 
 在这个分支中，请用 Go 运行 CLI，如下文所示：`go run`、`go install`，或在项目中用 `go tool mygo`。npm 包 `mygo-cli` 是上游 MyGo 的构建：它创建的应用基于上游的模块，它的构建也不会把这个分支的应用标记为生产构建。
 
-有 Web 前端的项目把 CLI 作为 `mygo-cli` npm 包依赖。该包包含 macOS、Linux 和 Windows 上 arm64 与 x64 的预编译二进制文件，项目在自己的脚本中运行它：
+项目的 `go.mod` 把 CLI 作为[工具](https://go.dev/doc/modules/managing-dependencies#tools)，`go tool mygo` 会按 `go.mod` 固定的版本运行它。带 Web 前端的项目在自己的脚本中运行它：
 
 ```sh
-bun add -d mygo-cli    # or: npm install -D mygo-cli
-bun run dev            # "dev": "mygo dev" in package.json
-bunx mygo doctor       # any command, in the project
+bun run dev            # "dev": "go tool mygo dev" in package.json
+go tool mygo doctor    # any command, in the project
 ```
-
-在项目之外，运行 `bunx mygo-cli` 或 `npx mygo-cli`，例如 `bunx mygo-cli init my-app`：npm 上有一个无关的 `mygo` 包，所以在没装 mygo-cli 的地方，`bunx mygo` 会运行那个包。`npm install -g mygo-cli` 会把 `mygo` 放进你的 `PATH`。`MYGO_CLI_BINARY` 让该包运行 CLI 的另一个构建。
-
-[原生 UI](ui/README.md) 项目没有 npm 包：它们的 `go.mod` 把 CLI 作为[工具](https://go.dev/doc/modules/managing-dependencies#tools)，`go tool mygo` 会按 `go.mod` 固定的版本运行它。
 
 CLI 是一个 Go 程序，Go 也能直接运行它，无需安装：
 

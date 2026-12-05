@@ -125,12 +125,13 @@ go tool framework dev
 `framework new my-app --native` creates one with native UI instead, which
 needs Go alone.
 
-MyGo without the framework, with native UI:
+MyGo without the framework, with a web frontend (`-template native` for
+native UI, which needs Go alone):
 
 ```sh
-go run github.com/auron-labs/mygo/cmd/mygo@latest init -template native my-app
+go run github.com/auron-labs/mygo/cmd/mygo@latest init my-app
 cd my-app
-go tool mygo dev
+bun run dev
 ```
 
 Apps run the CLIs as Go tools (`go tool mygo`, `go tool framework`), at the
