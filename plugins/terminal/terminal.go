@@ -979,6 +979,27 @@ func (t *Terminal) Dir() string {
 	return fileURLPath(pwd)
 }
 
+// Foreground returns the name of the program in the foreground of the
+// terminal while it is not the program the terminal started: the command a
+// shell runs, such as "vim". It returns "" while the started program is in
+// the foreground, and always on Windows, whose consoles have no foreground
+// process, and for a Conn. Names are cut to 15 bytes on Linux and 16 on
+// macOS, as their kernels keep them. Each call asks the system, so poll it
+// rather than call it for every frame.
+func (t *Terminal) Foreground() string {
+	t.mu.Lock()
+	proc := t.proc
+	t.mu.Unlock()
+	if proc == nil {
+		return ""
+	}
+	fg := proc.Foreground()
+	if fg == 0 || fg == proc.Pid() {
+		return ""
+	}
+	return pty.ProcessName(fg)
+}
+
 // SetFont changes the font, as Options.Font, and the size a reset zooms
 // back to; the font takes its size, as zooming did not happen.
 func (t *Terminal) SetFont(f Font) {

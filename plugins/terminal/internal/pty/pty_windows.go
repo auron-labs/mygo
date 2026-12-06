@@ -208,6 +208,9 @@ func (p *PTY) Pid() int { return p.pid }
 // Foreground returns 0: a console has no process groups in its foreground.
 func (p *PTY) Foreground() int { return 0 }
 
+// ProcessName returns "": Foreground has no process to name.
+func ProcessName(int) string { return "" }
+
 // Close closes the console, which ends the processes attached to it. Read
 // returns io.EOF once it wrote what it had.
 func (p *PTY) Close() error {

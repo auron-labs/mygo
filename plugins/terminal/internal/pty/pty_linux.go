@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"syscall"
 	"unsafe"
 )
@@ -40,4 +41,14 @@ func (p *PTY) waitReadable() error {
 			return err
 		}
 	}
+}
+
+// ProcessName returns the name of the process pid, or "" when it can't
+// tell.
+func ProcessName(pid int) string {
+	comm, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/comm")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSuffix(string(comm), "\n")
 }

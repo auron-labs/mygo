@@ -756,6 +756,22 @@ func TestKilledJobModes(t *testing.T) {
 	}
 }
 
+// TestForeground: an interactive shell's job is in the foreground by
+// name; the shell itself at its prompt is not.
+func TestForeground(t *testing.T) {
+	loadLib(t)
+	term := shell(t, Options{Command: []string{"/bin/sh", "-i"}})
+	tt := ui.NewTester(func(c *ui.Context) { View(c, term).Fill() }, 300, 200)
+	waitFor(t, tt, "the prompt", func() bool { return strings.Contains(term.Text(), "$") })
+	if got := term.Foreground(); got != "" {
+		t.Fatalf("at the prompt Foreground = %q", got)
+	}
+	term.Send([]byte("sleep 30\r"))
+	waitFor(t, tt, "sleep in the foreground", func() bool { return term.Foreground() == "sleep" })
+	term.Send([]byte{3}) // Ctrl+C
+	waitFor(t, tt, "the shell back in the foreground", func() bool { return term.Foreground() == "" })
+}
+
 func TestExit(t *testing.T) {
 	loadLib(t)
 	exited := make(chan int, 1)

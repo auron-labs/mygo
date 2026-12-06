@@ -8,6 +8,8 @@ import (
 	"os"
 	"syscall"
 	"unsafe"
+
+	"golang.org/x/sys/unix"
 )
 
 // The ioctls of grantpt, unlockpt and ptsname on macOS (sys/ttycom.h).
@@ -51,4 +53,18 @@ func (p *PTY) waitReadable() error {
 			return err
 		}
 	}
+}
+
+// ProcessName returns the name of the process pid, cut to 16 bytes as the
+// kernel keeps it, or "" when it can't tell.
+func ProcessName(pid int) string {
+	k, err := unix.SysctlKinfoProc("kern.proc.pid", pid)
+	if err != nil {
+		return ""
+	}
+	comm := k.Proc.P_comm[:]
+	if n := bytes.IndexByte(comm, 0); n >= 0 {
+		comm = comm[:n]
+	}
+	return string(comm)
 }
