@@ -108,8 +108,8 @@ CGO_ENABLED=0 GOMAXPROCS=1 go test ./ui -run '^$' \
   -bench '^Benchmark(LiveRows|ListRows)' -benchmem -count=6 -benchtime=300ms
 CGO_ENABLED=0 GOMAXPROCS=1 go test ./ui/markdown -run '^$' \
   -bench '^BenchmarkView' -benchmem -count=6 -benchtime=300ms
-CGO_ENABLED=0 GOMAXPROCS=1 go test ./ui \
-  -run '^TestValueFrameRetainedHeap$' -count=3 -v
+CGO_ENABLED=0 GOMAXPROCS=1 go test ./ui -run '^$' \
+  -bench '^BenchmarkValueFrameRetainedHeap$' -benchtime=1x -count=3
 ```
 
 Keep compilation and other tests out of the timed runs.

@@ -150,34 +150,22 @@ func TestNativeMyGoCommandSkipsWebGeneration(t *testing.T) {
 	}
 }
 
-func TestRunMyGoChoosesProjectToolchain(t *testing.T) {
+func TestRunMyGoUsesGoTool(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("uses shell fixtures")
 	}
 	bin := t.TempDir()
-	for _, name := range []string{"go", "bun"} {
-		script := "#!/bin/sh\nprintf '%s\\n' '" + name + "' \"$@\"\ncat\n"
-		// #nosec G306 -- executable fixture scripts are private to this test directory.
-		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o700); err != nil {
-			t.Fatal(err)
-		}
+	script := "#!/bin/sh\nprintf '%s\\n' go \"$@\"\ncat\n"
+	// #nosec G306 -- executable fixture scripts are private to this test directory.
+	if err := os.WriteFile(filepath.Join(bin, "go"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	for _, native := range []bool{false, true} {
-		directory := t.TempDir()
-		want := "bun\nrun\nmygo\nbuild\n--platform\nlinux/amd64\ninput"
-		if native {
-			if err := os.WriteFile(filepath.Join(directory, "mygo.json"), []byte(`{}`), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			want = "go\ntool\nmygo\nbuild\n--platform\nlinux/amd64\ninput"
-		}
-		var output strings.Builder
-		if err := runMyGo(t.Context(), directory, strings.NewReader("input"), &output, &output, "build", "--platform", "linux/amd64"); err != nil {
-			t.Fatal(err)
-		}
-		if output.String() != want {
-			t.Fatalf("native=%v: output = %q", native, output.String())
-		}
+	var output strings.Builder
+	if err := runMyGo(t.Context(), t.TempDir(), strings.NewReader("input"), &output, &output, "build", "--platform", "linux/amd64"); err != nil {
+		t.Fatal(err)
+	}
+	if want := "go\ntool\nmygo\nbuild\n--platform\nlinux/amd64\ninput"; output.String() != want {
+		t.Fatalf("output = %q", output.String())
 	}
 }

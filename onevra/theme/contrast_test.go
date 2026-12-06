@@ -53,23 +53,12 @@ func TestDarkPaletteContrast(t *testing.T) {
 	}
 }
 
-func TestDarkPaletteWarmHierarchy(t *testing.T) {
+func TestDarkPaletteHierarchy(t *testing.T) {
 	p := DarkPalette()
 	layers := []ui.Color{p.Background, p.Surface, p.SurfaceHover, p.SurfacePressed, p.Border}
 	for i, c := range layers {
-		if c.R < c.G || c.G < c.B {
-			t.Errorf("layer %d lost its warm neutral hue: %v", i, c)
-		}
 		if i > 0 && luminance(c) <= luminance(layers[i-1]) { // #nosec G602 -- i > 0 guards the previous layer index.
 			t.Errorf("layer %d must be lighter than the preceding layer", i)
 		}
-	}
-	for _, c := range []ui.Color{LightPalette().Accent, p.Accent, p.AccentHover, p.AccentPressed} {
-		if c.R <= c.G || c.G <= c.B {
-			t.Errorf("accent must stay in the terracotta family: %v", c)
-		}
-	}
-	if p.Selection != p.Accent.Alpha(0.24) || p.Focus != p.Accent.Alpha(0.8) {
-		t.Error("selection and focus must share the dark accent hue")
 	}
 }

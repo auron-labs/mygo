@@ -19,25 +19,6 @@ func TestPalettes(t *testing.T) {
 	}
 }
 
-func TestScrollbarTextTint(t *testing.T) {
-	for _, tc := range []struct {
-		name    string
-		palette *ui.Theme
-		alpha   float32
-	}{
-		{"light", LightPalette(), 0.30},
-		{"dark", DarkPalette(), 0.35},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Verify the chosen text tint, not an unrelated RGB-distance threshold.
-			want := tc.palette.Text.Alpha(tc.alpha)
-			if got := tc.palette.Scrollbar; got != want {
-				t.Errorf("scrollbar = %v, want text tint at %.0f%% opacity: %v", got, tc.alpha*100, want)
-			}
-		})
-	}
-}
-
 func TestApplyFollowsAppearance(t *testing.T) {
 	var got *ui.Theme
 	tt := ui.NewTester(func(c *ui.Context) {

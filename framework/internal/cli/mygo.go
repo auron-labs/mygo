@@ -93,22 +93,15 @@ func myGoCommandDescription(name string) string {
 }
 
 func runMyGo(ctx context.Context, directory string, stdin io.Reader, stdout, stderr io.Writer, args ...string) error {
-	executable := "bun"
-	arguments := append([]string{"run", "mygo"}, args...)
-	if _, err := os.Stat(filepath.Join(directory, "mygo.json")); err == nil {
-		executable = "go"
-		arguments = append([]string{"tool", "mygo"}, args...)
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("inspect MyGo configuration: %w", err)
-	}
+	arguments := append([]string{"tool", "mygo"}, args...)
 	// #nosec G204 -- the executable is fixed and remaining arguments are intentionally delegated to MyGo.
-	command := exec.CommandContext(ctx, executable, arguments...)
+	command := exec.CommandContext(ctx, "go", arguments...)
 	command.Dir = directory
 	command.Stdin = stdin
 	command.Stdout = stdout
 	command.Stderr = stderr
 	if err := command.Run(); err != nil {
-		return fmt.Errorf("execute %s %s: %w", executable, strings.Join(arguments, " "), err)
+		return fmt.Errorf("execute go %s: %w", strings.Join(arguments, " "), err)
 	}
 	return nil
 }

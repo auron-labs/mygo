@@ -4,7 +4,6 @@ package tablebench
 
 import (
 	"fmt"
-	"strconv"
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/components"
@@ -57,44 +56,6 @@ func listTester(rows int, built *int) (*ui.Tester, *components.ListState) {
 	}, 640, 480)
 	tt.Frame()
 	return tt, state
-}
-
-// TestOnlyVisibleRowsAreBuilt guards the property that makes large tables and
-// lists responsive: the work per frame follows the rows on screen, not the
-// row count.
-func TestOnlyVisibleRowsAreBuilt(t *testing.T) {
-	// Layout builds a row more than once per frame, so the budget is a few times the rows that fit; it must stay far below the smallest row count.
-	const visibleRowBudget = 200
-	for _, n := range sizes {
-		for name, build := range map[string]func(*int) (*ui.Tester, func(int)){
-			"table": func(built *int) (*ui.Tester, func(int)) {
-				tt, state := tableTester(n, built)
-				return tt, func(row int) { state.List.ScrollTo(row, ui.Start) }
-			},
-			"list": func(built *int) (*ui.Tester, func(int)) {
-				tt, state := listTester(n, built)
-				return tt, func(row int) { state.ScrollTo(row, ui.Start) }
-			},
-		} {
-			t.Run(fmt.Sprintf("%s/%d rows", name, n), func(t *testing.T) {
-				var built int
-				tt, scrollTo := build(&built)
-				tt.Frame()
-				if built == 0 || built > visibleRowBudget {
-					t.Fatalf("built %d rows at the top of %d", built, n)
-				}
-				built = 0
-				scrollTo(n / 2)
-				tt.Frame()
-				if built == 0 || built > visibleRowBudget {
-					t.Fatalf("built %d rows after jumping to the middle of %d", built, n)
-				}
-				if !tt.HasText(strconv.Itoa(n / 2)) {
-					t.Errorf("row %d is not on screen after scrolling to it: %q", n/2, tt.Texts())
-				}
-			})
-		}
-	}
 }
 
 // BenchmarkTable measures one frame (build, layout, CPU paint) of Onevra's

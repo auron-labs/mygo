@@ -69,8 +69,8 @@ CGO_ENABLED=0 GOMAXPROCS=1 go test ./ui -run '^$' \
   -bench '^Benchmark(LiveRows|ListRows)' -benchmem -count=6 -benchtime=300ms
 CGO_ENABLED=0 GOMAXPROCS=1 go test ./ui/markdown -run '^$' \
   -bench '^BenchmarkView' -benchmem -count=6 -benchtime=300ms
-CGO_ENABLED=0 GOMAXPROCS=1 go test ./ui \
-  -run '^TestValueFrameRetainedHeap$' -count=3 -v
+CGO_ENABLED=0 GOMAXPROCS=1 go test ./ui -run '^$' \
+  -bench '^BenchmarkValueFrameRetainedHeap$' -benchtime=1x -count=3
 ```
 
 计时期间不要同时编译或运行其他测试。

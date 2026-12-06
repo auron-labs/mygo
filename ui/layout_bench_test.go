@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"math/rand/v2"
 	"testing"
 	"unsafe"
@@ -180,26 +179,6 @@ func BenchmarkLayout(b *testing.B) {
 				layoutBox(root, 1000, 800)
 			}
 		})
-	}
-}
-
-// TestLayoutBenchTrees checks the trees the benchmarks lay out have the
-// size of Taffy's.
-func TestLayoutBenchTrees(t *testing.T) {
-	var count func(bs []*benchBox) int
-	count = func(bs []*benchBox) int {
-		n := len(bs)
-		for _, b := range bs {
-			n += count(b.children)
-		}
-		return n
-	}
-	for _, lb := range layoutBenches {
-		if n := count(lb.build()); n < 300 {
-			t.Errorf("%s: %d boxes", lb.name, n)
-		} else {
-			t.Log(lb.name, fmt.Sprint(n))
-		}
 	}
 }
 

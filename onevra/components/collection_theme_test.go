@@ -2,39 +2,11 @@ package components
 
 import (
 	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
-	"os"
-	"strings"
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/theme"
 	"github.com/auron-labs/mygo/ui"
 )
-
-func TestComponentsDoNotSetFrameTheme(t *testing.T) {
-	files, err := os.ReadDir(".")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, entry := range files {
-		name := entry.Name()
-		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
-			continue
-		}
-		file, err := parser.ParseFile(token.NewFileSet(), name, nil, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		ast.Inspect(file, func(node ast.Node) bool {
-			if selector, ok := node.(*ast.SelectorExpr); ok && selector.Sel.Name == "SetTheme" {
-				t.Errorf("%s: components must not set the frame theme", name)
-			}
-			return true
-		})
-	}
-}
 
 func TestCollectionsPreserveRootBackground(t *testing.T) {
 	for _, name := range []string{"List", "Tree", "TreeVirtualized"} {

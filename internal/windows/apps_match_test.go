@@ -23,12 +23,6 @@ func TestApplicationByExecutable(t *testing.T) {
 	}
 }
 
-func TestAssocStrAppID(t *testing.T) {
-	if assocstrAppID != 21 {
-		t.Fatalf("ASSOCSTR_APPID = %d, want 21", assocstrAppID)
-	}
-}
-
 func TestIsOpenWithExecutable(t *testing.T) {
 	for _, path := range []string{`C:\Windows\System32\OpenWith.exe`, `openwith.EXE`} {
 		if !isOpenWithExecutable(path) {

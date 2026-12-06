@@ -30,7 +30,9 @@ func BenchmarkValueFrame(b *testing.B) {
 	}
 }
 
-func TestValueFrameRetainedHeap(t *testing.T) {
+// BenchmarkValueFrameRetainedHeap reports the Go heap a warmed 1000-label
+// view keeps; run it with -benchtime=1x.
+func BenchmarkValueFrameRetainedHeap(b *testing.B) {
 	labels := make([]string, 1000)
 	for i := range labels {
 		labels[i] = fmt.Sprintf("Item %d", i)
@@ -48,17 +50,21 @@ func TestValueFrameRetainedHeap(t *testing.T) {
 	}
 	runtime.KeepAlive(warm)
 	warm = nil
-	runtime.GC()
-	var before, after runtime.MemStats
-	runtime.ReadMemStats(&before)
-	tt := ui.NewTester(view, 300, 600)
-	for range 10 {
-		tt.Frame()
+	var retained int64
+	for b.Loop() {
+		runtime.GC()
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		tt := ui.NewTester(view, 300, 600)
+		for range 10 {
+			tt.Frame()
+		}
+		runtime.GC()
+		runtime.ReadMemStats(&after)
+		retained = int64(after.HeapAlloc) - int64(before.HeapAlloc)
+		runtime.KeepAlive(tt)
 	}
-	runtime.GC()
-	runtime.ReadMemStats(&after)
-	t.Logf("retained Go heap for the warmed 1000-label view: %d bytes", int64(after.HeapAlloc)-int64(before.HeapAlloc))
-	runtime.KeepAlive(tt)
+	b.ReportMetric(float64(retained), "retained-B")
 }
 
 func BenchmarkValueList(b *testing.B) {

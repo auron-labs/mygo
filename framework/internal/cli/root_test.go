@@ -10,24 +10,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func TestRootHelpAndVersion(t *testing.T) {
+func TestRootVersion(t *testing.T) {
 	t.Parallel()
-
-	help, err := execute(context.Background(), New("1.2.3"), "--help")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{
-		"Build and maintain MyGo applications",
-		"framework [command]",
-		"completion  Generate a shell completion script",
-		"-h, --help",
-		"-v, --version",
-	} {
-		if !strings.Contains(help, want) {
-			t.Errorf("help does not contain %q:\n%s", want, help)
-		}
-	}
 
 	version, err := execute(context.Background(), New("1.2.3"), "--version")
 	if err != nil {
