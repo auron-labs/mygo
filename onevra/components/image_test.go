@@ -30,22 +30,22 @@ func TestImageSources(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			for _, dark := range []bool{false, true} {
 				for _, scale := range []float32{1, 2} {
-					build := func(create func(ui.ImageSource) ui.Element) *ui.Tester {
+					build := func(create func(ui.ImageSource) *ui.ImageElement) *ui.Tester {
 						tt := ui.NewTester(func() {
 							c := ui.Current()
 							c.SetTheme(theme.Palette(dark))
 							ui.Row().Style(s.Gap(4)).Children(func() {
 								create(source).Label("intrinsic")
-								create(source).Width(60).Label("aspect")
-								create(source).Size(60, 60).Fit(ui.Contain).Label("contain")
-								create(source).Size(60, 60).Fit(ui.Cover).Radius(12).Label("cover")
-								create(source).Size(60, 60).Fit(ui.FillBox).Grayscale().Label("stretch")
+								create(source).Style(s.Width(60)).Label("aspect")
+								create(source).Fit(ui.Contain).Style(s.Width(60), s.Height(60)).Label("contain")
+								create(source).Fit(ui.Cover).Style(s.Width(60), s.Height(60), s.Radius(12)).Label("cover")
+								create(source).Fit(ui.FillBox).Grayscale(true).Style(s.Width(60), s.Height(60)).Label("stretch")
 							})
 						}, 400, 90)
 						tt.SetScale(scale)
 						return tt
 					}
-					got, want := build(components.Image), build(ui.Image)
+					got, want := build(components.Image), build(uiImage)
 					if !bytes.Equal(got.Image().Pix, want.Image().Pix) {
 						t.Fatal("Image changed upstream rendering")
 					}
@@ -60,4 +60,15 @@ func TestImageSources(t *testing.T) {
 			}
 		})
 	}
+}
+
+// uiImage is ui.Image of a source known only by its interface.
+func uiImage(source ui.ImageSource) *ui.ImageElement {
+	switch v := source.(type) {
+	case *ui.Bitmap:
+		return ui.Image(v)
+	case *ui.SVG:
+		return ui.Image(v)
+	}
+	return ui.Image((*ui.Bitmap)(nil))
 }

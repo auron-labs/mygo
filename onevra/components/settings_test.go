@@ -45,32 +45,33 @@ func TestSearchSettings(t *testing.T) {
 
 func TestSettingsStateAndBuilders(t *testing.T) {
 	for _, narrow := range []bool{false, true} {
-		state := SettingsState{Category: "obsolete"}
-		catalog := settingsFixture()
-		enabled := false
-		catalog[1].Groups[0].Items[0].Build = func() { Switch(&enabled, "Enable theme") }
+		state := SettingsState{Category: ui.NewSignal("obsolete")}
+		fixture := settingsFixture()
+		enabled := ui.NewSignal(false)
+		fixture[1].Groups[0].Items[0].Build = func() { Switch(enabled, "Enable theme") }
+		catalog := ui.NewSignalFunc(fixture, nil)
 		tt := ui.NewTester(func() { Settings(&state, catalog, SettingsOptions{Narrow: narrow}) }, 800, 600)
 		tt.Frame()
-		if state.Category != "account" || !tt.HasText("Alerts") || tt.HasText("Theme") {
+		if state.Category.Peek() != "account" || !tt.HasText("Alerts") || tt.HasText("Theme") {
 			t.Fatal("initial selection", tt.Texts())
 		}
-		state.Query = "dark"
+		state.Query.Set("dark")
 		tt.Frame()
-		if !tt.HasText("Theme") || tt.HasText("Alerts") || state.Category != "account" {
+		if !tt.HasText("Theme") || tt.HasText("Alerts") || state.Category.Peek() != "account" {
 			t.Fatal("global search", tt.Texts())
 		}
 		if err := tt.Click("Enable theme"); err != nil {
 			t.Fatal(err)
 		}
-		if !enabled {
+		if !enabled.Peek() {
 			t.Fatal("result control did not update app state")
 		}
-		state.Query = ""
+		state.Query.Set("")
 		tt.Frame()
 		if !tt.HasText("Alerts") || tt.HasText("Theme") {
 			t.Fatal("search did not restore category")
 		}
-		state.Query = "unmatched"
+		state.Query.Set("unmatched")
 		tt.Frame()
 		if !tt.HasText("No matching settings. Try another search.") {
 			t.Fatal("empty result")
@@ -84,10 +85,10 @@ func TestSettingsStateAndBuilders(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Frame()
-		if state.Query != "" || state.Category != "appearance" || !tt.HasText("Theme") {
-			t.Fatal("category navigation", state, tt.Texts())
+		if state.Query.Peek() != "" || state.Category.Peek() != "appearance" || !tt.HasText("Theme") {
+			t.Fatal("category navigation", state.Query.Peek(), state.Category.Peek(), tt.Texts())
 		}
-		catalog = nil
+		catalog.Set(nil)
 		tt.Frame()
 		if !tt.HasText("No matching settings. Try another search.") {
 			t.Fatal("empty catalog")
@@ -137,20 +138,20 @@ func TestSettingsSidebarSpacing(t *testing.T) {
 		}
 		// Repeated and unheaded sections must keep every category actionable.
 		for _, category := range catalog {
-			state.Query = "unmatched"
+			state.Query.Set("unmatched")
 			tt.Frame()
 			if err := tt.Click(category.Title); err != nil {
 				t.Fatal(err)
 			}
-			if state.Category != category.ID || state.Query != "" {
-				t.Fatalf("navigation to %q: %+v", category.ID, state)
+			if state.Category.Peek() != category.ID || state.Query.Peek() != "" {
+				t.Fatalf("navigation to %q: %q %q", category.ID, state.Category.Peek(), state.Query.Peek())
 			}
 		}
 	}
 }
 
 func TestSettingsLocalizedAndIndependent(t *testing.T) {
-	a, b := SettingsState{Query: "not found"}, SettingsState{}
+	a, b := SettingsState{Query: ui.NewSignal("not found")}, SettingsState{}
 	tt := ui.NewTester(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			ui.Column().Key("a").Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
@@ -160,7 +161,7 @@ func TestSettingsLocalizedAndIndependent(t *testing.T) {
 		})
 	}, 900, 600)
 	tt.Frame()
-	if !tt.HasText("搜索结果") || !tt.HasText("无结果") || !tt.HasText("Alerts") || b.Query != "" {
+	if !tt.HasText("搜索结果") || !tt.HasText("无结果") || !tt.HasText("Alerts") || b.Query.Peek() != "" {
 		t.Fatal(tt.Texts())
 	}
 }
@@ -171,7 +172,6 @@ func TestSettingsGroupActions(t *testing.T) {
 		catalog := settingsFixture()
 		clicks := 0
 		catalog[0].Groups[0].Actions = func() {
-			// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			Button("Refresh", ButtonSecondary).OnClick(func() {
 				clicks++
 			})
@@ -187,18 +187,18 @@ func TestSettingsGroupActions(t *testing.T) {
 			t.Fatalf("narrow %v: action not clicked: %v %d", narrow, err, clicks)
 		}
 		// Actions follow their group into search results but are not searched.
-		state.Query = "Refresh"
+		state.Query.Set("Refresh")
 		tt.Frame()
 		if tt.HasText("Refresh") || tt.HasText("Alerts") {
 			t.Fatal("actions were searched", tt.Texts())
 		}
-		state.Query = "sign-in"
+		state.Query.Set("sign-in")
 		tt.Frame()
 		if !tt.HasText("Refresh") {
 			t.Fatal("actions missing from search results", tt.Texts())
 		}
-		state.Query = ""
-		state.Category = "appearance"
+		state.Query.Set("")
+		state.Category.Set("appearance")
 		tt.Frame()
 		if tt.HasText("Refresh") {
 			t.Fatal("actions shown outside their category", tt.Texts())
@@ -213,15 +213,11 @@ func TestSettingsSectionActions(t *testing.T) {
 		clicks := 0
 		opts := SettingsOptions{Narrow: narrow, SectionActions: func(section string) {
 			sections = append(sections, section)
-			// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			IconButton(lucide.Plus(), "Add "+section, IconButtonCompact).OnClick(func() {
 				clicks++
 			})
 		}}
-		tt := ui.NewTester(func() {
-			sections = nil
-			Settings(&state, settingsFixture(), opts)
-		}, 800, 600)
+		tt := ui.NewTester(func() { Settings(&state, settingsFixture(), opts) }, 800, 600)
 		tt.Frame()
 		// Only the named section has actions; in the narrow layout, only the
 		// selected category's.
@@ -241,7 +237,8 @@ func TestSettingsSectionActions(t *testing.T) {
 			t.Fatalf("narrow %v: action not clicked: %v %d", narrow, err, clicks)
 		}
 		if narrow {
-			state.Category = "appearance"
+			sections = nil
+			state.Category.Set("appearance")
 			tt.Frame()
 			if len(sections) != 0 || tt.HasText("Add Personal") {
 				t.Fatal("actions shown for a category without a section", sections)
@@ -252,7 +249,7 @@ func TestSettingsSectionActions(t *testing.T) {
 
 func TestSettingsPlaceholder(t *testing.T) {
 	for _, narrow := range []bool{false, true} {
-		state := SettingsState{Category: "services"}
+		state := SettingsState{Category: ui.NewSignal("services")}
 		catalog := append(settingsFixture(), SettingsCategory{
 			ID: "services", Title: "Services", Section: "Connected",
 			Placeholder: func() { Text("None yet") },
@@ -261,8 +258,8 @@ func TestSettingsPlaceholder(t *testing.T) {
 		tt := ui.NewTester(func() { Settings(&state, catalog, SettingsOptions{Narrow: narrow}) }, 800, 600)
 		tt.Frame()
 		// A placeholder is never selected, so Settings opens on the first page.
-		if state.Category != "account" || !tt.HasText("Security") || tt.HasText("Hidden") {
-			t.Fatalf("narrow %v: placeholder selected: %q %v", narrow, state.Category, tt.Texts())
+		if state.Category.Peek() != "account" || !tt.HasText("Security") || tt.HasText("Hidden") {
+			t.Fatalf("narrow %v: placeholder selected: %q %v", narrow, state.Category.Peek(), tt.Texts())
 		}
 		if narrow {
 			if tt.HasText("None yet") {
@@ -275,10 +272,10 @@ func TestSettingsPlaceholder(t *testing.T) {
 		if !ok || !found || note.Y <= heading.Y {
 			t.Fatalf("placeholder not under its section: %+v %+v", heading, note)
 		}
-		if err := tt.Click("None yet"); err != nil || state.Category != "account" {
-			t.Fatalf("placeholder navigated: %v %q", err, state.Category)
+		if err := tt.Click("None yet"); err != nil || state.Category.Peek() != "account" {
+			t.Fatalf("placeholder navigated: %v %q", err, state.Category.Peek())
 		}
-		state.Query = "Hidden"
+		state.Query.Set("Hidden")
 		tt.Frame()
 		if tt.HasText("Hidden") {
 			t.Fatal("placeholder searched", tt.Texts())
@@ -292,7 +289,6 @@ func TestSettingsDescriptionContent(t *testing.T) {
 	clicks := 0
 	catalog[0].Groups[0].Items[0].DescriptionContent = func() {
 		ui.Text("New sign-in · ")
-		// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		Button("3 devices", ButtonLink).OnClick(func() {
 			clicks++
 		})
@@ -308,7 +304,7 @@ func TestSettingsDescriptionContent(t *testing.T) {
 		t.Fatalf("link not clicked: %v %d", err, clicks)
 	}
 	// Search still matches Description and shows the content.
-	state.Query = "sign-in"
+	state.Query.Set("sign-in")
 	tt.Frame()
 	if !tt.HasText("3 devices") {
 		t.Fatal("content missing from search results", tt.Texts())
@@ -334,20 +330,19 @@ func TestSettingsCategoryImage(t *testing.T) {
 	}
 	found := false
 	for x := project.X; x < project.X+project.H && !found; x++ {
-		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		found = tt.Image().RGBAAt(int(x), int(project.Y+project.H/2)) == red
 	}
 	if !found {
 		t.Fatal("category image replaced by its icon")
 	}
-	if err := tt.Click("Project"); err != nil || state.Category != "project" {
-		t.Fatalf("navigation to the image category: %v %+v", err, state)
+	if err := tt.Click("Project"); err != nil || state.Category.Peek() != "project" {
+		t.Fatalf("navigation to the image category: %v %q", err, state.Category.Peek())
 	}
 }
 
 func TestSettingsHideSearchAndSidebar(t *testing.T) {
 	for _, narrow := range []bool{false, true} {
-		state := SettingsState{Query: "dark"}
+		state := SettingsState{Query: ui.NewSignal("dark")}
 		opts := SettingsOptions{Narrow: narrow, HideSearch: true}
 		tt := ui.NewTester(func() { Settings(&state, settingsFixture(), opts) }, 800, 600)
 		tt.Frame()
@@ -356,7 +351,8 @@ func TestSettingsHideSearchAndSidebar(t *testing.T) {
 		}
 		// Without navigation every category shares one page under its title.
 		opts = SettingsOptions{Narrow: narrow, HideSidebar: true}
-		state.Query = ""
+		state = SettingsState{}
+		tt = ui.NewTester(func() { Settings(&state, settingsFixture(), opts) }, 800, 600)
 		tt.Frame()
 		if _, ok := tt.Find("Settings category"); ok || !tt.HasText("Alerts") || !tt.HasText("Theme") || !tt.HasText("Account") || !tt.HasText("Appearance") {
 			t.Fatalf("narrow %v: hidden sidebar: %v", narrow, tt.Texts())
@@ -365,13 +361,13 @@ func TestSettingsHideSearchAndSidebar(t *testing.T) {
 		if field, ok := tt.Find("Search settings"); !ok || field.Y >= alerts.Y {
 			t.Fatalf("narrow %v: search not above the rows: %v", narrow, tt.Texts())
 		}
-		state.Query = "dark"
+		state.Query.Set("dark")
 		tt.Frame()
 		if tt.HasText("Alerts") || !tt.HasText("Theme") || !tt.HasText("Search results") {
 			t.Fatalf("narrow %v: search without sidebar: %v", narrow, tt.Texts())
 		}
 		// A single category drops its redundant title.
-		state.Query = ""
+		state = SettingsState{}
 		single := settingsFixture()[:1]
 		tt = ui.NewTester(func() { Settings(&state, single, opts) }, 800, 600)
 		tt.Frame()
@@ -385,15 +381,14 @@ func TestSettingsItemSlots(t *testing.T) {
 	for _, narrow := range []bool{false, true} {
 		state := SettingsState{}
 		catalog := settingsFixture()
-		name, clicks := "", 0
+		name, clicks := ui.NewSignal(""), 0
 		items := &catalog[0].Groups[0].Items
 		(*items)[0].Leading = func() { Text("Mark") }
 		*items = append(*items,
 			SettingsItem{ID: "name", Title: "Display name", Stacked: true, Build: func() {
-				TextBox(&name, TextBoxOptions{}).Label("Name field").Style(s.Width(s.Fill))
+				TextBox(name, TextBoxOptions{}).Label("Name field").Style(s.Width(s.Fill))
 			}},
 			SettingsItem{ID: "profile", Title: "Profile card", Keywords: []string{"avatar"}, Content: func() {
-				// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				Button("Edit profile", ButtonSecondary).OnClick(func() {
 					clicks++
 				})
@@ -418,7 +413,7 @@ func TestSettingsItemSlots(t *testing.T) {
 		if err := tt.Click("Edit profile"); err != nil || clicks != 1 {
 			t.Fatalf("content not interactive: %v %d", err, clicks)
 		}
-		state.Query = "avatar"
+		state.Query.Set("avatar")
 		tt.Frame()
 		if !tt.HasText("Edit profile") || tt.HasText("Alerts") {
 			t.Fatal("content row not searchable", tt.Texts())

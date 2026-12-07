@@ -29,8 +29,8 @@ func TestAvatarContentAndLabels(t *testing.T) {
 		c.SetTheme(theme.Palette(false))
 		ui.Row().Style(s.Gap(8)).Children(func() {
 			Avatar("Maya Chen", AvatarOptions{Status: AvatarOnline, Size: 88})
-			Avatar("Leo Park", AvatarOptions{Image: photo, Status: AvatarOffline})
-			Avatar("Sara Ruiz", AvatarOptions{Image: missing})
+			Avatar("Leo Park", AvatarOptions{Image: ui.NewSignal[ui.ImageSource](photo), Status: AvatarOffline})
+			Avatar("Sara Ruiz", AvatarOptions{Image: ui.NewSignal[ui.ImageSource](missing)})
 		})
 	}, 300, 120)
 	for _, label := range []string{"Maya Chen, online", "Leo Park, offline", "Sara Ruiz"} {
@@ -48,6 +48,9 @@ func TestAvatarContentAndLabels(t *testing.T) {
 	if _, ok := tt.Find("Maya Chen，在线"); !ok {
 		t.Fatal("status label not localized")
 	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Fatalf("untracked reads: %v", u)
+	}
 }
 
 func avatarTeam(names ...string) []AvatarGroupMember {
@@ -59,7 +62,7 @@ func avatarTeam(names ...string) []AvatarGroupMember {
 }
 
 func TestAvatarGroupOverflow(t *testing.T) {
-	members := avatarTeam("Maya Chen", "Leo Park", "Sara Ruiz", "Tom Hale", "Ines Ma")
+	members := ui.NewSignalFunc(avatarTeam("Maya Chen", "Leo Park", "Sara Ruiz", "Tom Hale", "Ines Ma"), nil)
 	options := AvatarGroupOptions{Max: 3, Label: "Editors"}
 	tt := ui.NewTester(func() {
 		AvatarGroup(members, options)
@@ -78,17 +81,21 @@ func TestAvatarGroupOverflow(t *testing.T) {
 		t.Fatalf("stack bounds %+v", r)
 	}
 
-	members = members[:4]
-	tt.Frame()
+	members.Set(members.Peek()[:4])
+	tt.Advance(time.Second)
 	if !tt.HasText("+1") || tt.HasText("+2") {
 		t.Fatalf("overflow count not updated: %v", tt.Texts())
 	}
-	options.Max = 0
-	tt.Frame()
+	if _, ok := tt.Find("1 more member"); !ok {
+		t.Fatalf("overflow label not updated: %v", tt.Texts())
+	}
+
+	// The default maximum shows four members.
+	tt = ui.NewTester(func() { AvatarGroup(members, AvatarGroupOptions{}) }, 400, 120)
 	if _, ok := tt.Find("Tom Hale"); !ok || tt.HasText("+1") {
 		t.Fatalf("default maximum should show four members: %v", tt.Texts())
 	}
-	options = AvatarGroupOptions{Max: -1}
+	tt = ui.NewTester(func() { AvatarGroup(members, AvatarGroupOptions{Max: -1}) }, 400, 120)
 	tt.SetLocale("zh-Hans")
 	if _, ok := tt.Find("团队成员"); !ok || !tt.HasText("+4") {
 		t.Fatalf("negative maximum or localized label: %v", tt.Texts())
@@ -124,7 +131,7 @@ func TestAvatarGroupHover(t *testing.T) {
 			}, 300, 200)
 			before := positions(tt)
 			r := before["Leo Park"]
-			tt.Move(r.X+r.W/2, r.Y+r.H/2)
+			tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 			tt.Advance(650 * time.Millisecond)
 			tt.Frame()
 			if !tt.HasText("Leo Park") {
@@ -201,8 +208,8 @@ func TestAvatarGroupOverlap(t *testing.T) {
 func TestAvatarGroupReverse(t *testing.T) {
 	red, blue := solidPhoto(200, 40, 40), solidPhoto(40, 80, 200)
 	members := []AvatarGroupMember{
-		{Name: "Maya Chen", Image: red},
-		{Name: "Leo Park", Image: blue},
+		{Name: "Maya Chen", Image: ui.NewSignal[ui.ImageSource](red)},
+		{Name: "Leo Park", Image: ui.NewSignal[ui.ImageSource](blue)},
 	}
 	build := func(reverse bool, direction ui.Direction) *ui.Tester {
 		tt := ui.NewTester(func() {
@@ -237,7 +244,6 @@ func TestAvatarGroupReverse(t *testing.T) {
 			x = second.X + second.W - 32/2
 		}
 		px, py := int(x), int(first.Y+first.H/2)
-		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		if got := normal.Image().RGBAAt(px, py); got.B < 150 || got.R > 100 {
 			t.Fatalf("%v: later member should be in front: %v", direction, got)
 		}
@@ -273,9 +279,30 @@ func TestAvatarGroupHoverRing(t *testing.T) {
 	if hasAccent(tt.Image(), r) {
 		t.Fatalf("member has an accent separator before the pointer arrives: %+v", r)
 	}
-	tt.Move(r.X+r.W/2, r.Y+r.H/2)
+	tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Frame()
 	if !hasAccent(tt.Image(), r) {
 		t.Fatalf("hovered member has no accent separator: %+v", r)
+	}
+}
+
+func TestAvatarImageArrivesLater(t *testing.T) {
+	photo := ui.NewSignal[ui.ImageSource](nil)
+	tt := ui.NewTester(func() {
+		c := ui.Current()
+		c.SetTheme(theme.Palette(false))
+		Avatar("Maya Chen", AvatarOptions{Image: photo, Size: 40})
+	}, 100, 100)
+	if !tt.HasText("MC") {
+		t.Fatalf("initials missing while the photo loads: %v", tt.Texts())
+	}
+	photo.Set(solidPhoto(200, 40, 40))
+	tt.Advance(time.Second)
+	if tt.HasText("MC") {
+		t.Fatalf("initials stayed after the photo arrived: %v", tt.Texts())
+	}
+	r, _ := tt.Find("Maya Chen")
+	if got := tt.Image().RGBAAt(int(r.X+r.W/2), int(r.Y+r.H/2)); got.R < 150 || got.B > 100 {
+		t.Fatalf("photo not drawn: %v", got)
 	}
 }

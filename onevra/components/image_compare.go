@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
-	"github.com/auron-labs/mygo/style"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -26,41 +26,45 @@ type ImageCompareOptions struct {
 	Default float32
 }
 
-// ImageCompareControl exposes the frame element. Keep this handle to query
-// Changed after Element layout methods, which return ui.Element.
+// ImageCompareControl exposes the frame element. Keep this handle to add
+// OnChange after Element layout methods, which return ui.Element.
 type ImageCompareControl struct {
 	ui.Element
-	handle  ui.Element
-	changed bool
+	handle   ui.Element
+	onChange []func()
 }
 
-// Changed reports an input-driven position change.
-func (s *ImageCompareControl) Changed() bool { return s.changed }
+// OnChange runs fn when the user moves the divider, not when the application
+// sets the position.
+func (c *ImageCompareControl) OnChange(fn func()) *ImageCompareControl {
+	c.onChange = append(c.onChange, fn)
+	return c
+}
 
 // Label sets the accessible name of the focusable divider handle.
-func (s *ImageCompareControl) Label(label string) *ImageCompareControl {
-	s.handle.Label(label)
-	return s
+func (c *ImageCompareControl) Label(label string) *ImageCompareControl {
+	c.handle.Label(label)
+	return c
 }
 
 // AutoFocus focuses the divider handle.
-func (s *ImageCompareControl) AutoFocus() *ImageCompareControl {
-	s.handle.AutoFocus()
-	return s
+func (c *ImageCompareControl) AutoFocus() *ImageCompareControl {
+	c.handle.AutoFocus()
+	return c
 }
 
 // ImageCompare overlays before on after in a rounded, clipped frame and
-// reveals before up to a draggable divider. *position is the
+// reveals before up to a draggable divider. position is the
 // application-owned share of the frame, from 0 to 100, that before covers;
 // it must be nonnil and finite, and values outside the range are clamped
 // when shown. Both builders lay out at the full frame size so their content
 // stays aligned, and both remain built at every position. Nil builders
 // leave their side empty. Content receives no pointer input.
 //
-//	ImageCompare(c, &position, func() { Image(c, raw).Fill().Fit(ui.Cover) },
-//		func() { Image(c, edited).Fill().Fit(ui.Cover) },
+//	ImageCompare(position, func() { ui.Image(raw).Fit(ui.Cover) },
+//		func() { ui.Image(edited).Fit(ui.Cover) },
 //		ImageCompareOptions{BeforeLabel: "Before", AfterLabel: "After"}).
-//		Label("Comparison").FillWidth()
+//		Label("Comparison").Style(s.Width(s.Fill))
 //
 // Pressing anywhere on the frame moves the divider there with a spring;
 // dragging tracks the pointer and keeps its release velocity as it settles,
@@ -69,8 +73,7 @@ func (s *ImageCompareControl) AutoFocus() *ImageCompareControl {
 // axis arrows move it by 1, or 10 with Shift, PageUp/PageDown by 10, and
 // Home/End to 0 and 100. Captions fade as the divider nears them. Reduced
 // Motion moves the divider at once. Label defaults to "Divider".
-func ImageCompare(position *float32, before, after func(), options ...ImageCompareOptions) *ImageCompareControl {
-	c := ui.Current()
+func ImageCompare(position *ui.Signal[float32], before, after func(), options ...ImageCompareOptions) *ImageCompareControl {
 	if len(options) > 1 {
 		panic("components.ImageCompare: at most one options value")
 	}
@@ -79,7 +82,7 @@ func ImageCompare(position *float32, before, after func(), options ...ImageCompa
 		o = options[0]
 	}
 	finite := func(v float32) bool { return !math.IsNaN(float64(v)) && !math.IsInf(float64(v), 0) }
-	if position == nil || !finite(*position) {
+	if position == nil || !finite(position.Peek()) {
 		panic("components.ImageCompare: the position must be nonnil and finite")
 	}
 	if !finite(o.AspectRatio) || !finite(o.Default) {
@@ -91,241 +94,248 @@ func ImageCompare(position *float32, before, after func(), options ...ImageCompa
 	if o.Default == 0 {
 		o.Default = 50
 	}
+	c := ui.Current()
 	clamp := func(v float32) float32 { return max(0, min(v, 100)) }
-	t := c.Theme()
 	vertical := o.Orientation == Vertical
 	axis := fingerHorizontal
 	if vertical {
 		axis = fingerVertical
 	}
-	// TODO(mygo 1.0): .MinWidth(t.Space(20)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MinWidth(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .MinHeight(t.Space(20)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MinHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	frame := ui.Box().Style(style.Overflow(style.Clip), style.Radius(t.Radius), style.Background(style.Palette.Surface), style.MinWidth(t.Space(20)), style.MinHeight(t.Space(20)))
+	frame := ui.Box().Style(s.Overflow(s.Clip), s.Background(s.Palette.Surface),
+		themed(func(t *ui.Theme) s.Attr {
+			return s.Of(s.Radius(t.Radius), s.MinWidth(t.Space(20)), s.MinHeight(t.Space(20)))
+		}))
 	if o.AspectRatio > 0 {
-		// TODO(mygo 1.0): .AspectRatio is an attribute now: put s.AspectRatio(…) in the element's Style, given a signal or a function of the state
-		frame.AspectRatio(o.AspectRatio)
+		frame.Style(s.AspectRatio(o.AspectRatio))
 	}
-	s := &ImageCompareControl{Element: frame}
+	ctl := &ImageCompareControl{Element: frame}
+	// shown is the divider's painted position: a press springs to it, a drag
+	// follows the pointer.
+	shown := ui.NewAnimated(clamp(position.Peek()), ui.Smooth)
+	var dragging bool
+	ui.Watch(func() float32 { return clamp(position.Get()) }, func(v, _ float32) {
+		if dragging {
+			shown.Jump(v)
+		} else {
+			shown.Set(v)
+		}
+	})
+	held := ui.NewSignal(false)
+	stretch := ui.AnimateTo(func() float32 {
+		if held.Get() {
+			return 1
+		}
+		return 0
+	}, ui.Animation{Duration: 150 * time.Millisecond})
 	frame.Children(func() {
 		fill := func(e ui.Element) ui.Element {
-			// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
-			return e.Absolute().Left(0).Top(0).Right(0).Bottom(0)
+			return e.Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0))
 		}
 		layer := fill(ui.Box().Key("after"))
 		if after != nil {
 			layer.Children(after)
 		}
-		reveal := ui.Box().Key("before").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Overflow(style.Clip))
-		var content ui.Element
+		// The revealed region keeps before at the frame size; a tiny minimum
+		// share keeps the scale finite while before is fully hidden.
+		share := func() float32 { return max(shown.Get(), 0.01) }
+		revealed := func() s.Length { return s.Percent(share()) }
+		whole := func() s.Length { return s.Percent(100 * 100 / share()) }
+		reveal := ui.Box().Key("before").Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Overflow(s.Clip))
+		if vertical {
+			reveal.Style(s.Right(0), s.Height(revealed))
+		} else {
+			reveal.Style(s.Bottom(0), s.Width(revealed))
+		}
 		reveal.Children(func() {
-			content = ui.Box().Key("content").Style(style.Position(style.Absolute), style.Left(0), style.Top(0))
+			content := ui.Box().Key("content").Style(s.Position(s.Absolute), s.Left(0), s.Top(0))
+			if vertical {
+				content.Style(s.Right(0), s.Height(whole))
+			} else {
+				content.Style(s.Bottom(0), s.Width(whole))
+			}
 			if before != nil {
 				content.Children(before)
 			}
 		})
-		caption := func(key, text string) ui.Element {
+		caption := func(key, text string) (e ui.Element, ok bool) {
 			if text == "" {
-				return ui.Element{}
+				return ui.Element{}, false
 			}
-			return Badge(text).Key(key).Style(style.Position(style.Absolute), style.Background(style.RGBA(0, 0, 0, .5)), style.TextColor(style.RGB(255, 255, 255)), style.BorderWidth(0), style.BorderColor(style.Transparent)).Role(ui.RoleNone)
-
+			return Badge(text).Key(key).Style(s.Position(s.Absolute), s.Background(s.RGBA(0, 0, 0, .5)), s.TextColor(s.RGB(255, 255, 255)),
+				s.BorderWidth(0), s.BorderColor(s.Transparent)).Role(ui.RoleNone), true
 		}
-		inset := t.Space(3)
-		beforeCaption := caption("before-caption", o.BeforeLabel).Top(inset).Left(inset)
-		afterCaption := caption("after-caption", o.AfterLabel)
-		if vertical {
-			afterCaption.Bottom(inset).Left(inset)
-		} else {
-			afterCaption.Top(inset).Right(inset)
-		}
+		beforeCaption, hasBefore := caption("before-caption", o.BeforeLabel)
+		afterCaption, hasAfter := caption("after-caption", o.AfterLabel)
 
 		handle := fill(ui.Box().Key("handle")).Focusable().FocusRing(false).
-			Role(ui.RoleSlider).Label(localized().Divider)
-		s.handle = handle
-		bounds := handle.LayoutBounds()
-		extent := bounds.W
-		if vertical {
-			extent = bounds.H
-		}
-		enabled := !handle.IsDisabled()
-		at := func(x, y float32) float32 {
-			if extent <= 0 {
-				return clamp(*position)
+			Role(ui.RoleSlider).Label(func() string { return localized().Divider })
+		ctl.handle = handle
+		size := handle.Size()
+		extent := func() float32 {
+			if vertical {
+				return size.Peek().Height
 			}
+			return size.Peek().Width
+		}
+		set := func(v float32) {
+			if v = clamp(v); v == position.Peek() {
+				return
+			}
+			position.Set(v)
+			for _, fn := range ctl.onChange {
+				fn()
+			}
+		}
+		at := func(x, y float32) float32 {
 			if vertical {
 				x = y
 			}
-			return clamp(x / extent * 100)
-		}
-		set := func(v float32) {
-			if v = clamp(v); v != *position {
-				*position, s.changed = v, true
+			if extent() <= 0 {
+				return clamp(position.Peek())
 			}
+			return clamp(x / extent() * 100)
 		}
 
-		// moved separates a drag, which tracks the pointer, from a press,
-		// which springs to it; recentered ignores the press that double-clicked.
-		// shown is the divider's last painted position.
-		type gesture struct {
-			moved, recentered bool
-			shown             float32
-		}
-		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-		g := ui.Local(handle, "image-compare-gesture", func() gesture { return gesture{} })
 		// A touchscreen sends a finger drag as raw touches beside the
 		// scrolling it makes of it, where phones raise pointer drags.
-		fingers := ui.Local(handle, "image-compare-fingers", func() fingerTrack { return fingerTrack{} })
-		if !enabled {
-			*fingers = fingerTrack{}
-		}
-		fingers.follow(handle, axis, func(dx, dy float32) {
-			if !enabled || extent <= 0 {
+		var fingers fingerTrack
+		fingers.attach(handle, axis, func() bool { return true }, func(dx, dy float32) {
+			if extent() <= 0 {
 				return
 			}
 			d := dx
 			if vertical {
 				d = dy
 			}
-			set(*position + d/extent*100)
+			set(position.Peek() + d/extent()*100)
 		})
-		handle.HandleInput(func(ev ui.InputEvent) bool { return enabled && fingers.takesScroll(ev) })
-		x, y, _ := handle.PointerPosition()
-		near := t.Space(5)
-		dx, dy, held := handle.Dragged()
-		held = held && enabled
-		if held && (dx != 0 || dy != 0) {
-			g.moved = true
-		}
-		if held && handle.DoubleClicked() {
-			p := x
+		// A drag tracks the pointer; a press springs to it. recentered ignores
+		// the press that double-clicked, and what follows it.
+		var recentered bool
+		handle.OnPointer(func(ev ui.PointerEvent) {
+			if ev.Button != 0 {
+				return
+			}
+			p := ev.X
 			if vertical {
-				p = y
+				p = ev.Y
 			}
-			if math.Abs(float64(p-g.shown/100*extent)) <= float64(near) {
-				g.recentered = true
-				set(o.Default)
+			switch ev.Kind {
+			case ui.PointerPress:
+				held.Set(true)
+				dragging, recentered = false, false
+				near := ui.Current().Theme().Space(5)
+				if ev.Clicks >= 2 && math.Abs(float64(p-shown.Peek()/100*extent())) <= float64(near) {
+					recentered = true
+					set(o.Default)
+					return
+				}
+				handle.Focus()
+				set(at(ev.X, ev.Y))
+			case ui.PointerMove:
+				if held.Peek() && !recentered {
+					dragging = true
+					set(at(ev.X, ev.Y))
+				}
+			case ui.PointerRelease, ui.PointerCancel:
+				held.Set(false)
+				dragging, recentered = false, false
 			}
-		}
-		if held && !g.recentered {
-			handle.Focus()
-			set(at(x, y))
-			if g.moved {
-				handle.Jump("position", clamp(*position))
-			}
-		}
-		if !held {
-			g.moved, g.recentered = false, false
-		}
+		})
 
 		back, forth := ui.KeyLeft, ui.KeyRight
 		if vertical {
 			back, forth = ui.KeyUp, ui.KeyDown
 		}
-		value := clamp(*position)
-		switch {
-		case handle.Shortcut(0, back):
-			set(value - 1)
-		case handle.Shortcut(ui.Shift, back):
-			set(value - 10)
-		case handle.Shortcut(0, forth):
-			set(value + 1)
-		case handle.Shortcut(ui.Shift, forth):
-			set(value + 10)
-		case handle.Shortcut(0, ui.KeyPageDown):
-			set(value - 10)
-		case handle.Shortcut(0, ui.KeyPageUp):
-			set(value + 10)
-		case handle.Shortcut(0, ui.KeyHome):
-			set(0)
-		case handle.Shortcut(0, ui.KeyEnd):
-			set(100)
-		}
-		shown := clamp(handle.AnimateTo("position", clamp(*position), ui.Smooth))
-		g.shown = shown
-		handle.Range(0, 100, float64(clamp(*position))).Step(1)
-
-		// The revealed region keeps before at the frame size; a tiny minimum
-		// share keeps the scale finite while before is fully hidden.
-		share := max(shown, 0.01)
+		handle.OnKey(func(ev ui.KeyEvent) bool {
+			var step float32
+			switch {
+			case ev.Mods == 0 && ev.Key == back:
+				step = -1
+			case ev.Mods == ui.Shift && ev.Key == back, ev.Mods == 0 && ev.Key == ui.KeyPageDown:
+				step = -10
+			case ev.Mods == 0 && ev.Key == forth:
+				step = 1
+			case ev.Mods == ui.Shift && ev.Key == forth, ev.Mods == 0 && ev.Key == ui.KeyPageUp:
+				step = 10
+			case ev.Mods == 0 && ev.Key == ui.KeyHome:
+				set(0)
+				return true
+			case ev.Mods == 0 && ev.Key == ui.KeyEnd:
+				set(100)
+				return true
+			default:
+				return false
+			}
+			set(clamp(position.Peek()) + step)
+			return true
+		})
+		handle.Range(0, 100, func() float64 { return float64(clamp(position.Get())) }).Step(1)
+		cursor, icon := s.CursorResizeEW, lucide.ChevronsLeftRight()
 		if vertical {
-			// TODO(mygo 1.0): .HeightPercent is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
-			reveal.Right(0).HeightPercent(share)
-			// TODO(mygo 1.0): .HeightPercent is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
-			content.Right(0).HeightPercent(100 * 100 / share)
-		} else {
-			// TODO(mygo 1.0): .WidthPercent is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
-			reveal.Bottom(0).WidthPercent(share)
-			// TODO(mygo 1.0): .WidthPercent is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
-			content.Bottom(0).WidthPercent(100 * 100 / share)
+			cursor, icon = s.CursorResizeNS, lucide.ChevronsUpDown()
 		}
-		line := shown / 100 * extent
+		handle.Style(s.Cursor(cursor))
+
 		// Captions fade over Space(4) as the divider reaches them.
-		fade := func(e ui.Element, beforeSide bool) {
-			r := e.LayoutBounds()
-			if r.W == 0 {
-				return
-			}
-			lo, hi := r.X-bounds.X, r.X-bounds.X+r.W
-			if vertical {
-				lo, hi = r.Y-bounds.Y, r.Y-bounds.Y+r.H
-			}
-			d := line - hi - t.Space(2)
-			if !beforeSide {
-				d = lo - line - t.Space(2)
-			}
-			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-			e.Style(ui.LiveOpacity(max(0, min(1, d/t.Space(4)))))
+		fade := func(e ui.Element, inset s.Attr, beforeSide bool) {
+			e.Style(inset, s.Opacity(func() float32 {
+				t := c.Theme()
+				size.Get()
+				r, bounds := e.LayoutBounds(), handle.LayoutBounds()
+				if r.W == 0 {
+					return 1
+				}
+				lo, hi := r.X-bounds.X, r.X-bounds.X+r.W
+				line := shown.Get() / 100 * bounds.W
+				if vertical {
+					lo, hi = r.Y-bounds.Y, r.Y-bounds.Y+r.H
+					line = shown.Get() / 100 * bounds.H
+				}
+				d := line - hi - t.Space(2)
+				if !beforeSide {
+					d = lo - line - t.Space(2)
+				}
+				return max(0, min(1, d/t.Space(4)))
+			}))
 		}
-		fade(beforeCaption, true)
-		fade(afterCaption, false)
+		if hasBefore {
+			fade(beforeCaption, themed(func(t *ui.Theme) s.Attr { return s.Of(s.Top(t.Space(3)), s.Left(t.Space(3))) }), true)
+		}
+		if hasAfter {
+			fade(afterCaption, themed(func(t *ui.Theme) s.Attr {
+				if vertical {
+					return s.Of(s.Bottom(t.Space(3)), s.Left(t.Space(3)))
+				}
+				return s.Of(s.Top(t.Space(3)), s.Right(t.Space(3)))
+			}), false)
+		}
 
-		target := float32(0)
-		if held || g.moved {
-			target = 1
-		}
-		stretch := handle.Animate("stretch", target, 150*time.Millisecond)
-		focus := handle.FocusVisible()
-		cursor := style.CursorResizeEW
-		icon := lucide.ChevronsLeftRight()
-		if vertical {
-			cursor, icon = style.CursorResizeNS, lucide.ChevronsUpDown()
-		}
-		if enabled {
-			handle.Cursor(cursor)
-		}
-		// LayoutBounds describes the previous layout. Request one follow-up
-		// frame when the frame changes size, as Split does.
 		handle.Draw(func(p *ui.Painter, r ui.Rect) {
-			if r != bounds {
-				// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-				c.Invalidate()
-			}
-			pos := shown / 100
+			t := ui.Current().Theme()
+			pos, grow := shown.Peek()/100, stretch.Peek()
 			bar := ui.Rect{X: r.X + r.W*pos - 1, Y: r.Y, W: 2, H: r.H}
 			cx, cy := r.X+r.W*pos, r.Y+r.H/2
-			w, h := t.Space(8), t.Space(8)*(1+.5*stretch)
+			w, h := t.Space(8), t.Space(8)*(1+.5*grow)
 			if vertical {
 				bar = ui.Rect{X: r.X, Y: r.Y + r.H*pos - 1, W: r.W, H: 2}
 				cx, cy = r.X+r.W/2, r.Y+r.H*pos
 				w, h = h, w
 			}
-			p.Shadow(bar, 0, 0, 0, 6, 0, style.RGBA(0, 0, 0, .25))
-			p.Fill(bar, style.RGB(255, 255, 255), 0)
+			p.Shadow(bar, 0, 0, 0, 6, 0, s.RGBA(0, 0, 0, .25))
+			p.Fill(bar, s.RGB(255, 255, 255), 0)
 			knob := ui.Rect{X: cx - w/2, Y: cy - h/2, W: w, H: h}
-			paintSliderKnob(p, t, knob, stretch, focus)
+			paintSliderKnob(p, t, knob, grow, handle.FocusVisible())
 			size := t.Space(4)
-			color := style.RGB(38, 38, 38).Mix(style.RGB(255, 255, 255), stretch)
+			color := s.RGB(38, 38, 38).Mix(s.RGB(255, 255, 255), grow)
 			p.Icon(icon, ui.Rect{X: cx - size/2, Y: cy - size/2, W: size, H: size}, color)
+		})
+		ui.Effect(func() {
+			shown.Get()
+			stretch.Get()
+			handle.Repaint()
 		})
 	})
 	dimmed(frame)
-	return s
+	return ctl
 }

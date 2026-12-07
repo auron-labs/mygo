@@ -135,14 +135,13 @@ func fileKindOf(name string) fileKind {
 // be a path; only its last element counts. Unknown types show a plain file
 // icon in the inherited text color.
 //
-// Like Icon, it inherits font size; use Size for explicit dimensions and
-// TextColor to override the tint.
+// Like Icon, it inherits font size; use s.Width and s.Height for
+// explicit dimensions and s.TextColor to override the tint.
 func FileIcon(name string) ui.Element {
 	k := fileKindOf(name)
 	e := Icon(k.icon)
 	if k.color != "" {
-		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-		e.TextColor(s.Hex(k.color))
+		e.Style(s.TextColor(s.Hex(k.color)))
 	}
 	return e
 }

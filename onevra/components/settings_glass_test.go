@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image/color"
 	"testing"
+	"time"
 
 	"github.com/auron-labs/mygo/onevra/theme"
 	s "github.com/auron-labs/mygo/style"
@@ -16,24 +17,19 @@ func TestSettingsPreservesHostBackground(t *testing.T) {
 			for _, dialog := range []bool{false, true} {
 				t.Run(fmt.Sprintf("%v/narrow=%v/dialog=%v", dark, narrow, dialog), func(t *testing.T) {
 					state := SettingsState{}
-					open, showSettings := true, false
-					backdrop := s.RGB(0, 0, 0)
+					open, showSettings := ui.NewSignal(true), ui.NewSignal(false)
+					backdrop := ui.NewSignal(s.RGB(0, 0, 0))
 					var bounds ui.Rect
 					tt := ui.NewTester(func() {
 						c := ui.Current()
 						c.SetTheme(theme.Palette(dark))
 						ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(800), s.Height(600), s.Background(backdrop))
 						build := func(panel ui.Element) {
-							// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-							// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-							// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
-							panel.Size(700, 500).Padding(0).Gap(0).DrawOver(func(_ *ui.Painter, r ui.Rect) { bounds = r })
-							if showSettings {
-								Settings(&state, settingsFixture(), SettingsOptions{Narrow: narrow})
-							}
+							panel.Style(s.Width(700), s.Height(500), s.Padding(0), s.Gap(0)).DrawOver(func(_ *ui.Painter, r ui.Rect) { bounds = r })
+							ui.Show(showSettings, func() { Settings(&state, settingsFixture(), SettingsOptions{Narrow: narrow}) })
 						}
 						if dialog {
-							Dialog(&open, DialogOptions{}, build)
+							Dialog(open, DialogOptions{}, build)
 						} else {
 							panel := ui.Column()
 							panel.Children(func() { build(panel) })
@@ -41,16 +37,15 @@ func TestSettingsPreservesHostBackground(t *testing.T) {
 					}, 800, 600)
 					sample := func(x float32) color.RGBA {
 						t.Helper()
-						tt.Frame()
+						tt.Advance(time.Second)
 						// Empty space below the settings rows, clear of borders and controls.
-						// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 						return tt.Image().RGBAAt(int(bounds.X+x), int(bounds.Y+bounds.H-60))
 					}
 					for _, bg := range []s.Color{s.RGB(0, 0, 0), s.RGB(255, 255, 255)} {
-						backdrop = bg
-						showSettings = false
+						backdrop.Set(bg)
+						showSettings.Set(false)
 						wantContent, wantNav := sample(500), sample(100)
-						showSettings = true
+						showSettings.Set(true)
 						if got := sample(500); got != wantContent {
 							t.Fatalf("content obscures host: got %v, want %v", got, wantContent)
 						}

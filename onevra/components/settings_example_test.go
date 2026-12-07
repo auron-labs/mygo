@@ -4,25 +4,26 @@ import (
 	"fmt"
 
 	"github.com/auron-labs/mygo/onevra/components"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
 func ExampleSettings() {
 	// Retain state and values in the application, not inside the frame builder.
 	state := components.SettingsState{}
-	enabled := false
+	enabled := ui.NewSignal(false)
 	categories := []components.SettingsCategory{{
 		ID: "notifications", Title: "Notifications",
 		Groups: []components.SettingsGroup{{ID: "delivery", Title: "Delivery", Actions: func() {
 			// Group actions sit at the end of the group's header row.
-			components.Button("Reset", components.ButtonGhost).OnClick(func() { enabled = false })
+			components.Button("Reset", components.ButtonGhost).OnClick(func() { enabled.Set(false) })
 		}, Items: []components.SettingsItem{{
 			ID: "desktop", Title: "Desktop notifications", Keywords: []string{"alerts"},
-			Build: func() { components.Switch(&enabled, "Enable desktop notifications") },
+			Build: func() { components.Switch(enabled, "Enable desktop notifications") },
 		}, {
 			// Content builds the whole row; its title still matches searches.
 			ID: "preview", Title: "Preview", Keywords: []string{"sample"},
-			Content: func() { components.Text("A notification preview").Wrap() },
+			Content: func() { components.Text("A notification preview").Style(s.Wrap(true)) },
 		}}}},
 	}}
 	view := func() {

@@ -45,7 +45,6 @@ func TestPixelGridRendering(t *testing.T) {
 				PixelGrid(PixelGridOptions{Spacing: spacing, MajorEvery: 4}).Style(s.Width(80), s.Height(80))
 			}, 100, 100)
 			img := tt.Image()
-			// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 			background := img.RGBAAt(8, 8)
 			if img.RGBAAt(0, 8) != background || img.RGBAAt(8, 0) != background || img.RGBAAt(0, 0) != background {
 				t.Fatalf("dark=%v spacing=%v: unexpected leading border", dark, spacing)
@@ -64,7 +63,6 @@ func TestPixelGridClippingAndChildren(t *testing.T) {
 	tt := ui.NewTester(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(255, 0, 0)), s.Padding(10)).Children(func() {
 			PixelGrid(PixelGridOptions{Spacing: 0.1, MajorEvery: -1}).Style(s.Width(80), s.Height(80)).Children(func() {
-				// TODO(mygo 1.0): this handler changes clicked, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				Button("Content", ButtonPrimary).OnClick(func() {
 					clicked = true
 				})
@@ -72,7 +70,6 @@ func TestPixelGridClippingAndChildren(t *testing.T) {
 		})
 	}, 120, 120)
 	img := tt.Image()
-	// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 	if img.RGBAAt(9, 70) != img.RGBAAt(90, 70) || img.RGBAAt(90, 70) != img.RGBAAt(110, 70) {
 		t.Fatal("grid paints outside its bounds")
 	}
