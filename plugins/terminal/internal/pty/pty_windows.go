@@ -211,6 +211,9 @@ func (p *PTY) Foreground() int { return 0 }
 // ProcessName returns "": Foreground has no process to name.
 func ProcessName(int) string { return "" }
 
+// ProcessArgs returns nil: Foreground has no process to read.
+func ProcessArgs(int) []string { return nil }
+
 // Close closes the console, which ends the processes attached to it. Read
 // returns io.EOF once it wrote what it had.
 func (p *PTY) Close() error {

@@ -17,3 +17,4 @@ func (p *PTY) Foreground() int                   { return 0 }
 func (p *PTY) Close() error                      { return nil }
 func (p *PTY) Kill() error                       { return errors.ErrUnsupported }
 func ProcessName(int) string                     { return "" }
+func ProcessArgs(int) []string                   { return nil }

@@ -987,17 +987,37 @@ func (t *Terminal) Dir() string {
 // macOS, as their kernels keep them. Each call asks the system, so poll it
 // rather than call it for every frame.
 func (t *Terminal) Foreground() string {
+	if fg := t.foreground(); fg != 0 {
+		return pty.ProcessName(fg)
+	}
+	return ""
+}
+
+// ForegroundArgs returns the arguments of the program Foreground names, the
+// program first, as ["go", "run", "."]. It returns nil when Foreground
+// returns "", and when the system doesn't tell, as for another user's
+// process on macOS. A program that retitled itself, as npm does, may give
+// its title as one argument. Each call asks the system.
+func (t *Terminal) ForegroundArgs() []string {
+	if fg := t.foreground(); fg != 0 {
+		return pty.ProcessArgs(fg)
+	}
+	return nil
+}
+
+// foreground is the process group in front of the terminal, or 0 while the
+// program it started is.
+func (t *Terminal) foreground() int {
 	t.mu.Lock()
 	proc := t.proc
 	t.mu.Unlock()
 	if proc == nil {
-		return ""
+		return 0
 	}
-	fg := proc.Foreground()
-	if fg == 0 || fg == proc.Pid() {
-		return ""
+	if fg := proc.Foreground(); fg != proc.Pid() {
+		return fg
 	}
-	return pty.ProcessName(fg)
+	return 0
 }
 
 // SetFont changes the font, as Options.Font, and the size a reset zooms

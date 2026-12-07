@@ -4,6 +4,7 @@ package pty
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"os"
 	"syscall"
@@ -67,4 +68,32 @@ func ProcessName(pid int) string {
 		comm = comm[:n]
 	}
 	return string(comm)
+}
+
+// ProcessArgs returns the arguments of the process pid, the program first,
+// or nil when it can't tell, as for another user's process.
+func ProcessArgs(pid int) []string {
+	// kern.procargs2 holds argc, the executable's path padded with NULs, then
+	// the arguments and the environment, each ending in a NUL.
+	buf, err := unix.SysctlRaw("kern.procargs2", pid)
+	if err != nil || len(buf) < 4 {
+		return nil
+	}
+	argc := int(binary.NativeEndian.Uint32(buf))
+	rest := buf[4:]
+	end := bytes.IndexByte(rest, 0)
+	if end < 0 {
+		return nil
+	}
+	rest = bytes.TrimLeft(rest[end:], "\x00")
+	var args []string
+	for len(args) < argc {
+		end := bytes.IndexByte(rest, 0)
+		if end < 0 {
+			break
+		}
+		args = append(args, string(rest[:end]))
+		rest = rest[end+1:]
+	}
+	return args
 }

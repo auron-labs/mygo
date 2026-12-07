@@ -52,3 +52,18 @@ func ProcessName(pid int) string {
 	}
 	return strings.TrimSuffix(string(comm), "\n")
 }
+
+// ProcessArgs returns the arguments of the process pid, the program first,
+// or nil when it can't tell.
+func ProcessArgs(pid int) []string {
+	cmdline, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/cmdline")
+	if err != nil {
+		return nil
+	}
+	// A retitled process pads its title with NULs to the old arguments' length.
+	s := strings.TrimRight(string(cmdline), "\x00")
+	if s == "" {
+		return nil
+	}
+	return strings.Split(s, "\x00")
+}

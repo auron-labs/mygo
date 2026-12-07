@@ -768,6 +768,9 @@ func TestForeground(t *testing.T) {
 	}
 	term.Send([]byte("sleep 30\r"))
 	waitFor(t, tt, "sleep in the foreground", func() bool { return term.Foreground() == "sleep" })
+	if got := term.ForegroundArgs(); !slices.Equal(got, []string{"sleep", "30"}) {
+		t.Fatalf("ForegroundArgs = %q", got)
+	}
 	term.Send([]byte{3}) // Ctrl+C
 	waitFor(t, tt, "the shell back in the foreground", func() bool { return term.Foreground() == "" })
 }
