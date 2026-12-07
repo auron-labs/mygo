@@ -759,7 +759,7 @@ func TestKilledJobModes(t *testing.T) {
 func TestForeground(t *testing.T) {
 	loadLib(t)
 	term := shell(t, Options{Command: []string{"/bin/sh", "-i"}})
-	tt := ui.NewTester(func(c *ui.Context) { View(c, term).Fill() }, 300, 200)
+	tt := newTester(func() { View(term).Style(fill) }, 300, 200)
 	waitFor(t, tt, "the prompt", func() bool { return strings.Contains(term.Text(), "$") })
 	if got := term.Foreground(); got != "" {
 		t.Fatalf("at the prompt Foreground = %q", got)
