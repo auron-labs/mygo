@@ -17,7 +17,6 @@ func TestIconButtonPlain(t *testing.T) {
 			c.SetTheme(theme.Palette(dark))
 			c.Root().Style(s.Background(s.Transparent))
 			ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-				// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				IconButton(lucide.Settings(), "Settings", IconButtonPlain).OnClick(func() {
 					clicks++
 				})
@@ -27,24 +26,24 @@ func TestIconButtonPlain(t *testing.T) {
 		if !ok || r.W != 32 || r.H != 32 {
 			t.Fatalf("missing square icon button: %+v", r)
 		}
+		centre := ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}
 		sample := func() uint8 {
-			// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 			return tt.Image().RGBAAt(int(r.X+4), int(r.Y+r.H/2)).A
 		}
-		tt.Move(190, 70)
+		tt.MoveTo(ui.Point{X: 190, Y: 70})
 		if sample() != 0 {
 			t.Fatal("resting button has a face")
 		}
-		tt.Move(r.X+r.W/2, r.Y+r.H/2)
+		tt.MoveTo(centre)
 		hover := sample()
 		if hover == 0 || hover == 255 {
 			t.Fatalf("hover must be a translucent tint: %d", hover)
 		}
-		tt.Press(r.X+r.W/2, r.Y+r.H/2)
+		tt.Press(centre, 0)
 		if sample() <= hover {
 			t.Fatal("press must be a stronger translucent tint")
 		}
-		tt.Release(r.X+r.W/2, r.Y+r.H/2)
+		tt.Release(centre)
 		if clicks != 1 {
 			t.Fatalf("clicks=%d", clicks)
 		}
@@ -66,7 +65,6 @@ func TestIconButtonToolbarFace(t *testing.T) {
 			t.Fatalf("missing square icon button: %+v", r)
 		}
 		// Inside the horizontal padding, clear of the glyph and border.
-		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		p := tt.Image().RGBAAt(int(r.X+4), int(r.Y+r.H/2))
 		if p.R != face.R || p.G != face.G || p.B != face.B {
 			t.Fatalf("dark=%v: face %v, want %v", dark, p, face)

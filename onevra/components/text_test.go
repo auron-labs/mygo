@@ -12,21 +12,20 @@ import (
 
 func TestTextMatchesPrimitive(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		for _, width := range []int{140, 480} {
-			t.Run(fmt.Sprintf("%v/%d", dark, width), func(t *testing.T) {
+		for _, width := range []float32{140, 480} {
+			t.Run(fmt.Sprintf("%v/%v", dark, width), func(t *testing.T) {
 				build := func(text func(string) ui.Element) *ui.Tester {
 					return ui.NewTester(func() {
 						c := ui.Current()
 						c.SetTheme(theme.Palette(dark))
-						// TODO(mygo 1.0): .FontSize(c.Theme().Rem(1.2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.TextColor(s.Palette.TextMuted), s.FontSize(c.Theme().Rem(1.2))).Children(func() {
 							text("Hello, world. 你好，世界。こんにちは 🌍").Label("wrapped")
-							text("A long single-line label with inherited styles").SingleLine().Label("single")
-							text("Heading").Bold().FontSize(c.Theme().Rem(1.5)).TextColor(s.Palette.Text)
+							text("A long single-line label with inherited styles").Style(s.SingleLine(true)).Label("single")
+							text("Heading").Style(s.FontWeight(s.Bold), s.FontSize(c.Theme().Rem(1.5)), s.TextColor(s.Palette.Text))
 							text("")
-							RichText().Children(func() {
+							ui.RichText(func() {
 								text("Inline ")
-								text("bold").Bold()
+								text("bold").Style(s.FontWeight(s.Bold))
 							})
 						})
 					}, width, 400)
@@ -54,7 +53,6 @@ func TestEditableTextAppearance(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		for _, size := range []float32{14, 24} {
 			t.Run(fmt.Sprintf("%v/%v", dark, size), func(t *testing.T) {
-				value := "Hello 世界"
 				build := func(editable bool) *ui.Tester {
 					return ui.NewTester(func() {
 						c := ui.Current()
@@ -62,9 +60,9 @@ func TestEditableTextAppearance(t *testing.T) {
 						ui.Column().Style(s.Padding(12), s.Align(s.Start)).Children(func() {
 							o := TextOptions{}
 							if editable {
-								o.Editable = &value
+								o.Editable = ui.NewSignal("Hello 世界")
 							}
-							Text(value, o).Label("text").FontSize(size).Bold().TextColor(s.Palette.TextMuted).SingleLine()
+							Text("Hello 世界", o).Label("text").Style(s.FontSize(size), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 						})
 					}, 300, 100)
 				}
@@ -83,7 +81,6 @@ func TestEditableTextAppearance(t *testing.T) {
 				changes := 0
 				for y := 0; y < img.Bounds().Dy(); y++ {
 					for x := 0; x < img.Bounds().Dx(); x++ {
-						// TODO(mygo 1.0): .PixOffset is not in 1.0: see docs/ui/migration.md
 						i := img.PixOffset(x, y)
 						if !bytes.Equal(img.Pix[i:i+4], want.Pix[i:i+4]) {
 							changes++
@@ -102,51 +99,42 @@ func TestEditableTextAppearance(t *testing.T) {
 }
 
 func TestTextEditing(t *testing.T) {
-	value := "Hello"
-	editable := true
+	var value *ui.Signal[string]
 	changed, submitted := false, false
 	tt := ui.NewTester(func() {
-		o := TextOptions{}
-		if editable {
-			o.Editable = &value
-		}
-		text := Text(value, o).Label("Name")
-		changed = changed || text.Changed()
-		submitted = submitted || text.Submitted()
+		value = ui.NewSignal("Hello")
+		Text("", TextOptions{Editable: value}).Label("Name").
+			OnChange(func() { changed = true }).
+			OnSubmit(func() { submitted = true })
 	}, 300, 100)
 	tt.Key(0, ui.KeyTab)
 	tt.Key(0, ui.KeyRight)
 	tt.Type(" 世界")
-	if value != "Hello 世界" || !changed {
-		t.Fatalf("edit: %q, changed=%v", value, changed)
+	if got := value.Peek(); got != "Hello 世界" || !changed {
+		t.Fatalf("edit: %q, changed=%v", got, changed)
 	}
 	tt.Key(0, ui.KeyEnter)
 	if !submitted {
 		t.Fatal("Enter did not submit")
 	}
-	editable = false
-	tt.Frame()
-	tt.Type("ignored")
-	if value != "Hello 世界" {
-		t.Fatalf("display dark edited: %q", value)
-	}
-	value = "External"
-	editable = true
-	tt.Frame()
+}
+
+func TestTextDisplayIsNotEditable(t *testing.T) {
+	tt := ui.NewTester(func() { Text("Hello").Label("Name").OnChange(func() { t.Error("display text changed") }) }, 300, 100)
 	tt.Key(0, ui.KeyTab)
-	tt.Key(0, ui.KeyRight)
-	tt.Type("!")
-	if value != "External!" {
-		t.Fatalf("re-enabled binding: %q", value)
+	tt.Type("ignored")
+	if !tt.HasText("Hello") || tt.HasText("ignored") {
+		t.Fatalf("display text edited: %q", tt.Texts())
 	}
 }
 
 func TestTextEmptyAndDisabled(t *testing.T) {
 	for _, disabled := range []bool{false, true} {
-		value := ""
+		var value *ui.Signal[string]
 		tt := ui.NewTester(func() {
+			value = ui.NewSignal("")
 			ui.Column().Disabled(disabled).Children(func() {
-				Text(value, TextOptions{Editable: &value}).Label("Empty").AutoFocus()
+				Text("", TextOptions{Editable: value}).Label("Empty").AutoFocus()
 			})
 		}, 300, 100)
 		tt.Type("你好")
@@ -154,8 +142,8 @@ func TestTextEmptyAndDisabled(t *testing.T) {
 		if disabled {
 			want = ""
 		}
-		if value != want {
-			t.Fatalf("disabled=%v: got %q, want %q", disabled, value, want)
+		if got := value.Peek(); got != want {
+			t.Fatalf("disabled=%v: got %q, want %q", disabled, got, want)
 		}
 	}
 }

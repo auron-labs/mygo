@@ -1,34 +1,36 @@
 package components
 
 import (
-	"github.com/auron-labs/mygo/style"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
-	// toolbarFace returns the raised face of a chosen segment or toolbar control,
-	// with its hover and pressed shades and its cast shadow: a lighter surface in
-	// either appearance.
 )
 
-func toolbarFace(t *ui.Theme) (face, hover, pressed, shadow style.Color) {
+// themed gives style attributes that depend on the theme's concrete colors,
+// which Palette tokens cannot express (Mix and Over blend a token as black),
+// or on its metrics. It makes one binding that runs again when the window's
+// theme or preferences change.
+func themed(attrs func(t *ui.Theme) s.Attr) s.Attr {
+	return s.Dynamic(func() s.Attr { return attrs(ui.Current().Theme()) })
+}
+
+// toolbarFace returns the raised face of a chosen segment or toolbar control,
+// with its hover and pressed shades and its cast shadow: a lighter surface in
+// either appearance.
+func toolbarFace(t *ui.Theme) (face, hover, pressed, shadow s.Color) {
 	if t.Dark {
-		return t.SurfaceHover, t.SurfaceHover.Mix(t.Text, 0.08), t.SurfacePressed, style.RGBA(0, 0, 0, 0.4)
+		return t.SurfaceHover, t.SurfaceHover.Mix(t.Text, 0.08), t.SurfacePressed, s.RGBA(0, 0, 0, 0.4)
 	}
-	return t.Surface, t.SurfaceHover, t.SurfacePressed, style.RGBA(0, 0, 0, 0.14)
+	return t.Surface, t.SurfaceHover, t.SurfacePressed, s.RGBA(0, 0, 0, 0.14)
 }
 
 // toolbarTrack returns the recessed track behind a segmented tab list: the
 // foreground color at low opacity, so it recesses whatever surface it sits on.
-func toolbarTrack(t *ui.Theme) style.Color { return t.Text.Alpha(0.06) }
+func toolbarTrack(t *ui.Theme) s.Color { return t.Text.Alpha(0.06) }
 
-// dimmed applies the design style's disabled treatment. The bases own the
-// disabled semantics; without their styleFn hook, opacity is the faithful
-// visual equivalent.
+// dimmed applies the design style's disabled treatment: 0.45 opacity, set as a
+// Disabled style so that the engine's own dimming (0.5) does not stack on it.
 func dimmed(e ui.Element) ui.Element {
-	// TODO(mygo 1.0): IsDisabled is gone: a drawing reads p.Disabled(), true while the element or one it is inside is disabled
-	if e.IsDisabled() {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		e.Style(ui.LiveOpacity(0.45))
-	}
-	return e
+	return e.Style(s.Disabled(s.Opacity(0.45)))
 }
 
 // TouchMin is the smallest square hit target Onevra's interactive controls
@@ -52,8 +54,8 @@ func TouchMin() float32 {
 // Dynamic Type and Android's font scale.
 func fontDIPs(n float32) float32 {
 	c := ui.Current()
-	if s := c.Preferences().TextScale; s > 0 && s != 1 {
-		return n * s
+	if scale := c.Preferences().TextScale; scale > 0 && scale != 1 {
+		return n * scale
 	}
 	return n
 }
@@ -76,62 +78,59 @@ const (
 // it, where phones raise pointer drags; a touchpad reports no touches, so its
 // scrolling never drags a control.
 type fingerTrack struct {
-	id             uint64
-	axis           fingerAxis
-	startX, startY float32
-	x, y           float32
-	decided        bool
-	dragging       bool
+	id       uint64
+	axis     fingerAxis
+	decided  bool
+	dragging bool
+	x, y     float32
 }
 
-// follow takes the fingers on e, reporting how far the finger that drags the
-// control moved since the last build. Call it each build. A finger that moves
-// mostly across a single axis is left to pan what scrolls.
-func (f *fingerTrack) follow(e ui.Element, axis fingerAxis, moved func(dx, dy float32)) {
+// attach makes e follow the fingers on it, calling moved with how far the
+// finger that drags the control moved since the last event. A finger that
+// moves mostly across a single axis is left to pan what scrolls. enabled is
+// asked as scrolling arrives.
+func (f *fingerTrack) attach(e ui.Element, axis fingerAxis, enabled func() bool, moved func(dx, dy float32)) {
 	f.axis = axis
-	// TODO(mygo 1.0): Touches is gone: .OnTouch(func(t ui.Touch) { … })
-	touches := e.Touches()
-	if len(touches) == 0 {
-		*f = fingerTrack{axis: axis}
-		return
-	}
-	for _, t := range touches {
-		switch t.Phase {
-		case ui.TouchBegan:
-			if f.id == 0 {
-				*f = fingerTrack{id: t.ID, axis: axis, startX: t.X, startY: t.Y, x: t.X, y: t.Y}
+	e.OnTouch(func(t ui.Touch) { f.touch(t, moved) })
+	e.OnScroll(func(ev ui.ScrollEvent) bool { return enabled() && f.takesScroll(ev) })
+}
+
+func (f *fingerTrack) touch(t ui.Touch, moved func(dx, dy float32)) {
+	switch t.Phase {
+	case ui.TouchBegan:
+		if f.id == 0 {
+			*f = fingerTrack{id: t.ID, axis: f.axis, x: t.X, y: t.Y}
+		}
+	case ui.TouchMoved:
+		if t.ID != f.id {
+			return
+		}
+		if !f.decided {
+			dx, dy := t.X-t.StartX, t.Y-t.StartY
+			if abs32(dx) < fingerSlop && abs32(dy) < fingerSlop {
+				return
 			}
-		case ui.TouchMoved:
-			if t.ID != f.id {
-				continue
+			f.decided = true
+			switch f.axis {
+			case fingerHorizontal:
+				f.dragging = abs32(dx) > abs32(dy)
+			case fingerVertical:
+				f.dragging = abs32(dy) > abs32(dx)
+			default:
+				f.dragging = true
 			}
-			dx, dy := t.X-f.startX, t.Y-f.startY
-			if !f.decided {
-				if abs32(dx) < fingerSlop && abs32(dy) < fingerSlop {
-					continue
-				}
-				f.decided = true
-				switch axis {
-				case fingerHorizontal:
-					f.dragging = abs32(dx) > abs32(dy)
-				case fingerVertical:
-					f.dragging = abs32(dy) > abs32(dx)
-				default:
-					f.dragging = true
-				}
-			}
-			if !f.dragging {
-				continue
-			}
-			stepX, stepY := t.X-f.x, t.Y-f.y
-			f.x, f.y = t.X, t.Y
-			if stepX != 0 || stepY != 0 {
-				moved(stepX, stepY)
-			}
-		case ui.TouchEnded, ui.TouchCanceled:
-			if t.ID == f.id {
-				*f = fingerTrack{axis: axis}
-			}
+		}
+		if !f.dragging {
+			return
+		}
+		stepX, stepY := t.X-f.x, t.Y-f.y
+		f.x, f.y = t.X, t.Y
+		if stepX != 0 || stepY != 0 {
+			moved(stepX, stepY)
+		}
+	case ui.TouchEnded, ui.TouchCanceled:
+		if t.ID == f.id {
+			*f = fingerTrack{axis: f.axis}
 		}
 	}
 }
@@ -141,9 +140,8 @@ func (f *fingerTrack) follow(e ui.Element, axis fingerAxis, moved func(dx, dy fl
 // The first scroll while the finger is down decides: across a single axis it
 // leaves the gesture to the page. A touchpad reports no touches, so its
 // scrolling is left alone.
-func (f *fingerTrack) takesScroll(ev ui.InputEvent) bool {
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	if f.id == 0 || ev.Kind != ui.InputScroll {
+func (f *fingerTrack) takesScroll(ev ui.ScrollEvent) bool {
+	if f.id == 0 {
 		return false
 	}
 	if f.dragging {

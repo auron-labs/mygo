@@ -127,8 +127,7 @@ func formats() (i18n.Region, string) {
 	if lang == "" {
 		lang = "en"
 	}
-	// TODO(mygo 1.0): c.Region() returns a ui.Reader[i18n.Region] in 1.0: read it with Get in a binding to follow it
-	r := c.Region()
+	r := c.Region().Get()
 	if r.HourCycle != 12 && r.HourCycle != 24 {
 		r = i18n.RegionFor(lang)
 		r.Locale = ""
