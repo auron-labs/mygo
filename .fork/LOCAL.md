@@ -102,3 +102,19 @@ git show --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(?!/releas
 - Paths: `framework/`, `onevra/`, `mygomcp/`, `examples/framework-*/`, `docs/framework/`, `.github/workflows/framework-phones.yml`
 - Check: `go test ./framework/... ./onevra/... ./mygomcp/... ./examples/framework-...`, and `MYGO_GENERATOR_ACCEPTANCE=1 go test -count=1 ./framework/internal/generator`
 - Upstream changes: upstream never touches these. When an upstream change to the APIs of `mygo` or `ui` breaks them, fix them in the same replay.
+
+## The terminal's foreground program
+
+`Terminal.Foreground` names the program a shell in the terminal runs in front of it (as "vim"), and `Terminal.ForegroundArgs` gives its arguments, through `pty`'s `Foreground`, `ProcessName` and `ProcessArgs` on each platform (none on Windows).
+
+- Paths: `plugins/terminal/terminal.go` (`Foreground`, `ForegroundArgs`, `foreground`), `plugins/terminal/internal/pty/`, `plugins/terminal/terminal_test.go`, `go.mod` (`golang.org/x/sys` direct)
+- Check: `go test ./plugins/terminal/...`
+- Upstream changes: take upstream's changes to the terminal and its pty, keeping these methods; prefer upstream's API if it adds the same.
+
+## CI
+
+`ci.yml` runs the cross-platform builds and vets as a matrix with Go's caches kept per job, and the framework's commands delegate to `go tool mygo`, web projects included. A few tests that only checked constants or logged numbers are gone or benchmarks (`BenchmarkValueFrameRetainedHeap`).
+
+- Paths: `.github/workflows/ci.yml`, `framework/internal/cli/mygo.go`, `ui/api_bench_test.go`, `ui/layout_bench_test.go`, `internal/windows/apps_match_test.go`
+- Check: none
+- Upstream changes: port upstream's changes to `ci.yml` onto the matrix; take upstream's changes to these tests as they come.
