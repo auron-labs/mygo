@@ -10,6 +10,7 @@ import (
 	"github.com/auron-labs/mygo"
 	"github.com/auron-labs/mygo/internal/darwin"
 	"github.com/auron-labs/mygo/internal/wait"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -37,11 +38,10 @@ func TestDragRegionMovesWindow(t *testing.T) {
 		t.Run(c.name+"/native UI", func(t *testing.T) {
 			var frames atomic.Int32
 			opts := c.opts
-			opts.Content = ui.View(func(c *ui.Context) {
-				frames.Add(1)
-				ui.Column(c).Fill().Children(func() {
-					ui.Box(c).Height(40).Shrink(0).DragWindow()
-					ui.Text(c, "Drag the top")
+			opts.Content = ui.View(func() {
+				ui.Column().Style(fill).Draw(countFrames(&frames)).Children(func() {
+					ui.Box().Style(s.Height(40), s.NoShrink(true)).DragWindow()
+					ui.Text("Drag the top")
 				})
 			})
 			w := newWindow(t, opts)

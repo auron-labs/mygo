@@ -14,6 +14,7 @@ import (
 	"github.com/auron-labs/mygo/internal/fake"
 	"github.com/auron-labs/mygo/internal/platform"
 	"github.com/auron-labs/mygo/internal/wait"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // untrustedWebView returns a web view whose page is untrusted, though it
@@ -32,8 +33,8 @@ func untrustedWebView(t *testing.T) (*Window, *WebView, *fake.WebView) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { Protocol.Unhandle("plugin") })
-	show := true
-	w, v, _, fv := webViewWindowOpts(t, &show, WebViewOptions{Page: PageOptions{Untrusted: true, TrustedOrigins: []string{"*"}}})
+	show := ui.NewSignal(true)
+	w, v, _, fv := webViewWindowOpts(t, show, WebViewOptions{Page: PageOptions{Untrusted: true, TrustedOrigins: []string{"*"}}})
 	onMain(func() { fv.H.NavigationCommitted("plugin://localhost/index.html") })
 	page(fv.Window, `{"t":"dom-ready"}`)
 	return w, v, fv

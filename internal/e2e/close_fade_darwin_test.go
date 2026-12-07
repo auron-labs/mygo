@@ -8,6 +8,7 @@ import (
 
 	"github.com/auron-labs/mygo"
 	"github.com/auron-labs/mygo/internal/darwin"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -27,8 +28,8 @@ func TestCloseOrdersOutFirst(t *testing.T) {
 		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			w := newWindow(t, mygo.WindowOptions{Width: 320, Height: 240, Content: ui.View(func(c *ui.Context) {
-				ui.Box(c).Fill().Background(ui.RGB(255, 255, 255))
+			w := newWindow(t, mygo.WindowOptions{Width: 320, Height: 240, Content: ui.View(func() {
+				ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(255, 255, 255)))
 			})})
 			waitOnScreen(w)
 			handle := w.NativeHandle()

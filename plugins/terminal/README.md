@@ -6,12 +6,16 @@ view that runs the user's shell, or any program, in a pseudo-terminal, with
 at run time with no cgo.
 
 ```go
-import "github.com/auron-labs/mygo/plugins/terminal"
+import (
+	"github.com/auron-labs/mygo/plugins/terminal"
+	s "github.com/auron-labs/mygo/style"
+	"github.com/auron-labs/mygo/ui"
+)
 
 term, err := terminal.New(terminal.Options{})
 // ...
-mygo.NewWindow(mygo.WindowOptions{Title: "Terminal", Content: ui.View(func(c *ui.Context) {
-	terminal.View(c, term).Fill().AutoFocus()
+mygo.NewWindow(mygo.WindowOptions{Title: "Terminal", Content: ui.View(func() {
+	terminal.View(term).Style(s.Width(s.Fill), s.Height(s.Fill)).Focus()
 })})
 ```
 

@@ -12,6 +12,7 @@ import (
 
 	"github.com/auron-labs/mygo"
 	"github.com/auron-labs/mygo/internal/wait"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -162,21 +163,22 @@ func BenchmarkWindowOpen(b *testing.B) {
 	}
 }
 
-// BenchmarkContentWindowOpen opens a window of native UI, until its view
-// has built the first frame.
+// BenchmarkContentWindowOpen opens a window of native UI, until it paints
+// its first frame.
 func BenchmarkContentWindowOpen(b *testing.B) {
 	built := make(chan struct{}, 1)
-	view := func(c *ui.Context) {
-		ui.Box(c).Fill().Padding(16).Gap(8).Children(func() {
-			ui.Text(c, "Bench").FontSize(20)
+	view := func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(16), style.Gap(8)).Children(func() {
+			ui.Text("Bench").Style(style.FontSize(20))
 			for i := range 20 {
-				ui.Text(c, "Row "+strconv.Itoa(i))
+				ui.Text("Row " + strconv.Itoa(i))
+			}
+		}).Draw(func(*ui.Painter, ui.Rect) {
+			select {
+			case built <- struct{}{}:
+			default:
 			}
 		})
-		select {
-		case built <- struct{}{}:
-		default:
-		}
 	}
 	for b.Loop() {
 		w := mygo.NewWindow(mygo.WindowOptions{Title: "Bench", Width: 400, Height: 300, Content: ui.View(view)})

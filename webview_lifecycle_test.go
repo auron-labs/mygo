@@ -7,14 +7,15 @@ import (
 
 	"github.com/auron-labs/mygo/internal/platform"
 	"github.com/auron-labs/mygo/internal/surface"
+	"github.com/auron-labs/mygo/ui"
 )
 
 // TestWebViewLifecycle checks a web view's own methods: the window it is
 // in, the keyboard, the screenshot, the native view it gives its own
 // window's surface alone, and what destroying it leaves.
 func TestWebViewLifecycle(t *testing.T) {
-	show := true
-	w, v, s, fv := webViewWindow(t, &show)
+	show := ui.NewSignal(true)
+	w, v, s, fv := webViewWindow(t, show)
 	if v.Window() != w {
 		t.Error("the web view is not of its window")
 	}

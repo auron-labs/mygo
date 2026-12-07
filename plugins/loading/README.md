@@ -6,10 +6,13 @@ dots, bars and blocks that MyGo draws itself, as loading.dev's look and
 move.
 
 ```go
-import "github.com/auron-labs/mygo/plugins/loading"
+import (
+	"github.com/auron-labs/mygo/plugins/loading"
+	s "github.com/auron-labs/mygo/style"
+)
 
-loading.Arc(c).Label("Saving")
-loading.Ring(c, loading.Options{Size: 32, Color: t.Accent, Easing: loading.EaseInOut})
+loading.Arc().Label("Saving")
+loading.Ring(loading.Options{Size: 32, Color: s.Palette.Accent, Easing: loading.EaseInOut})
 ```
 
 See [the documentation](../../docs/plugins/loading.md), and
