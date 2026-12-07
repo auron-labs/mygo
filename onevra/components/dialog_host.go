@@ -2,23 +2,16 @@ package components
 
 import "github.com/auron-labs/mygo/ui"
 
-type dialogWindowDragKey struct{}
+// Dialog builds run on the UI thread, which makes one window's view at a
+// time, so the scopes of a build are kept by window and gone with it.
+var (
+	dialogDrags  = map[*ui.Context]float32{}
+	dialogLayers = map[*ui.Context]int{}
+)
 
-func dialogWindowDrag() *float32 {
-	c := ui.Current()
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	return ui.Local(c.Root(), dialogWindowDragKey{}, func() float32 { return 0 })
-}
-
-type dialogDepthKey struct{}
-
-// dialogDepth counts the Dialog builders running, so nested layers know
-// they are nested.
-func dialogDepth() *int {
-	c := ui.Current()
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	return ui.Local(c.Root(), dialogDepthKey{}, func() int { return 0 })
-}
+// dialogWindowDrag returns the drag strip height WithDialogWindowDrag set for
+// the window being built.
+func dialogWindowDrag() float32 { return dialogDrags[ui.Current()] }
 
 // WithDialogWindowDrag supplies the default native window drag strip height
 // in DIPs for Dialog and AlertDialog calls made synchronously by build.
@@ -27,11 +20,37 @@ func dialogDepth() *int {
 // and restore it on return. This does not add layout or forward pointer events.
 // Call during the UI build; do not retain c or launch asynchronous builders.
 func WithDialogWindowDrag(height float32, build func()) {
-	current := dialogWindowDrag()
-	previous := *current
-	*current = max(0, height)
-	defer func() { *current = previous }()
+	c := ui.Current()
+	previous := dialogDrags[c]
+	defer func() {
+		if previous > 0 {
+			dialogDrags[c] = previous
+		} else {
+			delete(dialogDrags, c)
+		}
+	}()
+	if height > 0 {
+		dialogDrags[c] = height
+	} else {
+		delete(dialogDrags, c)
+	}
 	if build != nil {
 		build()
 	}
+}
+
+// dialogDepth is how many Dialog builders of the window are running, so that
+// a nested layer knows it is nested.
+func dialogDepth() int { return dialogLayers[ui.Current()] }
+
+// inDialog runs build counted as a Dialog builder.
+func inDialog(build func()) {
+	c := ui.Current()
+	dialogLayers[c]++
+	defer func() {
+		if dialogLayers[c]--; dialogLayers[c] == 0 {
+			delete(dialogLayers, c)
+		}
+	}()
+	build()
 }

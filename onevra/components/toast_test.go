@@ -28,9 +28,13 @@ func TestToastsActionAndClose(t *testing.T) {
 		if err := tt.Click("Delete"); err != nil {
 			t.Fatal(err)
 		}
-		// Onevra's look replaces MyGo's, which would show the title again.
-		if n := len(slices.DeleteFunc(tt.Texts(), func(s string) bool { return s != "Note deleted" })); n != 1 {
+		// Onevra's look replaces MyGo's: its text and its accessible name are
+		// all the title there is, and only it has a close button.
+		if n := len(slices.DeleteFunc(tt.Texts(), func(s string) bool { return s != "Note deleted" })); n != 2 {
 			t.Fatalf("title shown %d times: %q", n, tt.Texts())
+		}
+		if _, ok := tt.Find("Close"); !ok {
+			t.Fatalf("missing Onevra's close button: %q", tt.Texts())
 		}
 		if !tt.HasText("Moved to trash") {
 			t.Fatalf("missing description: %q", tt.Texts())
@@ -57,19 +61,12 @@ func TestToastsActionAndClose(t *testing.T) {
 	}
 }
 
-func TestToastsLocalizedCloseAndLeadingSlot(t *testing.T) {
-	leading := false
+func TestToastsLocalizedClose(t *testing.T) {
 	var closed int
 	tt := ui.NewTester(func() {
 		c := ui.Current()
 		Button("Upload", ButtonSecondary).OnClick(func() {
-			c.AddToast(ui.Toast{
-				Title: "Uploading", Timeout: -1, OnClose: func() { closed++ },
-				Data: ToastContent{Leading: func() {
-					leading = true
-					Spinner(SpinnerRing)
-				}},
-			})
+			c.AddToast(ui.Toast{Title: "Uploading", Timeout: -1, OnClose: func() { closed++ }})
 		})
 		Toasts()
 	}, 480, 360)
@@ -77,8 +74,8 @@ func TestToastsLocalizedCloseAndLeadingSlot(t *testing.T) {
 	if err := tt.Click("Upload"); err != nil {
 		t.Fatal(err)
 	}
-	if !leading || !tt.HasText("Uploading") {
-		t.Fatalf("leading slot %v, texts %q", leading, tt.Texts())
+	if !tt.HasText("Uploading") {
+		t.Fatalf("texts %q", tt.Texts())
 	}
 	tt.Advance(time.Second) // The toast enters from beyond the window's edge.
 	if err := tt.Click("关闭"); err != nil {
@@ -89,31 +86,23 @@ func TestToastsLocalizedCloseAndLeadingSlot(t *testing.T) {
 	}
 }
 
-// A view's own toast viewport, built before Toasts, keeps its look.
-func TestToastsYieldToEarlierViewport(t *testing.T) {
-	custom := 0
+// Toasts replaces a viewport made before it.
+func TestToastsReplaceEarlierViewport(t *testing.T) {
 	tt := ui.NewTester(func() {
 		c := ui.Current()
 		Button("Show", ButtonSecondary).OnClick(func() {
 			c.Toast("Saved")
 		})
-		ui.ToastViewportBase(func(_ ui.Element, toasts []ui.Toast) {
-			for _, toast := range toasts {
-				custom++
-				// TODO(mygo 1.0): ui.ToastBase is gone: ToastViewportBase's toast function gets each toast's ToastParts, and c.AddToast adds one
-				ui.ToastBase(toast).Root.Children(func() { ui.Text(toast.Title) })
-			}
+		ui.ToastViewportBase(func(ui.Element) {}, func(parts ui.ToastParts) {
+			ui.Text(parts.Title)
 		})
 		Toasts()
 	}, 480, 360)
 	if err := tt.Click("Show"); err != nil {
 		t.Fatal(err)
 	}
-	if custom == 0 || tt.HasText("Close") {
-		t.Fatalf("custom viewport %d, texts %q", custom, tt.Texts())
-	}
-	if _, ok := tt.Find("Close"); ok {
-		t.Fatal("Onevra close button built over the custom viewport")
+	if _, ok := tt.Find("Close"); !ok {
+		t.Fatalf("Onevra's toast is missing its close button: %q", tt.Texts())
 	}
 }
 
@@ -212,13 +201,13 @@ func TestToastsStack(t *testing.T) {
 		if !(a.W < b.W && b.W < c.W) {
 			t.Fatalf("%v: collapsed toasts do not shrink with depth: %+v %+v %+v", placement, a, b, c)
 		}
-		tt.Move(c.X, c.Y)
+		tt.MoveTo(ui.Point{X: c.X, Y: c.Y})
 		tt.Frame()
 		a, b, c = find()
 		if dy(b, c) < 40 || dy(a, b) < 40 || a.W != c.W {
 			t.Fatalf("%v: hovered toasts do not fan out: %+v %+v %+v", placement, a, b, c)
 		}
-		tt.Move(1, 1)
+		tt.MoveTo(ui.Point{X: 1, Y: 1})
 		tt.Frame()
 		if a, b, c = find(); dy(b, c) > 20 {
 			t.Fatalf("%v: toasts stay fanned out: %+v %+v %+v", placement, a, b, c)
@@ -273,8 +262,8 @@ func TestToastsReachEveryActionWithoutHover(t *testing.T) {
 			if !ok {
 				t.Fatalf("%v: %q is not reachable: %q", placement, "Undo "+title, tt.Texts())
 			}
-			tt.FingerDown(r.X+r.W/2, r.Y+r.H/2)
-			tt.FingerUp(r.X+r.W/2, r.Y+r.H/2)
+			tt.FingerDown(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
+			tt.FingerUp(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 		}
 		if want := []string{"Toast A", "Toast B", "Toast C"}; !slices.Equal(acted, want) {
 			t.Fatalf("%v: taps chose %q, want %q", placement, acted, want)

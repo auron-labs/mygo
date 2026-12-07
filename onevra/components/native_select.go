@@ -1,6 +1,9 @@
 package components
 
-import "github.com/auron-labs/mygo/ui"
+import (
+	s "github.com/auron-labs/mygo/style"
+	"github.com/auron-labs/mygo/ui"
+)
 
 // NativeSelectOption associates an application value with localized menu text.
 // Values should be unique. Disabled options remain visible but cannot be chosen.
@@ -10,42 +13,51 @@ type NativeSelectOption[T comparable] struct {
 	Disabled bool
 }
 
-// NativeSelectParts exposes the styled trigger and the current build's change.
-// Trigger.Changed is not used: native menu choices are reported by Changed.
+// NativeSelectParts exposes the styled trigger and the change handler.
 type NativeSelectParts struct {
-	Trigger ui.Element
-	changed bool
+	Trigger  ui.Element
+	onChange func()
 }
 
-// Changed reports a different value chosen in this build. Handle it immediately
-// after NativeSelect, on the UI thread; applications own persistence and effects.
-func (s *NativeSelectParts) Changed() bool { return s.changed }
+// OnChange runs fn when the user chooses a value different from the current
+// one, after it was written to the signal; applications own persistence and
+// effects.
+func (p *NativeSelectParts) OnChange(fn func()) *NativeSelectParts {
+	p.onChange = fn
+	return p
+}
 
 // NativeSelect chooses a value through MyGo's operating-system menu. The trigger
 // uses Onevra styling, not an OS select widget. It displays the selected option's
 // label (empty if absent); callers may replace its Children and should supply an
 // accessible Label. Enter, Space and Down open the focused trigger's menu.
-// An empty option list disables the trigger. Keep option order stable while open.
-func NativeSelect[T comparable](selected *T, options []NativeSelectOption[T]) *NativeSelectParts {
+// An empty option list disables the trigger. The options are read once, when
+// building the select, and their order must stay stable.
+func NativeSelect[T comparable](selected *ui.Signal[T], options []NativeSelectOption[T]) *NativeSelectParts {
 	b := ui.ButtonBase().Disabled(len(options) == 0)
 	styleSelectTrigger(b)
-	s := &NativeSelectParts{Trigger: b}
+	p := &NativeSelectParts{Trigger: b}
 	b.Menu(func(m *ui.Menu) {
 		for _, option := range options {
-			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-			if m.Item(option.Label).Checked(*selected == option.Value).Disabled(option.Disabled).Chosen() && *selected != option.Value {
-				*selected = option.Value
-				s.changed = true
-			}
+			m.Item(option.Label).Checked(selected.Peek() == option.Value).Disabled(option.Disabled).OnClick(func() {
+				if selected.Peek() == option.Value {
+					return
+				}
+				selected.Set(option.Value)
+				if p.onChange != nil {
+					p.onChange()
+				}
+			})
 		}
 	})
-	label := ""
-	for _, option := range options {
-		if option.Value == *selected {
-			label = option.Label
-			break
+	label := func() string {
+		for _, option := range options {
+			if option.Value == selected.Get() {
+				return option.Label
+			}
 		}
+		return ""
 	}
-	b.Label(label).Children(func() { Text(label).SingleLine() })
-	return s
+	b.Label(label).Children(func() { ui.Text(label).Style(s.SingleLine(true)) })
+	return p
 }

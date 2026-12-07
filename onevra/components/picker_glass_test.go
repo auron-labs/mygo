@@ -15,22 +15,22 @@ func TestPickerGlassSurfaces(t *testing.T) {
 	for _, mode := range []bool{false, true} {
 		for _, kind := range []string{"Color", "Calendar", "Time"} {
 			t.Run(fmt.Sprintf("%v/%s", mode, kind), func(t *testing.T) {
-				backdrop := s.RGB(0, 0, 0)
-				value := s.RGB(110, 90, 230)
-				day := time.Date(2026, 6, 15, 12, 30, 0, 0, time.UTC)
+				backdrop := ui.NewSignal(s.RGB(0, 0, 0))
+				value := ui.NewSignal(s.RGB(110, 90, 230))
+				day := ui.NewSignal(time.Date(2026, 6, 15, 12, 30, 0, 0, time.UTC))
 				var tint s.Color
 				tt := ui.NewTester(func() {
 					c := ui.Current()
 					c.SetTheme(theme.Palette(mode))
-					tint = s.Palette.Background
+					tint = c.Theme().Background
 					ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(40), s.Background(backdrop)).Children(func() {
 						switch kind {
 						case "Color":
-							ColorPicker(&value).Label("Picker")
+							ColorPicker(value).Label("Picker")
 						case "Calendar":
-							CalendarPicker(&day).Label("Picker")
+							CalendarPicker(day).Label("Picker")
 						case "Time":
-							TimePicker(&day).Label("Picker")
+							TimePicker(day).Label("Picker")
 						}
 					})
 				}, 600, 700)
@@ -54,11 +54,10 @@ func TestPickerGlassSurfaces(t *testing.T) {
 					if kind == "Time" {
 						x, y = r.X+r.W/2, r.Y+3
 					}
-					// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 					return tt.Image().RGBAAt(int(x), int(y))
 				}
 				dark := sample()
-				backdrop = s.RGB(255, 255, 255)
+				backdrop.Set(s.RGB(255, 255, 255))
 				light := sample()
 				if int(light.R)-int(dark.R) < 15 {
 					t.Fatalf("picker glass obscures its backdrop: dark=%v light=%v", dark, light)
@@ -79,7 +78,7 @@ func TestPickerGlassSurfaces(t *testing.T) {
 					if !tt.HasText("Lightness percent") || !tt.HasText("Saturation and brightness") {
 						t.Fatal("native format selection closed the picker or failed to apply")
 					}
-					if value != s.RGB(110, 90, 230) {
+					if value.Peek() != s.RGB(110, 90, 230) {
 						t.Fatal("format selection changed color")
 					}
 				}

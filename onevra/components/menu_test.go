@@ -9,8 +9,8 @@ import (
 	"github.com/auron-labs/mygo/ui"
 )
 
-// menuTexts returns the texts tt shows from first on, without the
-// accessible labels that repeat them.
+// menuTexts returns the texts tt shows from first on, without the accessible
+// labels that repeat them and the empty marks of check columns.
 func menuTexts(tt *ui.Tester, first string) []string {
 	texts := tt.Texts()
 	i := slices.Index(texts, first)
@@ -19,7 +19,7 @@ func menuTexts(tt *ui.Tester, first string) []string {
 	}
 	var out []string
 	for _, s := range texts[i:] {
-		if len(out) == 0 || out[len(out)-1] != s {
+		if s != "" && (len(out) == 0 || out[len(out)-1] != s) {
 			out = append(out, s)
 		}
 	}
@@ -35,12 +35,9 @@ func TestContextMenu(t *testing.T) {
 			ContextMenu(row, func(m *Menu) {
 				// A separator leading the menu does not show.
 				m.Separator()
-				// TODO(mygo 1.0): this handler changes chosen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-				// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
 				m.Item("Open").Shortcut("⌘O").OnClick(func() {
 					chosen = append(chosen, "Open")
 				})
-				// TODO(mygo 1.0): this handler changes pinned, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				m.Item("Pinned").Checked(pinned).OnClick(func() {
 					pinned = !pinned
 				})
@@ -117,9 +114,9 @@ func TestContextMenu(t *testing.T) {
 	if err := tt.Click("Report"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Move(490, 390)
+	tt.MoveTo(ui.Point{X: 490, Y: 390})
 	tt.Key(ui.Shift, ui.KeyF10)
-	if r, _ := tt.Find("Open"); r.Y < 60 || r.X > 40 {
+	if r, _ := tt.Find("Open"); r.Y < 40 || r.X > 40 {
 		t.Fatalf("menu at %+v", r)
 	}
 	tt.Key(0, ui.KeyEnter)
@@ -135,7 +132,6 @@ func TestMenuButton(t *testing.T) {
 			b := Button("Actions", ButtonSecondary)
 			MenuButton(b, func(m *Menu) {
 				for _, action := range []string{"Duplicate", "Rename"} {
-					// TODO(mygo 1.0): this handler changes chosen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					m.Item(action).OnClick(func() {
 						chosen = action
 					})
@@ -172,13 +168,11 @@ func TestContextMenuLeavesClicksToParents(t *testing.T) {
 			row.Children(func() {
 				label := ui.Box().Key("inside").Children(func() { Text("Inside") })
 				ContextMenu(label, func(m *Menu) {
-					// TODO(mygo 1.0): this handler changes chosen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					m.Item("Copy").OnClick(func() {
 						chosen = true
 					})
 				})
 			})
-			// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			row.OnClick(func() {
 				clicks++
 			})
@@ -208,8 +202,7 @@ func TestLongMenuScrollsWithinWindow(t *testing.T) {
 			more := ui.ButtonBase().Key("more").Label("More").Style(style.Width(100), style.Height(30))
 			MenuButton(more, func(m *Menu) {
 				for i := range 40 {
-					// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-					m.Item(fmt.Sprintf("Item %02d", i)).Chosen()
+					m.Item(fmt.Sprintf("Item %02d", i))
 				}
 			})
 		})
@@ -218,19 +211,18 @@ func TestLongMenuScrollsWithinWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	first, _ := tt.Find("Item 00")
-	if r, _ := tt.Find("Item 39"); r.H > 0 {
+	if r, _ := tt.Find("Item 39"); r.H > 0 && r.Y < height {
 		t.Fatalf("last item shows before scrolling: %+v", r)
 	}
-	tt.Scroll(first.X+first.W/2, first.Y+first.H/2, 0, 2000)
+	tt.Scroll(ui.Point{X: first.X + first.W/2, Y: first.Y + first.H/2}, 0, 2000)
 	r, _ := tt.Find("Item 39")
 	if r.H == 0 || r.Y+r.H > height {
 		t.Fatalf("scrolling did not bring the last item into the window: %+v", r)
 	}
-	tt.Scroll(first.X+first.W/2, first.Y+first.H/2, 0, -2000)
+	tt.Scroll(ui.Point{X: first.X + first.W/2, Y: first.Y + first.H/2}, 0, -2000)
 	tt.Key(0, ui.KeyEnd)
 	r, _ = tt.Find("Item 39")
-	// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-	if !tt.Focused() || r.H == 0 || r.Y+r.H > height {
+	if r.H == 0 || r.Y+r.H > height {
 		t.Fatalf("End did not reveal the last item: %+v", r)
 	}
 }

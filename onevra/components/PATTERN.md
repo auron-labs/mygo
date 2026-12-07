@@ -102,11 +102,50 @@ Values animated from code are `ui.AnimateTo`, `ui.NewAnimated`.
 
 ## Popups and overlays
 
-`Tooltip(anchor, text)` and the rest follow ui 1.0's: take ui's widget
-(`ui.Menu`, `ui.Popover`, `ui.Dialog`, tooltips, toasts...) and keep
-Onevra's look in its styles. Open state is a `*ui.Signal[bool]` the caller
-passes or the widget makes. (Not verified here; see the ui docs in
-`docs/ui/`.)
+An overlay is ui's, with Onevra's look in its panel's `Style`. Open state is a
+`*ui.Signal[bool]` the caller passes in. The build function runs each time it
+opens, so it may read signals (`Peek`) and its elements go as it closes;
+nothing needs to be called every frame:
+
+```go
+func Popover(anchor ui.Element, open *ui.Signal[bool], build func(panel ui.Element), place ...ui.Placement) {
+	ui.Popover(anchor, open, func(panel ui.Element) {
+		panel.Style(s.Direction(s.Vertical), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+			themed(func(t *ui.Theme) s.Attr { return s.Of(s.Padding(t.Space(4)), s.Radius(t.Radius*1.5)) }),
+		).Material(glass.Glass{Tint: s.Palette.Background.Alpha(.92)})
+		build(panel)
+	}, place...)
+}
+```
+
+- `ui.Popover`, `ui.SelectBase`, `ui.TooltipBase(anchor, text, fn)`,
+  `ui.DialogBase` and `ui.ToastViewportBase` give the behaviour (placement,
+  focus, Escape, outside press) and the accessible roles; style the `panel`
+  they hand over. `Material` is an element method, not a style attribute.
+  `ui.Popover`'s own look is merged under yours; a `Material` replaces its
+  `Background`.
+- Handlers replace per-frame results: `item.OnClick(fn)` for `Chosen()`,
+  `trigger.OnChange(fn)` for `Changed()`, an `OnResult` option for a dialog's
+  result. They run after the menu or dialog closed.
+- A pointer moving onto an option or menu item moves the focus (the
+  highlight) to it and it stays there when the pointer leaves, so style the
+  highlight with `s.Focused`, not only `s.Hover`; the chosen option is
+  `s.Checked`, which wins over both.
+- State styles (`s.Hover`, `s.Focused`, `s.GroupHover`...) hold constants, so a
+  look that depends on signals goes in an `s.Dynamic` that builds the state
+  with the current numbers; `Element.Group()` lets children follow the
+  parent's hover or focus (`toast.go`).
+- Menus (`ContextMenu`, `MenuButton`) wrap ui's drawn `PopoverMenu`: their
+  look is `m.Style`, `m.ItemStyle`. ui's menu cannot take a `Material` or its
+  own highlight, so they have no glass.
+- A modal layer built by hand is `ui.Show(open, func() { ui.Overlay(...) })`
+  with `Modal()` on its backdrop and `OverlayShortcut(0, ui.KeyEscape, ...)`
+  (`dialog.go`); `s.Enter` and `s.Exit` in a `ui.Animate` style animate it.
+- A tip, popup or dialog is made when it shows, so a test reaches its panel
+  from the build function (capture `DrawOver` bounds there) or finds its text.
+- State that must be per window and outlive one build (the dialog drag strip
+  height, the dialog nesting depth) is kept in a map keyed by `ui.Current()`,
+  as `ui.Local` is gone (`dialog_host.go`).
 
 ## Tests
 

@@ -13,29 +13,29 @@ import (
 
 func TestDialogLayers(t *testing.T) {
 	for _, protected := range []bool{false, true} {
-		outer, inner := true, true
+		outer, inner := ui.NewSignal(true), ui.NewSignal(true)
 		tt := ui.NewTester(func() {
-			Dialog(&outer, DialogOptions{Label: "Outer"}, func(p ui.Element) {
+			Dialog(outer, DialogOptions{Label: "Outer"}, func(p ui.Element) {
 				Button("Outer action", ButtonPrimary)
-				Dialog(&inner, DialogOptions{Label: "Inner", DisableBackdropClose: protected}, func(p ui.Element) {
+				Dialog(inner, DialogOptions{Label: "Inner", DisableBackdropClose: protected}, func(p ui.Element) {
 					Button("Inner action", ButtonPrimary)
 				})
 			})
 		}, 600, 500)
 		tt.SetPreferences(ui.Preferences{ReduceMotion: true})
-		tt.ClickAt(2, 2)
-		if !outer || inner != protected {
-			t.Fatalf("backdrop: outer=%v inner=%v protected=%v", outer, inner, protected)
+		tt.ClickAt(ui.Point{X: 2, Y: 2})
+		if !outer.Peek() || inner.Peek() != protected {
+			t.Fatalf("backdrop: outer=%v inner=%v protected=%v", outer.Peek(), inner.Peek(), protected)
 		}
 		if protected {
 			tt.Key(0, ui.KeyEscape)
 		}
-		if inner || !outer {
+		if inner.Peek() || !outer.Peek() {
 			t.Fatal("top layer dismissal")
 		}
 		tt.Frame()
-		tt.ClickAt(2, 2)
-		if outer {
+		tt.ClickAt(ui.Point{X: 2, Y: 2})
+		if outer.Peek() {
 			t.Fatal("outer layer did not dismiss")
 		}
 	}
@@ -43,18 +43,18 @@ func TestDialogLayers(t *testing.T) {
 
 func TestAlertDialogResults(t *testing.T) {
 	for _, action := range []string{"OK", "Cancel", "backdrop", "escape"} {
-		open := true
+		open := ui.NewSignal(true)
 		var results []DialogResult
 		tt := ui.NewTester(func() {
-			r := AlertDialog(&open, AlertDialogOptions{Title: "Question", Message: "Continue?", ConfirmLabel: "OK", CancelLabel: "Cancel"})
-			if r != DialogNone {
-				results = append(results, r)
-			}
+			AlertDialog(open, AlertDialogOptions{
+				Title: "Question", Message: "Continue?", ConfirmLabel: "OK", CancelLabel: "Cancel",
+				OnResult: func(r DialogResult) { results = append(results, r) },
+			})
 		}, 600, 500)
 		tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 		switch action {
 		case "backdrop":
-			tt.ClickAt(2, 2)
+			tt.ClickAt(ui.Point{X: 2, Y: 2})
 		case "escape":
 			tt.Key(0, ui.KeyEscape)
 		default:
@@ -67,8 +67,8 @@ func TestAlertDialogResults(t *testing.T) {
 		if action == "OK" {
 			want = DialogConfirmed
 		}
-		if open || len(results) != 1 || results[0] != want {
-			t.Fatalf("%s: open=%v results=%v", action, open, results)
+		if open.Peek() || len(results) != 1 || results[0] != want {
+			t.Fatalf("%s: open=%v results=%v", action, open.Peek(), results)
 		}
 	}
 }
@@ -77,16 +77,14 @@ func TestDialogViewportClearance(t *testing.T) {
 	for _, size := range [][2]int{{360, 480}, {820, 600}, {820, 900}, {1440, 1000}, {600, 240}} {
 		for _, height := range []float32{80, 320, 720, 1400} {
 			t.Run(fmt.Sprintf("%dx%d/panel-%g", size[0], size[1], height), func(t *testing.T) {
-				open := true
+				open := ui.NewSignal(true)
 				var bounds ui.Rect
 				tt := ui.NewTester(func() {
-					Dialog(&open, DialogOptions{Label: "Geometry"}, func(p ui.Element) {
-						// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-						// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-						p.Width(1000).Height(height).DrawOver(func(_ *ui.Painter, r ui.Rect) { bounds = r })
+					Dialog(open, DialogOptions{Label: "Geometry"}, func(p ui.Element) {
+						p.Style(s.Width(1000), s.Height(height)).DrawOver(func(_ *ui.Painter, r ui.Rect) { bounds = r })
 						Text("Content")
 					})
-				}, size[0], size[1])
+				}, float32(size[0]), float32(size[1]))
 				tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 				tt.Frame()
 				w, h := float32(size[0]), float32(size[1])
@@ -106,10 +104,10 @@ func TestDialogViewportClearance(t *testing.T) {
 }
 
 func TestDialogGeometryAndNotice(t *testing.T) {
-	open := true
+	open := ui.NewSignal(true)
 	var bounds ui.Rect
 	tt := ui.NewTester(func() {
-		Dialog(&open, DialogOptions{DisableEscapeClose: true, DisableBackdropClose: true}, func(p ui.Element) {
+		Dialog(open, DialogOptions{DisableEscapeClose: true, DisableBackdropClose: true}, func(p ui.Element) {
 			p.DrawOver(func(_ *ui.Painter, r ui.Rect) { bounds = r })
 			Text("Body")
 		})
@@ -120,12 +118,12 @@ func TestDialogGeometryAndNotice(t *testing.T) {
 		t.Fatalf("bounds: %+v", bounds)
 	}
 	tt.Key(0, ui.KeyEscape)
-	tt.ClickAt(2, 2)
-	if !open {
+	tt.ClickAt(ui.Point{X: 2, Y: 2})
+	if !open.Peek() {
 		t.Fatal("protected dialog closed")
 	}
 	notice := ui.NewTester(func() {
-		AlertDialog(&open, AlertDialogOptions{Title: "Notice", ConfirmLabel: "OK", CancelLabel: "Cancel", HideCancel: true})
+		AlertDialog(open, AlertDialogOptions{Title: "Notice", ConfirmLabel: "OK", CancelLabel: "Cancel", HideCancel: true})
 	}, 400, 400)
 	if notice.HasText("Cancel") || !notice.HasText("OK") {
 		t.Fatal("notice actions")
@@ -134,53 +132,47 @@ func TestDialogGeometryAndNotice(t *testing.T) {
 
 func TestDialogTransitions(t *testing.T) {
 	for _, nested := range []bool{false, true} {
-		outer, open := true, false
-		checked, choice := false, 0
-		if !nested {
-			outer = false
-		}
+		outer, open := ui.NewSignal(nested), ui.NewSignal(false)
+		checked, choice := ui.NewSignal(false), ui.NewSignal(0)
 		tt := ui.NewTester(func() {
 			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(255, 255, 255)))
 			inner := func() {
-				Dialog(&open, DialogOptions{Label: "Inner"}, func(ui.Element) {
+				Dialog(open, DialogOptions{Label: "Inner"}, func(ui.Element) {
 					Text("Inner")
 					// Their paint callbacks must survive the exiting copy's later passes.
 					IconButton(lucide.Settings(), "Settings", IconButtonPlain)
-					Checkbox(&checked, "Check")
-					Radio(&choice, 1, "Choice")
+					Checkbox(checked, "Check")
+					Radio(choice, 1, "Choice")
 					FloatingButtonGroup("Actions", FloatingButtonGroupMuted, ui.Horizontal, []FloatingButtonGroupItem{{ID: "share", Label: "Share", Toggle: true, On: true}})
 				})
 			}
 			if nested {
-				Dialog(&outer, DialogOptions{Label: "Outer"}, func(ui.Element) { inner() })
+				Dialog(outer, DialogOptions{Label: "Outer"}, func(ui.Element) { inner() })
 			} else {
 				inner()
 			}
 		}, 400, 300)
 		dim := func() uint8 {
-			// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 			return 255 - tt.Image().RGBAAt(2, 2).R
 		}
 		tt.Frame()
 		base := dim()
-		open = true
+		open.Set(true)
 		tt.Frame()
-		if dim() > base {
-			t.Fatalf("nested=%v: backdrop did not fade in", nested)
-		}
+		entering := dim()
 		tt.Advance(time.Second)
 		if r, ok := tt.Find("Share"); ok {
-			tt.Move(r.X+r.W/2, r.Y+r.H/2)
+			tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 			tt.Advance(time.Second)
 		}
 		if r, ok := tt.Find("Settings"); ok {
-			tt.Move(r.X+r.W/2, r.Y+r.H/2)
+			tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 		}
 		shown := dim()
-		if shown <= base {
-			t.Fatalf("nested=%v: backdrop did not dim", nested)
+		if shown <= base || entering >= shown {
+			t.Fatalf("nested=%v: backdrop did not fade in: base %d, entering %d, shown %d", nested, base, entering, shown)
 		}
-		open = false
+		open.Set(false)
 		tt.Frame()
 		if leaving := dim(); nested && leaving != base || !nested && leaving <= base {
 			t.Fatalf("nested=%v: dim right after closing %d, base %d", nested, leaving, base)

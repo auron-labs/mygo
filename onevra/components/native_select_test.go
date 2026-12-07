@@ -11,17 +11,13 @@ import (
 func TestNativeSelect(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		for _, disabled := range []bool{false, true} {
-			choice, changes := 1, 0
+			choice, changes := ui.NewSignal(1), 0
 			options := []NativeSelectOption[int]{{1, "Small", false}, {2, "Large", false}, {3, "Unavailable", true}}
 			tt := ui.NewTester(func() {
 				c := ui.Current()
 				c.SetTheme(theme.Palette(dark))
 				ui.Column().Disabled(disabled).Children(func() {
-					s := NativeSelect(&choice, options)
-					s.Trigger.Label("Size")
-					if s.Changed() {
-						changes++
-					}
+					NativeSelect(choice, options).OnChange(func() { changes++ }).Trigger.Label("Size")
 				})
 			}, 280, 200)
 			if err := tt.Click("Size"); err != nil {
@@ -46,12 +42,12 @@ func TestNativeSelect(t *testing.T) {
 			if err := tt.ChooseMenuItem("Large"); err != nil {
 				t.Fatal(err)
 			}
-			if choice != 2 || changes != 1 || !tt.HasText("Large") {
-				t.Fatalf("choice=%d changes=%d", choice, changes)
+			if choice.Peek() != 2 || changes != 1 || !tt.HasText("Large") {
+				t.Fatalf("choice=%d changes=%d", choice.Peek(), changes)
 			}
 			tt.Key(0, ui.KeyDown)
 			_ = tt.ChooseMenuItem("Unavailable")
-			if choice != 2 || changes != 1 {
+			if choice.Peek() != 2 || changes != 1 {
 				t.Fatal("disabled option changed selection")
 			}
 			tt.CloseMenu()
@@ -65,14 +61,14 @@ func TestNativeSelect(t *testing.T) {
 }
 
 func TestNativeSelectEmpty(t *testing.T) {
-	choice := "unknown"
+	choice := ui.NewSignal("unknown")
 	tt := ui.NewTester(func() {
-		NativeSelect(&choice, []NativeSelectOption[string]{}).Trigger.Label("Empty")
+		NativeSelect(choice, []NativeSelectOption[string]{}).Trigger.Label("Empty")
 	}, 200, 100)
 	if err := tt.Click("Empty"); err != nil {
 		t.Fatal(err)
 	}
-	if len(tt.Menu()) != 0 || choice != "unknown" {
+	if len(tt.Menu()) != 0 || choice.Peek() != "unknown" {
 		t.Fatal("empty select changed")
 	}
 }

@@ -9,14 +9,14 @@ import (
 func TestDialogWindowDragScope(t *testing.T) {
 	height := float32(48)
 	other := ui.NewTester(func() {
-		if got := *dialogWindowDrag(); got != 0 {
+		if got := dialogWindowDrag(); got != 0 {
 			t.Fatalf("another window inherited %g", got)
 		}
 	}, 600, 500)
 	tt := ui.NewTester(func() {
 		check := func(want float32) {
 			t.Helper()
-			if got := *dialogWindowDrag(); got != want {
+			if got := dialogWindowDrag(); got != want {
 				t.Fatalf("height=%g, want %g", got, want)
 			}
 		}
@@ -55,35 +55,35 @@ func TestDialogInheritedWindowDrag(t *testing.T) {
 		{"disabled explicit", DialogOptions{DisableWindowDrag: true, WindowDragHeight: 80}, 24, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			outer, inner := true, true
+			outer, inner := ui.NewSignal(true), ui.NewSignal(true)
 			result := DialogNone
 			tt := ui.NewTester(func() {
 				WithDialogWindowDrag(48, func() {
-					Dialog(&outer, DialogOptions{}, func(ui.Element) {
-						r := AlertDialog(&inner, AlertDialogOptions{DialogOptions: tc.options, Title: "Inner", ConfirmLabel: "OK"})
-						if r != DialogNone {
-							result = r
-						}
+					Dialog(outer, DialogOptions{}, func(ui.Element) {
+						AlertDialog(inner, AlertDialogOptions{
+							DialogOptions: tc.options, Title: "Inner", ConfirmLabel: "OK",
+							OnResult: func(r DialogResult) { result = r },
+						})
 					})
 				})
 			}, 600, 500)
 			tt.SetPreferences(ui.Preferences{ReduceMotion: true})
-			tt.ClickAt(2, tc.y)
-			if inner != tc.staysOpen || !outer {
-				t.Fatalf("outer=%v inner=%v", outer, inner)
+			tt.ClickAt(ui.Point{X: 2, Y: tc.y})
+			if inner.Peek() != tc.staysOpen || !outer.Peek() {
+				t.Fatalf("outer=%v inner=%v", outer.Peek(), inner.Peek())
 			}
 			if !tc.staysOpen && result != DialogCancelled {
 				t.Fatal("missing cancellation result")
 			}
 			if tc.staysOpen {
 				tt.Key(0, ui.KeyEscape)
-				if inner || !outer {
+				if inner.Peek() || !outer.Peek() {
 					t.Fatal("Escape did not dismiss only the inner layer")
 				}
 			}
 			tt.Frame()
-			tt.ClickAt(2, 24)
-			if !outer {
+			tt.ClickAt(ui.Point{X: 2, Y: 24})
+			if !outer.Peek() {
 				t.Fatal("outer layer did not inherit drag strip")
 			}
 		})

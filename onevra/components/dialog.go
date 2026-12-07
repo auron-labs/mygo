@@ -26,113 +26,110 @@ type DialogOptions struct {
 	DisableWindowDrag bool
 }
 
-// Dialog builds arbitrary content in a modal panel and returns its frame-local
-// handle (absent when closed). Applications own open and call Dialog every frame.
-// Build layers in back-to-front order, with stable keyed parents for independent
-// dialogs. Nested calls are supported. MyGo owns focus trapping and restoration.
-// The panel is horizontally centered with spare vertical space biased below it.
-// Its default maximum size leaves 20 logical pixels clear on every viewport edge;
-// Inset overrides the clearance; WindowDragHeight can increase it.
-// Content may customize the panel and should provide scrolling for long pages.
-// The returned panel does not report Dismissed; use DisableBackdropClose and
-// DisableEscapeClose to keep a layer open.
-func Dialog(open *bool, options DialogOptions, build func(panel ui.Element)) ui.Element {
+// Dialog builds arbitrary content in a modal panel while open is true. The
+// build function runs each time it opens and hands over the panel, which it
+// may style. Build layers in back-to-front order; nested calls are supported.
+// MyGo owns focus trapping and restoration. The panel is horizontally
+// centered with spare vertical space biased below it. Its default maximum
+// size leaves 20 logical pixels clear on every viewport edge; Inset overrides
+// the clearance; WindowDragHeight can increase it. Content may customize the
+// panel and should provide scrolling for long pages. Use DisableBackdropClose
+// and DisableEscapeClose to keep a layer open.
+func Dialog(open *ui.Signal[bool], options DialogOptions, build func(panel ui.Element)) {
+	dialog(open, options, nil, build)
+}
+
+// dialog is Dialog, running dismissed as a backdrop press or Escape closes it.
+func dialog(open *ui.Signal[bool], options DialogOptions, dismissed func(), build func(panel ui.Element)) {
 	c := ui.Current()
-	var panel ui.Element
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if !*open {
-		// Keep the overlay root alive so the next opening animates in and a
-		// layer that just closed has a parent for its exit.
-		ui.Overlay(func() {})
-		return panel
-	}
-	t := c.Theme()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, h := c.Size()
-	// Distribute spare vertical space 1:2 above/below the panel.
-	inset := options.Inset
-	if inset <= 0 {
-		inset = 20
-	}
+	size := c.Size()
 	dragHeight := options.WindowDragHeight
 	if dragHeight <= 0 {
-		dragHeight = *dialogWindowDrag()
+		dragHeight = dialogWindowDrag()
 	}
 	if options.DisableWindowDrag {
 		dragHeight = 0
 	}
-	dragHeight = min(max(0, dragHeight), max(0, h))
-	inset = max(inset, dragHeight)
+	baseInset := options.Inset
+	if baseInset <= 0 {
+		baseInset = 20
+	}
+	// clearance is the room the panel leaves at every edge: the drag strip
+	// is never taller than the window.
+	clearance := func() float32 {
+		return max(baseInset, min(max(0, dragHeight), max(0, size.Get().Height)))
+	}
 	// MyGo paints an exiting copy under its overlay siblings, so a nested
 	// layer closing above its parent would drop behind it: only outermost
 	// layers animate out.
-	depth := dialogDepth()
-	fade, pop := dialogFade, dialogPop
-	if *depth > 0 {
-		fade.Exit, pop.Exit = nil, nil
-	}
-	ui.Overlay(func() {
-		// The dim and the panel layer are separate so the panel can scale
-		// without revealing the dim's edges.
-		// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-		ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.Background(s.RGBA(0, 0, 0, .18))).Transition(fade)
-		// TODO(mygo 1.0): .Padding(inset) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		back := ui.Column().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.Align(s.Center), s.Padding(inset)).Modal().Transition(pop)
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		clicked := back.Clicked()
-		escape := back.OverlayShortcut(0, ui.KeyEscape)
-		if clicked && !options.DisableBackdropClose || escape && !options.DisableEscapeClose {
-			*open = false
+	nested := dialogDepth() > 0
+	dismiss := func(allowed bool) {
+		if allowed {
+			open.Set(false)
+			if dismissed != nil {
+				dismissed()
+			}
 		}
-		back.Children(func() {
-			ui.Box().Style(s.Grow(1), s.MinHeight(0))
-			// TODO(mygo 1.0): .Width(t.Space(110)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .MaxWidth(max(0, w-2*inset)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MaxWidth(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .MaxHeight(max(0, h-2*inset)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MaxHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Padding(t.Space(5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Gap(t.Space(3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Border(t.Background.Mix(t.Text, .25)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Shadow(t.Space(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			panel = ui.Column().Role(ui.RoleDialog).Label(options.Label).
-				Style(s.Width(t.Space(110)), s.MaxWidth(max(0, w-2*inset)), s.MaxHeight(max(0, h-2*inset)), s.NoShrink(true), s.Padding(t.Space(5)), s.Gap(t.Space(3)), s.Radius(t.Radius*2), s.TextColor(s.Palette.
-					Text), s.BorderWidth(1), s.BorderColor(t.Background.Mix(t.Text, .25)), s.Shadow(s.BoxShadow{X: 0, Y: t.Space(2), Blur: t.Space(6), Spread: 0, Color: s.RGBA(0, 0, 0, .12)})).Material(glass.Glass{Tint: s.Palette.Background.Alpha(.96)})
-
-			// Register a hit target so blank panel space never dismisses the backdrop.
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			panel.Clicked()
-			panel.Children(func() {
-				if build != nil {
-					*depth++
-					defer func() { *depth-- }()
-					build(panel)
+	}
+	ui.Show(open, func() {
+		ui.Overlay(func() {
+			// The dim and the panel layer are separate so the panel can scale
+			// without revealing the dim's edges.
+			ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.Background(s.RGBA(0, 0, 0, .18)), dialogMotion(nested, false))
+			back := ui.Column().Style(
+				s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.Align(s.Center),
+				s.Dynamic(func() s.Attr { return s.Padding(clearance()) }), dialogMotion(nested, true))
+			back.Modal()
+			back.OnClick(func() { dismiss(!options.DisableBackdropClose) })
+			back.OverlayShortcut(0, ui.KeyEscape, func() { dismiss(!options.DisableEscapeClose) })
+			back.Children(func() {
+				ui.Box().Style(s.Grow(1), s.MinHeight(0))
+				panel := ui.Column().Role(ui.RoleDialog).Label(options.Label).Style(
+					s.NoShrink(true), s.TextColor(s.Palette.Text), s.BorderWidth(1),
+					themed(func(t *ui.Theme) s.Attr {
+						return s.Of(s.Width(t.Space(110)), s.Padding(t.Space(5)), s.Gap(t.Space(3)), s.Radius(t.Radius*2),
+							s.BorderColor(t.Background.Mix(t.Text, .25)),
+							s.Shadow(s.BoxShadow{Y: t.Space(2), Blur: t.Space(6), Color: s.RGBA(0, 0, 0, .12)}))
+					}),
+					s.Dynamic(func() s.Attr {
+						room, in := size.Get(), clearance()
+						return s.Of(s.MaxWidth(max(0, room.Width-2*in)), s.MaxHeight(max(0, room.Height-2*in)))
+					}),
+				).Material(glass.Glass{Tint: s.Palette.Background.Alpha(.96)})
+				// A hit target, so blank panel space never dismisses the backdrop.
+				panel.OnClick(func() {})
+				panel.Children(func() {
+					if build != nil {
+						inDialog(func() { build(panel) })
+					}
+				})
+				ui.Box().Style(s.Grow(2), s.MinHeight(0))
+				if dragHeight > 0 {
+					// A dedicated hit target, not a clickable backdrop or a forwarded
+					// event: MyGo starts the native drag without dismissing this layer.
+					ui.Box().Style(
+						s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0),
+						s.Dynamic(func() s.Attr { return s.Height(min(dragHeight, max(0, size.Get().Height))) }),
+					).DragWindow()
 				}
 			})
-			ui.Box().Style(s.Grow(2), s.MinHeight(0))
-			if dragHeight > 0 {
-				// A dedicated hit target, not a clickable backdrop or a forwarded
-				// event: MyGo starts the native drag without dismissing this layer.
-				// TODO(mygo 1.0): .Height(dragHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Height(dragHeight)).DragWindow()
-			}
 		})
 	})
-	return panel
 }
 
-// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-// Dialog layers enter and exit through MyGo transitions, which keep only
-// the fades under Reduced Motion.
-var (
-	dialogFade = ui.ElementTransition{
-		Duration: 180 * time.Millisecond, Colors: true,
-		Enter: &ui.Motion{Opacity: 0}, Exit: &ui.Motion{Opacity: 0},
+// dialogMotion is how a dialog layer enters and exits: the dim fades, the
+// panel layer also rises and scales. MyGo keeps only the fades under Reduced
+// Motion.
+func dialogMotion(nested, pop bool) s.Attr {
+	enter, exit := s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0))
+	if pop {
+		enter, exit = s.Enter(s.Opacity(0), s.Scale(.96), s.Y(8)), s.Exit(s.Opacity(0), s.Scale(.98))
 	}
-	dialogPop = ui.ElementTransition{
-		Duration: 180 * time.Millisecond, Colors: true,
-		Enter: &ui.Motion{Opacity: 0, Scale: .96, Y: 8}, Exit: &ui.Motion{Opacity: 0, Scale: .98},
+	if nested {
+		exit = s.Attr{}
 	}
-)
+	return s.Of(ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 180 * time.Millisecond}, Colors: true, Opacity: true, Pose: true}), enter, exit)
+}
 
 // DialogResult is emitted only in the frame of a user action. Store it in
 // application state if needed later; this UI-thread API never blocks.
@@ -147,45 +144,45 @@ const (
 // AlertDialogOptions supplies localized text and optional cancellation.
 // ConfirmLabel must be supplied. HideCancel produces a one-button notice;
 // backdrop and Escape dismissal still return DialogCancelled unless disabled.
+// OnResult receives the user's choice; closing open from the application
+// emits no result.
 type AlertDialogOptions struct {
 	DialogOptions
 	Title, Message            string
 	ConfirmLabel, CancelLabel string
 	HideCancel                bool
+	OnResult                  func(DialogResult)
 }
 
-// AlertDialog is a preset Dialog returning confirmation or cancellation.
-// Programmatically closing open does not emit a result.
-func AlertDialog(open *bool, options AlertDialogOptions) DialogResult {
-	c := ui.Current()
-	result := DialogNone
-	wasOpen := *open
+// AlertDialog is a preset Dialog reporting confirmation or cancellation to
+// options.OnResult.
+func AlertDialog(open *ui.Signal[bool], options AlertDialogOptions) {
+	report := func(r DialogResult) {
+		if options.OnResult != nil {
+			options.OnResult(r)
+		}
+	}
 	opts := options.DialogOptions
 	opts.Label = options.Title
-	Dialog(open, opts, func(panel ui.Element) {
+	dialog(open, opts, func() { report(DialogCancelled) }, func(panel ui.Element) {
 		panel.Role(ui.RoleAlertDialog)
 		if options.Title != "" {
-			Text(options.Title).Bold()
+			Text(options.Title).Style(s.FontWeight(s.Bold))
 		}
 		if options.Message != "" {
-			Text(options.Message).TextColor(s.Palette.TextMuted)
+			Text(options.Message).Style(s.TextColor(s.Palette.TextMuted))
 		}
-		// TODO(mygo 1.0): .Gap(c.Theme().Space(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Justify(s.End), s.Gap(c.Theme().Space(2))).Children(func() {
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if !options.HideCancel && Button(options.CancelLabel, ButtonSecondary).Clicked() {
-				result = DialogCancelled
-				*open = false
+		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Justify(s.End), themed(func(t *ui.Theme) s.Attr { return s.Gap(t.Space(2)) })).Children(func() {
+			if !options.HideCancel {
+				Button(options.CancelLabel, ButtonSecondary).OnClick(func() {
+					open.Set(false)
+					report(DialogCancelled)
+				})
 			}
-			// TODO(mygo 1.0): this handler changes result, *open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			Button(options.ConfirmLabel, ButtonPrimary).OnClick(func() {
-				result = DialogConfirmed
-				*open = false
+				open.Set(false)
+				report(DialogConfirmed)
 			})
 		})
 	})
-	if wasOpen && !*open && result == DialogNone {
-		result = DialogCancelled
-	}
-	return result
 }
