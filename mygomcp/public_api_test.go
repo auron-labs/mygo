@@ -14,26 +14,26 @@ func TestUnmodifiedPublicTester(t *testing.T) {
 	s := demo.New()
 	tt := ui.NewTester(s.View, 320, 200)
 	tt.SetFocused(true)
-	tt.ClickAt(100, 20)
-	if !s.Editing {
+	tt.ClickAt(ui.Point{X: 100, Y: 20})
+	if !s.Editing.Get() {
 		t.Fatal("navigation handler was not called")
 	}
-	tt.ClickAt(100, 20)
+	tt.ClickAt(ui.Point{X: 100, Y: 20})
 	tt.Type("Hello 日本語 😀")
-	if s.Text != "Hello 日本語 😀" {
-		t.Fatalf("Unicode input: %q", s.Text)
+	if s.Text.Get() != "Hello 日本語 😀" {
+		t.Fatalf("Unicode input: %q", s.Text.Get())
 	}
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("Replacement café")
-	if s.Text != "Replacement café" {
-		t.Fatalf("selection replacement: %q", s.Text)
+	if s.Text.Get() != "Replacement café" {
+		t.Fatalf("selection replacement: %q", s.Text.Get())
 	}
 	tt.Key(ui.Cmd, ui.KeyEnter)
-	if s.Submitted != s.Text || !tt.HasText("Submitted: Replacement café") {
+	if s.Submitted.Get() != s.Text.Get() || !tt.HasText("Submitted: Replacement café") {
 		t.Fatal("shortcut submission not rendered")
 	}
 	tt.Advance(100 * time.Millisecond)
-	if !s.Ready || !tt.HasText("Ready") {
+	if !s.Ready.Get() || !tt.HasText("Ready") {
 		t.Fatal("simulated timer not rendered")
 	}
 	tt.Frame()
@@ -48,8 +48,8 @@ func TestUnmodifiedPublicTester(t *testing.T) {
 	if im.Bounds().Dx() != 320 || im.Bounds().Dy() != 200 {
 		t.Fatal(im.Bounds())
 	}
-	tt.ClickAt(100, 60)
-	if s.Submitted != s.Text {
+	tt.ClickAt(ui.Point{X: 100, Y: 60})
+	if s.Submitted.Get() != s.Text.Get() {
 		t.Fatal("button submission failed")
 	}
 }

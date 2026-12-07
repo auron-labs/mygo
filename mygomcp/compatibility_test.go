@@ -10,14 +10,13 @@ import (
 
 func TestZoomedFixtureCoordinates(t *testing.T) {
 	s := testService(t, Fixture{Name: "zoom", Width: 321, Height: 201, Scale: 1.25, Factory: func() (func(), func(), error) {
-		clicks := 0
+		clicks := ui.NewSignal(0)
 		return func() {
 			c := ui.Current()
 			c.SetZoom(1.5)
 			ui.Column().Style(style.Padding(10)).Children(func() {
-				// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.Button("Increment").Label("Counter button").Style(style.Width(100), style.Height(40)).OnClick(func() {
-					clicks++
+					clicks.Update(func(n int) int { return n + 1 })
 				})
 				ui.Textf("Clicks: %d", clicks)
 			})
@@ -47,12 +46,11 @@ func TestZoomedFixtureCoordinates(t *testing.T) {
 
 func TestDecimalInputThroughMCP(t *testing.T) {
 	s := testService(t, Fixture{Name: "decimal", Width: 400, Height: 150, Factory: func() (func(), func(), error) {
-		amount := "0.00"
+		amount := ui.NewSignal("0.00")
 		return func() {
 			ui.Column().Style(style.Align(style.Start)).Children(func() {
-				// TODO(mygo 1.0): ui.DecimalInput takes a signal in 1.0, not a pointer: keep amount in a *ui.Signal and pass it
-				ui.DecimalInput(&amount, "0", "", "0.01").Label("Amount")
-				ui.Text("Value: " + amount)
+				ui.DecimalInput(amount, "0", "", "0.01").Label("Amount")
+				ui.Textf("Value: %s", amount)
 			})
 		}, nil, nil
 	}})

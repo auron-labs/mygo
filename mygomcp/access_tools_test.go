@@ -19,14 +19,15 @@ func TestRoleNamesComplete(t *testing.T) {
 		t.Fatalf("load the ui package: %v", loaded)
 	}
 	scope := loaded[0].Types.Scope()
-	roleType := scope.Lookup("Role")
+	roleType := scope.Lookup("AccessRole")
 	if roleType == nil {
-		t.Fatal("ui.Role not found")
+		t.Fatal("ui.AccessRole not found")
 	}
 	roles, last := 0, int64(0)
 	for _, name := range scope.Names() {
 		c, ok := scope.Lookup(name).(*types.Const)
-		if !ok || !c.Exported() || !types.Identical(c.Type(), roleType.Type()) {
+		// RoleNone drops an element from the accessibility tree, so no element reports it.
+		if !ok || name == "RoleNone" || !c.Exported() || !types.Identical(c.Type(), roleType.Type()) {
 			continue
 		}
 		value, exact := constant.Int64Val(c.Val())
@@ -39,7 +40,7 @@ func TestRoleNamesComplete(t *testing.T) {
 		}
 	}
 	if roles == 0 {
-		t.Fatal("no ui.Role constants found")
+		t.Fatal("no ui.AccessRole constants found")
 	}
 	if len(roleNames) != int(last)+1 {
 		t.Errorf("roleNames has %d entries, the last ui role is %d", len(roleNames), last)

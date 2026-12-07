@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"runtime"
+	"time"
 	"unicode/utf8"
 
 	"github.com/auron-labs/mygo/ui"
@@ -40,10 +41,19 @@ type screenshot struct {
 	targets       []targetInfo
 }
 
+// simulatedEpoch is the simulated_time of a session before time is advanced.
+var simulatedEpoch = time.Unix(1_000_000, 0)
+
+func (x *session) advance(d time.Duration) {
+	x.tester.Advance(d)
+	x.elapsed += d
+}
+
 type session struct {
 	id       string
 	fixture  Fixture
 	tester   *ui.Tester
+	elapsed  time.Duration // simulated time asked for with advance; the frames that input runs are not counted
 	cleanup  func()
 	failed   error
 	shot     *screenshot
@@ -169,7 +179,7 @@ func (s *service) work(ready chan<- struct{}) {
 			if view == nil {
 				return nil, errors.New("fixture returned a nil view")
 			}
-			x.tester = ui.NewTester(view, x.fixture.Width, x.fixture.Height)
+			x.tester = ui.NewTesterWith(view, float32(x.fixture.Width), float32(x.fixture.Height), ui.TesterOptions{Now: simulatedEpoch})
 			x.tester.SetScale(x.fixture.Scale)
 			x.tester.SetFocused(true)
 			return struct{}{}, nil

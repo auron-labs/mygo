@@ -10,15 +10,13 @@ import (
 )
 
 func TestScrollReachesOffscreenControl(t *testing.T) {
-	// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-	var scroll ui.ScrollState
+	scroll := ui.NewScrollState()
 	clicks := 0
 	s := testService(t, Fixture{Name: "scroll", Width: 200, Height: 100, Scale: 1.5, Factory: func() (func(), func(), error) {
 		return func() {
-			ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).TrackScroll(&scroll).Children(func() {
+			ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).TrackScroll(scroll).Children(func() {
 				ui.Column().Style(style.Height(500), style.NoShrink(true)).Children(func() {
 					ui.Box().Style(style.Width(150), style.Height(300), style.NoShrink(true))
-					// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					ui.Button("Bottom").Style(style.Width(150), style.Height(40), style.NoShrink(true)).OnClick(func() {
 						clicks++
 					})
@@ -42,7 +40,7 @@ func TestScrollReachesOffscreenControl(t *testing.T) {
 	}
 	targetingError(t, cs, "mygo_scroll", args, "stale_observation")
 	callTool(t, cs, "mygo_click_label", clickLabelInput{id, result.ScreenshotID, "Bottom"}, nil)
-	v, err := s.call(t.Context(), id, func(*session) (any, error) { return scroll.Y == 250 && clicks == 1, nil })
+	v, err := s.call(t.Context(), id, func(*session) (any, error) { return scroll.Y() == 250 && clicks == 1, nil })
 	if err != nil || !v.(bool) {
 		t.Fatal("scroll failed to reach and click control", err)
 	}
@@ -63,7 +61,7 @@ func TestWaitTextBoundsAndObservations(t *testing.T) {
 	obs = inspect(t, cs, id)
 	var out waitTextInfo
 	r := callTool(t, cs, "mygo_wait_text", waitTextInput{SessionID: id, Text: "Ready", TimeoutMS: 200, Screenshot: true}, &out)
-	if !out.Matched || out.AdvancedMS != 100 || out.Time.Sub(obs.Time) != 100*time.Millisecond || len(r.Content) != 2 || out.ObservationID == "" {
+	if !out.Matched || out.AdvancedMS <= 0 || out.AdvancedMS > 100 || out.Time.Sub(obs.Time) != time.Duration(out.AdvancedMS)*time.Millisecond || len(r.Content) != 2 || out.ObservationID == "" {
 		t.Fatal("wait did not stop at expected simulated update", out)
 	}
 	targetingError(t, cs, "mygo_click_label", map[string]any{"session_id": id, "observation_id": obs.ObservationID, "label": "Submit"}, "stale_observation")

@@ -7,34 +7,28 @@ import (
 	"github.com/auron-labs/mygo/ui"
 )
 
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 type touchState struct {
 	taps, longs int
-	scroll      ui.ScrollState
-	safe        [4]float32
+	scroll      *ui.ScrollState
+	scrollY     float32 // the scroll's offset when read
+	safe        ui.Reader[ui.Insets]
 }
 
 func touchFixture(st *touchState) Fixture {
 	return Fixture{Name: "touch", Width: 200, Height: 400, Scale: 1, Factory: func() (func(), func(), error) {
 		return func() {
 			c := ui.Current()
-			// TODO(mygo 1.0): c.SafeArea() returns a ui.Reader[ui.Insets] in 1.0: read it with Get in a binding to follow it
-			st.safe[0], st.safe[1], st.safe[2], st.safe[3] = c.SafeArea()
+			st.safe = c.SafeArea()
+			st.scroll = ui.NewScrollState()
 			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
-				ui.ScrollView().Style(style.Height(150)).TrackScroll(&st.scroll).Children(func() {
+				ui.ScrollView().Style(style.Height(150)).TrackScroll(st.scroll).Children(func() {
 					ui.Column().Style(style.Height(800), style.NoShrink(true)).Children(func() {
 						ui.Box().Style(style.Width(150), style.Height(600), style.NoShrink(true))
 					})
 				})
 				b := ui.Box().Style(style.Width(150), style.Height(60), style.NoShrink(true))
-				// TODO(mygo 1.0): LongPressed() is gone: use .OnLongPress(func() { … })
-				if b.LongPressed() {
-					st.longs++
-				}
-				// TODO(mygo 1.0): this handler changes st.taps, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-				b.OnClick(func() {
-					st.taps++
-				})
+				b.OnLongPress(func() { st.longs++ })
+				b.OnClick(func() { st.taps++ })
 			})
 		}, nil, nil
 	}}
@@ -46,7 +40,10 @@ func TestTouchTools(t *testing.T) {
 	cs := testClient(t, s)
 	id := s.sessions[0].id
 	read := func() touchState {
-		v, err := s.call(t.Context(), id, func(*session) (any, error) { return st, nil })
+		v, err := s.call(t.Context(), id, func(*session) (any, error) {
+			st.scrollY = st.scroll.Y()
+			return st, nil
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -78,17 +75,17 @@ func TestTouchTools(t *testing.T) {
 	args = at(100)
 	args["to_x"], args["to_y"], args["duration_ms"], args["hold_ms"] = 50, 20, 200, 300
 	callTool(t, cs, "mygo_drag", args, nil)
-	if got := read(); got.scroll.Y < 70 || got.scroll.Y > 80 {
-		t.Fatalf("drag scroll: %+v", got.scroll)
+	if got := read(); got.scrollY < 70 || got.scrollY > 80 {
+		t.Fatalf("drag scroll: %+v", got.scrollY)
 	}
 
 	// Lifting while still moving flings the content on as time advances.
 	args = at(100)
 	args["to_x"], args["to_y"], args["duration_ms"] = 50, 60, 100
 	callTool(t, cs, "mygo_drag", args, nil)
-	flung := read().scroll.Y
+	flung := read().scrollY
 	callTool(t, cs, "mygo_advance", map[string]any{"session_id": id, "milliseconds": 300}, nil)
-	if got := read().scroll.Y; got <= flung {
+	if got := read().scrollY; got <= flung {
 		t.Fatalf("no fling: %v then %v", flung, got)
 	}
 
@@ -130,7 +127,7 @@ func TestSetViewport(t *testing.T) {
 	if info.ContentWidth != 390 || info.ContentHeight != 844 || info.Scale != 2 {
 		t.Fatalf("geometry: %+v", info)
 	}
-	if got := st.safe; got != [4]float32{47, 0, 34, 0} {
+	if got := st.safe.Peek(); got != (ui.Insets{Top: 47, Bottom: 34}) {
 		t.Fatalf("safe area: %v", got)
 	}
 	targetingError(t, cs, "mygo_tap", map[string]any{"session_id": id, "observation_id": obs.ObservationID, "x": 10, "y": 10}, "stale_observation")
@@ -146,8 +143,8 @@ func TestSetViewport(t *testing.T) {
 	}
 	// Taps map through the new geometry, and later calls reset the insets.
 	callTool(t, cs, "mygo_set_viewport", map[string]any{"session_id": id, "width": 390, "height": 844}, &info)
-	if info.Scale != 2 || st.safe != [4]float32{} {
-		t.Fatalf("scale kept and insets reset: %+v %v", info, st.safe)
+	if info.Scale != 2 || st.safe.Peek() != (ui.Insets{}) {
+		t.Fatalf("scale kept and insets reset: %+v %v", info, st.safe.Peek())
 	}
 
 	for _, bad := range []map[string]any{

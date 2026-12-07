@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/auron-labs/mygo/ui"
 )
 
 const (
@@ -97,8 +99,8 @@ func (s *service) registerTouchTools(server *mcp.Server) {
 				return payload{}, err
 			}
 			x.shot = nil
-			x.tester.FingerDown(cx, cy)
-			x.tester.FingerUp(cx, cy)
+			x.tester.FingerDown(ui.Point{X: cx, Y: cy})
+			x.tester.FingerUp(ui.Point{X: cx, Y: cy})
 			return finishAction(x, in.Inspect, in.Screenshot)
 		})
 	})
@@ -109,9 +111,9 @@ func (s *service) registerTouchTools(server *mcp.Server) {
 				return payload{}, err
 			}
 			x.shot = nil
-			x.tester.FingerDown(cx, cy)
-			x.tester.Advance(time.Duration(holdMS(in.HoldMS, defaultLongPressMS)) * time.Millisecond)
-			x.tester.FingerUp(cx, cy)
+			x.tester.FingerDown(ui.Point{X: cx, Y: cy})
+			x.advance(time.Duration(holdMS(in.HoldMS, defaultLongPressMS)) * time.Millisecond)
+			x.tester.FingerUp(ui.Point{X: cx, Y: cy})
 			return finishAction(x, in.Inspect, in.Screenshot)
 		})
 	})
@@ -126,18 +128,18 @@ func (s *service) registerTouchTools(server *mcp.Server) {
 				return payload{}, err
 			}
 			x.shot = nil
-			x.tester.FingerDown(cx, cy)
+			x.tester.FingerDown(ui.Point{X: cx, Y: cy})
 			step := time.Duration(in.DurationMS) * time.Millisecond / dragSteps
 			for i := 1; i <= dragSteps; i++ {
 				f := float32(i) / dragSteps
-				x.tester.Advance(step)
-				x.tester.FingerMove(cx+(tx-cx)*f, cy+(ty-cy)*f)
+				x.advance(step)
+				x.tester.FingerMove(ui.Point{X: cx + (tx-cx)*f, Y: cy + (ty-cy)*f})
 			}
-			x.tester.Advance(time.Duration(holdMS(in.HoldMS, 0)) * time.Millisecond)
+			x.advance(time.Duration(holdMS(in.HoldMS, 0)) * time.Millisecond)
 			if in.Cancel {
 				x.tester.FingerCancel()
 			} else {
-				x.tester.FingerUp(tx, ty)
+				x.tester.FingerUp(ui.Point{X: tx, Y: ty})
 			}
 			return finishAction(x, in.Inspect, in.Screenshot)
 		})
@@ -164,7 +166,7 @@ func (s *service) registerTouchTools(server *mcp.Server) {
 			}
 			x.fixture.Width, x.fixture.Height, x.fixture.Scale = in.Width, in.Height, scale
 			x.tester.SetScale(scale)
-			x.tester.SetSize(in.Width, in.Height)
+			x.tester.Resize(float32(in.Width), float32(in.Height))
 			x.tester.SetInsets(float32(in.Top), float32(in.Right), float32(in.Bottom), float32(in.Left))
 			return payload{metadata: viewportInfo{status: currentStatus(x, true), ContentWidth: in.Width, ContentHeight: in.Height, Scale: scale}}, nil
 		})

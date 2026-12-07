@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/mygomcp/internal/demo"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -183,7 +184,7 @@ func TestHeadlessMCPWorkflow(t *testing.T) {
 	shot = takeShot(t, cs, id)
 	clickDIP(t, cs, shot, 100, 20)
 	callTool(t, cs, "mygo_type", typeInput{id, "Hello 日本語 😀"}, nil)
-	value, err := s.call(t.Context(), id, func(*session) (any, error) { return state.Text, nil })
+	value, err := s.call(t.Context(), id, func(*session) (any, error) { return state.Text.Get(), nil })
 	if err != nil || value != "Hello 日本語 😀" {
 		t.Fatalf("Unicode input: %v %v", value, err)
 	}
@@ -282,9 +283,11 @@ func TestContinuousFramesAreBounded(t *testing.T) {
 	frames := 0
 	s := testService(t, Fixture{Name: "animated", Width: 100, Height: 50, Factory: func() (func(), func(), error) {
 		return func() {
-			frames++
-			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-			ui.Text("animation").Animate("pulse", float32(frames%2), time.Second)
+			ui.Box().Style(style.Width(10), style.Height(10)).Draw(func(p *ui.Painter, r ui.Rect) {
+				frames++
+				p.Fill(r, style.RGB(0, 0, 0), 0)
+				p.AnimationFrame()
+			})
 		}, nil, nil
 	}})
 	cs := testClient(t, s)

@@ -191,7 +191,6 @@ func TestCancelledHTTPClickFinishesWithoutReplay(t *testing.T) {
 	clicks := 0
 	s := testService(t, Fixture{Name: "blocking handler", Width: 200, Height: 100, Factory: func() (func(), func(), error) {
 		return func() {
-			// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button("Click").Style(style.Width(100), style.Height(40)).OnClick(func() {
 				clicks++
 				close(started)
@@ -234,15 +233,19 @@ func TestShutdownWaitsForSynchronousRenderAndCleansOnce(t *testing.T) {
 	started, release := make(chan struct{}), make(chan struct{})
 	defer close(release)
 	var block bool
+	redraw := ui.NewSignal(0)
 	var cleaned atomic.Int32
 	f := Fixture{Name: "blocking", Width: 100, Height: 50, Factory: func() (func(), func(), error) {
 		return func() {
-			if block {
-				close(started)
-				<-release
-				block = false
-			}
-			ui.Text("view")
+			ui.Dynamic(func() {
+				redraw.Get()
+				if block {
+					close(started)
+					<-release
+					block = false
+				}
+				ui.Text("view")
+			})
 		}, func() { cleaned.Add(1) }, nil
 	}}
 	s, err := newService(ctx, []Fixture{f})
@@ -251,7 +254,12 @@ func TestShutdownWaitsForSynchronousRenderAndCleansOnce(t *testing.T) {
 	}
 	requestDone := make(chan error, 1)
 	go func() {
-		_, err := s.call(t.Context(), s.sessions[0].id, func(x *session) (any, error) { block = true; x.tester.Frame(); return true, nil })
+		_, err := s.call(t.Context(), s.sessions[0].id, func(x *session) (any, error) {
+			block = true
+			redraw.Update(func(n int) int { return n + 1 })
+			x.tester.Frame()
+			return true, nil
+		})
 		requestDone <- err
 	}()
 	waitSignal(t, started)
@@ -287,6 +295,7 @@ func TestSessionPanicsAndConstructionFailures(t *testing.T) {
 		}
 	})
 	var renderPanic bool
+	redraw := ui.NewSignal(0)
 	fixtures := []Fixture{
 		{Name: "factory panic", Width: 100, Height: 50, Factory: func() (func(), func(), error) { panic("secret text") }},
 		{Name: "factory error", Width: 100, Height: 50, Factory: func() (func(), func(), error) {
@@ -297,10 +306,13 @@ func TestSessionPanicsAndConstructionFailures(t *testing.T) {
 		}},
 		{Name: "later panic", Width: 100, Height: 50, Factory: func() (func(), func(), error) {
 			return func() {
-				if renderPanic {
-					panic("secret text")
-				}
-				ui.Text("safe")
+				ui.Dynamic(func() {
+					redraw.Get()
+					if renderPanic {
+						panic("secret text")
+					}
+					ui.Text("safe")
+				})
 			}, func() { cleaned.Add(1); panic("cleanup panic") }, nil
 		}},
 		demoFixture("healthy", 1),
@@ -315,7 +327,12 @@ func TestSessionPanicsAndConstructionFailures(t *testing.T) {
 		toolError(t, cs, "mygo_screenshot", sessionInput{x.id})
 	}
 	x := s.sessions[3]
-	if _, err := s.call(t.Context(), x.id, func(x *session) (any, error) { renderPanic = true; x.tester.Frame(); return true, nil }); err == nil {
+	if _, err := s.call(t.Context(), x.id, func(x *session) (any, error) {
+		renderPanic = true
+		redraw.Update(func(n int) int { return n + 1 })
+		x.tester.Frame()
+		return true, nil
+	}); err == nil {
 		t.Fatal("render panic escaped")
 	}
 	toolError(t, cs, "mygo_key", keyInput{x.id, "a", nil})

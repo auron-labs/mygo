@@ -47,10 +47,9 @@ type accessInfo struct {
 	Elements  []accessElement `json:"elements"`
 }
 
-// TODO(mygo 1.0): ui.RoleAuto is gone: set no role, and the element's own is used
 // roleNames names every ui.Role, indexed by its value; ui.Role has no String.
 var roleNames = [...]string{
-	ui.RoleAuto: "auto", ui.RoleNone: "none", ui.RoleGroup: "group", ui.RoleText: "text",
+	ui.RoleGroup: "group", ui.RoleText: "text",
 	ui.RoleButton: "button", ui.RoleLink: "link", ui.RoleCheckBox: "check_box", ui.RoleRadio: "radio",
 	ui.RoleSwitch: "switch", ui.RoleSlider: "slider", ui.RoleProgress: "progress", ui.RoleTextField: "text_field",
 	ui.RoleImage: "image", ui.RoleList: "list", ui.RoleScroll: "scroll", ui.RoleDialog: "dialog",

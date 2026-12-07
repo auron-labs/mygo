@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/auron-labs/mygo/ui"
 )
 
 type scrollInput struct {
@@ -56,7 +58,7 @@ func (s *service) registerScrollAndWaitTools(server *mcp.Server) {
 				return payload{}, err
 			}
 			x.shot = nil
-			x.tester.Scroll(cx, cy, float32(in.DeltaX), float32(in.DeltaY))
+			x.tester.Scroll(ui.Point{X: cx, Y: cy}, float32(in.DeltaX), float32(in.DeltaY))
 			return finishAction(x, in.Inspect, in.Screenshot)
 		})
 	})
@@ -67,7 +69,7 @@ func (s *service) registerScrollAndWaitTools(server *mcp.Server) {
 			matched := x.tester.HasText(in.Text)
 			for !matched && advanced < int(in.TimeoutMS) {
 				step := min(10, int(in.TimeoutMS)-advanced)
-				x.tester.Advance(time.Duration(step) * time.Millisecond)
+				x.advance(time.Duration(step) * time.Millisecond)
 				advanced += step
 				matched = x.tester.HasText(in.Text)
 			}

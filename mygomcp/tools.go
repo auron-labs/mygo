@@ -177,7 +177,7 @@ func addTool[In any](server *mcp.Server, name, description string, fn func(conte
 }
 
 func currentStatus(x *session, delivered bool) status {
-	return status{SessionID: x.id, Time: x.tester.Now(), FramePending: x.tester.FramePending(), Delivered: delivered}
+	return status{SessionID: x.id, Time: simulatedEpoch.Add(x.elapsed), FramePending: x.tester.FrameRequested(), Delivered: delivered}
 }
 
 func (s *service) operation(ctx context.Context, id string, validate func() error, mutate bool, fn func(*session) (payload, error)) (payload, error) {
@@ -236,7 +236,7 @@ func (s *service) registerTools(server *mcp.Server) {
 				return payload{}, err
 			}
 			x.shot = nil
-			x.tester.ClickAt(cx, cy)
+			x.tester.ClickAt(ui.Point{X: cx, Y: cy})
 			return finishAction(x, in.Inspect, in.Screenshot)
 		})
 	})
@@ -247,7 +247,7 @@ func (s *service) registerTools(server *mcp.Server) {
 				return payload{}, err
 			}
 			x.shot = nil
-			x.tester.ClickAt(cx, cy)
+			x.tester.ClickAt(ui.Point{X: cx, Y: cy})
 			return finishAction(x, in.Inspect, in.Screenshot)
 		})
 	})
@@ -269,7 +269,7 @@ func (s *service) registerTools(server *mcp.Server) {
 	})
 	addTool(server, "mygo_advance", "Advance frozen tester time by 0..1000 integer milliseconds; does not wait for external services or imply idleness.", func(ctx context.Context, in advanceInput) (payload, error) {
 		return s.operation(ctx, in.SessionID, in.validate, true, func(x *session) (payload, error) {
-			x.tester.Advance(time.Duration(in.Milliseconds) * time.Millisecond)
+			x.advance(time.Duration(in.Milliseconds) * time.Millisecond)
 			return payload{metadata: currentStatus(x, true)}, nil
 		})
 	})
