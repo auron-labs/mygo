@@ -2,8 +2,9 @@ package components
 
 import (
 	"testing"
+	"time"
 
-	"github.com/auron-labs/mygo/style"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -11,22 +12,20 @@ func TestColorConversion(t *testing.T) {
 	for r := 0; r < 256; r += 17 {
 		for g := 0; g < 256; g += 17 {
 			for b := 0; b < 256; b += 17 {
-				// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-				c := style.Color{R: uint8(r), G: uint8(g), B: uint8(b), A: 123}
+				c := colorBytes(uint8(r), uint8(g), uint8(b), 123)
 				if got := colorToHSV(c).color(c.A); got != c {
 					t.Fatalf("round trip %v -> %v", c, got)
 				}
 			}
 		}
 	}
-	for _, s := range []string{"", "fff", "#GG0000", "1234567", "123456789"} {
-		if _, ok := parseColorHex(s, 20); ok {
-			t.Fatalf("accepted %q", s)
+	for _, text := range []string{"", "fff", "#GG0000", "1234567", "123456789"} {
+		if _, ok := parseColorHex(text, 20); ok {
+			t.Fatalf("accepted %q", text)
 		}
 	}
 	c, ok := parseColorHex(" #12aB34 ", 20)
-	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-	if !ok || c != (style.Color{R: 18, G: 171, B: 52, A: 20}) {
+	if !ok || c != colorBytes(18, 171, 52, 20) {
 		t.Fatal(c, ok)
 	}
 	c, ok = parseColorHex("12AB3480", 20)
@@ -37,18 +36,14 @@ func TestColorConversion(t *testing.T) {
 
 func TestColorViewEditing(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		value := style.RGB(255, 0, 0)
+		value := ui.NewSignal(s.RGB(255, 0, 0))
 		changes := 0
-		disabled := false
+		disabled := ui.NewSignal(false)
 		var state *colorViewState
 		tt := ui.NewTester(func() {
 			ui.Column().Disabled(disabled).Children(func() {
-				v := ColorView(&value)
-				// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-				state = ui.Local(v.Element, "color-view", func() colorViewState { return colorViewState{} })
-				if v.Changed() {
-					changes++
-				}
+				v := ColorView(value).OnChange(func() { changes++ })
+				state = v.state
 				Button("Outside", ButtonOutline)
 			})
 		}, 400, 600)
@@ -66,95 +61,90 @@ func TestColorViewEditing(t *testing.T) {
 			tt.Type(text)
 		}
 		typeField("Hex color", "11223380")
-		// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-		if value != (style.Color{R: 17, G: 34, B: 51, A: 128}) {
-			t.Fatalf("hex: %v", value)
+		if value.Peek() != colorBytes(17, 34, 51, 128) {
+			t.Fatalf("hex: %v", value.Peek())
 		}
 		typeField("Red", "200")
-		if value.R != 200 || value.A != 128 {
-			t.Fatalf("RGB: %v", value)
+		if c := value.Peek(); c.R != 200 || c.A != 128 {
+			t.Fatalf("RGB: %v", c)
 		}
 		typeField("Opacity percent", "25")
-		if value.A != 64 {
-			t.Fatalf("alpha: %v", value)
+		if value.Peek().A != 64 {
+			t.Fatalf("alpha: %v", value.Peek())
 		}
-		before := value
+		before := value.Peek()
 		typeField("Hex color", "not hex")
-		if value != before || state.fields[3] != colorHex(before) {
-			t.Fatal("unsupported hex text was not rejected", state.fields)
+		if value.Peek() != before || state.fields[3].Peek() != colorHex(before) {
+			t.Fatal("unsupported hex text was not rejected", state.fields[3].Peek())
 		}
 		click("Outside")
-		if state.fields[3] != colorHex(value) {
+		if state.fields[3].Peek() != colorHex(value.Peek()) {
 			t.Fatal("blur did not restore hex")
 		}
 		typeField("Green", "999")
-		if value != before {
+		if value.Peek() != before {
 			t.Fatal("out of range applied")
 		}
 		tt.Key(0, ui.KeyEnter)
-		if state.fields[1] != "34" {
-			t.Fatal("submit did not reset", state.fields)
+		if state.fields[1].Peek() != "34" {
+			t.Fatal("submit did not reset", state.fields[1].Peek())
 		}
 		count := changes
-		value = style.RGB(0, 0, 255)
-		tt.Frame()
-		if changes != count || state.fields[3] != "0000FF" {
-			t.Fatal("external change", changes, state.fields)
+		value.Set(s.RGB(0, 0, 255))
+		tt.Advance(time.Second)
+		if changes != count || state.fields[3].Peek() != "0000FF" {
+			t.Fatal("external change", changes, state.fields[3].Peek())
 		}
 		click("Hue")
 		tt.Key(0, ui.KeyHome)
-		if value != style.RGB(255, 0, 0) {
-			t.Fatal("hue keyboard", value)
+		if value.Peek() != s.RGB(255, 0, 0) {
+			t.Fatal("hue keyboard", value.Peek())
 		}
 		tt.Key(0, ui.KeyEnd)
-		beforeHSV := state.hsv
+		beforeHSV := state.hsv.Peek()
 		click("Opacity")
 		tt.Key(0, ui.KeyHome)
-		if state.hsv != beforeHSV {
+		if state.hsv.Peek() != beforeHSV {
 			t.Fatal("opacity changed latent HSV")
 		}
-		if value.A != 0 {
-			t.Fatal("opacity keyboard", value)
+		if value.Peek().A != 0 {
+			t.Fatal("opacity keyboard", value.Peek())
 		}
-		value = style.RGB(255, 0, 0)
-		tt.Frame()
+		value.Set(s.RGB(255, 0, 0))
+		tt.Advance(time.Second)
 		r, _ := tt.Find("Saturation and brightness")
-		tt.Press(r.X+r.W/2, r.Y+r.H/2)
-		tt.Move(r.X+r.W+50, r.Y+r.H+50)
-		tt.Release(r.X+r.W+50, r.Y+r.H+50)
-		if value != style.RGB(0, 0, 0) {
-			t.Fatal("captured plane", value)
+		tt.Press(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0)
+		tt.MoveTo(ui.Point{X: r.X + r.W + 50, Y: r.Y + r.H + 50})
+		tt.Release(ui.Point{X: r.X + r.W + 50, Y: r.Y + r.H + 50})
+		if value.Peek() != s.RGB(0, 0, 0) {
+			t.Fatal("captured plane", value.Peek())
 		}
 		tt.Key(0, ui.KeyUp)
-		if value.R == 0 || value.G != 0 || value.B != 0 {
-			t.Fatal("black lost saturation", value)
+		if c := value.Peek(); c.R == 0 || c.G != 0 || c.B != 0 {
+			t.Fatal("black lost saturation", c)
 		}
-		disabled = true
-		tt.Frame()
-		before = value
+		disabled.Set(true)
+		tt.Advance(time.Second)
+		before = value.Peek()
 		count = changes
 		click("Hue")
 		tt.Key(0, ui.KeyEnd)
 		click("Saturation and brightness")
 		tt.Key(0, ui.KeyRight)
 		typeField("Hex color", "FFFFFF")
-		if value != before || changes != count {
+		if value.Peek() != before || changes != count {
 			t.Fatal("disabled edited color")
 		}
 	}
 }
 
 func TestColorViewFormats(t *testing.T) {
-	value := style.RGB(255, 0, 0)
+	value := ui.NewSignal(s.RGB(255, 0, 0))
 	changes := 0
 	var state *colorViewState
 	tt := ui.NewTester(func() {
-		v := ColorView(&value)
-		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-		state = ui.Local(v.Element, "color-view", func() colorViewState { return colorViewState{} })
-		if v.Changed() {
-			changes++
-		}
+		v := ColorView(value).OnChange(func() { changes++ })
+		state = v.state
 	}, 360, 550)
 	choose := func(label string) {
 		t.Helper()
@@ -174,47 +164,47 @@ func TestColorViewFormats(t *testing.T) {
 		tt.Type(text)
 	}
 	choose("HSBA")
-	if state.format != colorHSBA || changes != 0 || value != style.RGB(255, 0, 0) {
+	if state.format.Peek() != colorHSBA || changes != 0 || value.Peek() != s.RGB(255, 0, 0) {
 		t.Fatal("format changed color")
 	}
 	typeField("Hue degrees", "120")
 	typeField("Saturation percent", "50%")
 	typeField("Brightness percent", "50%")
-	if value != style.RGB(64, 128, 64) {
-		t.Fatal("HSB editing", value)
+	if value.Peek() != s.RGB(64, 128, 64) {
+		t.Fatal("HSB editing", value.Peek())
 	}
-	before := value
+	before := value.Peek()
 	typeField("Hue degrees", "361")
 	tt.Key(0, ui.KeyEnter)
-	if value != before || state.fields[0] != "120" {
-		t.Fatal("invalid hue", state.fields)
+	if value.Peek() != before || state.fields[0].Peek() != "120" {
+		t.Fatal("invalid hue", state.fields[0].Peek())
 	}
 	typeField("Brightness percent", "0")
 	typeField("Hue degrees", "240")
-	if value != style.RGB(0, 0, 0) {
+	if value.Peek() != s.RGB(0, 0, 0) {
 		t.Fatal("black hue changed RGB")
 	}
 	typeField("Brightness percent", "100")
-	if value != style.RGB(128, 128, 255) {
-		t.Fatal("black lost hue or saturation", value)
+	if value.Peek() != s.RGB(128, 128, 255) {
+		t.Fatal("black lost hue or saturation", value.Peek())
 	}
 	count := changes
 	choose("RGBA")
-	if state.format != colorRGBA || changes != count || state.fields[0] != "128" {
+	if state.format.Peek() != colorRGBA || changes != count || state.fields[0].Peek() != "128" {
 		t.Fatal("RGBA mode sync")
 	}
 	choose("HSBA")
-	value = style.RGB(0, 255, 255)
-	tt.Frame()
-	if state.fields[0] != "180" || state.fields[1] != "100%" || changes != count {
-		t.Fatal("HSB external sync", state.fields)
+	value.Set(s.RGB(0, 255, 255))
+	tt.Advance(time.Second)
+	if state.fields[0].Peek() != "180" || state.fields[1].Peek() != "100%" || changes != count {
+		t.Fatal("HSB external sync", state.fields[0].Peek(), state.fields[1].Peek())
 	}
 }
 
 func TestColorPlaneCorners(t *testing.T) {
-	value := style.RGB(255, 0, 0)
+	value := ui.NewSignal(s.RGB(255, 0, 0))
 	tt := ui.NewTester(func() {
-		ui.Column().Style(style.Padding(20)).Children(func() { ColorView(&value) })
+		ui.Column().Style(s.Padding(20)).Children(func() { ColorView(value) })
 	}, 360, 600)
 	r, ok := tt.Find("Saturation and brightness")
 	if !ok {
@@ -222,27 +212,27 @@ func TestColorPlaneCorners(t *testing.T) {
 	}
 	for _, corner := range []struct {
 		x, y float32
-		want style.Color
+		want s.Color
 	}{
-		{r.X, r.Y, style.RGB(255, 255, 255)},
-		{r.X + r.W, r.Y, style.RGB(255, 0, 0)},
-		{r.X + r.W, r.Y + r.H, style.RGB(0, 0, 0)},
-		{r.X, r.Y + r.H, style.RGB(0, 0, 0)},
+		{r.X, r.Y, s.RGB(255, 255, 255)},
+		{r.X + r.W, r.Y, s.RGB(255, 0, 0)},
+		{r.X + r.W, r.Y + r.H, s.RGB(0, 0, 0)},
+		{r.X, r.Y + r.H, s.RGB(0, 0, 0)},
 	} {
-		tt.Press(r.X+r.W/2, r.Y+r.H/2)
-		tt.Move(corner.x, corner.y)
-		tt.Release(corner.x, corner.y)
-		if value != corner.want {
-			t.Fatalf("corner (%v,%v): %v", corner.x, corner.y, value)
+		tt.Press(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0)
+		tt.MoveTo(ui.Point{X: corner.x, Y: corner.y})
+		tt.Release(ui.Point{X: corner.x, Y: corner.y})
+		if value.Peek() != corner.want {
+			t.Fatalf("corner (%v,%v): %v", corner.x, corner.y, value.Peek())
 		}
 	}
 	// The last marker is centered on the bottom-left vertex, not inset.
 	// Its outer dark rim must render to the left of the plane.
+	tt.Advance(time.Second)
 	img := tt.Image()
 	visible := false
 	for x := int(r.X) - 9; x < int(r.X)-2; x++ {
 		for y := int(r.Y+r.H) - 3; y < int(r.Y+r.H)+3; y++ {
-			// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 			if img.RGBAAt(x, y).A > 0 {
 				visible = true
 			}
@@ -254,10 +244,10 @@ func TestColorPlaneCorners(t *testing.T) {
 }
 
 func TestColorChannelEndpoints(t *testing.T) {
-	value := 0.0
+	value := ui.NewSignal(0.0)
 	tt := ui.NewTester(func() {
-		ui.Column().Style(style.Padding(20)).Children(func() {
-			colorChannel(&value, 1, "Channel", func(p *ui.Painter, r ui.Rect) { p.Fill(r, style.RGB(100, 100, 100), 0) })
+		ui.Column().Style(s.Padding(20)).Children(func() {
+			colorChannel(value, 1, "Channel", func(p *ui.Painter, r ui.Rect) { p.Fill(r, s.RGB(100, 100, 100), 0) })
 		})
 	}, 300, 100)
 	r, ok := tt.Find("Channel")
@@ -267,50 +257,46 @@ func TestColorChannelEndpoints(t *testing.T) {
 	// The hit bounds now include the overhang; the visible track stays aligned
 	// with its parent, inset inside the generous hit bounds.
 	for _, end := range []float64{0, 1} {
-		value = end
-		tt.Frame()
+		value.Set(end)
+		tt.Advance(time.Second)
 		x := r.X + 8
 		if end == 1 {
 			x = r.X + r.W - 8
 		}
-		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		pixel := tt.Image().RGBAAt(int(x), int(r.Y+r.H/2))
 		if pixel.A == 0 {
 			t.Fatalf("thumb does not overhang end %v: %v", end, pixel)
 		}
 		// Start on the outer half, not the track, then drag towards the middle.
-		tt.Press(x, r.Y+r.H/2)
-		tt.Move(r.X+r.W/2, r.Y+r.H/2)
-		tt.Release(r.X+r.W/2, r.Y+r.H/2)
-		if value < .49 || value > .51 {
-			t.Fatalf("outer half did not capture at end %v: %v", end, value)
+		tt.Press(ui.Point{X: x, Y: r.Y + r.H/2}, 0)
+		tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
+		tt.Release(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
+		if v := value.Peek(); v < .49 || v > .51 {
+			t.Fatalf("outer half did not capture at end %v: %v", end, v)
 		}
 	}
-	tt.Press(r.X+r.W/2, r.Y+r.H/2)
-	tt.Move(r.X-30, r.Y+r.H/2)
-	tt.Release(r.X-30, r.Y+r.H/2)
-	if value != 0 {
-		t.Fatal("captured left endpoint", value)
+	tt.Press(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0)
+	tt.MoveTo(ui.Point{X: r.X - 30, Y: r.Y + r.H/2})
+	tt.Release(ui.Point{X: r.X - 30, Y: r.Y + r.H/2})
+	if value.Peek() != 0 {
+		t.Fatal("captured left endpoint", value.Peek())
 	}
-	tt.Press(r.X+r.W/2, r.Y+r.H/2)
-	tt.Move(r.X+r.W+30, r.Y+r.H/2)
-	tt.Release(r.X+r.W+30, r.Y+r.H/2)
-	if value != 1 {
-		t.Fatal("captured right endpoint", value)
+	tt.Press(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0)
+	tt.MoveTo(ui.Point{X: r.X + r.W + 30, Y: r.Y + r.H/2})
+	tt.Release(ui.Point{X: r.X + r.W + 30, Y: r.Y + r.H/2})
+	if value.Peek() != 1 {
+		t.Fatal("captured right endpoint", value.Peek())
 	}
 }
 
 func TestColorPicker(t *testing.T) {
-	value := style.RGB(100, 50, 200)
+	value := ui.NewSignal(s.RGB(100, 50, 200))
 	changes := 0
-	disabled := false
+	disabled := ui.NewSignal(false)
 	tt := ui.NewTester(func() {
-		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Disabled(disabled).Children(func() {
-			p := ColorPicker(&value)
-			p.Label("Tint").Size(80, 40).Border(3, style.RGB(0, 0, 0)).Radius(15)
-			if p.Changed() {
-				changes++
-			}
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Disabled(disabled).Children(func() {
+			p := ColorPicker(value).OnChange(func() { changes++ })
+			p.Label("Tint").Style(s.Width(80), s.Height(40), s.BorderWidth(3), s.BorderColor(s.RGB(0, 0, 0)), s.Radius(15))
 		})
 	}, 400, 600)
 	if _, ok := tt.Find("Hue"); ok {
@@ -329,7 +315,7 @@ func TestColorPicker(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Key(0, ui.KeyHome)
-	if value.A != 0 || changes == 0 {
+	if value.Peek().A != 0 || changes == 0 {
 		t.Fatal("popup change not propagated")
 	}
 	tt.Key(0, ui.KeyEscape)
@@ -340,8 +326,8 @@ func TestColorPicker(t *testing.T) {
 	if _, ok := tt.Find("Hue"); !ok {
 		t.Fatal("keyboard did not reopen")
 	}
-	disabled = true
-	tt.Frame()
+	disabled.Set(true)
+	tt.Advance(time.Second)
 	if _, ok := tt.Find("Hue"); ok {
 		t.Fatal("disabling did not close")
 	}

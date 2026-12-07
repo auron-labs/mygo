@@ -9,16 +9,13 @@ import (
 
 func TestCalendarViewNavigation(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		value := time.Date(2024, 1, 31, 12, 0, 0, 0, time.UTC)
-		original := value
+		original := time.Date(2024, 1, 31, 12, 0, 0, 0, time.UTC)
+		value := ui.NewSignal(original)
 		changes := 0
 		var bounds ui.Rect
 		tt := ui.NewTester(func() {
-			view := Calendar(&value)
+			view := Calendar(value).OnChange(func() { changes++ })
 			view.DrawOver(func(_ *ui.Painter, r ui.Rect) { bounds = r })
-			if view.Changed() {
-				changes++
-			}
 		}, 400, 400)
 		tt.SetDark(dark)
 		tt.SetPreferences(ui.Preferences{TextScale: 1.25})
@@ -52,12 +49,12 @@ func TestCalendarViewNavigation(t *testing.T) {
 		click("Previous years")
 		click("2024")
 		click("February 2024")
-		if changes != 0 || value != original {
+		if changes != 0 || value.Peek() != original {
 			t.Fatal("view navigation committed a date")
 		}
 		tt.Key(0, ui.KeyEnter)
-		if value.Format("2006-01-02") != "2024-02-29" || changes != 1 {
-			t.Fatalf("month selection failed to clamp day: %s", value)
+		if value.Peek().Format("2006-01-02") != "2024-02-29" || changes != 1 {
+			t.Fatalf("month selection failed to clamp day: %s", value.Peek())
 		}
 		click("Choose month")
 		click("Choose year")
@@ -66,26 +63,26 @@ func TestCalendarViewNavigation(t *testing.T) {
 		tt.Key(0, ui.KeyRight)
 		tt.Key(0, ui.KeyEnter)
 		tt.Key(0, ui.KeyEnter)
-		if value.Format("2006-01-02") != "2025-03-28" || changes != 2 {
-			t.Fatalf("keyboard drill-down: %s, changes %d", value, changes)
+		if value.Peek().Format("2006-01-02") != "2025-03-28" || changes != 2 {
+			t.Fatalf("keyboard drill-down: %s, changes %d", value.Peek(), changes)
 		}
 		click("Choose month")
 		click("Choose year")
 		click("Today")
-		today := calendarDay(time.Now().In(value.Location()))
+		today := calendarDay(time.Now().In(value.Peek().Location()))
 		if !tt.HasText(today.Format("January 2006")) || changes != 2 {
 			t.Fatal("Today should navigate without choosing")
 		}
 		tt.Key(0, ui.KeyEnter)
-		if !calendarDay(value).Equal(today) || value.Hour() != 12 {
-			t.Fatalf("Today cursor: %s", value)
+		if v := value.Peek(); !calendarDay(v).Equal(today) || v.Hour() != 12 {
+			t.Fatalf("Today cursor: %s", v)
 		}
 	}
 }
 
 func TestCalendarPickerViewNavigation(t *testing.T) {
-	value := time.Date(2024, 1, 31, 0, 0, 0, 0, time.UTC)
-	tt := ui.NewTester(func() { CalendarPicker(&value).Label("Date") }, 400, 400)
+	value := ui.NewSignal(time.Date(2024, 1, 31, 0, 0, 0, 0, time.UTC))
+	tt := ui.NewTester(func() { CalendarPicker(value).Label("Date") }, 400, 400)
 	click := func(label string) {
 		t.Helper()
 		if err := tt.Click(label); err != nil {
@@ -99,8 +96,8 @@ func TestCalendarPickerViewNavigation(t *testing.T) {
 	click("2025")
 	click("March 2025")
 	click("March 15, 2025")
-	if value.Format("2006-01-02") != "2025-03-15" {
-		t.Fatal(value)
+	if value.Peek().Format("2006-01-02") != "2025-03-15" {
+		t.Fatal(value.Peek())
 	}
 	if _, ok := tt.Find("Today"); ok {
 		t.Fatal("date selection did not dismiss picker")
@@ -115,9 +112,9 @@ func TestCalendarPickerViewNavigation(t *testing.T) {
 }
 
 func TestCalendarDisabledNavigation(t *testing.T) {
-	value := time.Date(2024, 1, 31, 0, 0, 0, 0, time.UTC)
+	value := ui.NewSignal(time.Date(2024, 1, 31, 0, 0, 0, 0, time.UTC))
 	tt := ui.NewTester(func() {
-		ui.Column().Disabled(true).Children(func() { Calendar(&value) })
+		ui.Column().Disabled(true).Children(func() { Calendar(value) })
 	}, 400, 400)
 	for _, label := range []string{"Choose month", "Today", "Next month"} {
 		if err := tt.Click(label); err != nil {
@@ -127,5 +124,24 @@ func TestCalendarDisabledNavigation(t *testing.T) {
 		if !tt.HasText("January 2024") || months {
 			t.Fatal("disabled navigation changed view")
 		}
+	}
+}
+
+func TestCalendarPickerDisablingCloses(t *testing.T) {
+	value := ui.NewSignal(time.Date(2024, 1, 31, 0, 0, 0, 0, time.UTC))
+	disabled := ui.NewSignal(false)
+	tt := ui.NewTester(func() {
+		ui.Column().Disabled(disabled).Children(func() { CalendarPicker(value).Label("Date") })
+	}, 400, 400)
+	if err := tt.Click("Date"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := tt.Find("Choose month"); !ok {
+		t.Fatal("picker did not open")
+	}
+	disabled.Set(true)
+	tt.Advance(time.Second)
+	if _, ok := tt.Find("Choose month"); ok {
+		t.Fatal("disabling did not close the calendar")
 	}
 }

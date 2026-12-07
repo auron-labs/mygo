@@ -8,60 +8,61 @@ import (
 	"github.com/auron-labs/mygo/ui"
 )
 
-type colorFieldState struct {
-	start, end int
-}
-
-func colorField(st *colorViewState, value *s.Color, i int, label string, set func(s.Color, colorFormat)) {
+// colorField makes field i of a ColorView: R, G and B (or H, S and B or L)
+// with a scrubbable prefix, Hex as plain text, and opacity. The numeric
+// fields' bounds follow the format the view shows when the field is made.
+func colorField(st *colorViewState, value *ui.Signal[s.Color], i int, label string, set func(s.Color, colorFormat)) {
 	words := localized()
+	format := st.format.Peek()
 	weight := float32(1)
 	if i == 3 {
 		weight = 2
 	}
 	box := ui.Box().Style(s.MinWidth(0), s.Grow(weight), s.Width(0))
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	edit := ui.Local(box, "color-field", func() colorFieldState { return colorFieldState{} })
 	box.Children(func() {
 		names := [5]string{words.Red, words.Green, words.Blue, words.HexColor, words.OpacityPercent}
-		if st.format == colorHSBA {
+		switch format {
+		case colorHSBA:
 			names[0], names[1], names[2] = words.HueDegrees, words.SaturationPercent, words.BrightnessPercent
-		}
-		if st.format == colorHSLA {
+		case colorHSLA:
 			names[0], names[1], names[2] = words.HueDegrees, words.SaturationPercent, words.LightnessPercent
 		}
-		editor := func() ui.Element {
-			previous := st.fields[i]
-			in := TextBox(&st.fields[i], TextBoxOptions{LeadingText: label}).Label(names[i]).Style(s.MinWidth(0), s.Width(s.Fill))
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): IsDisabled is gone: a drawing reads p.Disabled(), true while the element or one it is inside is disabled
-			if in.Changed() && !in.IsDisabled() {
-				draft := st.fields[i]
-				if !st.acceptDraft(i, draft, *value) {
-					st.fields[i] = previous
-					in.SetTextSelection(edit.start, edit.end)
-				} else {
-					if i == 3 {
-						if next, ok := parseColorHex(draft, value.A); ok {
-							set(next, colorRGBA)
-							st.fields[i] = draft
-						}
-					} else if n, err := strconv.ParseFloat(strings.TrimSuffix(draft, "%"), 64); err == nil {
-						next, source := st.setChannel(i, n, *value)
-						set(next, source)
-						st.fields[i] = draft
+		editor := func() *TextBoxControl {
+			in := TextBox(st.fields[i], TextBoxOptions{LeadingText: label}).Label(names[i])
+			in.Style(s.MinWidth(0), s.Width(s.Fill))
+			var start, end int
+			in.OnChange(func() {
+				draft := st.fields[i].Peek()
+				if !st.acceptDraft(i, draft, value.Peek()) {
+					st.setField(i, st.accepted[i])
+					if start == 0 && end == 0 {
+						start, end = len(st.accepted[i]), len(st.accepted[i])
 					}
+					in.SetTextSelection(start, end)
+					return
 				}
-			}
-			// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-			if !in.Focused() || in.Submitted() {
-				old := st.fields
-				st.sync(*value)
-				canonical := st.fields[i]
-				st.fields = old
-				st.fields[i] = canonical
-			}
-			edit.start, edit.end = in.TextSelection()
-
+				st.editing = i
+				defer func() { st.editing = -1 }()
+				if i == 3 {
+					if next, ok := parseColorHex(draft, value.Peek().A); ok {
+						set(next, colorRGBA)
+					}
+				} else if n, err := strconv.ParseFloat(strings.TrimSuffix(draft, "%"), 64); err == nil {
+					next, source := st.setChannel(i, n, value.Peek())
+					set(next, source)
+				}
+				st.accepted[i] = draft
+				start, end = in.TextSelection()
+			})
+			// A draft lasts while the field has the focus: blur and Enter
+			// replace it with the color's own text.
+			canonical := func() { st.setField(i, st.texts(value.Peek())[i]) }
+			in.OnFocus(func(on bool) {
+				if !on {
+					canonical()
+				}
+			})
+			in.OnSubmit(canonical)
 			return in
 		}
 		// Hex is text notation, not an adjustable packed integer.
@@ -69,16 +70,16 @@ func colorField(st *colorViewState, value *s.Color, i int, label string, set fun
 			editor()
 			return
 		}
-		current, hi := st.channel(i, *value)
+		_, hi := st.channel(i, value.Peek())
 		precision := 1.0
-		if i == 4 || st.format != colorRGBA {
+		if i == 4 || format != colorRGBA {
 			precision = .1
 		}
-		n := numberInput(&current, 0, hi, 1, NumberInputOptions{LeadingText: label, HideStepper: true}, editor, 1, precision)
-		n.Label(names[i]).FillWidth().MinWidth(0)
-		if n.Changed() {
-			next, source := st.setChannel(i, current, *value)
+		n := numberInput(st.channels[i], 0, hi, 1, NumberInputOptions{LeadingText: label, HideStepper: true}, editor, 1, precision)
+		n.Label(names[i]).Style(s.Width(s.Fill), s.MinWidth(0))
+		n.OnChange(func() {
+			next, source := st.setChannel(i, st.channels[i].Peek(), value.Peek())
 			set(next, source)
-		}
+		})
 	})
 }

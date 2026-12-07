@@ -9,23 +9,43 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/plugins/glass"
-	"github.com/auron-labs/mygo/style"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
-// ColorControl exposes layout and an input-driven Changed result. Keep this
-// handle when applying Element layout methods, which return ui.Element.
+// ColorControl exposes layout on Element and the color edits of its user.
+// Keep this handle to call OnChange after applying Element methods, which
+// return ui.Element.
 type ColorControl struct {
 	ui.Element
-	changed bool
+	state    *colorViewState
+	onChange []func()
 }
 
-// Changed reports a color value changed by input during this build.
-func (c *ColorControl) Changed() bool { return c.changed }
+// OnChange runs fn after the user changes the color, not as the application
+// sets it or as a picker opens and closes.
+func (c *ColorControl) OnChange(fn func()) *ColorControl {
+	c.onChange = append(c.onChange, fn)
+	return c
+}
+
+func (c *ColorControl) changed() {
+	for _, fn := range c.onChange {
+		fn()
+	}
+}
 
 type colorHSV struct{ h, s, v float64 }
 
-func colorToHSV(c style.Color) colorHSV {
+// colorBytes returns the sRGB color of its channels. Colors built from a
+// literal are not set, and style attributes ignore them.
+func colorBytes(r, g, b, a uint8) s.Color {
+	c := s.RGB(r, g, b)
+	c.A = a
+	return c
+}
+
+func colorToHSV(c s.Color) colorHSV {
 	r, g, b := float64(c.R)/255, float64(c.G)/255, float64(c.B)/255
 	hi, lo := max(r, g, b), min(r, g, b)
 	d := hi - lo
@@ -47,348 +67,449 @@ func colorToHSV(c style.Color) colorHSV {
 	return x
 }
 
-func (x colorHSV) color(alpha uint8) style.Color {
+func (x colorHSV) color(alpha uint8) s.Color {
 	channel := func(n float64) uint8 {
 		k := math.Mod(n+x.h/60, 6)
 		v := x.v * (1 - x.s*max(0, min(k, 4-k, 1)))
 		return uint8(math.Round(max(0, min(1, v)) * 255))
 	}
-	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-	return style.Color{R: channel(5), G: channel(3), B: channel(1), A: alpha}
+	return colorBytes(channel(5), channel(3), channel(1), alpha)
 }
 
-func colorHex(c style.Color) string { return fmt.Sprintf("%02X%02X%02X", c.R, c.G, c.B) }
+func colorHex(c s.Color) string { return fmt.Sprintf("%02X%02X%02X", c.R, c.G, c.B) }
 
-func parseColorHex(s string, alpha uint8) (style.Color, bool) {
-	s = strings.TrimPrefix(strings.TrimSpace(s), "#")
-	if len(s) != 6 && len(s) != 8 {
-		return style.Color{}, false
+func parseColorHex(text string, alpha uint8) (s.Color, bool) {
+	text = strings.TrimPrefix(strings.TrimSpace(text), "#")
+	if len(text) != 6 && len(text) != 8 {
+		return s.Color{}, false
 	}
-	v, err := strconv.ParseUint(s, 16, 32)
+	v, err := strconv.ParseUint(text, 16, 32)
 	if err != nil {
-		return style.Color{}, false
+		return s.Color{}, false
 	}
-	if len(s) == 8 {
+	if len(text) == 8 {
 		alpha = uint8(v & 0xff)
 		v >>= 8
 	}
-	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-	return style.Color{R: uint8((v >> 16) & 0xff), G: uint8((v >> 8) & 0xff), B: uint8(v & 0xff), A: alpha}, true
+	return colorBytes(uint8((v>>16)&0xff), uint8((v>>8)&0xff), uint8(v&0xff), alpha), true
 }
 
+// colorViewState is what a ColorView keeps beside its color: the hue and
+// saturation that gray and black edits must not lose, the format its fields
+// show, and the text and numbers of the fields.
 type colorViewState struct {
-	hsv    colorHSV
-	hsl    colorHSL
-	last   style.Color
-	fields [5]string
-	format colorFormat
+	hsv      *ui.Signal[colorHSV]
+	hsl      *ui.Signal[colorHSL]
+	format   *ui.Signal[colorFormat]
+	fields   [5]*ui.Signal[string]
+	channels [5]*ui.Signal[float64]
+	// accepted is the text each field held when it was last valid.
+	accepted [5]string
+	last     s.Color
+	// editing is the field whose draft a sync leaves alone, -1 for none.
+	editing int
 }
 
-func (s *colorViewState) sync(c style.Color) {
-	s.fields = [5]string{strconv.Itoa(int(c.R)), strconv.Itoa(int(c.G)), strconv.Itoa(int(c.B)), colorHex(c), colorDecimal(float64(c.A)*100/255) + "%"}
-	if s.format != colorRGBA {
+func newColorViewState(c s.Color) *colorViewState {
+	hsv := colorToHSV(c.SRGB())
+	st := &colorViewState{
+		hsv:     ui.NewSignal(hsv),
+		hsl:     ui.NewSignal(hsv.hsl()),
+		format:  ui.NewSignal(colorRGBA),
+		last:    c,
+		editing: -1,
+	}
+	st.accepted = st.texts(c)
+	for i := range st.fields {
+		st.fields[i] = ui.NewSignal(st.accepted[i])
+		channel := 0.0
+		if i != 3 {
+			channel, _ = st.channel(i, c)
+		}
+		st.channels[i] = ui.NewSignal(channel)
+	}
+	return st
+}
+
+// texts returns the canonical text of each field for c.
+func (st *colorViewState) texts(c s.Color) [5]string {
+	fields := [5]string{strconv.Itoa(int(c.R)), strconv.Itoa(int(c.G)), strconv.Itoa(int(c.B)), colorHex(c), colorDecimal(float64(c.A)*100/255) + "%"}
+	if st.format.Peek() != colorRGBA {
 		for i := 0; i < 3; i++ {
-			v, _ := s.channel(i, c)
-			s.fields[i] = colorDecimal(v)
+			v, _ := st.channel(i, c)
+			fields[i] = colorDecimal(v)
 			if i > 0 {
-				s.fields[i] += "%"
+				fields[i] += "%"
 			}
 		}
 	}
-	s.last = c
+	return fields
+}
+
+func (st *colorViewState) setField(i int, text string) {
+	st.accepted[i] = text
+	st.fields[i].Set(text)
+}
+
+// sync shows c in the fields, except a draft being edited.
+func (st *colorViewState) sync(c s.Color) {
+	for i, text := range st.texts(c) {
+		if i != st.editing {
+			st.setField(i, text)
+		}
+	}
+	for _, i := range [...]int{0, 1, 2, 4} {
+		v, _ := st.channel(i, c)
+		st.channels[i].Set(v)
+	}
+	st.last = c
 }
 
 // ColorView edits an application-owned sRGB color in place. It includes a
 // saturation/brightness plane, hue and opacity sliders, RGBA/HSBA/HSLA
 // selection, RGB byte or HSB/HSL degree/percent fields, a six-digit Hex field (also
 // accepts eight-digit RRGGBBAA), and opacity percent. Mode changes do not change
-// the color or report Changed. The Copy color native menu copies RGBA, HSBA,
+// the color or report OnChange. The Copy color native menu copies RGBA, HSBA,
 // HSLA or HEX text, including alpha. Numeric prefixes scrub horizontally by one
 // unit per theme-scaled DIP and support arrow keys and Home/End. Hex uses a
 // plain text field with a decorative prefix, without numeric stepping or scrubbing.
 // Unsupported text is rejected; valid text applies immediately. Incomplete drafts survive while focused and
 // reset on submission or blur. External changes replace drafts. Hue is retained
 // through gray/black edits. RGB/HSV edits map wide-gamut inputs to sRGB;
-// opacity-only edits preserve their gamut. Disable or key a parent before construction.
+// opacity-only edits preserve their gamut. Disable a parent to disable the view.
 // The plane supports arrow keys; sliders retain MyGo keyboard/accessibility input.
-func ColorView(value *style.Color) *ColorControl {
-	c := ui.Current()
-	words := localized()
+func ColorView(value *ui.Signal[s.Color]) *ColorControl {
 	if value == nil {
 		panic("components.ColorView: nil color")
 	}
-	t := c.Theme()
-	// TODO(mygo 1.0): .Width(t.Space(64)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Gap(t.Space(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	out := &ColorControl{Element: ui.Column().Style(style.Width(t.Space(64)), style.MaxWidth(style.Percent(100)), style.MinWidth(0), style.Gap(t.Space(2))).Role(ui.RoleGroup)}
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	st := ui.Local(out.Element, "color-view", func() colorViewState {
-		s := colorViewState{hsv: colorToHSV(value.SRGB())}
-		s.hsl = s.hsv.hsl()
-		s.sync(*value)
-		return s
-	})
-	if st.last != *value {
-		st.hsv = colorToHSV(value.SRGB())
-		st.hsl = st.hsv.hsl()
-		st.sync(*value)
-	}
-	set := func(next style.Color, source colorFormat) {
-		if next != *value {
-			*value = next
-			out.changed = true
+	words := localized()
+	st := newColorViewState(value.Peek())
+	out := &ColorControl{state: st, Element: ui.Column().Role(ui.RoleGroup).Style(themed(func(t *ui.Theme) s.Attr {
+		return s.Of(s.Width(t.Space(64)), s.MaxWidth(s.Percent(100)), s.MinWidth(0), s.Gap(t.Space(2)))
+	}))}
+	// set takes the color a user edit made. The color's own change must not
+	// make the view forget the latent hue and saturation that the edit kept.
+	set := func(next s.Color, source colorFormat) {
+		if next != value.Peek() {
+			st.last = next
+			value.Set(next)
+			out.changed()
 		}
 		st.refreshModels(next, source)
-		st.sync(*value)
+		st.sync(next)
 	}
+	ui.Watch(value.Get, func(v, _ s.Color) {
+		if v != st.last {
+			hsv := colorToHSV(v.SRGB())
+			st.hsv.Set(hsv)
+			st.hsl.Set(hsv.hsl())
+			st.sync(v)
+		}
+	})
 	out.Children(func() {
-		// TODO(mygo 1.0): .Height(t.Space(40)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		plane := ui.Box().Style(style.Width(style.Fill), style.Height(t.Space(40)), style.Radius(t.Radius), style.Cursor(style.CursorCrosshair)).Focusable().FocusRing(false).Role(ui.RoleSlider).Label(words.SaturationBrightness)
-		fingers := ui.Local(plane, "color-plane-fingers", func() fingerTrack { return fingerTrack{} })
-		// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
-		_, _, held := plane.Dragged()
-		var knob ui.Element
-		plane.Children(func() {
-			// A real child hit target includes the part painted outside the plane.
-			// The plane still owns keyboard focus and color coordinates.
-			knob = ui.Box().Key("thumb").Style(style.Position(style.Absolute))
-			_, _, knobHeld := knob.Dragged()
-			held = held || knobHeld
-		})
-		target := float32(0)
-		// TODO(mygo 1.0): IsDisabled is gone: a drawing reads p.Disabled(), true while the element or one it is inside is disabled
-		if held && !plane.IsDisabled() {
-			target = 1
-		}
-		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		press := plane.Animate(0, target, 150*time.Millisecond)
-		diameter := t.Space(4.5) * (1 + .15*press)
-		x := st.hsv
-		enabled := !plane.IsDisabled()
-		if !enabled {
-			*fingers = fingerTrack{}
-		}
-		if enabled {
-			if held {
-				// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-				px, py, _ := plane.PointerPosition()
-				r := plane.LayoutBounds()
-				if r.W > 0 && r.H > 0 {
-					x.s = float64(px / r.W)
-					x.v = 1 - float64(py/r.H)
-					// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
-					plane.Focus()
+		colorPlane(st, value, set, words.SaturationBrightness)
+		colorHueAlpha(st, value, set, words)
+		colorFormatRow(st, value, words)
+		ui.Row().Style(s.Width(s.Fill), themed(func(t *ui.Theme) s.Attr { return s.Gap(t.Space(2)) })).Children(func() {
+			ui.DynamicOn(st.format.Get, func(format colorFormat) {
+				labels := [3]string{"R", "G", "B"}
+				switch format {
+				case colorHSBA:
+					labels = [3]string{"H", "S", "B"}
+				case colorHSLA:
+					labels = [3]string{"H", "S", "L"}
 				}
-			}
-			// A touchscreen sends a finger drag as raw touches beside the
-			// scrolling it makes of it.
-			r := plane.LayoutBounds()
-			fingers.follow(plane, fingerBoth, func(_, _ float32) {
-				if r.W > 0 && r.H > 0 {
-					x.s = float64(max(0, min(1, fingers.x/r.W)))
-					x.v = 1 - float64(max(0, min(1, fingers.y/r.H)))
-					// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
-					plane.Focus()
-				}
-			})
-			// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
-			switch {
-			case plane.Shortcut(0, ui.KeyRight):
-				x.s += .01
-			case plane.Shortcut(0, ui.KeyLeft):
-				x.s -= .01
-			case plane.Shortcut(0, ui.KeyUp):
-				x.v += .01
-			case plane.Shortcut(0, ui.KeyDown):
-				x.v -= .01
-			}
-			x.s = max(0, min(1, x.s))
-			x.v = max(0, min(1, x.v))
-			if x != st.hsv {
-				st.hsv = x
-				set(x.color(value.A), colorHSBA)
-			}
-		}
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .TopPercent is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .LeftPercent is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
-		knob.Size(diameter, diameter).LeftPercent(float32(x.s)*100).TopPercent(float32(1-x.v)*100).
-			Margin(-diameter/2, 0, 0, -diameter/2)
-		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-		plane.HandleInput(func(ev ui.InputEvent) bool { return enabled && fingers.takesScroll(ev) })
-		plane.Range(0, 100, x.s*100).Step(1).Value(fmt.Sprintf("%.0f%% saturation, %.0f%% brightness", x.s*100, x.v*100))
-		focus := plane.FocusVisible()
-		plane.Draw(func(p *ui.Painter, r ui.Rect) {
-			hue := colorHSV{h: st.hsv.h, s: 1, v: 1}.color(255)
-			p.FillGradient(r, ui.LinearGradient{From: style.RGB(255, 255, 255), To: hue, Angle: 90}, t.Radius)
-			p.FillGradient(r, ui.LinearGradient{From: style.RGBA(0, 0, 0, 0), To: style.RGB(0, 0, 0), Angle: 180}, t.Radius)
-			cx := r.X + r.W*float32(st.hsv.s)
-			cy := r.Y + r.H*float32(1-st.hsv.v)
-			paintColorPlaneKnob(p, ui.Rect{X: cx - diameter/2, Y: cy - diameter/2, W: diameter, H: diameter}, press)
-			if focus {
-				// TODO(mygo 1.0): p.FocusRing takes one radius in 1.0, not four: p.FocusRing(r, radius) (was [4]float32{t.Radius, t.Radius, t.Radius, t.Radius})
-				p.FocusRing(r, [4]float32{t.Radius, t.Radius, t.Radius, t.Radius})
-			}
-		})
-		h := st.hsv.h
-		hs := colorChannel(&h, 360, words.Hue, func(p *ui.Painter, r ui.Rect) {
-			for i := 0; i < 6; i++ {
-				a := colorHSV{h: float64(i) * 60, s: 1, v: 1}.color(255)
-				b := colorHSV{h: float64(i+1) * 60, s: 1, v: 1}.color(255)
-				p.FillGradient(ui.Rect{X: r.X + r.W*float32(i)/6, Y: r.Y, W: r.W/6 + .5, H: r.H}, ui.LinearGradient{From: a, To: b, Angle: 90}, 0)
-			}
-		})
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if hs.Changed() {
-			st.hsv.h = h
-			set(st.hsv.color(value.A), colorHSBA)
-		}
-		a := float64(value.A) / 255
-		as := colorChannel(&a, 1, words.Opacity, func(p *ui.Painter, r ui.Rect) {
-			paintColorChecks(p, r, t.Space(1.5))
-			p.FillGradient(r, ui.LinearGradient{From: value.Alpha(0), To: value.Alpha(1), Angle: 90}, 0)
-		})
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if as.Changed() {
-			next := *value
-			next.A = uint8(math.Round(a * 255))
-			set(next, colorAlpha)
-		}
-		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center)).Children(func() {
-			labels := [...]string{"RGBA", "HSBA", "HSLA"}
-			format := Button("", ButtonGhost).Label(words.ColorFormat).Style(style.Padding(0))
-			format.Menu(func(m *ui.Menu) {
 				for i, label := range labels {
-					// TODO(mygo 1.0): this handler changes st.format, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-					m.Item(label).Checked(st.format == colorFormat(i)).OnClick(func() {
-						st.format = colorFormat(i)
-						st.sync(*value)
-					})
-				}
-			})
-			format.Children(func() {
-				Text(labels[st.format]).SingleLine()
-				// TODO(mygo 1.0): .Size(t.Space(3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				Icon(lucide.ChevronDown()).Style(style.Width(t.Space(3)), style.Height(t.Space(3)), style.TextColor(style.Palette.TextMuted))
-			})
-			ui.Box().Style(style.Grow(1))
-			// TODO(mygo 1.0): .Size(t.Space(6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Padding(t.Space(1.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			copy := Button("", ButtonGhost).Label(words.CopyColor).Style(style.Width(t.Space(6)), style.Height(t.Space(6)), style.Padding(t.Space(1.5)))
-			copy.Children(func() {
-				// TODO(mygo 1.0): .Size(t.Space(3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				Icon(lucide.Copy()).Style(style.Width(t.Space(3)), style.Height(t.Space(3)), style.TextColor(style.Palette.TextMuted))
-			})
-			copy.Menu(func(m *ui.Menu) {
-				for _, format := range []string{"RGBA", "HSBA", "HSLA", "HEX"} {
-					m.Item(format).OnClick(func() {
-						c.WriteClipboard(colorCopyText(*value, format))
-					})
+					colorField(st, value, i, label, set)
 				}
 			})
 		})
-		field := func(i int, label string) { colorField(st, value, i, label, set) }
-		// TODO(mygo 1.0): .Gap(t.Space(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Row().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
-			labels := [3]string{"R", "G", "B"}
-			if st.format == colorHSBA {
-				labels = [3]string{"H", "S", "B"}
-			}
-			if st.format == colorHSLA {
-				labels = [3]string{"H", "S", "L"}
-			}
-			for i, label := range labels {
-				field(i, label)
-			}
+		ui.Row().Style(s.Width(s.Fill), themed(func(t *ui.Theme) s.Attr { return s.Gap(t.Space(2)) })).Children(func() {
+			colorField(st, value, 3, "#", set)
+			colorField(st, value, 4, "A", set)
 		})
-		// TODO(mygo 1.0): .Gap(t.Space(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Row().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() { field(3, "#"); field(4, "A") })
 	})
 	dimmed(out.Element)
 	return out
 }
+
+// colorPlane is the saturation/brightness plane. Its knob is a real child so
+// that the part painted outside the plane takes the pointer too; the plane
+// still owns the keyboard focus and the color coordinates.
+func colorPlane(st *colorViewState, value *ui.Signal[s.Color], set func(s.Color, colorFormat), label string) {
+	plane := ui.Box().Style(s.Width(s.Fill), s.Cursor(s.CursorCrosshair), themed(func(t *ui.Theme) s.Attr {
+		return s.Of(s.Height(t.Space(40)), s.Radius(t.Radius))
+	})).Focusable().FocusRing(false).Role(ui.RoleSlider).Label(label)
+	held := ui.NewSignal(false)
+	press := ui.AnimateTo(func() float32 {
+		if held.Get() {
+			return 1
+		}
+		return 0
+	}, ui.Animation{Duration: 150 * time.Millisecond})
+	var knob ui.Element
+	plane.Children(func() {
+		knob = ui.Box().Style(s.Position(s.Absolute),
+			s.Left(func() s.Length { return s.Percent(float32(st.hsv.Get().s * 100)) }),
+			s.Top(func() s.Length { return s.Percent(float32((1 - st.hsv.Get().v) * 100)) }),
+			themed(func(t *ui.Theme) s.Attr {
+				d := t.Space(4.5)
+				return s.Of(s.Width(d), s.Height(d), s.Margin(-d/2, 0, 0, -d/2))
+			}))
+	})
+	move := func(sat, bright float64) {
+		x := st.hsv.Peek()
+		x.s, x.v = max(0, min(1, sat)), max(0, min(1, bright))
+		if x != st.hsv.Peek() {
+			st.hsv.Set(x)
+			set(x.color(value.Peek().A), colorHSBA)
+		}
+	}
+	// The plane takes the pointer wherever it is pressed, the knob included,
+	// and keeps it until the release.
+	track := func(ev ui.PointerEvent) {
+		switch ev.Kind {
+		case ui.PointerRelease, ui.PointerCancel:
+			held.Set(false)
+			return
+		case ui.PointerPress:
+			if ev.Button != 0 {
+				return
+			}
+			held.Set(true)
+			plane.Focus()
+		case ui.PointerMove:
+			if ev.Button != 0 {
+				return
+			}
+		default:
+			return
+		}
+		x, y, _ := plane.WindowToLocal(ev.Window.X, ev.Window.Y)
+		if r := plane.LayoutBounds(); r.W > 0 && r.H > 0 {
+			move(float64(x/r.W), 1-float64(y/r.H))
+		}
+	}
+	plane.OnPointer(track)
+	knob.OnPointer(track)
+	// A touchscreen sends a finger drag as raw touches beside the scrolling
+	// it makes of it.
+	var fingers fingerTrack
+	fingers.attach(plane, fingerBoth, func() bool { return true }, func(_, _ float32) {
+		if r := plane.LayoutBounds(); r.W > 0 && r.H > 0 {
+			move(float64(fingers.x/r.W), 1-float64(fingers.y/r.H))
+			plane.Focus()
+		}
+	})
+	plane.OnKey(func(ev ui.KeyEvent) bool {
+		if ev.Mods != 0 {
+			return false
+		}
+		x := st.hsv.Peek()
+		switch ev.Key {
+		case ui.KeyRight:
+			move(x.s+.01, x.v)
+		case ui.KeyLeft:
+			move(x.s-.01, x.v)
+		case ui.KeyUp:
+			move(x.s, x.v+.01)
+		case ui.KeyDown:
+			move(x.s, x.v-.01)
+		default:
+			return false
+		}
+		return true
+	})
+	plane.Range(0, 100, func() float64 { return st.hsv.Get().s * 100 }).Step(1).Value(func() string {
+		x := st.hsv.Get()
+		return fmt.Sprintf("%.0f%% saturation, %.0f%% brightness", x.s*100, x.v*100)
+	})
+	plane.Draw(func(p *ui.Painter, r ui.Rect) {
+		t := p.Theme()
+		x := st.hsv.Peek()
+		hue := colorHSV{h: x.h, s: 1, v: 1}.color(255)
+		p.FillGradient(r, ui.LinearGradient{From: s.RGB(255, 255, 255), To: hue, Angle: 90}, t.Radius)
+		p.FillGradient(r, ui.LinearGradient{From: s.RGBA(0, 0, 0, 0), To: s.RGB(0, 0, 0), Angle: 180}, t.Radius)
+		lift := press.Peek()
+		diameter := t.Space(4.5) * (1 + .15*lift)
+		cx := r.X + r.W*float32(x.s)
+		cy := r.Y + r.H*float32(1-x.v)
+		paintColorPlaneKnob(p, ui.Rect{X: cx - diameter/2, Y: cy - diameter/2, W: diameter, H: diameter}, lift)
+		if plane.FocusVisible() {
+			p.FocusRing(r, t.Radius)
+		}
+	})
+	ui.Effect(func() {
+		st.hsv.Get()
+		press.Get()
+		plane.Repaint()
+	})
+}
+
+// colorHueAlpha makes the hue and opacity sliders, which follow the color and
+// edit it.
+func colorHueAlpha(st *colorViewState, value *ui.Signal[s.Color], set func(s.Color, colorFormat), words localization) {
+	hue := ui.NewSignal(st.hsv.Peek().h)
+	ui.Watch(func() float64 { return st.hsv.Get().h }, func(h, _ float64) { hue.Set(h) })
+	hs := colorChannel(hue, 360, words.Hue, func(p *ui.Painter, r ui.Rect) {
+		for i := 0; i < 6; i++ {
+			a := colorHSV{h: float64(i) * 60, s: 1, v: 1}.color(255)
+			b := colorHSV{h: float64(i+1) * 60, s: 1, v: 1}.color(255)
+			p.FillGradient(ui.Rect{X: r.X + r.W*float32(i)/6, Y: r.Y, W: r.W/6 + .5, H: r.H}, ui.LinearGradient{From: a, To: b, Angle: 90}, 0)
+		}
+	})
+	hs.OnChange(func() {
+		x := st.hsv.Peek()
+		x.h = hue.Peek()
+		st.hsv.Set(x)
+		set(x.color(value.Peek().A), colorHSBA)
+	})
+
+	alpha := ui.NewSignal(float64(value.Peek().A) / 255)
+	ui.Watch(func() float64 { return float64(value.Get().A) / 255 }, func(a, _ float64) { alpha.Set(a) })
+	as := colorChannel(alpha, 1, words.Opacity, func(p *ui.Painter, r ui.Rect) {
+		c := value.Peek()
+		paintColorChecks(p, r, p.Theme().Space(1.5))
+		p.FillGradient(r, ui.LinearGradient{From: c.Alpha(0), To: c.Alpha(1), Angle: 90}, 0)
+	})
+	ui.Effect(func() {
+		value.Get()
+		as.Repaint()
+	})
+	as.OnChange(func() {
+		next := value.Peek()
+		next.A = uint8(math.Round(alpha.Peek() * 255))
+		set(next, colorAlpha)
+	})
+}
+
+func colorFormatRow(st *colorViewState, value *ui.Signal[s.Color], words localization) {
+	c := ui.Current()
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
+		labels := [...]string{"RGBA", "HSBA", "HSLA"}
+		format := Button("", ButtonGhost).Label(words.ColorFormat).Style(s.Padding(0))
+		format.Menu(func(m *ui.Menu) {
+			for i, label := range labels {
+				m.Item(label).Checked(st.format.Peek() == colorFormat(i)).OnClick(func() {
+					st.format.Set(colorFormat(i))
+					st.sync(value.Peek())
+				})
+			}
+		})
+		format.Children(func() {
+			ui.Text(func() string { return labels[st.format.Get()] }).Style(s.SingleLine(true))
+			Icon(lucide.ChevronDown()).Style(colorIconSize, s.TextColor(s.Palette.TextMuted))
+		})
+		ui.Box().Style(s.Grow(1))
+		copy := Button("", ButtonGhost).Label(words.CopyColor).Style(themed(func(t *ui.Theme) s.Attr {
+			return s.Of(s.Width(t.Space(6)), s.Height(t.Space(6)), s.Padding(t.Space(1.5)))
+		}))
+		copy.Children(func() {
+			Icon(lucide.Copy()).Style(colorIconSize, s.TextColor(s.Palette.TextMuted))
+		})
+		copy.Menu(func(m *ui.Menu) {
+			for _, format := range []string{"RGBA", "HSBA", "HSLA", "HEX"} {
+				m.Item(format).OnClick(func() {
+					c.WriteClipboard(colorCopyText(value.Peek(), format))
+				})
+			}
+		})
+	})
+}
+
+var colorIconSize = themed(func(t *ui.Theme) s.Attr { return s.Of(s.Width(t.Space(3)), s.Height(t.Space(3))) })
 
 func paintColorPlaneKnob(p *ui.Painter, k ui.Rect, held float32) {
 	rad := k.H / 2
 	if held > 0 {
 		glass.Paint(p, k, rad, glass.Glass{Style: glass.Clear})
 	}
-	p.Border(k, style.RGBA(0, 0, 0, .4), 3-held, rad)
-	p.Border(k, style.RGBA(255, 255, 255, 1-.15*held), 2-held, rad)
+	p.Border(k, s.RGBA(0, 0, 0, .4), 3-held, rad)
+	p.Border(k, s.RGBA(255, 255, 255, 1-.15*held), 2-held, rad)
 }
 
-func colorChannel(value *float64, hi float64, label string, paint func(*ui.Painter, ui.Rect)) ui.Element {
-	c := ui.Current()
-	t := c.Theme()
-	d := t.Space(5)
+// colorChannel is a slider of value between 0 and hi, painted by paint on its
+// track. Press and drag keep the pointer beyond its ends, and a hit area
+// around the narrow thumb overhangs the track.
+func colorChannel(value *ui.Signal[float64], hi float64, label string, paint func(*ui.Painter, ui.Rect)) ui.Element {
+	held := ui.NewSignal(false)
+	lens := ui.AnimateTo(func() float32 {
+		if held.Get() {
+			return 1
+		}
+		return 0
+	}, ui.Animation{Duration: 150 * time.Millisecond})
+	thumb := func(t *ui.Theme) float32 { return t.Space(5) }
 	var e ui.Element
-	// TODO(mygo 1.0): .Height(d) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Box().Style(style.Width(style.Fill), style.Height(d)).Children(func() {
+	ui.Box().Style(s.Width(s.Fill), themed(func(t *ui.Theme) s.Attr { return s.Height(thumb(t)) })).Children(func() {
 		// Keep a generous hit area around the narrow thumb while aligning the
 		// visible track with the plane. SliderBase maps its padded content box.
-		// TODO(mygo 1.0): .Left(-d / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Right(-d / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Right(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Height(d) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .PaddingX(d / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		e = ui.SliderBase(value, 0, hi).Style(style.Position(style.Absolute), style.Left(-d/2), style.Right(-d/2), style.Height(d), style.Padding(0, d/2, 0, d/2)).Label(label).FocusRing(false)
+		e = ui.SliderBase(value, 0, hi).Style(s.Position(s.Absolute), themed(func(t *ui.Theme) s.Attr {
+			d := thumb(t)
+			return s.Of(s.Left(-d/2), s.Right(-d/2), s.Height(d), s.Padding(0, d/2, 0, d/2))
+		})).Label(label).FocusRing(false)
 	})
-	// Apply pending input before capturing the fraction for this frame's paint.
-	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-	e.Changed()
+	e.OnPointer(func(ev ui.PointerEvent) {
+		switch ev.Kind {
+		case ui.PointerPress:
+			held.Set(ev.Button == 0)
+		case ui.PointerRelease, ui.PointerCancel:
+			held.Set(false)
+		}
+	})
 	// A touchscreen sends a finger drag as raw touches beside the scrolling
 	// it makes of it, where phones raise pointer drags.
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	fingers := ui.Local(e, "color-channel-fingers", func() fingerTrack { return fingerTrack{} })
-	// TODO(mygo 1.0): IsDisabled is gone: a drawing reads p.Disabled(), true while the element or one it is inside is disabled
-	enabled := !e.IsDisabled()
-	if !enabled {
-		*fingers = fingerTrack{}
-	}
-	r := e.LayoutBounds()
-	span := r.W - d
-	fingers.follow(e, fingerHorizontal, func(_, _ float32) {
-		if !enabled || span <= 0 {
+	var fingers fingerTrack
+	fingers.attach(e, fingerHorizontal, func() bool { return true }, func(_, _ float32) {
+		d := thumb(ui.Current().Theme())
+		span := e.LayoutBounds().W - d
+		if span <= 0 {
 			return
 		}
-		*value = float64(max(0, min(1, (fingers.x-d/2)/span))) * hi
+		value.Set(float64(max(0, min(1, (fingers.x-d/2)/span))) * hi)
 		e.SetChanged()
 	})
-	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-	e.HandleInput(func(ev ui.InputEvent) bool { return enabled && fingers.takesScroll(ev) })
-	fraction := float32(*value / hi)
-	// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
-	_, _, held := e.Dragged()
-	target := float32(0)
-	if held && !e.IsDisabled() {
-		target = 1
-	}
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	glass := e.Animate(0, target, 150*time.Millisecond)
-	focus := e.FocusVisible()
 	e.Draw(func(p *ui.Painter, r ui.Rect) {
+		t := p.Theme()
+		d := thumb(t)
+		lift := lens.Peek()
 		bar := ui.Rect{X: r.X + d/2, Y: r.Y + d*.2, W: max(0, r.W-d), H: d * .6}
 		p.Clip(bar, bar.H/2, func() { paint(p, bar) })
-		x, y := bar.X+bar.W*fraction, r.Y+d/2
-		grow := 1 + .35*glass
+		x, y := bar.X+bar.W*float32(value.Peek()/hi), r.Y+d/2
+		grow := 1 + .35*lift
 		w, h := t.Space(1.5)*grow, t.Space(4)*grow
 		knob := ui.Rect{X: x - w/2, Y: y - h/2, W: w, H: h}
-		paintSliderKnob(p, t, knob, glass, focus)
-		if glass > 0 {
+		paintSliderKnob(p, t, knob, lift, e.FocusVisible())
+		if lift > 0 {
 			rad := min(w, h) / 2
-			p.Border(knob, style.RGBA(0, 0, 0, .4*glass), 2, rad)
-			p.Border(knob, style.RGBA(255, 255, 255, .85*glass), 1, rad)
+			p.Border(knob, s.RGBA(0, 0, 0, .4*lift), 2, rad)
+			p.Border(knob, s.RGBA(255, 255, 255, .85*lift), 1, rad)
 		}
+	})
+	ui.Effect(func() {
+		value.Get()
+		lens.Get()
+		e.Repaint()
 	})
 	return e
 }
 
+// closeWhenDisabled closes a popup its trigger opened as the trigger, or an
+// element it is inside, becomes disabled. Only painting can see that.
+func closeWhenDisabled(trigger ui.Element, open *ui.Signal[bool]) {
+	trigger.Draw(func(p *ui.Painter, _ ui.Rect) {
+		if p.Disabled() && open.Peek() {
+			open.Set(false)
+		}
+	})
+}
+
 func paintColorChecks(p *ui.Painter, r ui.Rect, size float32) {
-	p.Fill(r, style.RGB(255, 255, 255), 0)
+	p.Fill(r, s.RGB(255, 255, 255), 0)
 	for row, y := 0, r.Y; y < r.Y+r.H; row, y = row+1, y+size {
 		for col, x := 0, r.X; x < r.X+r.W; col, x = col+1, x+size {
 			if (row+col)%2 == 0 {
-				p.Fill(ui.Rect{X: x, Y: y, W: min(size, r.X+r.W-x), H: min(size, r.Y+r.H-y)}, style.RGB(205, 205, 205), 0)
+				p.Fill(ui.Rect{X: x, Y: y, W: min(size, r.X+r.W-x), H: min(size, r.Y+r.H-y)}, s.RGB(205, 205, 205), 0)
 			}
 		}
 	}
@@ -397,35 +518,39 @@ func paintColorChecks(p *ui.Painter, r ui.Rect, size float32) {
 // ColorPicker creates a rectangular color swatch opening ColorView in a
 // dismissible Popover. Size, Border (stroke width/color), Radius and Padding can
 // be customized on the returned Element. Use Label for its accessible name.
-// Enter/Space activate; Escape/outside press dismiss. Changed reports edits,
-// not opening/closing. Key or disable a parent, not the returned element.
-func ColorPicker(value *style.Color) *ColorControl {
-	c := ui.Current()
+// Enter/Space activate; Escape/outside press dismiss. OnChange reports edits,
+// not opening/closing. Disable a parent, not the returned element.
+func ColorPicker(value *ui.Signal[s.Color]) *ColorControl {
 	if value == nil {
 		panic("components.ColorPicker: nil color")
 	}
-	t := c.Theme()
-	// TODO(mygo 1.0): .Size(t.Space(12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Padding(t.Space(1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	out := &ColorControl{Element: ui.ButtonBase().Style(style.Width(t.Space(12)), style.Height(t.Space(8)), style.Padding(t.Space(1)), style.Radius(t.Radius/2), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Overflow(style.Clip)).Role(ui.RoleColorWell)}
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	open := ui.Local(out.Element, "color-open", func() bool { return false })
-	if out.IsDisabled() {
-		*open = false
-	} else if out.Clicked() {
-		*open = !*open
-	}
+	out := &ColorControl{Element: ui.ButtonBase().Role(ui.RoleColorWell).Style(s.Overflow(s.Clip), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		themed(func(t *ui.Theme) s.Attr {
+			return s.Of(s.Width(t.Space(12)), s.Height(t.Space(8)), s.Padding(t.Space(1)), s.Radius(t.Radius/2))
+		}))}
+	open := ui.NewSignal(false)
+	out.OnClick(func() { open.Set(!open.Peek()) })
+	closeWhenDisabled(out.Element, open)
 	out.Children(func() {
-		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Radius(t.Radius/2), style.Overflow(style.Clip)).Draw(func(p *ui.Painter, r ui.Rect) { paintColorChecks(p, r, t.Space(1.5)); p.Fill(r, *value, 0) })
+		swatch := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip), themed(func(t *ui.Theme) s.Attr { return s.Radius(t.Radius / 2) }))
+		swatch.Draw(func(p *ui.Painter, r ui.Rect) {
+			paintColorChecks(p, r, p.Theme().Space(1.5))
+			p.Fill(r, value.Peek(), 0)
+		})
+		ui.Effect(func() {
+			value.Get()
+			swatch.Repaint()
+		})
 	})
 	Popover(out.Element, open, func(panel ui.Element) {
-		// TODO(mygo 1.0): .MaxWidthPercent is an attribute now: put s.MaxWidth(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		panel.Padding(t.Space(3)).MaxWidthPercent(100)
-		view := ColorView(value)
-		out.changed = view.Changed()
+		panel.Style(s.MaxWidth(s.Percent(100)), themed(func(t *ui.Theme) s.Attr { return s.Padding(t.Space(3)) }))
+		ColorView(value).OnChange(out.changed)
 	})
-	out.Expanded(*open).Value("#" + colorHex(*value)).Description(fmt.Sprintf("#%s, %.0f%% opacity", colorHex(*value), float64(value.A)*100/255))
+	out.Value(func() string { return "#" + colorHex(value.Get()) })
+	out.Description(func() string {
+		c := value.Get()
+		return fmt.Sprintf("#%s, %.0f%% opacity", colorHex(c), float64(c.A)*100/255)
+	})
 	dimmed(out.Element)
 	return out
 }

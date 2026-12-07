@@ -65,38 +65,42 @@ func colorCopyText(c style.Color, format string) string {
 // refreshModels keeps unquantized channel values and latent hue/saturation at
 // achromatic endpoints. Opacity and format changes must not round these away.
 func (s *colorViewState) refreshModels(c style.Color, source colorFormat) {
+	hsv, hsl := s.hsv.Peek(), s.hsl.Peek()
 	switch source {
 	case colorAlpha:
 		return
 	case colorHSLA:
-		s.hsv = s.hsl.hsv()
+		s.hsv.Set(hsl.hsv())
 		return
 	case colorRGBA:
 		x := colorToHSV(c.SRGB())
 		if x.s == 0 {
-			x.h = s.hsv.h
+			x.h = hsv.h
 		}
 		if x.v == 0 {
-			x.s = s.hsv.s
+			x.s = hsv.s
 		}
-		s.hsv = x
+		hsv = x
+		s.hsv.Set(hsv)
 	}
-	x := s.hsv.hsl()
+	x := hsv.hsl()
 	if x.l == 0 || x.l == 1 {
-		x.s = s.hsl.s
+		x.s = hsl.s
 	}
-	s.hsl = x
+	s.hsl.Set(x)
 }
 
 func (s *colorViewState) channel(i int, c style.Color) (value, maximum float64) {
 	if i == 4 {
 		return float64(c.A) * 100 / 255, 100
 	}
-	if s.format == colorHSBA {
-		return [3]float64{s.hsv.h, s.hsv.s * 100, s.hsv.v * 100}[i], [3]float64{360, 100, 100}[i]
-	}
-	if s.format == colorHSLA {
-		return [3]float64{s.hsl.h, s.hsl.s * 100, s.hsl.l * 100}[i], [3]float64{360, 100, 100}[i]
+	switch s.format.Peek() {
+	case colorHSBA:
+		x := s.hsv.Peek()
+		return [3]float64{x.h, x.s * 100, x.v * 100}[i], [3]float64{360, 100, 100}[i]
+	case colorHSLA:
+		x := s.hsl.Peek()
+		return [3]float64{x.h, x.s * 100, x.l * 100}[i], [3]float64{360, 100, 100}[i]
 	}
 	return float64([3]uint8{c.R, c.G, c.B}[i]), 255
 }
@@ -106,27 +110,31 @@ func (s *colorViewState) setChannel(i int, v float64, c style.Color) (style.Colo
 		c.A = uint8(math.Round(v * 255 / 100))
 		return c, colorAlpha
 	}
-	switch s.format {
+	switch s.format.Peek() {
 	case colorHSBA:
+		x := s.hsv.Peek()
 		switch i {
 		case 0:
-			s.hsv.h = v
+			x.h = v
 		case 1:
-			s.hsv.s = v / 100
+			x.s = v / 100
 		case 2:
-			s.hsv.v = v / 100
+			x.v = v / 100
 		}
-		return s.hsv.color(c.A), colorHSBA
+		s.hsv.Set(x)
+		return x.color(c.A), colorHSBA
 	case colorHSLA:
+		x := s.hsl.Peek()
 		switch i {
 		case 0:
-			s.hsl.h = v
+			x.h = v
 		case 1:
-			s.hsl.s = v / 100
+			x.s = v / 100
 		case 2:
-			s.hsl.l = v / 100
+			x.l = v / 100
 		}
-		return s.hsl.hsv().color(c.A), colorHSLA
+		s.hsl.Set(x)
+		return x.hsv().color(c.A), colorHSLA
 	default:
 		c = c.SRGB()
 		switch i {
@@ -156,8 +164,9 @@ func (s *colorViewState) acceptDraft(i int, draft string, c style.Color) bool {
 		}
 		return true
 	}
-	decimal := i == 4 || s.format != colorRGBA
-	percent := i == 4 || (s.format != colorRGBA && i > 0)
+	format := s.format.Peek()
+	decimal := i == 4 || format != colorRGBA
+	percent := i == 4 || (format != colorRGBA && i > 0)
 	if percent {
 		draft = strings.TrimSuffix(draft, "%")
 	}
