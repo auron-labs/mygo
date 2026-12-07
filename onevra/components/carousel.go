@@ -6,18 +6,20 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/onevra/internal/l10n"
-	"github.com/auron-labs/mygo/style"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
-// CarouselState is the application-owned state of a Carousel.
+// CarouselState is the application-owned state of a Carousel. Carousel makes
+// the signals the application leaves nil.
 type CarouselState struct {
 	// Index is the slide in the center. The carousel sets it as the user
-	// browses; setting it glides the slides there.
-	Index int
+	// browses; setting it glides the slides there. An index outside the slides
+	// is held within them.
+	Index *ui.Signal[int]
 	// Playing rotates through the slides every CarouselOptions.Interval.
 	// The play control toggles it; set it to start rotating on show.
-	Playing bool
+	Playing *ui.Signal[bool]
 }
 
 // CarouselOptions configures a Carousel.
@@ -62,51 +64,23 @@ const (
 	// carouselFlick is the release speed, in design DIPs per second, that
 	// always moves at least one slide.
 	carouselFlick = 360
-	// carouselPaging is the share of a flick's speed kept each millisecond.
-	carouselPaging = .995
 )
 
 var (
 	carouselGlide = ui.Animation{Spring: ui.SpringOptions{Duration: 400 * time.Millisecond}}
-	// carouselJump moves the track within a frame: under a swipe, and to
-	// keep the centered slide when the carousel resizes.
-	carouselJump = ui.Animation{Duration: time.Nanosecond}
 	// carouselSettle is how long a horizontal swipe must stop before the
 	// track settles on the nearest slide.
 	carouselSettle = 120 * time.Millisecond
 	carouselRefill = 240 * time.Millisecond
 )
 
-// carouselKey keys the retained record of a Carousel.
-type carouselKey struct{}
-
-// carouselDrainKey keys the animation of the active indicator's drain.
-type carouselDrainKey struct{}
-
-// carouselRecord is what a Carousel keeps from frame to frame.
-type carouselRecord struct {
-	// offset is the track's resting offset, which Draggable moves and
-	// glides to; step the distance between slide centers it was laid out
-	// with, and shown the offset the last frame showed.
-	offset      ui.Point
-	step, shown float32
-	// index is the last Index seen, to notice the application moving it.
-	index int
-	// from is the slide a drag started on, and velocity its pointer's speed
-	// in the last frame, for flicks.
-	dragging bool
-	from     int
-	velocity float32
-	// A horizontal swipe moves the track to raw, until it stops at swiped.
-	swiping bool
-	raw     float32
-	swiped  time.Time
-	// elapsed is how long the active slide has rotated, counted from tick.
-	elapsed time.Duration
-	tick    time.Time
-	// paused holds rotation for keyboard focus inside the carousel, as the
-	// last frame found it.
-	paused bool
+// carouselGeom is the carousel's layout for the width it has, in DIPs.
+type carouselGeom struct {
+	// slideW is a slide's width, step the distance between slide centers, pad
+	// the room either side of the track and unit one design DIP.
+	slideW, gap, step, pad, unit float32
+	// ready is false until the first frame laid the carousel out.
+	ready, narrow bool
 }
 
 // Carousel shows Count slides in a centered row, with neighbors partly in
@@ -126,198 +100,215 @@ type carouselRecord struct {
 // neither focus nor clicks. Slide changes the user makes are announced.
 // Reduced Motion moves without gliding.
 //
-// Applications own the state, slide content and labels. Changed on the
-// returned element reports an Index the user chose in this frame.
+// Applications own the state, slide content and labels. OnChange on the
+// returned element runs when the user, or the rotation, chooses a slide.
 func Carousel(state *CarouselState, options CarouselOptions) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
-	s := t.Space(.25)
+	m := l10n.In(c.Locale())
 	n := max(options.Count, 0)
 	last := max(n-1, 0)
-	state.Index = min(max(state.Index, 0), last)
-	m := l10n.In(c.Locale())
+	if state.Index == nil {
+		state.Index = ui.NewSignal(0)
+	}
+	if state.Playing == nil {
+		state.Playing = ui.NewSignal(false)
+	}
+	index, playing := state.Index, state.Playing
 	label := options.SlideLabel
 	if label == nil {
 		label = func(i, count int) string {
 			return m.Format("slideOf", map[string]any{"index": i + 1, "count": count})
 		}
 	}
-	// TODO(mygo 1.0): .Gap(t.Space(4)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	root := ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.Gap(t.Space(4))).Role(ui.RoleGroup).Label(options.Label)
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	r := ui.Local(root, carouselKey{}, func() carouselRecord { return carouselRecord{index: state.Index} })
-	now := c.Now()
-	reduce := c.Preferences().ReduceMotion
 
-	// The width is the last frame's layout, which the first frame lacks: it
-	// hides the slides rather than show them off center, and builds again.
-	width := float32(400) * s
-	if b := root.LayoutBounds(); b.W > 0 {
-		width = b.W
-	} else {
-		// TODO(mygo 1.0): .Invisible is an attribute now: put s.Invisible(true) in the element's Style, given a signal or a function of the state
-		root.Invisible()
-		// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-		c.AnimationFrame()
+	root := ui.Column().Role(ui.RoleGroup).Label(options.Label)
+	size := root.Size()
+	// Before the first frame lays the carousel out its width is a guess: the
+	// slides stay hidden rather than show off center.
+	geom := ui.NewMemo(func() carouselGeom {
+		t := ui.Current().Theme()
+		unit := t.Space(.25)
+		width, ready := size.Get().Width, size.Get().Width > 0
+		if !ready {
+			width = 400 * unit
+		}
+		widest := options.SlideWidth
+		if widest <= 0 {
+			widest = carouselSlideWidth * unit
+		}
+		slideW := max(min(width*carouselShare, widest), 1)
+		gap := t.Space(4)
+		return carouselGeom{
+			slideW: slideW, gap: gap, step: slideW + gap, pad: (width - slideW) / 2, unit: unit,
+			ready: ready, narrow: width < carouselNarrow*unit,
+		}
+	})
+	// geomStyle styles an element from the layout, which follows the width.
+	geomStyle := func(attrs func(g carouselGeom) s.Attr) s.Attr {
+		return s.Dynamic(func() s.Attr { return attrs(geom.Get()) })
 	}
-	widest := options.SlideWidth
-	if widest <= 0 {
-		widest = carouselSlideWidth * s
-	}
-	slideW := max(min(width*carouselShare, widest), 1)
-	gap := t.Space(4)
-	step := slideW + gap
-	pad := (width - slideW) / 2
-	narrow := width < carouselNarrow*s
+	root.Style(s.Width(s.Fill), s.MinWidth(0), s.Invisible(func() bool { return !geom.Get().ready }),
+		geomStyle(func(g carouselGeom) s.Attr { return s.Gap(g.gap) }))
 
+	// offset is where the track rests and shown where it shows, which follows
+	// the pointer and then the glide.
+	offset, shown := ui.NewSignal(ui.Point{}), ui.NewSignal(ui.Point{})
+	dragging, swiping := ui.NewSignal(false), ui.NewSignal(false)
+	hovered, focusIn := ui.NewSignal(false), ui.NewSignal(0)
+	bounds := &ui.Rect{}
+	var swipeRaw float32
+	var cancelSettle func()
+	// elapsed is how long the active slide has rotated; drain shows it as the
+	// active indicator emptying, and refills when rotation stops.
+	var elapsed time.Duration
+	drain := ui.NewAnimated(0, ui.Animation{Duration: carouselRefill, Ease: ui.EaseOut})
+	// trackFocus counts the parts of the carousel holding the focus, which
+	// hold the rotation.
+	trackFocus := func(in bool) {
+		if in {
+			focusIn.Update(func(v int) int { return v + 1 })
+		} else {
+			focusIn.Update(func(v int) int { return v - 1 })
+		}
+	}
+	rest := func(i int) ui.Point { return ui.Point{X: -float32(i) * geom.Peek().step} }
+
+	canRotate := ui.NewMemo(func() bool {
+		return options.Interval > 0 && !ui.Current().Preferences().ReduceMotion
+	})
+
+	// choose rests the track on slide i and tells the application, unless the
+	// slide is the one in the center already.
 	choose := func(i int, announce bool) {
 		i = min(max(i, 0), last)
-		r.offset.X = -float32(i) * step
-		if i == state.Index {
+		offset.Set(rest(i))
+		if i == index.Peek() {
 			return
 		}
-		state.Index, r.index, r.elapsed = i, i, 0
+		index.Set(i)
 		root.SetChanged()
 		if announce {
 			c.Announce(label(i, n))
 		}
-		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-		c.Invalidate()
 	}
-
-	animation := carouselGlide
-	if state.Index != r.index && !r.dragging {
-		// The application moved the slides.
-		r.index, r.elapsed = state.Index, 0
-		r.offset.X = -float32(state.Index) * step
-	}
-	if r.step != step && !r.dragging {
-		// A resize keeps the active slide centered at once.
-		if r.step > 0 {
-			animation = carouselJump
+	ui.Watch(index.Get, func(i, _ int) {
+		if at := min(max(i, 0), last); at != i {
+			index.Set(at)
+			return
 		}
-		r.step, r.offset.X = step, -float32(state.Index)*step
-	}
-	if r.swiping {
-		animation = carouselJump
-		r.offset.X = r.raw
-		if wait := carouselSettle - now.Sub(r.swiped); wait > 0 {
-			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-			c.After(wait)
-		} else {
-			r.swiping = false
-			animation = carouselGlide
-			choose(int(math.Round(float64(-r.raw/step))), true)
+		elapsed = 0
+		drain.Jump(0)
+		if !dragging.Peek() && !swiping.Peek() {
+			offset.Set(rest(i))
 		}
-	}
+	})
+	ui.Watch(func() float32 { return geom.Get().step }, func(step, _ float32) {
+		bounds.X, bounds.W = -float32(last)*step, float32(last)*step
+		if !dragging.Peek() && !swiping.Peek() {
+			offset.Set(rest(index.Peek()))
+		}
+	})
+	// A drag let go, or a press catching a moving track, rests on a slide.
+	ui.Watch(offset.Get, func(p, _ ui.Point) {
+		if dragging.Peek() || swiping.Peek() {
+			return
+		}
+		if at := min(max(int(math.Round(float64(-p.X/geom.Peek().step))), 0), last); at != index.Peek() {
+			choose(at, true)
+		}
+	})
+	ui.Watch(func() bool { return playing.Get() && canRotate.Get() }, func(on, _ bool) {
+		elapsed = 0
+		if !on {
+			drain.Set(0)
+		}
+	})
 
+	// snap rests a throw on the slide it would reach, and a flick, which is
+	// as fast as carouselFlick, moves at least one slide from the one it left.
+	flickReach := ui.Project(0, 1)
 	snap := func(p ui.Point) ui.Point {
-		// MyGo projects a throw as a free scroll; a flick here carries only as
-		// far as a paging deceleration would, from where the track showed.
-		if r.dragging {
-			p.X = r.shown + r.velocity*carouselPaging/(1-carouselPaging)/1000
+		g := geom.Peek()
+		i, from := int(math.Round(float64(-p.X/g.step))), index.Peek()
+		if reach := (p.X - shown.Peek().X) / flickReach; reach < -carouselFlick*g.unit && i <= from {
+			i = from + 1
+		} else if reach > carouselFlick*g.unit && i >= from {
+			i = from - 1
 		}
-		i := int(math.Round(float64(-p.X / step)))
-		if v := r.velocity; v < -carouselFlick*s && i <= r.from {
-			i = r.from + 1
-		} else if v > carouselFlick*s && i >= r.from {
-			i = r.from - 1
-		}
-		return ui.Point{X: -float32(min(max(i, 0), last)) * step}
+		return rest(min(max(i, 0), last))
 	}
 
-	var viewport, track ui.Element
-	var tabFocus, arrowFocus bool
-	var play ui.Element
 	root.Children(func() {
-		viewport = ui.Box().Style(style.Width(style.Fill), style.MinWidth(0), style.Overflow(style.ClipX)).Focusable().FocusRing(false).Role(ui.RoleGroup).Label(m.Text("slides"))
+		viewport := ui.Box().Style(s.Width(s.Fill), s.MinWidth(0), s.Overflow(s.ClipX),
+			themed(func(t *ui.Theme) s.Attr { return s.Radius(t.Radius) })).
+			Focusable().Role(ui.RoleGroup).Label(m.Text("slides")).
+			OnFocus(trackFocus)
 		if n > 1 {
-			// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
-			switch {
-			case viewport.Shortcut(0, ui.KeyLeft):
-				choose(state.Index-1, true)
-			case viewport.Shortcut(0, ui.KeyRight):
-				choose(state.Index+1, true)
-			case viewport.Shortcut(0, ui.KeyHome):
-				choose(0, true)
-			case viewport.Shortcut(0, ui.KeyEnd):
-				choose(last, true)
-			}
-			// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-			viewport.HandleInput(func(ev ui.InputEvent) bool {
-				// A horizontal touchpad swipe moves the track one to one; a
-				// vertical one scrolls the page.
-				// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-				if ev.Kind != ui.InputScroll || r.dragging || (!r.swiping && abs32(ev.DX) <= abs32(ev.DY)) {
+			viewport.OnShortcut(0, ui.KeyLeft, func() { choose(index.Peek()-1, true) })
+			viewport.OnShortcut(0, ui.KeyRight, func() { choose(index.Peek()+1, true) })
+			viewport.OnShortcut(0, ui.KeyHome, func() { choose(0, true) })
+			viewport.OnShortcut(0, ui.KeyEnd, func() { choose(last, true) })
+			// A horizontal touchpad swipe moves the track one to one; a
+			// vertical one scrolls the page.
+			viewport.OnScroll(func(ev ui.ScrollEvent) bool {
+				if dragging.Peek() || (!swiping.Peek() && abs32(ev.DX) <= abs32(ev.DY)) {
 					return false
 				}
-				if !r.swiping {
-					r.swiping, r.raw = true, r.shown
+				step := geom.Peek().step
+				if !swiping.Peek() {
+					swiping.Set(true)
+					swipeRaw = shown.Peek().X
 				}
-				r.raw = min(max(r.raw-ev.DX, -float32(last)*step), 0)
-				r.swiped = ev.Time
+				swipeRaw = min(max(swipeRaw-ev.DX, -float32(last)*step), 0)
+				offset.Set(ui.Point{X: swipeRaw})
+				if cancelSettle != nil {
+					cancelSettle()
+				}
+				cancelSettle = c.After(carouselSettle, func() {
+					swiping.Set(false)
+					choose(int(math.Round(float64(-swipeRaw/geom.Peek().step))), true)
+				})
 				return true
 			})
 		}
-		focus := viewport.FocusVisible()
-		viewport.DrawOver(func(p *ui.Painter, rect ui.Rect) {
-			if focus {
-				// TODO(mygo 1.0): p.FocusRing takes one radius in 1.0, not four: p.FocusRing(r, radius) (was [4]float32{t.Radius, t.Radius, t.Radius, t.Radius})
-				p.FocusRing(rect, [4]float32{t.Radius, t.Radius, t.Radius, t.Radius})
-			}
-		})
 		viewport.Children(func() {
-			// TODO(mygo 1.0): .Width(2*pad + float32(n)*slideW + float32(last)*gap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .PaddingX(pad) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Gap(gap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			track = ui.Row().Style(style.Width(2*pad+float32(n)*slideW+float32(last)*gap), style.NoShrink(true), style.Padding(0, pad, 0, pad), style.Gap(gap))
+			track := ui.Row().Style(s.NoShrink(true), geomStyle(func(g carouselGeom) s.Attr {
+				return s.Of(s.Width(2*g.pad+float32(n)*g.slideW+float32(last)*g.gap), s.Padding(0, g.pad, 0, g.pad), s.Gap(g.gap))
+			}))
 			if n > 1 {
-				track.Draggable(&r.offset, ui.DraggableOptions{
-					Axis: ui.Horizontal, Bounds: &ui.Rect{X: -float32(last) * step, W: float32(last) * step},
-					Snap: snap, Animation: animation,
+				var pressX float32
+				track.Draggable(offset, ui.DraggableOptions{
+					Axis: s.Horizontal, Bounds: bounds, Snap: snap, Animation: carouselGlide,
+					Dragging: dragging, Shown: shown,
 				})
-				// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
-				if track.Dragging() {
-					if !r.dragging {
-						r.dragging, r.from, r.swiping = true, state.Index, false
+				track.Style(s.Dynamic(func() s.Attr {
+					if dragging.Get() {
+						return s.Cursor(s.CursorGrabbing)
 					}
-					// TODO(mygo 1.0): DragVelocity is gone: DraggableOptions' OnDragEnd gets the velocity
-					r.velocity, _ = track.DragVelocity()
-					// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-					track.Cursor(style.CursorGrabbing)
-				} else {
-					r.dragging, r.velocity = false, 0
-				}
-				// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-				x, _, _ := track.PointerPosition()
+					return s.Of()
+				}))
+				track.OnPointer(func(ev ui.PointerEvent) { pressX = ev.X })
 				track.OnClick(func() {
 					// A click on a neighbor centers it.
-					if i := int(math.Floor(float64((x - pad + gap/2) / step))); i >= 0 && i < n && i != state.Index {
+					g := geom.Peek()
+					if i := int(math.Floor(float64((pressX - g.pad + g.gap/2) / g.step))); i >= 0 && i < n && i != index.Peek() {
 						choose(i, true)
 					}
 				})
-				// TODO(mygo 1.0): DragOffset is gone: .Draggable(offset, options) writes the offset, a *ui.Signal[ui.Point]
-				r.shown = track.DragOffset().X
-				if !r.dragging && !r.swiping {
-					// A drag let go, or a press catching a moving track, rests
-					// on a slide.
-					if at := min(max(int(math.Round(float64(-r.offset.X/step))), 0), last); at != state.Index {
-						choose(at, true)
-					}
-				}
-			} else {
-				r.shown = 0
 			}
-			position := -r.shown / step
 			track.Children(func() {
 				for i := range n {
-					e := 1 - min(abs32(position-float32(i)), 1)
-					scale := carouselScale + (1-carouselScale)*e
-					// TODO(mygo 1.0): .Width(slideW) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .Opacity(carouselDim + (1-carouselDim)*e) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-					slide := ui.Column().Key(i).Style(style.Width(slideW), style.NoShrink(true), style.MinWidth(0), style.Opacity(carouselDim+(1-carouselDim)*e)).Role(ui.RoleGroup).Label(label(i, n)).
-						Scale(scale, scale).Disabled(i != state.Index)
+					// e is how near slide i is to the center, from 0 to 1.
+					e := func() float32 { return 1 - min(abs32(-shown.Get().X/geom.Get().step-float32(i)), 1) }
+					slide := ui.Column().Key(i).Style(
+						s.NoShrink(true), s.MinWidth(0),
+						geomStyle(func(g carouselGeom) s.Attr { return s.Width(g.slideW) }),
+						ui.LiveOpacity(func() float32 { return carouselDim + (1-carouselDim)*e() }),
+						ui.LivePose(func() s.Transform {
+							k := carouselScale + (1-carouselScale)*e()
+							return s.Transform{ScaleX: k, ScaleY: k}
+						})).
+						Role(ui.RoleGroup).Label(label(i, n)).Disabled(func() bool { return index.Get() != i })
 					if options.Slide != nil {
 						slide.Children(func() { options.Slide(i) })
 					}
@@ -327,177 +318,168 @@ func Carousel(state *CarouselState, options CarouselOptions) ui.Element {
 		if n < 2 {
 			return
 		}
-		position := min(max(-r.shown/step, 0), float32(last))
-		// TODO(mygo 1.0): .Gap(t.Space(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .PaddingX(pad) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		controls := ui.Row().Style(style.Width(style.Fill), style.MinWidth(0), style.Align(style.Center), style.Gap(t.Space(2)), style.Padding(0, pad, 0, pad))
-		if narrow {
-			// TODO(mygo 1.0): .PaddingX is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-			controls.Gap(t.Space(1)).PaddingX(max(0, pad-t.Space(2)))
-		}
-		canRotate := options.Interval > 0 && !reduce
+
+		controls := ui.Row().Style(s.Width(s.Fill), s.MinWidth(0), s.Align(s.Center), geomStyle(func(g carouselGeom) s.Attr {
+			if g.narrow {
+				return s.Of(s.Gap(4*g.unit), s.Padding(0, max(0, g.pad-8*g.unit), 0, max(0, g.pad-8*g.unit)))
+			}
+			return s.Of(s.Gap(8*g.unit), s.Padding(0, g.pad, 0, g.pad))
+		}))
 		controls.Children(func() {
-			if canRotate {
-				icon, name := lucide.Play, m.Text("startRotation")
-				if state.Playing {
-					icon, name = lucide.Pause, m.Text("pauseRotation")
+			ui.Show(canRotate, func() {
+				play := carouselButton(
+					func() *ui.SVG {
+						if playing.Get() {
+							return lucide.Pause()
+						}
+						return lucide.Play()
+					},
+					func() string {
+						if playing.Get() {
+							return m.Text("pauseRotation")
+						}
+						return m.Text("startRotation")
+					}, nil)
+				play.OnClick(func() { playing.Set(!playing.Peek()) })
+			})
+
+			// The indicators are tabs. A choice by them is the user's, while the
+			// application's index is followed.
+			selected := ui.NewSignal(index.Peek())
+			ui.Watch(index.Get, func(i, _ int) { selected.Set(i) })
+			ui.Watch(selected.Get, func(i, _ int) {
+				if i != index.Peek() {
+					choose(i, true)
 				}
-				play = carouselButton(icon, name, false)
-				// TODO(mygo 1.0): this handler changes state.Playing, r.elapsed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-				play.OnClick(func() {
-					state.Playing = !state.Playing
-					r.elapsed = 0
-				})
-			}
-			// Each indicator grows toward a pill as the track nears its
-			// slide, so the pill hands over continuously instead of hopping.
-			selected := state.Index
-			// TODO(mygo 1.0): ui.TabsBase takes a signal in 1.0, not a pointer: keep selected in a *ui.Signal and pass it
-			tabs := ui.TabsBase(&selected)
-			// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-			tabs.List.Label(m.Text("chooseSlide")).MinWidth(0)
-			drain := float32(0)
-			if canRotate {
-				drain = min(float32(r.elapsed)/float32(options.Interval), 1)
-			}
+			})
+			tabs := ui.TabsBase(selected)
+			tabs.List.Label(m.Text("chooseSlide")).Style(s.MinWidth(0))
 			tabs.List.Children(func() {
 				for i := range n {
-					e := max(0, 1-abs32(position-float32(i)))
-					w := (carouselDot + (carouselPill-carouselDot)*e) * s
-					padding := 5 * s
-					if narrow {
-						padding = 4 * s
+					// Each indicator grows toward a pill as the track nears its
+					// slide, so the pill hands over continuously instead of hopping.
+					near := func() float32 {
+						return max(0, 1-abs32(min(max(-shown.Get().X/geom.Get().step, 0), float32(last))-float32(i)))
 					}
-					// TODO(mygo 1.0): .Tab() takes no index in 1.0: the first call makes tab 0, the next tab 1, so call it in their order (it was i)
-					// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-					tab := tabs.Tab().Width(w + 2*padding).Height(carouselControl * s).FocusRing(false).Label(label(i, n))
-					d := float32(0)
-					if i == state.Index {
-						if state.Playing && canRotate {
-							d = tab.Jump(carouselDrainKey{}, drain)
-						} else {
-							// Pausing refills the pill.
-							d = tab.AnimateWith(carouselDrainKey{}, 0, carouselRefill, ui.EaseOut)
-						}
-					}
-					base := style.Palette.TextMuted.Alpha(.45)
-					if tab.Hovered() {
-						base = style.Palette.TextMuted
-					}
-					focus := tab.FocusVisible()
-					tabFocus = tabFocus || focus
-					dot := carouselDot * s
+					tab := tabs.Tab().Label(label(i, n)).
+						FocusRingOffset(-4 * geom.Peek().unit).
+						OnFocus(trackFocus)
+					tab.Style(
+						themed(func(t *ui.Theme) s.Attr { return s.Radius(carouselControl * t.Space(.25) / 2) }),
+						geomStyle(func(g carouselGeom) s.Attr {
+							w := (carouselDot + (carouselPill-carouselDot)*near()) * g.unit
+							padding := 5 * g.unit
+							if g.narrow {
+								padding = 4 * g.unit
+							}
+							return s.Of(s.Width(w+2*padding), s.Height(carouselControl*g.unit))
+						}))
+					ui.Effect(func() {
+						drain.Get()
+						index.Get()
+						tab.Repaint()
+					})
 					tab.Draw(func(p *ui.Painter, rect ui.Rect) {
+						g := geom.Peek()
+						w := (carouselDot + (carouselPill-carouselDot)*near()) * g.unit
+						dot := carouselDot * g.unit
+						base := s.Palette.TextMuted.Alpha(.45)
+						if p.Hovered() {
+							base = s.Palette.TextMuted
+						}
 						pill := ui.Rect{X: rect.X + (rect.W-w)/2, Y: rect.Y + (rect.H-dot)/2, W: w, H: dot}
 						p.Fill(pill, base, dot/2)
-						p.Fill(pill, style.Palette.Text.Alpha(e), dot/2)
+						p.Fill(pill, s.Palette.Text.Alpha(near()), dot/2)
 						// The drain covers the fill from the right as the slide's
 						// time runs out.
-						if d > 0 {
+						if d := drain.Peek(); i == index.Peek() && d > 0 {
 							p.Fill(ui.Rect{X: pill.X + pill.W*(1-d), Y: pill.Y, W: pill.W * d, H: pill.H}, base, dot/2)
 						}
 					})
-					tab.DrawOver(func(p *ui.Painter, rect ui.Rect) {
-						if focus {
-							in := 4 * s
-							inset := ui.Rect{X: rect.X + in, Y: rect.Y + in, W: rect.W - 2*in, H: rect.H - 2*in}
-							// TODO(mygo 1.0): p.FocusRing takes one radius in 1.0, not four: p.FocusRing(r, radius) (was [4]float32{inset.H / 2, inset.H / 2, inset.H / 2, inset.H / 2})
-							p.FocusRing(inset, [4]float32{inset.H / 2, inset.H / 2, inset.H / 2, inset.H / 2})
-						}
-					})
 				}
 			})
-			if selected != state.Index {
-				choose(selected, true)
-			}
-			ui.Box().Style(style.Grow(1))
-			// TODO(mygo 1.0): .Gap(t.Space(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			arrows := ui.Row().Style(style.Gap(t.Space(2)), style.NoShrink(true))
-			if narrow {
-				// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-				arrows.Gap(t.Space(1))
-			}
+			ui.Box().Style(s.Grow(1))
+			arrows := ui.Row().Style(s.NoShrink(true), geomStyle(func(g carouselGeom) s.Attr {
+				if g.narrow {
+					return s.Gap(4 * g.unit)
+				}
+				return s.Gap(8 * g.unit)
+			}))
 			arrows.Children(func() {
-				prev := carouselButton(lucide.ChevronLeft, m.Text("previousSlide"), state.Index == 0)
-				next := carouselButton(lucide.ChevronRight, m.Text("nextSlide"), state.Index == last)
-				arrowFocus = prev.FocusVisible() || next.FocusVisible()
 				// The arrows stay focusable at the ends, so the focus is not lost.
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if prev.Clicked() && state.Index > 0 {
-					choose(state.Index-1, true)
-				}
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if next.Clicked() && state.Index < last {
-					choose(state.Index+1, true)
-				}
+				prev := carouselButton(lucide.ChevronLeft, func() string { return m.Text("previousSlide") }, func() bool { return index.Get() == 0 })
+				next := carouselButton(lucide.ChevronRight, func() string { return m.Text("nextSlide") }, func() bool { return index.Get() == last })
+				prev.OnClick(func() {
+					if index.Peek() > 0 {
+						choose(index.Peek()-1, true)
+					}
+				})
+				next.OnClick(func() {
+					if index.Peek() < last {
+						choose(index.Peek()+1, true)
+					}
+				})
 			})
 		})
 
-		// Rotation counts the active slide's time while nothing holds it.
-		r.paused = viewport.FocusVisible() || tabFocus || arrowFocus
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		// TODO(mygo 1.0): .InView takes ui.InViewOptions{Amount, Margin} and returns a ui.Reader[bool] in 1.0: read it with Get in a binding
-		running := canRotate && state.Playing && !root.Hovered() && !r.paused && !r.dragging && !r.swiping && root.InView()
-		if !running {
-			r.tick = time.Time{}
-			return
-		}
-		if !r.tick.IsZero() {
-			r.elapsed += now.Sub(r.tick)
-		}
-		r.tick = now
-		if r.elapsed >= options.Interval {
-			next := state.Index + 1
-			if next > last {
-				next = 0
+		// Rotation counts the active slide's time, frame by frame, while
+		// nothing holds it.
+		inView := root.InView(ui.InViewOptions{})
+		running := ui.NewMemo(func() bool {
+			return canRotate.Get() && playing.Get() && !hovered.Get() && focusIn.Get() == 0 &&
+				!dragging.Get() && !swiping.Get() && inView.Get()
+		})
+		root.OnHover(func(in bool) { hovered.Set(in) })
+		loop := ui.OnFrame(func(f ui.Frame) bool {
+			elapsed += f.Delta
+			if elapsed >= options.Interval {
+				next := index.Peek() + 1
+				if next > last {
+					next = 0
+				}
+				choose(next, false)
 			}
-			choose(next, false)
-			r.elapsed = 0
-		}
-		c.AnimationFrame()
+			drain.Jump(min(float32(elapsed)/float32(options.Interval), 1))
+			return true
+		})
+		loop.Stop()
+		ui.Watch(running.Get, func(on, _ bool) {
+			if on {
+				loop.Start()
+			} else {
+				loop.Stop()
+			}
+		})
 	})
 	return root
 }
 
-// carouselButton is a round, bordered control of a Carousel. A dimmed one
-// stays focusable but looks unavailable, for an arrow at the end.
-func carouselButton(icon func() *ui.SVG, label string, dimmed bool) ui.Element {
-	c := ui.Current()
-	t := c.Theme()
-	size := max(carouselControl*t.Space(.25), TouchMin())
-	// TODO(mygo 1.0): .Size(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Radius(size / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	b := ui.ButtonBase().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(size/2), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.TextColor(style.Palette.Text)).Label(label)
-	face := style.Palette.Surface
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	switch {
-	case dimmed:
-		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		b.Style(ui.LiveOpacity(.5)).TextColor(style.Palette.TextMuted)
-	case b.Pressed():
-		face = style.Palette.SurfacePressed
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		b.Scale(.97, .97)
-	case b.Hovered():
-		face = style.Palette.SurfaceHover
+// carouselButton is a round, bordered control of a Carousel. A dim one stays
+// focusable but looks unavailable, for an arrow at the end.
+func carouselButton(icon func() *ui.SVG, label func() string, dim func() bool) ui.Element {
+	b := ui.ButtonBase().Label(label)
+	b.BaseStyle(s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true), s.Cursor(s.CursorDefault))
+	b.Style(
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.TextColor(s.Palette.Text),
+		s.Background(s.Palette.Surface),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+		s.Pressed(s.Background(s.Palette.SurfacePressed), s.Scale(.97)),
+		ui.Animate(&ui.Transition{Animation: ui.Snappy, Colors: true}),
+		themed(func(t *ui.Theme) s.Attr {
+			size := max(carouselControl*t.Space(.25), TouchMin())
+			return s.Of(s.Width(size), s.Height(size), s.Radius(size/2))
+		}))
+	if dim != nil {
+		b.Style(s.Dynamic(func() s.Attr {
+			if dim() {
+				return s.Of(s.Opacity(.5), s.TextColor(s.Palette.TextMuted))
+			}
+			return s.Of()
+		}))
 	}
-	// TODO(mygo 1.0): .Center is an attribute now: put s.Align(s.Center), s.Justify(s.Center) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	b.Background(face).Center().Children(func() {
-		// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-		// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-		ui.Box().Key(label).Style(style.Align(style.Center), style.Justify(style.Center)).Transition(ui.ElementTransition{
-			Duration: 160 * time.Millisecond,
-			Enter:    &ui.Motion{Scale: .6}, Exit: &ui.Motion{Scale: .6},
-		}).Children(func() {
-			// TODO(mygo 1.0): .Size(t.Space(4)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			Icon(icon).Style(style.Width(t.Space(4)), style.Height(t.Space(4)))
-		})
+	b.Children(func() {
+		ui.Icon(icon).Style(themed(func(t *ui.Theme) s.Attr { return s.Of(s.Width(t.Space(4)), s.Height(t.Space(4))) })).
+			ContentTransition(ui.ContentTransition{Animation: ui.Animation{Duration: 160 * time.Millisecond}})
 	})
 	Tooltip(b, label)
 	return b

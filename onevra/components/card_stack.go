@@ -8,7 +8,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/onevra/internal/l10n"
-	"github.com/auron-labs/mygo/style"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -48,8 +48,9 @@ type CardStackDecision struct {
 type CardStackState struct {
 	// Decisions are the cards decided so far, in order; the next card on top
 	// is Items[len(Decisions)]. Appending, removing or clearing them, here or
-	// by the stack's own input, throws cards off or brings them back.
-	Decisions []CardStackDecision
+	// by the stack's own input, throws cards off or brings them back. Made by
+	// CardStack when nil; NewCardStackState makes a state with decisions.
+	Decisions *ui.Signal[[]CardStackDecision]
 }
 
 // CardStackOptions configure a CardStack.
@@ -69,9 +70,13 @@ type CardStackOptions struct {
 	// function that brings all cards back, in place of the default title and
 	// Start over button.
 	Empty func(reset func())
+	// OnEvent, if set, runs with the change the stack's own input made to the
+	// state: the card decided, undone or all cards brought back. Changes the
+	// application makes to the decisions are not reported.
+	OnEvent func(CardStackEvent)
 }
 
-// CardStackAction is what the stack's own input did in a frame.
+// CardStackAction is what the stack's own input did.
 type CardStackAction int
 
 const (
@@ -155,58 +160,53 @@ type cardDrag struct {
 	id      string
 	ox, oy  float32
 	x, y    float32
-	tilt    float32
 	samples []cardSample
 }
 
-// cardRelease is a drag let go, for the next build to decide or return.
-type cardRelease struct {
-	id       string
-	x, y     float32
-	v        cardPoint
-	canceled bool
+// cardRow is what the stack keeps of a card built in it.
+type cardRow struct {
+	x, y, opacity *ui.Animated
+	// tilt is 1 when a drag tips the card the way the hand moves, and -1 the
+	// other way.
+	tilt *ui.Signal[float32]
 }
 
-// cardStackMotion is the retained presentation of a CardStack.
-type cardStackMotion struct {
-	known     []CardStackDecision
-	built     map[string]bool
-	flying    []string
+// cardStack is the state of a CardStack. Its fields other than signals belong
+// to the main thread, where handlers and effects run.
+type cardStack struct {
+	c       *ui.Context
+	m       l10n.Messages
+	state   *CardStackState
+	options CardStackOptions
+	items   []CardStackItem
+	// left and right name the actions.
+	left, right string
+
+	stage ui.Element
+	size  ui.Reader[ui.Size]
+	// order lists the cards built, deepest first and then those in flight,
+	// and flying those thrown whose flight has not ended.
+	order, flying *ui.Signal[[]string]
+	pos           *ui.Memo[int]
+	// lift is how far the cards behind have risen, as the top card leaves.
+	lift   *ui.Signal[float32]
+	dragID *ui.Signal[string]
+
+	rows      map[string]*cardRow
 	returning map[string]cardReturn
 	exits     map[string]cardExit
 	flings    map[string]cardPoint
-	backs     map[string]cardPoint
-	lift      float32
 	drag      *cardDrag
-	release   *cardRelease
 	// touch is the raw finger dragging, where a touchscreen sends touches
 	// instead of pointer drags.
 	touch uint64
-	// top is the card on top in the last frame and where it showed, in the
-	// stage's coordinates.
-	top     string
-	topRect ui.Rect
-	// scale is the theme's DIP scale the pointer's distances follow.
-	scale float32
 }
 
-// cardMotion is the retained presentation of one card.
-type cardMotion struct {
-	ready    bool
-	decision CardDecision
-	x, y     float32
-	tilt     float32
-	homing   bool
-	tx, ty   float32
-	ax, ay   ui.Animation
-	opacity  float32
-	fade     ui.Animation
+// NewCardStackState returns the state of a stack whose first cards are
+// decided already.
+func NewCardStackState(decisions ...CardStackDecision) *CardStackState {
+	return &CardStackState{Decisions: ui.NewSignalFunc(decisions, slices.Equal)}
 }
-
-type (
-	cardStackMotionKey struct{}
-	cardMotionKey      struct{}
-)
 
 // CardStack shows a deck reviewed one card at a time: drag or flick the top
 // card left or right, or use the buttons or the arrow keys, to decide it. The
@@ -215,300 +215,319 @@ type (
 // rise. Undo, by its button, Backspace or Command/Ctrl+Z, flies the last card
 // back from where it left; once all are decided, Start over deals them back.
 //
-// state holds the decisions, which applications own and may change; the stack
-// returns the change its own input made this frame. Applications supply the
-// cards' stable IDs, localized labels and content, and act on decisions.
-// Reduced Motion moves cards at once.
-func CardStack(state *CardStackState, options CardStackOptions) CardStackEvent {
+// state holds the decisions, which applications own and may change;
+// CardStackOptions.OnEvent reports the change the stack's own input made.
+// Applications supply the cards' stable IDs, localized labels and content, and
+// act on decisions. Items are read once, when the stack is built. Reduced
+// Motion moves cards at once.
+func CardStack(state *CardStackState, options CardStackOptions) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
-	s := t.Space(.25)
 	m := l10n.In(c.Locale())
-	left, right, label := options.LeftLabel, options.RightLabel, options.Label
-	if left == "" {
-		left = m.Text("cardStackPass")
+	if state.Decisions == nil {
+		state.Decisions = ui.NewSignalFunc[[]CardStackDecision](nil, slices.Equal)
 	}
-	if right == "" {
-		right = m.Text("cardStackKeep")
+	st := &cardStack{
+		c: c, m: m, state: state, options: options, items: options.Items,
+		left: options.LeftLabel, right: options.RightLabel,
+		order: ui.NewSignalFunc[[]string](nil, slices.Equal), flying: ui.NewSignalFunc[[]string](nil, slices.Equal),
+		lift: ui.NewSignal(float32(0)), dragID: ui.NewSignal(""),
+		rows: map[string]*cardRow{}, returning: map[string]cardReturn{}, exits: map[string]cardExit{}, flings: map[string]cardPoint{},
 	}
+	if st.left == "" {
+		st.left = m.Text("cardStackPass")
+	}
+	if st.right == "" {
+		st.right = m.Text("cardStackKeep")
+	}
+	label := options.Label
 	if label == "" {
 		label = m.Text("cardStack")
 	}
-	items := options.Items
-	var event CardStackEvent
-	position := func() int { return min(len(state.Decisions), len(items)) }
-	find := func(id string) int {
-		return slices.IndexFunc(items, func(it CardStackItem) bool { return it.ID == id })
-	}
-	decide := func(d CardDecision) {
-		p := position()
-		if p >= len(items) {
-			return
-		}
-		top := items[p]
-		state.Decisions = append(state.Decisions, CardStackDecision{top.ID, d})
-		event = CardStackEvent{CardStackDecided, top.ID, d}
-		action, outcome := left, options.LeftOutcome
-		if d == CardRight {
-			action, outcome = right, options.RightOutcome
-		}
-		text := m.Format("cardStackDecided", map[string]any{"label": top.Label, "action": action})
-		if outcome != "" {
-			text = m.Format("cardStackOutcome", map[string]any{"label": top.Label, "outcome": outcome})
-		}
-		c.Announce(text + " " + m.Format("cardStackRemaining", map[string]any{"count": len(items) - p - 1}))
-		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-		c.Invalidate()
-	}
-	undo := func() {
-		n := len(state.Decisions)
-		if n == 0 {
-			return
-		}
-		last := state.Decisions[n-1]
-		state.Decisions = state.Decisions[:n-1]
-		event = CardStackEvent{CardStackUndone, last.ID, last.Decision}
-		if i := find(last.ID); i >= 0 {
-			c.Announce(m.Format("cardStackRestored", map[string]any{"label": items[i].Label}))
-		}
-		c.Invalidate()
-	}
-	reset := func() {
-		if len(state.Decisions) == 0 {
-			return
-		}
-		state.Decisions = nil
-		event = CardStackEvent{Action: CardStackReset}
-		c.Announce(m.Text("cardStackRestoredAll"))
-		c.Invalidate()
-	}
+	st.pos = ui.NewMemo(func() int { return min(len(state.Decisions.Get()), len(st.items)) })
+	st.refresh()
+	known := []CardStackDecision(nil)
+	ui.WatchFunc(state.Decisions.Get, func(decisions, _ []CardStackDecision) {
+		st.reconcile(known, decisions)
+		known = slices.Clone(decisions)
+	}, slices.Equal)
 
-	// TODO(mygo 1.0): .Gap(t.Space(5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	root := ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.Align(style.Center), style.Gap(t.Space(5)))
+	root := ui.Column().Style(s.Width(s.Fill), s.MinWidth(0), s.Align(s.Center),
+		themed(func(t *ui.Theme) s.Attr { return s.Gap(t.Space(5)) }))
 	root.Children(func() {
-		// TODO(mygo 1.0): .MaxWidth(cardStackWidth * s) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MaxWidth(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Height((cardStackHeight + cardStackPeekSpace) * s) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		stage := ui.Box().Style(style.Width(style.Fill), style.MaxWidth(cardStackWidth*s), style.Height((cardStackHeight+cardStackPeekSpace)*s)).
+		st.stage = ui.Box().Style(s.Width(s.Fill), themed(func(t *ui.Theme) s.Attr {
+			unit := t.Space(.25)
+			return s.Of(s.MaxWidth(cardStackWidth*unit), s.Height((cardStackHeight+cardStackPeekSpace)*unit))
+		})).
 			Focusable().FocusRing(false).Role(ui.RoleGroup).Label(label).
-			Description(m.Format("cardStackHint", map[string]any{"left": strings.ToLower(left), "right": strings.ToLower(right)}))
-		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-		sm := ui.Local(stage, cardStackMotionKey{}, func() cardStackMotion {
-			return cardStackMotion{
-				built: map[string]bool{}, returning: map[string]cardReturn{}, exits: map[string]cardExit{},
-				flings: map[string]cardPoint{}, backs: map[string]cardPoint{},
+			Description(m.Format("cardStackHint", map[string]any{"left": strings.ToLower(st.left), "right": strings.ToLower(st.right)}))
+		st.size = st.stage.Size()
+		st.attachInput()
+		st.stage.Style(s.Dynamic(func() s.Attr {
+			if st.dragID.Get() != "" {
+				return s.Cursor(s.CursorGrabbing)
 			}
+			return s.Of()
+		}))
+		st.stage.Children(func() {
+			ui.For(st.order, func(id string) string { return id }, st.card)
+			empty := ui.NewMemo(func() bool { return st.pos.Get() >= len(st.items) && len(st.flying.Get()) == 0 })
+			ui.Show(empty, st.emptyPanel)
 		})
-		sm.scale = s
-		width := cardStackWidth * s
-		if r := stage.LayoutBounds(); r.W > 0 {
-			width = r.W
-		}
 
-		// Keys decide the top card or undo while the stage has the focus.
-		// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
-		switch {
-		case stage.Shortcut(0, ui.KeyLeft):
-			decide(CardLeft)
-		case stage.Shortcut(0, ui.KeyRight):
-			decide(CardRight)
-		case stage.Shortcut(0, ui.KeyBackspace), stage.Shortcut(ui.Cmd, ui.KeyZ):
-			undo()
-		}
-
-		// A drag let go throws the card when it went far or was flicked, and
-		// otherwise, as when the system took the press, springs it home with
-		// its velocity.
-		if r := sm.release; r != nil {
-			sm.release = nil
-			if p := position(); p < len(items) && items[p].ID == r.id {
-				dir := cardSign(r.x)
-				flick := cardAbs(r.v.x) > cardStackFlick*s && cardSign(r.v.x) == dir && cardAbs(r.x) > 12*s
-				far := cardAbs(r.x) > min(width*.35, 140*s) && !(cardSign(r.v.x) == -dir && cardAbs(r.v.x) > 300*s)
-				if dir != 0 && !r.canceled && (flick || far) {
-					sm.flings[r.id] = r.v
-					if dir > 0 {
-						decide(CardRight)
-					} else {
-						decide(CardLeft)
-					}
-				} else {
-					sm.backs[r.id] = r.v
-				}
-			}
-		}
-
-		sm.reconcile(state.Decisions, items, position())
-
-		pos := position()
-		end := min(pos+cardStackVisible, len(items))
-		decided := make(map[string]CardDecision, len(state.Decisions))
-		for _, d := range state.Decisions {
-			decided[d.ID] = d.Decision
-		}
-		// A drag puts the top card under the pointer, so the cards behind,
-		// built before it, rise with it in the same frame.
-		if d := sm.drag; d != nil && pos < len(items) && items[pos].ID == d.id {
-			sm.lift = cardLift(d.x, d.y, s)
-		}
-		built := map[string]bool{}
-		// Asking for the pointer marks the stage as following it, so on a
-		// touch screen a finger drags cards rather than panning the page.
-		// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-		stage.PointerPosition()
-		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-		stage.HandleInput(sm.input)
-		// Linux and Windows report a finger's touches beside the scrolling
-		// they make of it, where phones raise pointer drags: follow the
-		// touches, and let input hold the page still meanwhile.
-		// TODO(mygo 1.0): Touches is gone: .OnTouch(func(t ui.Touch) { … })
-		for _, t := range stage.Touches() {
-			switch t.Phase {
-			case ui.TouchBegan:
-				if sm.touch == 0 && sm.drag == nil {
-					sm.touch = t.ID
-					sm.input(ui.InputEvent{Kind: ui.InputPointerDown, X: t.StartX, Y: t.StartY, Time: c.Now()})
-				}
-			case ui.TouchMoved:
-				if t.ID == sm.touch {
-					// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-					sm.input(ui.InputEvent{Kind: ui.InputPointerMove, X: t.X, Y: t.Y, Time: c.Now()})
-				}
-			case ui.TouchEnded, ui.TouchCanceled:
-				if t.ID == sm.touch {
-					sm.input(ui.InputEvent{Kind: ui.InputPointerUp, X: t.X, Y: t.Y, Canceled: t.Phase == ui.TouchCanceled, Time: c.Now()})
-					sm.touch = 0
-				}
-			}
-		}
-		sm.top = ""
-		stage.Children(func() {
-			card := func(i int) {
-				item := items[i]
-				built[item.ID] = true
-				depth := i - pos
-				d := decided[item.ID]
-				if d != 0 {
-					depth = 0
-				}
-				sm.card(item, cardFace{
-					depth: depth, decision: d, interactive: d == 0 && depth == 0, focus: stage.FocusVisible(),
-					label: m.Format("cardStackCard", map[string]any{"label": item.Label, "index": i + 1, "count": len(items)}),
-					left:  left, right: right, width: width, scale: s,
-				})
-			}
-			// The deepest card first, the top card over it and cards in flight
-			// over everything, in the order they were thrown.
-			for i := end - 1; i >= pos; i-- {
-				card(i)
-			}
-			for _, id := range slices.Clone(sm.flying) {
-				if i := find(id); i >= 0 && !built[id] {
-					card(i)
-				}
-			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if pos >= len(items) && len(sm.flying) == 0 {
-				// TODO(mygo 1.0): .Height(cardStackHeight * s) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Gap(t.Space(3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Padding(t.Space(6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-				// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-				// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-				empty := ui.Column().Key("empty").Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(0), style.Height(cardStackHeight*s), style.Align(style.Center), style.Justify(style.Center), style.Gap(t.Space(3)), style.Padding(t.Space(6)), style.Radius(t.Radius*2), style.Background(style.Palette.
-					Background), style.BorderWidth(1), style.BorderColor(style.Palette.
-					Border), style.TextColor(style.Palette.
-					Text)).
-					Transition(ui.ElementTransition{
-						Duration: 240 * time.Millisecond, Ease: cardStackEnter,
-						Enter: &ui.Motion{Y: 8 * s}, Exit: &ui.Motion{},
-					})
-				if stage.FocusVisible() {
-					// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-					empty.Border(2, style.Palette.Focus)
-				}
-				empty.Children(func() {
-					if options.Empty != nil {
-						options.Empty(reset)
-						return
-					}
-					Text(m.Text("cardStackReviewed")).FontWeight(500).TextAlign(style.Center)
-					cardStackButton(lucide.RotateCcw, m.Text("cardStackStartOver"), ButtonOutline, false).OnClick(func() {
-						reset()
-					})
-				})
-			}
-		})
-		sm.built = built
-		if sm.drag != nil && sm.drag.id == sm.top {
-			// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-			stage.Cursor(style.CursorGrabbing)
-		}
-
-		// TODO(mygo 1.0): .Gap(t.Space(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Row().Style(style.Wrap(true), style.Justify(style.Center), style.Gap(t.Space(2))).Children(func() {
-			none := position() >= len(items)
-			cardStackButton(lucide.X, left, ButtonOutline, none).OnClick(func() {
-				decide(CardLeft)
-			})
-			cardStackButton(lucide.RotateCcw, m.Text("cardStackUndo"), ButtonGhost, len(state.Decisions) == 0).OnClick(func() {
-				undo()
-			})
-			cardStackButton(lucide.Check, right, ButtonPrimary, none).OnClick(func() {
-				decide(CardRight)
-			})
+		ui.Row().Style(s.Wrap(true), s.Justify(s.Center), themed(func(t *ui.Theme) s.Attr { return s.Gap(t.Space(2)) })).Children(func() {
+			none := func() bool { return st.pos.Get() >= len(st.items) }
+			cardStackButton(lucide.X, st.left, ButtonOutline, none).OnClick(func() { st.decide(CardLeft) })
+			cardStackButton(lucide.RotateCcw, m.Text("cardStackUndo"), ButtonGhost, func() bool { return len(state.Decisions.Get()) == 0 }).OnClick(st.undo)
+			cardStackButton(lucide.Check, st.right, ButtonPrimary, none).OnClick(func() { st.decide(CardRight) })
 		})
 	})
-	return event
+	return root
 }
 
-// cardStackButton is a labeled action with a leading icon.
-func cardStackButton(icon func() *ui.SVG, label string, variant ButtonVariant, disabled bool) ui.Element {
-	c := ui.Current()
-	t := c.Theme()
-	var b ui.Element
-	ui.Box().Key(label).Children(func() {
-		// TODO(mygo 1.0): .Gap(t.Space(1.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		b = Button("", variant).Label(label).Style(style.Gap(t.Space(1.5))).Disabled(disabled)
-		dimmed(b)
-		b.Children(func() {
-			// TODO(mygo 1.0): .Size(t.Rem(1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			Icon(icon).Style(style.Width(t.Rem(1)), style.Height(t.Rem(1)))
-			Text(label).SingleLine()
-		})
+// unit is one design DIP scaled to the theme's spacing.
+func (st *cardStack) unit() float32 { return st.c.Theme().Space(.25) }
+
+func (st *cardStack) find(id string) int {
+	return slices.IndexFunc(st.items, func(it CardStackItem) bool { return it.ID == id })
+}
+
+func (st *cardStack) emit(e CardStackEvent) {
+	if st.options.OnEvent != nil {
+		st.options.OnEvent(e)
+	}
+}
+
+func (st *cardStack) decide(d CardDecision) {
+	decisions := st.state.Decisions.Peek()
+	p := min(len(decisions), len(st.items))
+	if p >= len(st.items) {
+		return
+	}
+	top := st.items[p]
+	st.state.Decisions.Set(append(slices.Clone(decisions), CardStackDecision{top.ID, d}))
+	st.emit(CardStackEvent{CardStackDecided, top.ID, d})
+	action, outcome := st.left, st.options.LeftOutcome
+	if d == CardRight {
+		action, outcome = st.right, st.options.RightOutcome
+	}
+	text := st.m.Format("cardStackDecided", map[string]any{"label": top.Label, "action": action})
+	if outcome != "" {
+		text = st.m.Format("cardStackOutcome", map[string]any{"label": top.Label, "outcome": outcome})
+	}
+	st.c.Announce(text + " " + st.m.Format("cardStackRemaining", map[string]any{"count": len(st.items) - p - 1}))
+}
+
+func (st *cardStack) undo() {
+	decisions := st.state.Decisions.Peek()
+	n := len(decisions)
+	if n == 0 {
+		return
+	}
+	last := decisions[n-1]
+	st.state.Decisions.Set(slices.Clone(decisions[:n-1]))
+	st.emit(CardStackEvent{CardStackUndone, last.ID, last.Decision})
+	if i := st.find(last.ID); i >= 0 {
+		st.c.Announce(st.m.Format("cardStackRestored", map[string]any{"label": st.items[i].Label}))
+	}
+}
+
+func (st *cardStack) reset() {
+	if len(st.state.Decisions.Peek()) == 0 {
+		return
+	}
+	st.state.Decisions.Set(nil)
+	st.emit(CardStackEvent{Action: CardStackReset})
+	st.c.Announce(st.m.Text("cardStackRestoredAll"))
+}
+
+// refresh lists the cards to build: the deepest of the visible ones first, the
+// top card over it, and cards in flight over everything in the order they were
+// thrown.
+func (st *cardStack) refresh() {
+	pos := min(len(st.state.Decisions.Peek()), len(st.items))
+	end := min(pos+cardStackVisible, len(st.items))
+	var ids []string
+	for i := end - 1; i >= pos; i-- {
+		ids = append(ids, st.items[i].ID)
+	}
+	for _, id := range st.flying.Peek() {
+		if st.find(id) >= 0 && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	st.order.Set(ids)
+}
+
+// attachInput makes the stage take keys, the pointer and fingers.
+func (st *cardStack) attachInput() {
+	// Keys decide the top card or undo while the stage has the focus.
+	st.stage.OnShortcut(0, ui.KeyLeft, func() { st.decide(CardLeft) })
+	st.stage.OnShortcut(0, ui.KeyRight, func() { st.decide(CardRight) })
+	st.stage.OnShortcut(0, ui.KeyBackspace, st.undo)
+	st.stage.OnShortcut(ui.Cmd, ui.KeyZ, st.undo)
+	st.stage.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Button != 0 {
+			return
+		}
+		switch ev.Kind {
+		case ui.PointerPress:
+			st.down(ev.X, ev.Y)
+		case ui.PointerMove:
+			st.move(ev.X, ev.Y)
+		case ui.PointerRelease:
+			st.up(false)
+		case ui.PointerCancel:
+			st.up(true)
+		}
 	})
-	return b
+	// Linux and Windows report a finger's touches beside the scrolling they
+	// make of it, where phones raise pointer drags: follow the touches, and
+	// hold the page still meanwhile.
+	st.stage.OnTouch(func(t ui.Touch) {
+		switch t.Phase {
+		case ui.TouchBegan:
+			if st.touch == 0 && st.drag == nil {
+				st.touch = t.ID
+				st.down(t.StartX, t.StartY)
+			}
+		case ui.TouchMoved:
+			if t.ID == st.touch {
+				st.move(t.X, t.Y)
+			}
+		case ui.TouchEnded, ui.TouchCanceled:
+			if t.ID == st.touch {
+				st.up(t.Phase == ui.TouchCanceled)
+				st.touch = 0
+			}
+		}
+	})
+	st.stage.OnScroll(func(ui.ScrollEvent) bool { return st.drag != nil })
+}
+
+// topCard is the card on top, which the pointer can drag.
+func (st *cardStack) topCard() (id string, row *cardRow) {
+	pos := st.pos.Peek()
+	if pos >= len(st.items) {
+		return "", nil
+	}
+	id = st.items[pos].ID
+	return id, st.rows[id]
+}
+
+// down takes the pointer pressing the top card.
+func (st *cardStack) down(px, py float32) {
+	id, row := st.topCard()
+	if row == nil {
+		return
+	}
+	unit := st.unit()
+	x, y := row.x.Peek(), row.y.Peek()
+	height := cardStackHeight * unit
+	if !(ui.Rect{X: x, Y: y, W: st.size.Peek().Width, H: height}).Contains(ui.Point{X: px, Y: py}) {
+		return
+	}
+	st.drag = &cardDrag{
+		id: id, ox: px - x, oy: py - cardUnresist(y, unit), x: x, y: y,
+		samples: []cardSample{{st.c.Now(), px, py}},
+	}
+	st.dragID.Set(id)
+	// Grabbing the top half tips the card the way the hand moves; the bottom
+	// half tips it the other way.
+	if cardAbs(x) < 2 {
+		tilt := float32(1)
+		if py >= y+height/2 {
+			tilt = -1
+		}
+		row.tilt.Set(tilt)
+	}
+}
+
+// move takes the pointer dragging the top card.
+func (st *cardStack) move(px, py float32) {
+	d := st.drag
+	if d == nil {
+		return
+	}
+	unit := st.unit()
+	d.x, d.y = px-d.ox, cardResist(py-d.oy, unit)
+	d.samples = append(d.samples, cardSample{st.c.Now(), px, py})
+	if len(d.samples) > 12 {
+		d.samples = d.samples[1:]
+	}
+	if row := st.rows[d.id]; row != nil {
+		row.x.Jump(d.x)
+		row.y.Jump(d.y)
+	}
+}
+
+// up takes the pointer letting go of the card. A drag let go throws the card
+// when it went far or was flicked, and otherwise, as when the system took the
+// press, springs it home with its velocity.
+func (st *cardStack) up(canceled bool) {
+	d := st.drag
+	if d == nil {
+		return
+	}
+	st.drag = nil
+	st.dragID.Set("")
+	id, row := st.topCard()
+	if row == nil || id != d.id {
+		return
+	}
+	unit := st.unit()
+	v := cardVelocity(d.samples, st.c.Now())
+	dir := cardSign(d.x)
+	width := st.size.Peek().Width
+	flick := cardAbs(v.x) > cardStackFlick*unit && cardSign(v.x) == dir && cardAbs(d.x) > 12*unit
+	far := cardAbs(d.x) > min(width*.35, 140*unit) && !(cardSign(v.x) == -dir && cardAbs(v.x) > 300*unit)
+	if dir != 0 && !canceled && (flick || far) {
+		st.flings[id] = v
+		if dir > 0 {
+			st.decide(CardRight)
+		} else {
+			st.decide(CardLeft)
+		}
+		return
+	}
+	row.back(v)
 }
 
 // reconcile follows changes to the decisions, by the stack or the
 // application: cards newly decided are thrown, and cards whose decisions went
 // away come back from where they left.
-func (sm *cardStackMotion) reconcile(decisions []CardStackDecision, items []CardStackItem, position int) {
+func (st *cardStack) reconcile(known, decisions []CardStackDecision) {
 	p := 0
-	for p < len(sm.known) && p < len(decisions) && sm.known[p] == decisions[p] {
+	for p < len(known) && p < len(decisions) && known[p] == decisions[p] {
 		p++
 	}
-	removed, added := sm.known[p:], decisions[p:]
+	removed, added := known[p:], decisions[p:]
 	if len(removed) == 0 && len(added) == 0 {
 		return
 	}
-	sm.lift = 0
-	clear(sm.returning)
+	st.lift.Set(0)
+	clear(st.returning)
+	position := min(len(decisions), len(st.items))
+	flying := slices.Clone(st.flying.Peek())
 	for _, d := range added {
-		if sm.drag != nil && sm.drag.id == d.ID {
+		if st.drag != nil && st.drag.id == d.ID {
 			// A key or button decided the card mid-drag; the throw takes over.
-			sm.drag = nil
+			st.drag = nil
+			st.dragID.Set("")
 		}
-		if sm.built[d.ID] && !slices.Contains(sm.flying, d.ID) {
-			sm.flying = append(sm.flying, d.ID)
+		if row := st.rows[d.ID]; row != nil {
+			if !slices.Contains(flying, d.ID) {
+				flying = append(flying, d.ID)
+			}
+			st.throw(row, d.ID, d.Decision)
 		}
 	}
 	// The deck deals itself back: the card that will sit deepest returns
 	// first and the top card last.
-	count := min(cardStackVisible, len(removed), len(items)-position)
+	count := min(cardStackVisible, len(removed), len(st.items)-position)
 	for _, d := range removed {
-		sm.flying = slices.DeleteFunc(sm.flying, func(id string) bool { return id == d.ID })
-		depth := slices.IndexFunc(items, func(it CardStackItem) bool { return it.ID == d.ID }) - position
-		exit, ok := sm.exits[d.ID]
+		flying = slices.DeleteFunc(flying, func(id string) bool { return id == d.ID })
+		depth := st.find(d.ID) - position
+		exit, ok := st.exits[d.ID]
 		if !ok || depth < 0 || depth >= cardStackVisible {
 			continue
 		}
@@ -516,280 +535,42 @@ func (sm *cardStackMotion) reconcile(decisions []CardStackDecision, items []Card
 		if len(removed) > 1 {
 			delay = time.Duration(max(count-1-depth, 0)) * cardStackStagger
 		}
-		sm.returning[d.ID] = cardReturn{exit, delay}
+		if row := st.rows[d.ID]; row != nil {
+			// Undone in flight: it turns around from where it is.
+			st.home(row, delay)
+			continue
+		}
+		st.returning[d.ID] = cardReturn{exit, delay}
 	}
-	sm.known = slices.Clone(decisions)
+	st.flying.Set(flying)
+	st.refresh()
 }
 
-// input takes the pointer pressing, dragging and letting go of the top card.
-func (sm *cardStackMotion) input(ev ui.InputEvent) bool {
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	switch ev.Kind {
-	case ui.InputPointerDown:
-		if ev.Button != 0 || sm.top == "" || !sm.topRect.Contains(ev.X, ev.Y) {
-			return false
-		}
-		x, y := sm.topRect.X, sm.topRect.Y
-		d := &cardDrag{
-			id: sm.top, ox: ev.X - x, oy: ev.Y - cardUnresist(y, sm.scale), x: x, y: y,
-			samples: []cardSample{{ev.Time, ev.X, ev.Y}},
-		}
-		// Grabbing the top half tips the card the way the hand moves; the
-		// bottom half tips it the other way.
-		if cardAbs(x) < 2 {
-			d.tilt = 1
-			if ev.Y >= sm.topRect.Y+sm.topRect.H/2 {
-				d.tilt = -1
-			}
-		}
-		sm.drag = d
-	case ui.InputPointerMove:
-		d := sm.drag
-		if d == nil {
-			return false
-		}
-		d.x, d.y = ev.X-d.ox, cardResist(ev.Y-d.oy, sm.scale)
-		d.samples = append(d.samples, cardSample{ev.Time, ev.X, ev.Y})
-		if len(d.samples) > 12 {
-			d.samples = d.samples[1:]
-		}
-	case ui.InputPointerUp:
-		d := sm.drag
-		if d == nil || ev.Button != 0 {
-			return false
-		}
-		sm.drag = nil
-		sm.release = &cardRelease{d.id, d.x, d.y, cardVelocity(d.samples, ev.Time), ev.Canceled}
-	case ui.InputScroll:
-		// On Linux and Windows the finger dragging a card scrolls the page
-		// as well; keep the page still while it holds a card.
-		return sm.drag != nil
-	default:
-		return false
-	}
-	return true
-}
-
-// cardFace is how one card shows in a frame.
-type cardFace struct {
-	depth       int
-	decision    CardDecision
-	interactive bool
-	focus       bool
-	label       string
-	left, right string
-	width       float32
-	scale       float32
-}
-
-// card builds one card: a slot that sinks and shrinks with its depth, and the
-// card in it, which moves and turns as it is dragged and thrown.
-func (sm *cardStackMotion) card(item CardStackItem, f cardFace) {
-	c := ui.Current()
-	t := c.Theme()
-	s := f.scale
-	// TODO(mygo 1.0): .Height(cardStackHeight * s) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	slot := ui.Box().Key(item.ID).Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(0), style.Height(cardStackHeight*s))
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	cm := ui.Local(slot, cardMotionKey{}, func() cardMotion {
-		return cardMotion{tilt: 1, opacity: 1, ax: cardStackSmooth, ay: cardStackSmooth, fade: ui.Animation{Duration: 160 * time.Millisecond, Ease: cardStackEnter}}
-	})
-	id := item.ID
-	ret, returning := sm.returning[id]
-	switch {
-	case !cm.ready && returning:
-		// Brought back by undo or a reset after it was gone: it comes back
-		// from where it left.
-		// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
-		slot.Jump("x", ret.exit.x)
-		slot.Jump("y", ret.exit.y)
-		slot.Jump("opacity", 0)
-		cm.x, cm.y, cm.tilt = ret.exit.x, ret.exit.y, ret.exit.tilt
-		cm.home(ret.delay)
-		delete(sm.returning, id)
-	case cm.ready && f.decision != 0 && cm.decision == 0:
-		sm.throw(cm, id, f.decision, f.width, s)
-	case cm.ready && f.decision == 0 && cm.decision != 0:
-		// Undone in flight: it turns around from where it is.
-		cm.home(ret.delay)
-		delete(sm.returning, id)
-	}
-	cm.ready, cm.decision = true, f.decision
-	if v, ok := sm.backs[id]; ok {
-		delete(sm.backs, id)
-		cm.tx, cm.ty, cm.ax, cm.ay = 0, 0, cardStackMorph, cardStackMorph
-		cm.ax.Spring.Velocity, cm.ay.Spring.Velocity = v.x, v.y
-	}
-	dragging := f.interactive && sm.drag != nil && sm.drag.id == id
-	if dragging {
-		if sm.drag.tilt != 0 {
-			cm.tilt, sm.drag.tilt = sm.drag.tilt, 0
-		}
-		cm.homing = false
-		cm.tx, cm.ty = sm.drag.x, sm.drag.y
-		cm.x, cm.y = slot.Jump("x", sm.drag.x), slot.Jump("y", sm.drag.y)
-	} else {
-		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		cm.x, cm.y = slot.AnimateTo("x", cm.tx, cm.ax), slot.AnimateTo("y", cm.ty, cm.ay)
-	}
-	opacity := slot.AnimateTo("opacity", cm.opacity, cm.fade)
-	if cm.homing && slot.Settled("x") && slot.Settled("y") {
-		cm.homing = false
-	}
-	if f.decision != 0 && slot.Settled("opacity") && opacity <= 0 {
-		// Gone: the flight ends and the card leaves the stack.
-		sm.flying = slices.DeleteFunc(sm.flying, func(other string) bool { return other == id })
-		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-		c.Invalidate()
-	}
-	if f.interactive {
-		sm.top, sm.topRect = id, ui.Rect{X: cm.x, Y: cm.y, W: f.width, H: cardStackHeight * s}
-		if !cm.homing && !dragging {
-			// The cards behind respond to the card springing home.
-			if lift := cardLift(cm.x, cm.y, s); lift != sm.lift {
-				// The cards behind, built before this one, follow in the next
-				// frame the display shows rather than in one built at once.
-				sm.lift = lift
-				// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-				c.AnimationFrame()
-			}
-		}
-	}
-
-	// The slot springs toward its depth; while the top card is dragged away
-	// the cards behind already start to rise.
-	target := float32(f.depth)
-	if f.depth > 0 {
-		target -= sm.lift * cardStackLift
-	}
-	depth := slot.AnimateTo("depth", target, cardStackSmooth)
-	scale := 1 - depth*cardStackShrink
-	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): an element's transform is attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate, s.Skew…, or s.Pose(s.Transform{…}), or ui.Transforms([]s.Transform{…}) in the order given); painting takes a ui.Matrix (p.Transform)
-	// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
-	slot.TransformOrigin(.5, 1).Transform(ui.Scaling(scale, scale).Then(ui.Translation(0, depth*cardStackPeek*s))).
-		Style(ui.LiveOpacity(1 - cardClamp(depth-(cardStackVisible-2))))
-	if !f.interactive {
-		slot.PassThrough()
-	}
-
-	// Resting cards sit flat on their borders; a card in the hand or in flight
-	// floats and casts a shadow.
-	lifted := float32(0)
-	if dragging || f.decision != 0 {
-		lifted = 1
-	}
-	shadow := slot.AnimateTo("shadow", lifted, ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.CubicBezier(.22, 1, .36, 1)})
-	radius := t.Radius * 2
-	slot.Children(func() {
-		// TODO(mygo 1.0): .Opacity(opacity) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		card := ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(0), style.Bottom(0), style.Radius(radius), style.Opacity(opacity)).Transform(ui.Rotation(cm.x / s * cardStackRotate * cm.tilt).Then(ui.Translation(cm.x, cm.y)))
-		if f.interactive {
-			card.Role(ui.RoleGroup).Label(f.label)
-			if dragging {
-				// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-				card.Cursor(style.CursorGrabbing)
-			} else {
-				// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-				card.Cursor(style.CursorGrab)
-			}
-		}
-		card.Children(func() {
-			face := ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(0), style.Bottom(0), style.Radius(radius), style.Background(style.Palette.
-				Background), style.TextColor(style.Palette.
-				Text))
-			if shadow > 0 {
-				// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
-				face.Shadow(0, 12*s, 32*s, 0, style.RGBA(0, 0, 0, .16*shadow))
-			}
-			face.Children(func() {
-				if item.Content != nil {
-					item.Content(radius)
-				}
-				// The cards behind darken a little with their depth.
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if shade := cardClamp(depth / 2); shade > 0 {
-					a := float32(.035)
-					if t.Dark {
-						a = .22
-					}
-					// TODO(mygo 1.0): .Background(style.RGBA(0, 0, 0, a*shade)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(0), style.Bottom(0), style.Radius(radius), style.Background(style.RGBA(0, 0, 0, a*shade))).PassThrough(true)
-				}
-				// The border goes over content reaching the edges.
-				ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(0), style.Bottom(0), style.Radius(radius), style.BorderWidth(1), style.BorderColor(style.Palette.Border)).PassThrough(true)
-			})
-			// Cards returning to the back of the stack carry no verdict.
-			if f.interactive || f.decision != 0 {
-				keep := cardClamp((cm.x - cardStackStampFrom*s) / ((cardStackStampTo - cardStackStampFrom) * s))
-				pass := cardClamp((-cardStackStampFrom*s - cm.x) / ((cardStackStampTo - cardStackStampFrom) * s))
-				if keep > 0 {
-					// TODO(mygo 1.0): .Opacity(keep) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					cardStamp(lucide.Check, f.right, style.Palette.Success, true, s).Style(style.Opacity(keep))
-				}
-				if pass > 0 {
-					// TODO(mygo 1.0): .Opacity(pass) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					cardStamp(lucide.X, f.left, style.Palette.TextMuted, false, s).Style(style.Opacity(pass))
-				}
-			}
-			// Keyboard focus on the stack outlines its top card.
-			if f.interactive && f.focus {
-				o := 3 * s
-				// TODO(mygo 1.0): .Left(-o - 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Right(-o - 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Right(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Top(-o - 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Bottom(-o - 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Bottom(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Radius(radius + o + 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Style(style.Position(style.Absolute), style.Left(-o-2), style.Right(-o-2), style.Top(-o-2), style.Bottom(-o-2), style.Radius(radius+o+2), style.BorderWidth(2), style.BorderColor(style.Palette.
-					Focus)).PassThrough(true)
-
-			}
-		})
-	})
-}
-
-// cardStamp is the pill naming the action a card dragged that way takes.
-func cardStamp(icon func() *ui.SVG, label string, tint style.Color, keep bool, s float32) ui.Element {
-	c := ui.Current()
-	t := c.Theme()
-	border, bg := style.Palette.Border, style.Palette.Surface
-	if keep {
-		border, bg = t.Border.Mix(tint, .32), t.Surface.Mix(tint, .09)
-	}
-	stamp := ui.Row().Style(style.Position(style.Absolute), style.Top(16*s), style.Height(32*s), style.Align(style.Center), style.Gap(6*s), style.Padding(0, 12*s, 0, 10*s), style.Radius(16*s), style.BorderWidth(1), style.BorderColor(border), style.Background(bg), style.TextColor(style.Palette.
-		Text)).PassThrough(true)
-	if keep {
-		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		stamp.Left(16 * s)
-	} else {
-		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
-		stamp.Right(16 * s)
-	}
-	stamp.Children(func() {
-		Icon(icon).Style(style.Width(16*s), style.Height(16*s), style.TextColor(tint))
-		Text(label).SingleLine().FontWeight(500).FontSize(t.Rem(.875))
-	})
-	return stamp
+// endFlight takes a card whose flight ended out of the stack.
+func (st *cardStack) endFlight(id string) {
+	st.flying.Set(slices.DeleteFunc(slices.Clone(st.flying.Peek()), func(other string) bool { return other == id }))
+	st.refresh()
 }
 
 // throw sends a card off toward the side d: along the flick when it heads
 // that way, otherwise along the drag, otherwise straight out.
-func (sm *cardStackMotion) throw(cm *cardMotion, id string, d CardDecision, width, s float32) {
+func (st *cardStack) throw(row *cardRow, id string, d CardDecision) {
+	unit := st.unit()
 	dir := float32(-1)
 	if d == CardRight {
 		dir = 1
 	}
 	// Buttons and keys throw with a default flick; a drag keeps the pointer's
 	// velocity.
-	v, ok := sm.flings[id]
-	delete(sm.flings, id)
+	v, ok := st.flings[id]
+	delete(st.flings, id)
 	if !ok {
-		v = cardPoint{dir * 900 * s, -120 * s}
+		v = cardPoint{dir * 900 * unit, -120 * unit}
 	}
-	cx, cy := cm.x, cm.y
+	cx, cy := row.x.Peek(), row.y.Peek()
 	ux, uy := v.x, v.y
-	if float32(math.Hypot(float64(ux), float64(uy))) < 200*s || cardSign(ux) != dir {
-		if cardAbs(cx) > 8*s {
+	if float32(math.Hypot(float64(ux), float64(uy))) < 200*unit || cardSign(ux) != dir {
+		if cardAbs(cx) > 8*unit {
 			ux, uy = cx, cy*.5
 		} else {
 			ux, uy = dir, -.12
@@ -808,22 +589,269 @@ func (sm *cardStackMotion) throw(cm *cardMotion, id string, d CardDecision, widt
 		}
 	}
 	// Far enough to clear a typical column; the fade ends before the spring.
+	width := st.size.Peek().Width
+	if width == 0 {
+		width = cardStackWidth * unit
+	}
 	reach := width * 1.6
-	exit := cardExit{cx + ux*reach, cy + uy*reach, cm.tilt}
-	sm.exits[id] = exit
-	cm.tx, cm.ty, cm.ax, cm.ay = exit.x, exit.y, cardStackThrow, cardStackThrow
-	cm.ax.Spring.Velocity, cm.ay.Spring.Velocity = v.x, v.y
-	cm.opacity, cm.fade = 0, cardStackFade
-	cm.homing = false
+	exit := cardExit{cx + ux*reach, cy + uy*reach, row.tilt.Peek()}
+	st.exits[id] = exit
+	throw := cardStackThrow
+	throw.Spring.Velocity = v.x
+	row.x.Animate(exit.x, throw)
+	throw.Spring.Velocity = v.y
+	row.y.Animate(exit.y, throw)
+	row.opacity.Animate(0, cardStackFade)
 }
 
 // home brings a card back to its place after delay.
-func (cm *cardMotion) home(delay time.Duration) {
-	cm.tx, cm.ty, cm.ax, cm.ay = 0, 0, cardStackSmooth, cardStackSmooth
-	cm.ax.Delay, cm.ay.Delay = delay, delay
-	cm.opacity = 1
-	cm.fade = ui.Animation{Duration: 160 * time.Millisecond, Ease: cardStackEnter, Delay: delay}
-	cm.homing = true
+func (st *cardStack) home(row *cardRow, delay time.Duration) {
+	move := cardStackSmooth
+	move.Delay = delay
+	row.x.Animate(0, move)
+	row.y.Animate(0, move)
+	row.opacity.Animate(1, ui.Animation{Duration: 160 * time.Millisecond, Ease: cardStackEnter, Delay: delay})
+}
+
+// back springs a card let go short of a decision to its place, going on at
+// the velocity v of the pointer.
+func (row *cardRow) back(v cardPoint) {
+	move := cardStackMorph
+	move.Spring.Velocity = v.x
+	row.x.Animate(0, move)
+	move.Spring.Velocity = v.y
+	row.y.Animate(0, move)
+}
+
+// card builds one card: a slot that sinks and shrinks with its depth, and the
+// card in it, which moves and turns as it is dragged and thrown.
+func (st *cardStack) card(id string) {
+	item := st.items[st.find(id)]
+	index := st.find(id)
+	decision := ui.NewMemo(func() CardDecision {
+		for _, d := range st.state.Decisions.Get() {
+			if d.ID == id {
+				return d.Decision
+			}
+		}
+		return 0
+	})
+	// depth is how many cards sit in front of this one; a card decided sits on
+	// top, where it left.
+	depthIndex := ui.NewMemo(func() int {
+		if decision.Get() != 0 {
+			return 0
+		}
+		return index - st.pos.Get()
+	})
+	interactive := ui.NewMemo(func() bool { return decision.Get() == 0 && depthIndex.Get() == 0 })
+	row := &cardRow{
+		x: ui.NewAnimated(0, cardStackSmooth), y: ui.NewAnimated(0, cardStackSmooth),
+		opacity: ui.NewAnimated(1, cardStackFade), tilt: ui.NewSignal(float32(1)),
+	}
+	st.rows[id] = row
+	ui.OnCleanup(func() {
+		if st.rows[id] == row {
+			delete(st.rows, id)
+		}
+	})
+	if ret, ok := st.returning[id]; ok {
+		// Brought back by undo or a reset after it was gone: it comes back from
+		// where it left.
+		delete(st.returning, id)
+		row.x.Jump(ret.exit.x)
+		row.y.Jump(ret.exit.y)
+		row.opacity.Jump(0)
+		row.tilt.Set(ret.exit.tilt)
+		st.home(row, ret.delay)
+	}
+
+	// The card leaves the stack once it has faded out.
+	gone := ui.NewMemo(func() bool { return decision.Get() != 0 && row.opacity.Get() <= 0 && row.opacity.Settled() })
+	ui.Watch(gone.Get, func(on, _ bool) {
+		if on {
+			st.endFlight(id)
+		}
+	})
+	// The cards behind rise as the top card is dragged away or springs home.
+	ui.Watch(func() float32 { return cardLift(row.x.Get(), row.y.Get(), st.unit()) }, func(lift, _ float32) {
+		if interactive.Peek() {
+			st.lift.Set(lift)
+		}
+	})
+
+	// The slot springs toward its depth; while the top card is dragged away
+	// the cards behind already start to rise.
+	depth := ui.AnimateTo(func() float32 {
+		target := float32(depthIndex.Get())
+		if target > 0 {
+			target -= st.lift.Get() * cardStackLift
+		}
+		return target
+	}, cardStackSmooth)
+	// Resting cards sit flat on their borders; a card in the hand or in flight
+	// floats and casts a shadow.
+	shadow := ui.AnimateTo(func() float32 {
+		if st.dragID.Get() == id || decision.Get() != 0 {
+			return 1
+		}
+		return 0
+	}, ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.CubicBezier(.22, 1, .36, 1), NonMotion: true})
+
+	slot := ui.Box().Key(id).Style(
+		s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(0), s.Origin(.5, 1),
+		themed(func(t *ui.Theme) s.Attr { return s.Height(cardStackHeight * t.Space(.25)) }),
+		ui.LivePose(func() s.Transform {
+			d := depth.Get()
+			return s.Transform{Y: d * cardStackPeek * st.unit(), Scale: 1 - d*cardStackShrink}
+		}),
+		ui.LiveOpacity(func() float32 { return 1 - cardClamp(depth.Get()-(cardStackVisible-2)) }))
+	slot.PassThrough(func() bool { return !interactive.Get() })
+
+	radius := ui.Untrack(func() float32 { return ui.Current().Theme().Radius * 2 })
+	slot.Children(func() {
+		card := ui.Box().Style(
+			s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(0), s.Bottom(0), s.Radius(radius),
+			ui.LiveOpacity(row.opacity),
+			ui.LivePose(func() s.Transform {
+				x := row.x.Get()
+				return s.Transform{X: x, Y: row.y.Get(), Rotate: x / st.unit() * cardStackRotate * row.tilt.Get()}
+			}),
+			s.Dynamic(func() s.Attr {
+				switch {
+				case !interactive.Get():
+					return s.Of()
+				case st.dragID.Get() == id:
+					return s.Cursor(s.CursorGrabbing)
+				}
+				return s.Cursor(s.CursorGrab)
+			}))
+		card.Role(ui.RoleGroup).Label(func() string {
+			if !interactive.Get() {
+				return ""
+			}
+			return st.m.Format("cardStackCard", map[string]any{"label": item.Label, "index": index + 1, "count": len(st.items)})
+		})
+		card.Children(func() {
+			face := ui.Box().Style(
+				s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(0), s.Bottom(0), s.Radius(radius),
+				s.Background(s.Palette.Background), s.TextColor(s.Palette.Text),
+				s.Dynamic(func() s.Attr {
+					if k := shadow.Get(); k > 0 {
+						unit := st.unit()
+						return s.Shadow(s.BoxShadow{Y: 12 * unit, Blur: 32 * unit, Color: s.RGBA(0, 0, 0, .16*k)})
+					}
+					return s.Of()
+				}))
+			face.Children(func() {
+				if item.Content != nil {
+					item.Content(radius)
+				}
+				// The cards behind darken a little with their depth.
+				ui.Box().Style(
+					s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(0), s.Bottom(0), s.Radius(radius),
+					s.Dynamic(func() s.Attr {
+						a := float32(.035)
+						if st.c.Theme().Dark {
+							a = .22
+						}
+						return s.Background(s.RGBA(0, 0, 0, a*cardClamp(depth.Get()/2)))
+					})).PassThrough(true)
+				// The border goes over content reaching the edges.
+				ui.Box().Style(
+					s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(0), s.Bottom(0), s.Radius(radius),
+					s.BorderWidth(1), s.BorderColor(s.Palette.Border)).PassThrough(true)
+			})
+			// Cards returning to the back of the stack carry no verdict.
+			stamped := func(x float32) float32 {
+				unit := st.unit()
+				return cardClamp((x - cardStackStampFrom*unit) / ((cardStackStampTo - cardStackStampFrom) * unit))
+			}
+			verdict := func(dir float32) func() bool {
+				return func() bool { return (interactive.Get() || decision.Get() != 0) && stamped(dir*row.x.Get()) > 0 }
+			}
+			ui.Show(verdict(1), func() {
+				cardStamp(lucide.Check, st.right, s.Palette.Success, true, func() float32 { return stamped(row.x.Get()) })
+			})
+			ui.Show(verdict(-1), func() {
+				cardStamp(lucide.X, st.left, s.Palette.TextMuted, false, func() float32 { return stamped(-row.x.Get()) })
+			})
+			// Keyboard focus on the stack outlines its top card.
+			ui.Show(func() bool { return st.stage.FocusVisible() && interactive.Get() }, func() {
+				ui.Box().Style(s.Position(s.Absolute), s.BorderWidth(2), s.BorderColor(s.Palette.Focus),
+					themed(func(t *ui.Theme) s.Attr {
+						o := 3*t.Space(.25) + 2
+						return s.Of(s.Left(-o), s.Right(-o), s.Top(-o), s.Bottom(-o), s.Radius(radius+o))
+					})).PassThrough(true)
+			})
+		})
+	})
+}
+
+// emptyPanel is what shows once every card is decided.
+func (st *cardStack) emptyPanel() {
+	rise := ui.Untrack(func() float32 { return 8 * st.unit() })
+	empty := ui.Column().Key("empty").Style(
+		s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(0), s.Align(s.Center), s.Justify(s.Center),
+		s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.TextColor(s.Palette.Text),
+		themed(func(t *ui.Theme) s.Attr {
+			return s.Of(s.Height(cardStackHeight*t.Space(.25)), s.Gap(t.Space(3)), s.Padding(t.Space(6)), s.Radius(t.Radius*2))
+		}),
+		s.Dynamic(func() s.Attr {
+			if st.stage.FocusVisible() {
+				return s.Of(s.BorderWidth(2), s.BorderColor(s.Palette.Focus))
+			}
+			return s.Of()
+		}),
+		ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 240 * time.Millisecond, Ease: cardStackEnter}}),
+		s.Enter(s.Y(rise)))
+	empty.Children(func() {
+		if st.options.Empty != nil {
+			st.options.Empty(st.reset)
+			return
+		}
+		Text(st.m.Text("cardStackReviewed")).Style(s.FontWeight(500), s.TextAlign(s.Center))
+		cardStackButton(lucide.RotateCcw, st.m.Text("cardStackStartOver"), ButtonOutline, nil).OnClick(st.reset)
+	})
+}
+
+// cardStackButton is a labeled action with a leading icon. disabled may be
+// nil.
+func cardStackButton(icon func() *ui.SVG, label string, variant ButtonVariant, disabled func() bool) ui.Element {
+	b := Button("", variant).Label(label)
+	if disabled != nil {
+		b.Disabled(disabled)
+	}
+	b.Style(themed(func(t *ui.Theme) s.Attr { return s.Gap(t.Space(1.5)) }))
+	b.Children(func() {
+		Icon(icon).Style(themed(func(t *ui.Theme) s.Attr { return s.Of(s.Width(t.Rem(1)), s.Height(t.Rem(1))) }))
+		Text(label).Style(s.SingleLine(true))
+	})
+	return b
+}
+
+// cardStamp is the pill naming the action a card dragged that way takes, as
+// opaque as opacity says.
+func cardStamp(icon func() *ui.SVG, label string, tint s.Color, keep bool, opacity func() float32) ui.Element {
+	stamp := ui.Row().Style(
+		s.Position(s.Absolute), s.Align(s.Center), s.BorderWidth(1), s.TextColor(s.Palette.Text),
+		ui.LiveOpacity(opacity),
+		themed(func(t *ui.Theme) s.Attr {
+			unit := t.Space(.25)
+			border, bg := s.Palette.Border, s.Palette.Surface
+			side := s.Right(16 * unit)
+			if keep {
+				border, bg = t.Border.Mix(tint, .32), t.Surface.Mix(tint, .09)
+				side = s.Left(16 * unit)
+			}
+			return s.Of(s.Top(16*unit), s.Height(32*unit), s.Gap(6*unit), s.Padding(0, 12*unit, 0, 10*unit), s.Radius(16*unit),
+				s.BorderColor(border), s.Background(bg), side)
+		})).PassThrough(true)
+	stamp.Children(func() {
+		Icon(icon).Style(s.TextColor(tint), themed(func(t *ui.Theme) s.Attr { return s.Of(s.Width(16*t.Space(.25)), s.Height(16*t.Space(.25))) }))
+		Text(label).Style(s.SingleLine(true), s.FontWeight(500), themed(func(t *ui.Theme) s.Attr { return s.FontSize(t.Rem(.875)) }))
+	})
+	return stamp
 }
 
 // cardLift is how far the cards behind have risen, from 0 to 1, for the top
