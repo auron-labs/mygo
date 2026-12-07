@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
-	"github.com/auron-labs/mygo/onevra/theme"
 	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
@@ -13,35 +12,36 @@ import (
 func TestTextBoxBufferEditing(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		buffer := ui.NewTextBuffer("")
-		options := TextBoxOptions{LeadingIcon: lucide.Search()}
-		tt := ui.NewTester(func() {
-			c := ui.Current()
-			c.SetTheme(theme.Palette(dark))
-			TextBoxBuffer(buffer, options).Label("Buffer").Style(s.Width(240), s.Height(100))
-		}, 300, 120)
-		tt.ClickAt(18, 15)
+		options := ui.NewSignal(TextBoxOptions{LeadingIcon: lucide.Search()})
+		tt := textBoxTester(dark, 300, 120, nil, buffer, options, func(in *TextBoxControl) {
+			in.Label("Buffer").Style(s.Width(240), s.Height(100))
+		})
+		// A new input has not the focus: click it, and put the caret at the end.
+		edit := func(o TextBoxOptions) {
+			options.Set(o)
+			tt.Frame()
+			tt.ClickAt(ui.Point{X: 18, Y: 15})
+			tt.Key(textShortcutModifier(), ui.KeyEnd)
+		}
+		tt.ClickAt(ui.Point{X: 18, Y: 15})
 		tt.Type("Hello 世界")
 		tt.Key(0, ui.KeyEnter)
 		if got := buffer.String(); got != "Hello 世界" {
 			t.Fatalf("single-line editing: %q", got)
 		}
-		options.Multiline = true
-		tt.Frame()
+		edit(TextBoxOptions{LeadingIcon: lucide.Search(), Multiline: true})
 		tt.Key(0, ui.KeyEnter)
 		tt.Type("Second line")
 		if got := buffer.String(); got != "Hello 世界\nSecond line" {
 			t.Fatalf("multiline editing: %q", got)
 		}
-		options.ReadOnly = true
-		tt.Frame()
+		edit(TextBoxOptions{LeadingIcon: lucide.Search(), Multiline: true, ReadOnly: true})
 		tt.Type("ignored")
 		tt.Key(0, ui.KeyBackspace)
 		if got := buffer.String(); got != "Hello 世界\nSecond line" {
 			t.Fatalf("read-only editing: %q", got)
 		}
-		options.ReadOnly = false
-		options.Multiline = false
-		tt.Frame()
+		edit(TextBoxOptions{LeadingIcon: lucide.Search()})
 		tt.Key(0, ui.KeyEnter)
 		tt.Type("!")
 		if got := buffer.String(); got != "Hello 世界\nSecond line!" {
@@ -55,25 +55,11 @@ func TestTextBoxBufferAppearance(t *testing.T) {
 		for _, multiline := range []bool{false, true} {
 			for _, readOnly := range []bool{false, true} {
 				for _, icon := range []*ui.SVG{nil, lucide.Search()} {
-					value := "Hello 世界"
-					buffer := ui.NewTextBuffer(value)
-					options := TextBoxOptions{Multiline: multiline, ReadOnly: readOnly, LeadingIcon: icon}
-					makeTester := func(buffered bool) *ui.Tester {
-						return ui.NewTester(func() {
-							c := ui.Current()
-							c.SetTheme(theme.Palette(dark))
-							var e ui.Element
-							if buffered {
-								e = TextBoxBuffer(buffer, options)
-							} else {
-								e = TextBox(&value, options)
-							}
-							// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-							// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-							e.Label("Input").Width(240).Height(100)
-						}, 300, 120)
-					}
-					plain, buffered := makeTester(false), makeTester(true)
+					text := "Hello 世界"
+					options := ui.NewSignal(TextBoxOptions{Multiline: multiline, ReadOnly: readOnly, LeadingIcon: icon})
+					configure := func(in *TextBoxControl) { in.Label("Input").Style(s.Width(240), s.Height(100)) }
+					plain := textBoxTester(dark, 300, 120, ui.NewSignal(text), nil, options, configure)
+					buffered := textBoxTester(dark, 300, 120, nil, ui.NewTextBuffer(text), options, configure)
 					if !bytes.Equal(plain.Image().Pix, buffered.Image().Pix) {
 						t.Fatal("buffer appearance differs from TextBox")
 					}
@@ -95,16 +81,9 @@ func TestTextBoxBufferAppearance(t *testing.T) {
 func TestTextBoxBufferExternalEditsAndSelection(t *testing.T) {
 	for _, multiline := range []bool{false, true} {
 		buffer := ui.NewTextBuffer("Initial")
-		var focused bool
-		selectText := false
-		var start, end int
+		var input *TextBoxControl
 		tt := ui.NewTester(func() {
-			input := TextBoxBuffer(buffer, TextBoxOptions{Multiline: multiline, ReadOnly: true}).Label("Buffer")
-			focused = input.Focused()
-			if selectText {
-				input.SetTextSelection(0, 2)
-				start, end = input.TextSelection()
-			}
+			input = TextBoxBuffer(buffer, TextBoxOptions{Multiline: multiline, ReadOnly: true}).Label("Buffer")
 		}, 300, 120)
 		before := append([]byte(nil), tt.Image().Pix...)
 		buffer.Set("你好 world")
@@ -115,9 +94,9 @@ func TestTextBoxBufferExternalEditsAndSelection(t *testing.T) {
 		if err := tt.Click("Buffer"); err != nil {
 			t.Fatal(err)
 		}
-		selectText = true
+		input.SetTextSelection(0, 2)
 		tt.Frame()
-		if !focused || start != 0 || end != 2 {
+		if start, end := input.TextSelection(); !tt.Focused("Buffer") || start != 0 || end != 2 {
 			t.Fatalf("read-only focus/selection: %d:%d", start, end)
 		}
 		tt.Type("ignored")

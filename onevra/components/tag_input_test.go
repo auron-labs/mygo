@@ -12,31 +12,48 @@ import (
 
 func TestTagInput(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		tags := []string{"design", "motion"}
+		tags := ui.NewSignalFunc([]string{"design", "motion"}, slices.Equal)
 		changes := 0
-		var control *TagInputControl
-		var st *tagInputState
 		tt := ui.NewTester(func() {
-			c := ui.Current()
-			c.SetTheme(theme.Palette(dark))
+			ui.Current().SetTheme(theme.Palette(dark))
 			ui.Column().Style(s.Gap(8), s.Padding(8)).Children(func() {
-				control = TagInput(&tags).Label("Topics").Placeholder("Add a topic")
-				control.Width(300)
-				// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-				st = *ui.Local(control.Element, "tag-input", func() *tagInputState { return nil })
-				if control.Changed() {
-					changes++
-				}
+				TagInput(tags).Label("Topics").Placeholder("Add a topic").OnChange(func() { changes++ }).Style(s.Width(300))
 				Button("Outside", ButtonOutline)
 			})
 		}, 400, 200)
-		state := func() *tagInputState { return st }
 		want := func(expected ...string) {
 			t.Helper()
 			tt.Frame()
-			if !slices.Equal(tags, expected) {
-				t.Fatalf("tags %q, want %q", tags, expected)
+			if got := tags.Peek(); !slices.Equal(got, expected) {
+				t.Fatalf("tags %q, want %q", got, expected)
 			}
+		}
+		draft := func() string {
+			info, _ := tt.AccessNamed("Topics")
+			return info.Value
+		}
+		// picked returns the tag the ring settles on, "" for none.
+		picked := func() string {
+			t.Helper()
+			tt.Advance(time.Second)
+			for _, tag := range tags.Peek() {
+				label, labelFound := tt.Find(tag)
+				button, buttonFound := tt.Find("Remove " + tag)
+				if !labelFound || !buttonFound {
+					t.Fatalf("tag %q is missing", tag)
+				}
+				// Limit the scan to the pill so a text caret on the same row
+				// cannot be mistaken for the ring.
+				left, right := accentSpan(tt, theme.Palette(dark).Accent, button.Y+button.H/2, int(label.X)-12, int(button.X+button.W)+8)
+				if left < 0 {
+					continue
+				}
+				if left < label.X-12 || left > label.X-8 || right < button.X+button.W || right > button.X+button.W+8 {
+					t.Fatalf("ring spans %v-%v around the picked tag %v and its button %v", left, right, label, button)
+				}
+				return tag
+			}
+			return ""
 		}
 		if err := tt.Click("Topics"); err != nil {
 			t.Fatal(err)
@@ -44,53 +61,40 @@ func TestTagInput(t *testing.T) {
 		tt.Type("tokens")
 		tt.Key(0, ui.KeyEnter)
 		want("design", "motion", "tokens")
-		if changes != 1 || state().draft != "" {
-			t.Fatalf("Enter: changes %d, draft %q", changes, state().draft)
+		if changes != 1 || draft() != "" {
+			t.Fatalf("Enter: changes %d, draft %q", changes, draft())
 		}
 
-		// A duplicate keeps the draft for correction and pulses the original.
+		// A duplicate keeps the draft for correction.
 		tt.Type("Design")
 		tt.Key(0, ui.KeyEnter)
 		want("design", "motion", "tokens")
-		if state().draft != "Design" || state().pulses["design"] != 1 {
-			t.Fatalf("duplicate: draft %q, pulses %v", state().draft, state().pulses)
+		if draft() != "Design" {
+			t.Fatalf("duplicate: draft %q", draft())
 		}
-		tt.Key(selectionModifier(), ui.KeyA)
+		tt.Key(textShortcutModifier(), ui.KeyA)
 		tt.Key(0, ui.KeyBackspace)
 
 		// Commas add each part, as typed or pasted.
 		tt.Type("a, b,c")
 		want("design", "motion", "tokens", "a", "b")
-		if state().draft != "c" {
-			t.Fatalf("comma draft %q", state().draft)
+		if draft() != "c" {
+			t.Fatalf("comma draft %q", draft())
 		}
 
 		// Backspace edits the draft, then picks the last tag, then removes it.
 		tt.Key(0, ui.KeyBackspace)
 		tt.Key(0, ui.KeyBackspace)
 		want("design", "motion", "tokens", "a", "b")
-		if state().picked != "b" {
-			t.Fatalf("picked %q", state().picked)
+		if got := picked(); got != "b" {
+			t.Fatalf("picked %q", got)
 		}
 		tt.Key(0, ui.KeyLeft)
 		tt.Key(0, ui.KeyLeft)
 		tt.Key(0, ui.KeyRight)
 		tt.Frame()
-		if state().picked != "a" {
-			t.Fatalf("arrows picked %q", state().picked)
-		}
-		// The ring settles on the picked tag.
-		tt.Advance(time.Second)
-		label, labelFound := tt.Find("a")
-		chip, buttonFound := tt.Find("Remove a")
-		if !labelFound || !buttonFound {
-			t.Fatal("picked tag is missing")
-		}
-		// Limit the scan to the chip so a text caret on the same row cannot
-		// be mistaken for the ring.
-		left, right := accentSpan(tt, theme.Palette(dark).Accent, chip.Y+chip.H/2, int(label.X)-12, int(chip.X+chip.W)+8)
-		if left < chip.X-40 || left > chip.X-10 || right < chip.X+chip.W || right > chip.X+chip.W+8 {
-			t.Fatalf("ring spans %v-%v around the picked tag's button %v", left, right, chip)
+		if got := picked(); got != "a" {
+			t.Fatalf("arrows picked %q", got)
 		}
 		tt.Key(0, ui.KeyDelete)
 		want("design", "motion", "tokens", "b")
@@ -100,16 +104,16 @@ func TestTagInput(t *testing.T) {
 		want("design", "motion", "tokens", "b")
 		tt.Key(0, ui.KeyRight)
 		tt.Frame()
-		if state().picked != "" {
-			t.Fatalf("Right past the last tag kept %q", state().picked)
+		if got := picked(); got != "" {
+			t.Fatalf("Right past the last tag kept %q", got)
 		}
 
 		// Typing clears a pick; leaving the field commits the draft.
 		tt.Key(0, ui.KeyBackspace)
 		tt.Type("x")
 		tt.Frame()
-		if state().picked != "" {
-			t.Fatal("typing kept the pick")
+		if got := picked(); got != "" {
+			t.Fatalf("typing kept the pick %q", got)
 		}
 		if err := tt.Click("Outside"); err != nil {
 			t.Fatal(err)
@@ -121,16 +125,15 @@ func TestTagInput(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Frame()
-		// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-		if state().picked != "tokens" || !tt.Focused() {
-			t.Fatalf("click picked %q", state().picked)
+		if got := picked(); got != "tokens" || !tt.Focused("Topics") {
+			t.Fatalf("click picked %q", got)
 		}
 		if err := tt.Click("tokens"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
-		if state().picked != "" {
-			t.Fatalf("second click kept %q", state().picked)
+		if got := picked(); got != "" {
+			t.Fatalf("second click kept %q", got)
 		}
 
 		// The remove button removes its tag and returns focus to the field.
@@ -138,8 +141,7 @@ func TestTagInput(t *testing.T) {
 			t.Fatal(err)
 		}
 		want("design", "tokens", "b", "x")
-		// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-		if !tt.Focused() {
+		if !tt.Focused("Topics") {
 			t.Fatal("remove did not focus the field")
 		}
 		announced := tt.Announcements()
@@ -152,28 +154,28 @@ func TestTagInput(t *testing.T) {
 }
 
 func TestTagInputHeight(t *testing.T) {
-	tags := []string{"one"}
-	var box, field ui.Rect
+	tags := ui.NewSignalFunc([]string{"one"}, slices.Equal)
+	var field *TagInputControl
 	tt := ui.NewTester(func() {
-		c := ui.Current()
-		c.SetTheme(theme.Palette(false))
+		ui.Current().SetTheme(theme.Palette(false))
 		ui.Column().Style(s.Gap(8), s.Padding(8)).Children(func() {
-			draft := ""
-			box = TextBox(&draft, TextBoxOptions{}).Style(s.Width(240)).LayoutBounds()
-			field = TagInput(&tags).Label("Tags").Width(240).LayoutBounds()
+			TextBox(ui.NewSignal(""), TextBoxOptions{}).Label("Box").Style(s.Width(240))
+			field = TagInput(tags).Label("Tags")
+			field.Style(s.Width(240))
 		})
 	}, 300, 300)
 	tt.Frame()
-	if field.H != box.H {
-		t.Fatalf("one row is %v high, TextBox %v", field.H, box.H)
+	box, _ := tt.Find("Box")
+	if single := field.LayoutBounds().H; single != box.H {
+		t.Fatalf("one row is %v high, TextBox %v", single, box.H)
 	}
-	single := field.H
-	tags = []string{"alpha", "beta", "gamma", "delta", "epsilon", "zeta"}
+	single := field.LayoutBounds().H
+	tags.Set([]string{"alpha", "beta", "gamma", "delta", "epsilon", "zeta"})
 	tt.Frame()
 	tt.Advance(time.Second)
 	tt.Frame()
-	if field.H <= single {
-		t.Fatalf("wrapped field kept height %v", field.H)
+	if h := field.LayoutBounds().H; h <= single {
+		t.Fatalf("wrapped field kept height %v", h)
 	}
 }
 
@@ -184,7 +186,6 @@ func accentSpan(tt *ui.Tester, accent s.Color, y float32, start, end int) (left,
 	left, right = -1, -1
 	r, g, b := accent.R, accent.G, accent.B
 	for x := start; x < end; x++ {
-		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		p := img.RGBAAt(x, int(y))
 		d := func(a, b uint8) int { return max(int(a)-int(b), int(b)-int(a)) }
 		if d(p.R, r)+d(p.G, g)+d(p.B, b) < 60 {

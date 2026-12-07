@@ -9,25 +9,14 @@ import (
 
 func TestNumberInput(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		value := 0.2
-		disabled := false
+		value := ui.NewSignal(0.2)
+		disabled := ui.NewSignal(false)
 		changes := 0
-		selectAll := false
-		var draft string
+		var control *NumberInputControl
 		tt := ui.NewTester(func() {
-			c := ui.Current()
-			c.SetTheme(theme.Palette(dark))
+			ui.Current().SetTheme(theme.Palette(dark))
 			ui.Column().Disabled(disabled).Children(func() {
-				control := NumberInput(&value, -1, 1, 0.1).Label("Amount")
-				if selectAll {
-					control.input.SetTextSelection(0, 100)
-					selectAll = false
-				}
-				// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-				draft = ui.Local(control.Element, "number-input", func() numberInputState { return numberInputState{} }).text
-				if control.Changed() {
-					changes++
-				}
+				control = NumberInput(value, -1, 1, 0.1).Label("Amount").OnChange(func() { changes++ })
 				Button("Outside", ButtonOutline)
 			})
 		}, 300, 120)
@@ -37,80 +26,85 @@ func TestNumberInput(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+		draft := func() string {
+			info, _ := tt.AccessNamed("Amount")
+			return info.Value
+		}
+		selectAll := func() {
+			control.input.SetTextSelection(0, 100)
+			tt.Frame()
+		}
 		click("Amount Increase")
-		if value != 0.3 || changes != 1 {
-			t.Fatalf("increase: %v, changes %d", value, changes)
+		if got := value.Peek(); got != 0.3 || changes != 1 {
+			t.Fatalf("increase: %v, changes %d", got, changes)
 		}
 		click("Amount Decrease")
-		if value != 0.2 {
+		if got := value.Peek(); got != 0.2 {
 			up, _ := tt.Find("Amount Increase")
 			down, _ := tt.Find("Amount Decrease")
-			t.Fatalf("value %v; up=%v down=%v", value, up, down)
+			t.Fatalf("value %v; up=%v down=%v", got, up, down)
 		}
 		click("Amount")
 		tt.Key(0, ui.KeyUp)
-		if value != 0.3 {
-			t.Fatal(value)
+		if got := value.Peek(); got != 0.3 {
+			t.Fatal(got)
 		}
 		tt.Key(0, ui.KeyDown)
-		if value != 0.2 {
-			t.Fatal(value)
+		if got := value.Peek(); got != 0.2 {
+			t.Fatal(got)
 		}
-		selectAll = true
-		tt.Frame()
+		selectAll()
 		tt.Type("-")
-		if value != 0.2 {
+		if got := value.Peek(); got != 0.2 {
 			t.Fatal("partial input changed value")
 		}
 		tt.Type("0.7")
-		if value != -0.7 {
-			t.Fatalf("typed %v", value)
+		if got := value.Peek(); got != -0.7 {
+			t.Fatalf("typed %v", got)
 		}
-		selectAll = true
-		tt.Frame()
+		selectAll()
 		tt.Type("99")
-		if value != -0.7 {
+		if got := value.Peek(); got != -0.7 {
 			t.Fatal("out-of-range input changed value")
 		}
 		tt.Key(0, ui.KeyEnter)
-		if draft != "-0.7" {
-			t.Fatalf("Enter did not restore value: %q", draft)
+		if got := draft(); got != "-0.7" {
+			t.Fatalf("Enter did not restore value: %q", got)
 		}
-		selectAll = true
-		tt.Frame()
+		selectAll()
 		tt.Type("invalid")
 		click("Outside")
-		if draft != "-0.7" {
+		if got := draft(); got != "-0.7" {
 			t.Fatal("blur did not restore value")
 		}
 		click("Amount")
-		value = 0.95
+		value.Set(0.95)
 		tt.Frame()
-		if draft != "0.95" {
+		if got := draft(); got != "0.95" {
 			t.Fatal("external update not displayed")
 		}
 		click("Amount Increase")
-		if value != 1 {
-			t.Fatal("upper clamp", value)
+		if got := value.Peek(); got != 1 {
+			t.Fatal("upper clamp", got)
 		}
 		before := changes
 		click("Amount Increase")
 		if changes != before {
 			t.Fatal("bound reported change")
 		}
-		value = -1
+		value.Set(-1)
 		tt.Frame()
 		click("Amount Decrease")
-		if value != -1 {
+		if got := value.Peek(); got != -1 {
 			t.Fatal("lower clamp")
 		}
-		disabled = true
+		disabled.Set(true)
 		tt.Frame()
 		click("Amount Increase")
 		click("Amount")
 		tt.Key(0, ui.KeyUp)
 		tt.Type("0")
-		if value != -1 {
+		if got := value.Peek(); got != -1 {
 			t.Fatal("disabled changed")
 		}
 		input, _ := tt.Find("Amount")
@@ -129,22 +123,21 @@ func TestNumberInput(t *testing.T) {
 }
 
 func TestNumberInputClampAndIsolation(t *testing.T) {
-	a, b := 20.0, 0.0
+	a, b := ui.NewSignal(20.0), ui.NewSignal(0.0)
 	var changed bool
 	tt := ui.NewTester(func() {
 		ui.Column().Children(func() {
-			n := NumberInput(&a, 0, 10, 1).Label("A")
-			changed = n.Changed()
-			NumberInput(&b, 0, 10, 1).Label("B")
+			NumberInput(a, 0, 10, 1).Label("A").OnChange(func() { changed = true })
+			NumberInput(b, 0, 10, 1).Label("B")
 		})
 	}, 300, 120)
-	if a != 10 || changed {
+	if a.Peek() != 10 || changed {
 		t.Fatal("initial clamp")
 	}
 	if err := tt.Click("B Increase"); err != nil {
 		t.Fatal(err)
 	}
-	if b != 1 || a != 10 {
+	if b.Peek() != 1 || a.Peek() != 10 {
 		t.Fatal("state isolation")
 	}
 }

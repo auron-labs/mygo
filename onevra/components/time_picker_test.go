@@ -10,19 +10,17 @@ import (
 
 func TestTimePicker(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		value := time.Date(2024, 2, 29, 12, 30, 45, 123, time.FixedZone("Test", 3600))
-		original := value
+		original := time.Date(2024, 2, 29, 12, 30, 45, 123, time.FixedZone("Test", 3600))
+		signal := ui.NewSignal(original)
 		changes := 0
-		disabled := false
+		disabled := ui.NewSignal(false)
 		tt := ui.NewTester(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Disabled(disabled).Children(func() {
-				picker := TimePicker(&value)
+				picker := TimePicker(signal).OnChange(func() { changes++ })
 				picker.Label("Time")
-				if picker.Changed() {
-					changes++
-				}
 			})
 		}, 400, 400)
+		value := func() time.Time { return signal.Peek() }
 		tt.SetDark(dark)
 		click := func(label string) {
 			t.Helper()
@@ -44,7 +42,7 @@ func TestTimePicker(t *testing.T) {
 		// Hiding the tracks must not disable independent wheel scrolling.
 		beforeHour, _ := tt.Find("Hours 12")
 		beforeMinute, _ := tt.Find("Minutes 30")
-		tt.Scroll(beforeMinute.X+beforeMinute.W/2, beforeMinute.Y+beforeMinute.H/2, 0, 32)
+		tt.Scroll(ui.Point{X: beforeMinute.X + beforeMinute.W/2, Y: beforeMinute.Y + beforeMinute.H/2}, 0, 32)
 		tt.Frame()
 		afterHour, _ := tt.Find("Hours 12")
 		afterMinute, _ := tt.Find("Minutes 30")
@@ -52,17 +50,17 @@ func TestTimePicker(t *testing.T) {
 			t.Fatal("minute wheel scrolling did not remain independent")
 		}
 		tt.Key(0, ui.KeyDown)
-		if value != original || changes != 0 {
+		if value() != original || changes != 0 {
 			t.Fatal("hour draft changed value")
 		}
 		tt.Key(0, ui.KeyEnter)
 		tt.Key(0, ui.KeyDown)
 		tt.Key(0, ui.KeyEnter)
 		tt.Frame()
-		if !isOpen() || changes != 1 || value.Hour() != 13 || value.Minute() != 31 {
-			t.Fatalf("keyboard selection: %s, changes %d, open %v", value, changes, isOpen())
+		if !isOpen() || changes != 1 || value().Hour() != 13 || value().Minute() != 31 {
+			t.Fatalf("keyboard selection: %s, changes %d, open %v", value(), changes, isOpen())
 		}
-		if value.Day() != 29 || value.Month() != time.February || value.Year() != 2024 || value.Second() != 45 || value.Nanosecond() != 123 || value.Location() != original.Location() {
+		if v := value(); v.Day() != 29 || v.Month() != time.February || v.Year() != 2024 || v.Second() != 45 || v.Nanosecond() != 123 || v.Location() != original.Location() {
 			t.Fatal("selection lost date or precision")
 		}
 		click("Time") // Close explicitly before reopening.
@@ -91,26 +89,26 @@ func TestTimePicker(t *testing.T) {
 		tt.Key(0, ui.KeyEnd)
 		tt.Key(0, ui.KeyEnter)
 		tt.Frame()
-		if value.Hour() != 23 || value.Minute() != 59 || changes != 2 {
-			t.Fatal("cannot reach last hour/minute", value)
+		if value().Hour() != 23 || value().Minute() != 59 || changes != 2 {
+			t.Fatal("cannot reach last hour/minute", value())
 		}
 		click("Time")
 		click("Time")
 		tt.Key(0, ui.KeyHome)
-		tt.ClickAt(390, 390)
-		if isOpen() || value.Hour() != 23 {
+		tt.ClickAt(ui.Point{X: 390, Y: 390})
+		if isOpen() || value().Hour() != 23 {
 			t.Fatal("outside press did not cancel draft")
 		}
 		click("Time")
-		value = time.Date(2025, 1, 1, 2, 3, 0, 0, time.UTC)
+		signal.Set(time.Date(2025, 1, 1, 2, 3, 0, 0, time.UTC))
 		tt.Frame()
 		tt.Key(0, ui.KeyEnter)
 		tt.Key(0, ui.KeyEnter)
 		tt.Frame()
-		if value.Hour() != 2 || value.Minute() != 3 || changes != 2 {
+		if value().Hour() != 2 || value().Minute() != 3 || changes != 2 {
 			t.Fatal("external update lost")
 		}
-		disabled = true
+		disabled.Set(true)
 		tt.Frame()
 		click("Time")
 		if isOpen() {
@@ -120,14 +118,11 @@ func TestTimePicker(t *testing.T) {
 }
 
 func TestTimePickerPointerCommit(t *testing.T) {
-	value := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	signal := ui.NewSignal(time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC))
 	changes := 0
 	tt := ui.NewTester(func() {
-		picker := TimePicker(&value)
+		picker := TimePicker(signal).OnChange(func() { changes++ })
 		picker.Label("Time")
-		if picker.Changed() {
-			changes++
-		}
 	}, 400, 400)
 	for _, label := range []string{"Time", "Hours 02", "Minutes 05"} {
 		if err := tt.Click(label); err != nil {
@@ -135,7 +130,7 @@ func TestTimePickerPointerCommit(t *testing.T) {
 		}
 		tt.Frame()
 	}
-	if value.Hour() != 2 || value.Minute() != 5 || changes != 1 {
+	if value := signal.Peek(); value.Hour() != 2 || value.Minute() != 5 || changes != 1 {
 		t.Fatalf("pointer selection: %s changes %d", value, changes)
 	}
 	if _, ok := tt.Find("Hours"); !ok {
@@ -145,7 +140,7 @@ func TestTimePickerPointerCommit(t *testing.T) {
 	tt.Key(0, ui.KeyDown)
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
-	if value.Minute() != 6 || changes != 2 {
+	if value := signal.Peek(); value.Minute() != 6 || changes != 2 {
 		t.Fatalf("continued selection: %s changes %d", value, changes)
 	}
 	if _, ok := tt.Find("Hours"); !ok {

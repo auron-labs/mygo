@@ -5,36 +5,32 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
-	"github.com/auron-labs/mygo/style"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
-// TimeControl exposes layout and a frame-local time change. Keep this handle
-// when applying Element layout methods, which return ui.Element.
+// TimeControl exposes layout and a change handler. Keep this handle when
+// applying Element layout methods, which return ui.Element.
 type TimeControl struct {
 	ui.Element
-	changed bool
+	onChange func()
 }
 
-// Changed reports a confirmed time change, not opening or draft navigation.
-func (t *TimeControl) Changed() bool { return t.changed }
-
-type timePickerState struct {
-	hour, minute int
-	last         time.Time
-	reveal       bool
+// OnChange runs fn after a time is confirmed, not on opening or draft
+// navigation.
+func (t *TimeControl) OnChange(fn func()) *TimeControl {
+	t.onChange = fn
+	return t
 }
 
-func (s *timePickerState) reset(value time.Time) {
-	s.hour, s.minute, s.last, s.reveal = value.Hour(), value.Minute(), value, true
-}
-
-func timePickerSet(value *time.Time, hour, minute int) bool {
-	next := time.Date(value.Year(), value.Month(), value.Day(), hour, minute, value.Second(), value.Nanosecond(), value.Location())
-	if next.Equal(*value) {
+// timePickerSet moves value to hour and minute, reporting whether it changed.
+func timePickerSet(value *ui.Signal[time.Time], hour, minute int) bool {
+	current := value.Peek()
+	next := time.Date(current.Year(), current.Month(), current.Day(), hour, minute, current.Second(), current.Nanosecond(), current.Location())
+	if next.Equal(current) {
 		return false
 	}
-	*value = next
+	value.Set(next)
 	return true
 }
 
@@ -47,128 +43,108 @@ func timePickerSet(value *time.Time, hour, minute int) bool {
 // Opening reveals the current hour and minute. External changes reset the draft.
 // Confirmation preserves the date, seconds, nanoseconds and location, subject to
 // time.Date's normalization of nonexistent/ambiguous local times at DST changes.
-// Key or disable a parent before construction; Label names the trigger.
-func TimePicker(value *time.Time) *TimeControl {
-	c := ui.Current()
-	words := localized()
+// Disable a parent before construction; Label names the trigger.
+func TimePicker(value *ui.Signal[time.Time]) *TimeControl {
 	if value == nil {
 		panic("components.TimePicker: nil time")
 	}
-	t := c.Theme()
+	c := ui.Current()
+	words := localized()
 	out := &TimeControl{Element: pickerTrigger(lucide.Clock())}
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	open := ui.Local(out.Element, "time-open", func() bool { return false })
-	st := ui.Local(out.Element, "time-draft", func() timePickerState {
-		s := timePickerState{}
-		s.reset(*value)
-		return s
-	})
-	if out.IsDisabled() {
-		*open = false
-	} else if out.Clicked() {
-		*open = !*open
-		if *open {
-			st.reset(*value)
+	open := ui.NewSignal(false)
+	hour, minute := ui.NewSignal(0), ui.NewSignal(0)
+	reset := func() {
+		current := value.Peek()
+		hour.Set(current.Hour())
+		minute.Set(current.Minute())
+	}
+	// External changes reset the draft.
+	ui.Watch(value.Get, func(time.Time, time.Time) { reset() })
+	out.OnClick(func() {
+		if !open.Peek() {
+			reset()
 		}
-	}
-	if st.last != *value {
-		st.reset(*value)
-	}
+		open.Set(!open.Peek())
+	})
+
+	// Whether an element is disabled shows only as it paints: a disabled
+	// picker closes its popup.
+	out.Draw(func(p *ui.Painter, _ ui.Rect) {
+		if p.Disabled() && open.Peek() {
+			c.Post(func() { open.Set(false) })
+		}
+	})
 	Popover(out.Element, open, func(panel ui.Element) {
-		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Row is an attribute now: put s.Direction(s.Horizontal) in the element's Style, given a signal or a function of the state
-		panel.Row().Width(t.Space(48)).Height(t.Space(64)).Padding(t.Space(2)).Gap(t.Space(2)).Label(words.ChooseTime)
+		panel.Label(words.ChooseTime).Style(
+			s.Direction(s.Horizontal),
+			themed(func(t *ui.Theme) s.Attr {
+				return s.Of(s.Width(t.Space(48)), s.Height(t.Space(64)), s.Padding(t.Space(2)), s.Gap(t.Space(2)))
+			}))
 		var columns [2]ui.Element
-		focus := -1
-		confirm := false
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		confirm := func() {
+			if timePickerSet(value, hour.Peek(), minute.Peek()) && out.onChange != nil {
+				out.onChange()
+			}
+		}
 		for index, label := range []string{words.Hours, words.Minutes} {
-			// TODO(mygo 1.0): .Gap(t.Space(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Column().Key(index).Style(style.Width(0), style.Grow(1), style.Height(style.Fill), style.Gap(t.Space(2))).Children(func() {
-				Text(label).SingleLine().TextColor(style.Palette.TextMuted).FillWidth().TextAlign(style.Center)
-				current, count := &st.hour, 24
-				if index == 1 {
-					current, count = &st.minute, 60
+			current, count := hour, 24
+			if index == 1 {
+				current, count = minute, 60
+			}
+			activate := func() {
+				if index == 0 {
+					columns[1].Focus()
+				} else {
+					confirm()
 				}
+			}
+			ui.Column().Style(s.Width(0), s.Grow(1), s.Height(s.Fill), themed(func(t *ui.Theme) s.Attr { return s.Gap(t.Space(2)) })).Children(func() {
+				Text(label).Style(s.SingleLine(true), s.TextColor(s.Palette.TextMuted), s.Width(s.Fill), s.TextAlign(s.Center))
 				column := ScrollView(ScrollViewOptions{}).Scrollbars(false).
-					Style(style.Width(style.Fill), style.Grow(1)).Focusable().Role(ui.RoleList).Label(label)
+					Style(s.Width(s.Fill), s.Grow(1)).Focusable().Role(ui.RoleList).Label(label)
 				columns[index] = column
 				if index == 0 {
 					column.AutoFocus()
 				}
-				before := *current
-				activate := func() {
-					if index == 0 {
-						focus = 1
-					} else {
-						confirm = true
-					}
-				}
-				// TODO(mygo 1.0): IsDisabled is gone: a drawing reads p.Disabled(), true while the element or one it is inside is disabled
-				if !column.IsDisabled() {
-					// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
-					switch {
-					case column.Shortcut(0, ui.KeyUp):
-						*current = max(0, *current-1)
-					case column.Shortcut(0, ui.KeyDown):
-						*current = min(count-1, *current+1)
-					case column.Shortcut(0, ui.KeyHome):
-						*current = 0
-					case column.Shortcut(0, ui.KeyEnd):
-						*current = count - 1
-					case column.Shortcut(0, ui.KeyLeft):
-						focus = 0
-					case column.Shortcut(0, ui.KeyRight):
-						focus = 1
-					case column.Shortcut(0, ui.KeyEnter), column.Shortcut(0, ui.KeySpace):
-						activate()
-					}
-				}
-				column.Value(fmt.Sprintf("%02d", *current))
+				column.OnShortcut(0, ui.KeyUp, func() { current.Set(max(0, current.Peek()-1)) })
+				column.OnShortcut(0, ui.KeyDown, func() { current.Set(min(count-1, current.Peek()+1)) })
+				column.OnShortcut(0, ui.KeyHome, func() { current.Set(0) })
+				column.OnShortcut(0, ui.KeyEnd, func() { current.Set(count - 1) })
+				column.OnShortcut(0, ui.KeyLeft, func() { columns[0].Focus() })
+				column.OnShortcut(0, ui.KeyRight, func() { columns[1].Focus() })
+				column.OnShortcut(0, ui.KeyEnter, activate)
+				column.OnShortcut(0, ui.KeySpace, activate)
+				column.Value(func() string { return fmt.Sprintf("%02d", current.Get()) })
 				column.Children(func() {
+					rows := make([]ui.Element, count)
 					for n := range count {
-						selected := n == *current
-						// TODO(mygo 1.0): .MinHeight(max(t.Space(8), TouchMin())) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MinHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						row := ui.Box().Style(style.Width(style.Fill), style.MinHeight(max(t.Space(8), TouchMin())), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center), style.Radius(t.Radius)).
-							Role(ui.RoleListItem).Label(fmt.Sprintf("%s %02d", label, n)).Selected(selected)
-						// TODO(mygo 1.0): this handler changes *current, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-						row.OnClick(func() {
-							*current = n
-							column.Focus()
-							activate()
-						})
-						// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-						if selected {
-							// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-							row.Background(style.Palette.Accent).TextColor(style.Palette.AccentText)
-							column.ActiveDescendant(row)
-							if st.reveal || before != *current {
-								// TODO(mygo 1.0): .ScrollIntoView takes ui.ScrollIntoViewOptions{Align: …} in 1.0 (zero: as little as shows it) and returns nothing
-								row.ScrollIntoView()
-							}
-						} else if !row.IsDisabled() && row.Hovered() {
-							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-							row.Background(style.Palette.SurfaceHover)
-						}
-						row.Children(func() { Text(fmt.Sprintf("%02d", n)).FontFeatures("tnum") })
+						rows[n] = ui.Box().Role(ui.RoleListItem).Label(fmt.Sprintf("%s %02d", label, n)).
+							Selected(func() bool { return current.Get() == n }).
+							Style(
+								s.Width(s.Fill), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
+								s.Hover(s.Background(s.Palette.SurfaceHover)),
+								themed(func(t *ui.Theme) s.Attr {
+									return s.Of(s.MinHeight(max(t.Space(8), TouchMin())), s.Radius(t.Radius))
+								})).
+							OnClick(func() {
+								current.Set(n)
+								column.Focus()
+								activate()
+							})
+						rows[n].Children(func() { Text(fmt.Sprintf("%02d", n)).Style(s.FontFeatures("tnum")) })
 					}
+					// The column follows the draft, and opens on it.
+					ui.Watch(current.Get, func(n, _ int) {
+						column.ActiveDescendant(rows[n])
+						rows[n].ScrollIntoView(ui.ScrollIntoViewOptions{})
+					})
 				})
 			})
 		}
-		st.reveal = false
-		if focus >= 0 {
-			columns[focus].Focus()
-		}
-		if confirm {
-			out.changed = timePickerSet(value, st.hour, st.minute)
-			st.last = *value
-		}
 	})
-	out.Children(func() { Text(value.Format("15:04")).SingleLine().FontFeatures("tnum") })
-	out.Expanded(*open).Value(value.Format("15:04"))
+	out.Children(func() {
+		ui.Text(func() string { return value.Get().Format("15:04") }).Style(s.SingleLine(true), s.FontFeatures("tnum"))
+	})
+	out.Expanded(open).Value(func() string { return value.Get().Format("15:04") })
 	return out
 }

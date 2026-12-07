@@ -6,21 +6,25 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
-	"github.com/auron-labs/mygo/style"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
 // TagInputControl exposes layout on Element and editing on the draft field.
-// Keep this handle to query Changed after applying Element layout methods.
+// Keep this handle to call OnChange after applying Element layout methods.
 type TagInputControl struct {
 	ui.Element
-	input   ui.Element
-	empty   bool
-	changed bool
+	input    *ui.TextInputElement
+	tags     *ui.Signal[[]string]
+	onChange func()
 }
 
-// Changed reports a tag added or removed by the user in this frame.
-func (n *TagInputControl) Changed() bool { return n.changed }
+// OnChange runs fn after the user adds or removes a tag, not when the
+// application sets the tags.
+func (n *TagInputControl) OnChange(fn func()) *TagInputControl {
+	n.onChange = fn
+	return n
+}
 
 // Label names the draft field. Remove buttons are named after their tags.
 func (n *TagInputControl) Label(label string) *TagInputControl {
@@ -30,9 +34,12 @@ func (n *TagInputControl) Label(label string) *TagInputControl {
 
 // Placeholder shows text in the field while it holds no tags.
 func (n *TagInputControl) Placeholder(text string) *TagInputControl {
-	if n.empty {
-		n.input.Placeholder(text)
-	}
+	n.input.Placeholder(func() string {
+		if len(n.tags.Get()) == 0 {
+			return text
+		}
+		return ""
+	})
 	return n
 }
 
@@ -42,23 +49,13 @@ func (n *TagInputControl) AutoFocus() *TagInputControl {
 	return n
 }
 
-// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 // Motion follows the reference design's tokens: tags morph, the field height
 // glides without overshooting and the pick ring settles quickly.
 var (
-	tagMorph    = ui.Animation{Spring: ui.SpringOptions{Duration: 420 * time.Millisecond, Bounce: .16}}
-	tagSmooth   = ui.Animation{Spring: ui.SpringOptions{Duration: 400 * time.Millisecond}}
-	tagSnappy   = ui.Animation{Spring: ui.SpringOptions{Duration: 260 * time.Millisecond, Bounce: .12}}
-	tagEnter    = ui.CubicBezier(.16, 1, .3, 1)
-	tagStandard = ui.CubicBezier(.22, 1, .36, 1)
-	tagInOut    = ui.CubicBezier(.65, 0, .35, 1)
-	// New tags scale in where the text was typed; the rest glide aside.
-	tagTransition = ui.ElementTransition{
-		Animation: &tagMorph, Position: true,
-		Enter: &ui.Motion{Scale: .9}, Exit: &ui.Motion{Scale: .9},
-	}
-	tagBlurIn = []ui.Keyframe{{Value: 4}, {At: 240 * time.Millisecond, Value: 0, Ease: tagEnter}}
+	tagMorph  = ui.Animation{Spring: ui.SpringOptions{Duration: 420 * time.Millisecond, Bounce: .16}}
+	tagSmooth = ui.Animation{Spring: ui.SpringOptions{Duration: 400 * time.Millisecond}}
+	tagSnappy = ui.Animation{Spring: ui.SpringOptions{Duration: 260 * time.Millisecond, Bounce: .12}}
+	tagInOut  = ui.CubicBezier(.65, 0, .35, 1)
 	tagPulse  = []ui.Keyframe{
 		{Value: 1},
 		{At: 180 * time.Millisecond, Value: 1.06, Ease: tagInOut},
@@ -66,78 +63,23 @@ var (
 	}
 )
 
-// Distinct key types keep a tag named like an internal part from sharing its identity.
-type (
-	tagKey      struct{ tag string }
-	tagRingKey  struct{}
-	tagDraftKey struct{}
-)
+// tagRingKey is the identity the pick ring shares as it glides between tags.
+type tagRingKey struct{}
 
-type tagInputState struct {
-	draft string
-	// picked is the tag the next Backspace or Delete removes; "" for none.
-	picked, announced string
-	// Key handling runs between frames: it reads the tags as last built,
-	// moves the pick at once and leaves removals and commits to the build.
-	tags     []string
-	removals []string
-	commit   bool
-	atStart  bool
-	rtl      bool
-	focused  bool
-	// built holds the tags shown in the previous frame, so only new ones
-	// blur in after the first; blurring and pulses hold their running animations.
-	ready     bool
-	built     map[string]bool
-	blurring  map[string]bool
-	pulses    map[string]uint64
-	ring      ui.Rect
-	ringShown bool
+// tagDup says which tag a duplicate draft pulsed, and counts the pulses.
+type tagDup struct {
+	tag string
+	n   int
 }
 
-// key handles a key the draft field sees before editing it, reporting
-// whether it took the key.
-func (s *tagInputState) key(k ui.TextKey) bool {
-	if k.Mods != 0 {
-		return false
-	}
-	back, forward := ui.KeyLeft, ui.KeyRight
-	if s.rtl {
-		back, forward = forward, back
-	}
-	index := len(s.tags)
-	if s.picked != "" {
-		index = slices.Index(s.tags, s.picked)
-	}
-	start := k.Text() == "" || s.atStart
-	switch {
-	case k.Key == ui.KeyEnter:
-		if strings.TrimSpace(k.Text()) == "" {
-			return false
-		}
-		s.commit = true
-	case (k.Key == ui.KeyBackspace || k.Key == ui.KeyDelete) && s.picked != "":
-		s.removals = append(s.removals, s.picked)
-		s.tags = slices.Delete(slices.Clone(s.tags), index, index+1)
-		s.picked = ""
-	case k.Key == ui.KeyBackspace && start && len(s.tags) > 0:
-		s.picked = s.tags[len(s.tags)-1]
-	case k.Key == back && (start || s.picked != "") && index > 0:
-		s.picked = s.tags[index-1]
-	case k.Key == forward && s.picked != "":
-		s.picked = ""
-		if index+1 < len(s.tags) {
-			s.picked = s.tags[index+1]
-		}
-	case k.Key == ui.KeyEscape && s.picked != "":
-		s.picked = ""
-	default:
-		return false
-	}
-	return true
+// tagHeight is a pill's height. Pills fill a TextBox's line, so one row
+// matches its height; under a coarse pointer the line takes TouchMin's
+// square, for the finger.
+func tagHeight(t *ui.Theme) float32 {
+	return max(ui.ShapeText("Ag", s.Of(), 0).Height+t.Space(1.5), TouchMin())
 }
 
-// TagInput edits application-owned *tags, distinct plain strings shown as
+// TagInput edits application-owned tags, distinct plain strings shown as
 // removable pills before a draft field. Enter or a comma adds the trimmed draft, as
 // does leaving the field; pasted comma-separated text adds each part. A
 // duplicate, compared without case, pulses the existing tag instead; Enter
@@ -149,31 +91,29 @@ func (s *tagInputState) key(k ui.TextKey) bool {
 // Tags wrap onto new rows while the field's height follows on a spring. New
 // tags blur and scale in, removed tags leave and the rest glide into place;
 // Reduced Motion skips the movement. Applications validate or normalize tags
-// after Changed. Each tag animates individually, which suits dozens of tags,
-// not hundreds. Key a parent for stable identity; construction resolves
-// interaction state.
-func TagInput(tags *[]string) *TagInputControl {
-	c := ui.Current()
+// in OnChange. Each tag animates individually, which suits dozens of tags,
+// not hundreds. Make the signal with ui.NewSignalFunc(tags, slices.Equal).
+func TagInput(tags *ui.Signal[[]string]) *TagInputControl {
 	if tags == nil {
 		panic("components.TagInput: tags required")
 	}
-	t := c.Theme()
+	c := ui.Current()
 	words := localized().messages
-	reduce := c.Preferences().ReduceMotion
-	n := &TagInputControl{Element: ui.Box().Style(style.MinWidth(0), style.Radius(t.Radius), style.Overflow(style.Clip))}
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	state := *ui.Local(n.Element, "tag-input", func() *tagInputState {
-		return &tagInputState{built: map[string]bool{}, blurring: map[string]bool{}, pulses: map[string]uint64{}}
-	})
-	state.rtl = c.Direction() == ui.RightToLeft
+	n := &TagInputControl{tags: tags}
+	box := ui.Box()
+	n.Element = box
+	draft, picked, dup := ui.NewSignal(""), ui.NewSignal(""), ui.NewSignal(tagDup{})
 
 	set := func(next []string) {
-		*tags = next
-		n.changed = true
+		tags.Set(next)
+		if n.onChange != nil {
+			n.onChange()
+		}
 	}
 	remove := func(tag string) {
-		if i := slices.Index(*tags, tag); i >= 0 {
-			set(slices.Concat((*tags)[:i], (*tags)[i+1:]))
+		list := tags.Peek()
+		if i := slices.Index(list, tag); i >= 0 {
+			set(slices.Concat(list[:i], list[i+1:]))
 			c.Announce(words.Label("tagRemoved", tag))
 		}
 	}
@@ -183,247 +123,187 @@ func TagInput(tags *[]string) *TagInputControl {
 		if tag == "" {
 			return true
 		}
-		if i := slices.IndexFunc(*tags, func(s string) bool { return strings.EqualFold(s, tag) }); i >= 0 {
-			state.pulses[(*tags)[i]]++
-			c.Announce(words.Label("tagExists", (*tags)[i]))
+		list := tags.Peek()
+		if i := slices.IndexFunc(list, func(s string) bool { return strings.EqualFold(s, tag) }); i >= 0 {
+			dup.Set(tagDup{list[i], dup.Peek().n + 1})
+			c.Announce(words.Label("tagExists", list[i]))
 			return false
 		}
-		set(append(slices.Clip(*tags), tag))
-		state.picked = ""
+		set(append(slices.Clip(list), tag))
+		picked.Set("")
 		c.Announce(words.Label("tagAdded", tag))
 		return true
 	}
-
-	for _, tag := range state.removals {
-		remove(tag)
-	}
-	state.removals = nil
-	if state.commit && add(state.draft) {
-		state.draft = ""
-	}
-	state.commit = false
-	if !slices.Contains(*tags, state.picked) {
-		state.picked = ""
-	}
-	if state.picked != state.announced && state.picked != "" {
-		c.Announce(words.Label("tagSelected", state.picked))
-	}
-	state.announced = state.picked
-
-	border := style.Palette.Border
-	if !n.IsDisabled() {
-		switch {
-		case n.FocusWithin():
-			border = style.Palette.Accent
-		case n.Hovered():
-			border = t.Border.Mix(t.Text, 0.25)
+	// A tag the application took away cannot stay picked.
+	ui.WatchFunc(tags.Get, func(list, _ []string) {
+		if !slices.Contains(list, picked.Peek()) {
+			picked.Set("")
 		}
-	}
-	n.Background(style.Palette.Surface.Alpha(0.5)).Border(1, n.AnimateColor("border", border, ui.Animation{Duration: 160 * time.Millisecond, Ease: tagStandard}))
-	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-	n.Transition(ui.ElementTransition{Animation: &tagSmooth, Size: true})
-
-	// Pills fill a TextBox's line, so one row matches its height. Under a
-	// coarse pointer the line takes TouchMin's square, for the finger.
-	// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-	_, line := c.MeasureText(0, ui.Span{Text: "Ag"})
-	height, inset := max(line+t.Space(1.5), TouchMin()), t.Space(.75)
-	n.Children(func() {
-		// TODO(mygo 1.0): .Gap(t.Space(1.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Padding(inset) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		row := ui.Row().Style(style.Width(style.Fill), style.NoShrink(true), style.Wrap(true), style.Align(style.Center), style.AlignContent(style.Start), style.Gap(t.Space(1.5)), style.Padding(inset), style.Cursor(style.CursorText))
-		var removed string
-		var picked ui.Element
-		refocus, toggled := false, ""
-		row.Children(func() {
-			shown := make(map[string]bool, len(*tags))
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			for _, tag := range *tags {
-				shown[tag] = true
-				// TODO(mygo 1.0): .Height(height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Gap(t.Space(.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .PaddingStart(t.Space(2.25)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.PaddingStart(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .PaddingEnd(t.Space(.75)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.PaddingEnd(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Radius(height / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Background(t.Background.Mix(t.Text, .05)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-				chip := ui.Row().Key(tagKey{tag}).Style(style.Height(height), style.MinWidth(0), style.MaxWidth(style.Percent(100)), style.NoShrink(true), style.Align(style.Center), style.Gap(t.Space(.5)), style.PaddingStart(t.Space(2.25)), style.PaddingEnd(t.Space(.75)), style.Radius(height/2), style.Background(t.Background.Mix(t.Text, .05)), style.BorderWidth(1), style.BorderColor(style.Palette.
-					Border), style.Cursor(style.CursorDefault)).KeepFocus().Transition(tagTransition)
-				if tag == state.picked {
-					picked = chip
-				}
-				if state.ready && !state.built[tag] {
-					state.blurring[tag] = true
-				}
-				if state.blurring[tag] {
-					// Keyframes run on their own and end at zero under Reduced Motion.
-					// TODO(mygo 1.0): animations keyed on an element are gone: ui.Keyframes(frames, options…), made once; play again with its Play (see docs/ui/migration.md#animation)
-					blur := chip.Keyframes("blur", tagBlurIn)
-					if blur > .01 {
-						chip.Blur(blur)
-					} else {
-						delete(state.blurring, tag)
-					}
-				}
-				if run := state.pulses[tag]; run > 0 {
-					scale := chip.Keyframes("pulse", tagPulse, ui.KeyframeOptions{Run: run})
-					// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-					// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
-					chip.TransformOrigin(.5, .5).Scale(scale, scale)
-				}
-				chip.Children(func() {
-					Text(tag).SingleLine().Ellipsis("…").MinWidth(0).Unselectable()
-					size := max(t.Space(4), TouchMin())
-					// TODO(mygo 1.0): .Size(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .Radius(size / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					b := ui.ButtonBase().Label(words.Label("removeTag", tag)).Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(size/2), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer)).KeepFocus()
-					color := style.Palette.TextMuted
-					if tag == state.picked {
-						color = style.Palette.Text
-					}
-					// TODO(mygo 1.0): IsDisabled is gone: a drawing reads p.Disabled(), true while the element or one it is inside is disabled
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-					if !b.IsDisabled() && (b.Hovered() || b.FocusVisible()) {
-						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-						b.Background(style.Palette.Surface)
-						color = style.Palette.Text
-					}
-					pose := style.Transform{}
-					// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-					if b.Pressed() {
-						pose.Scale = .96
-					}
-					b.AnimatePose(pose, tagSnappy)
-					b.Children(func() {
-						// TODO(mygo 1.0): .Size(t.Space(3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						Icon(lucide.X).Style(style.Width(t.Space(3)), style.Height(t.Space(3)), style.TextColor(color))
-					})
-					// TODO(mygo 1.0): this handler changes removed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-					b.OnClick(func() {
-						removed, refocus = tag, true
-					})
-				})
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if chip.Clicked() && removed != tag {
-					toggled, refocus = tag, true
-				}
-			}
-			state.built, state.ready = shown, true
-			for tag := range state.blurring {
-				if !shown[tag] {
-					delete(state.blurring, tag)
-				}
-			}
-			for tag := range state.pulses {
-				if !shown[tag] {
-					delete(state.pulses, tag)
-				}
-			}
-
-			// The ring rides above the pills and glides between picks; it
-			// leaves on the same curve as a removed tag.
-			// TODO(mygo 1.0): .Radius(height / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Background(style.Palette.Accent.Alpha(.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ring := ui.Box().Key(tagRingKey{}).Style(style.Position(style.Absolute), style.Radius(height/2), style.BorderWidth(1), style.BorderColor(style.Palette.
-				Accent), style.Background(style.Palette.
-				Accent.Alpha(.12))).PassThrough(true).TransformOrigin(.5, .5)
-
-			show := picked.Valid() && picked.LayoutBounds().W > 0
-			if show {
-				b, r := picked.LayoutBounds(), row.LayoutBounds()
-				state.ring = ui.Rect{X: b.X - r.X, Y: b.Y - r.Y, W: b.W, H: b.H}
-			}
-			box := state.ring
-			var opacity, scale float32
-			if show {
-				// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.NewAnimated) or animate the element's style with ui.Animate(…) (see docs/ui/migration.md#animation)
-				opacity = ring.AnimateWith("opacity", 1, 160*time.Millisecond, tagEnter)
-			} else {
-				opacity = ring.AnimateWith("opacity", 0, 120*time.Millisecond, tagStandard)
-			}
-			if show && !state.ringShown && opacity < .02 {
-				// A ring arriving from nothing scales in where the pick is.
-				// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
-				box.X, box.Y = ring.Jump("x", box.X), ring.Jump("y", box.Y)
-				box.W, box.H = ring.Jump("w", box.W), ring.Jump("h", box.H)
-				scale = 1
-				if !reduce {
-					scale = ring.Jump("scale", .9)
-				}
-				// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-				c.AnimationFrame()
-			} else {
-				// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-				box.X, box.Y = ring.AnimateTo("x", box.X, tagMorph), ring.AnimateTo("y", box.Y, tagMorph)
-				box.W, box.H = ring.AnimateTo("w", box.W, tagMorph), ring.AnimateTo("h", box.H, tagMorph)
-				target := float32(.9)
-				if show || reduce {
-					target = 1
-				}
-				scale = ring.AnimateTo("scale", target, tagSnappy)
-			}
-			state.ringShown = show
-			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-			ring.Left(box.X).Top(box.Y).Size(box.W, box.H).Style(ui.LiveOpacity(opacity)).Scale(scale, scale)
-
-			// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep state.draft in a *ui.Signal and pass it
-			// TODO(mygo 1.0): .Basis(t.Space(25)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Basis(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .MinWidth(t.Space(20)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MinWidth(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Height(height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Padding(t.Space(1.25)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			n.input = ui.TextInputBase(&state.draft).
-				OnTextKey(state.key).Key(tagDraftKey{}).Style(style.Grow(1), style.Basis(t.Space(25)), style.MinWidth(t.Space(20)), style.Height(height), style.Padding(0, t.Space(1.25)), ui.Animate(&ui.Transition{Animation: tagMorph, Position: true})).FocusRing(false)
-
-		})
-		in := n.input
-		if in.Changed() {
-			state.picked = ""
-		}
-		if strings.Contains(state.draft, ",") {
-			parts := strings.Split(state.draft, ",")
-			for _, part := range parts[:len(parts)-1] {
-				add(part)
-			}
-			state.draft = parts[len(parts)-1]
-		}
-		focused := in.Focused()
-		if state.focused && !focused {
-			if add(state.draft) {
-				state.draft = ""
-			}
-			state.picked = ""
-		}
-		state.focused = focused
-		if removed != "" {
-			remove(removed)
-			state.picked = ""
-		}
-		if toggled != "" {
-			if state.picked == toggled {
-				state.picked = ""
-			} else {
-				state.picked = toggled
-			}
-		}
-		// TODO(mygo 1.0): this handler changes refocus, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-		row.OnClick(func() {
-			refocus = true
-		})
-		if refocus && !focused {
-			in.Focus()
-		}
-		a, b := in.TextSelection()
-		state.atStart = a == 0 && b == 0
-		state.tags = slices.Clone(*tags)
-		if n.changed || toggled != "" {
-			// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-			c.Invalidate()
+	}, slices.Equal)
+	ui.Watch(picked.Get, func(tag, _ string) {
+		if tag != "" {
+			c.Announce(words.Label("tagSelected", tag))
 		}
 	})
-	n.empty = len(*tags) == 0
-	dimmed(n.Element)
+
+	// key handles a key the draft field sees before editing it, reporting
+	// whether it took the key.
+	key := func(k ui.TextKey) bool {
+		if k.Mods != 0 {
+			return false
+		}
+		back, forward := ui.KeyLeft, ui.KeyRight
+		if c.Direction() == ui.RightToLeft {
+			back, forward = forward, back
+		}
+		list, pick := tags.Peek(), picked.Peek()
+		index := len(list)
+		if pick != "" {
+			index = slices.Index(list, pick)
+		}
+		a, b := n.input.TextSelection()
+		start := k.Text() == "" || a == 0 && b == 0
+		switch {
+		case k.Key == ui.KeyEnter:
+			if strings.TrimSpace(k.Text()) == "" {
+				return false
+			}
+			if add(k.Text()) {
+				k.SetText("")
+			}
+		case (k.Key == ui.KeyBackspace || k.Key == ui.KeyDelete) && pick != "":
+			picked.Set("")
+			remove(pick)
+		case k.Key == ui.KeyBackspace && start && len(list) > 0:
+			picked.Set(list[len(list)-1])
+		case k.Key == back && (start || pick != "") && index > 0:
+			picked.Set(list[index-1])
+		case k.Key == forward && pick != "":
+			next := ""
+			if index+1 < len(list) {
+				next = list[index+1]
+			}
+			picked.Set(next)
+		case k.Key == ui.KeyEscape && pick != "":
+			picked.Set("")
+		default:
+			return false
+		}
+		return true
+	}
+	// Typing clears the pick, and a comma ends a tag, typed or pasted.
+	changed := func() {
+		picked.Set("")
+		text := draft.Peek()
+		if !strings.Contains(text, ",") {
+			return
+		}
+		parts := strings.Split(text, ",")
+		for _, part := range parts[:len(parts)-1] {
+			add(part)
+		}
+		draft.Set(parts[len(parts)-1])
+	}
+	focusDraft := func() { n.input.Focus() }
+
+	box.Style(
+		s.MinWidth(0), s.Overflow(s.Clip), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.Background(s.Palette.Surface.Alpha(0.5)),
+		themed(func(t *ui.Theme) s.Attr {
+			return s.Of(s.Radius(t.Radius), s.Hover(s.BorderColor(t.Border.Mix(t.Text, 0.25))))
+		}),
+		s.When(func() bool { return box.FocusWithin() }, s.BorderColor(s.Palette.Accent), s.Hover(s.BorderColor(s.Palette.Accent))),
+		ui.Animate(&ui.Transition{Animation: tagSmooth, Size: true, Colors: true}))
+	box.Children(func() {
+		row := ui.Row().Style(
+			s.Width(s.Fill), s.NoShrink(true), s.Wrap(true), s.Align(s.Center), s.AlignContent(s.Start), s.Cursor(s.CursorText),
+			themed(func(t *ui.Theme) s.Attr { return s.Of(s.Gap(t.Space(1.5)), s.Padding(t.Space(.75))) }))
+		row.OnClick(focusDraft)
+		row.Children(func() {
+			ui.For(tags, func(tag string) string { return tag }, func(tag string) {
+				tagPill(tag, picked, dup, func() {
+					if picked.Peek() == tag {
+						picked.Set("")
+					} else {
+						picked.Set(tag)
+					}
+					focusDraft()
+				}, func() {
+					remove(tag)
+					picked.Set("")
+					focusDraft()
+				}, words.Label("removeTag", tag))
+			})
+			n.input = ui.TextInputBase(draft).OnTextKey(key).OnChange(changed)
+			n.input.OnFocus(func(in bool) {
+				if !in {
+					if add(draft.Peek()) {
+						draft.Set("")
+					}
+					picked.Set("")
+				}
+			}).Style(
+				s.Grow(1), ui.Animate(&ui.Transition{Animation: tagMorph, Position: true}),
+				themed(func(t *ui.Theme) s.Attr {
+					return s.Of(s.Basis(t.Space(25)), s.MinWidth(t.Space(20)), s.Height(tagHeight(t)), s.Padding(0, t.Space(1.25)))
+				})).FocusRing(false)
+		})
+	})
+	dimmed(box)
 	return n
+}
+
+// tagPill is a tag's removable pill. Pressing it toggles the pick; the
+// ring around the picked pill glides to the next pick.
+func tagPill(tag string, picked *ui.Signal[string], dup *ui.Signal[tagDup], toggle, remove func(), removeLabel string) {
+	pulse := ui.NewAnimated(1, tagSnappy)
+	first := true
+	ui.Watch(dup.Get, func(d, _ tagDup) {
+		if !first && d.tag == tag {
+			pulse.Play(tagPulse)
+		}
+		first = false
+	})
+	isPicked := func() bool { return picked.Get() == tag }
+	chip := ui.Row().KeepFocus().Style(
+		s.MinWidth(0), s.MaxWidth(s.Percent(100)), s.NoShrink(true), s.Align(s.Center), s.BorderWidth(1),
+		s.BorderColor(s.Palette.Border), s.Cursor(s.CursorDefault),
+		themed(func(t *ui.Theme) s.Attr {
+			height := tagHeight(t)
+			return s.Of(
+				s.Height(height), s.Gap(t.Space(.5)), s.PaddingStart(t.Space(2.25)), s.PaddingEnd(t.Space(.75)),
+				s.Radius(height/2), s.Background(t.Background.Mix(t.Text, .05)))
+		}),
+		// New tags scale in where the text was typed; the rest glide aside.
+		s.Enter(s.Opacity(0), s.Scale(.9), s.Blur(4)), s.Exit(s.Opacity(0), s.Scale(.9)),
+		ui.Animate(&ui.Transition{Animation: tagMorph, Position: true, Pose: true, Opacity: true}),
+		ui.LivePose(ui.AnimatedPose{Scale: pulse}))
+	chip.OnClick(toggle)
+	chip.Children(func() {
+		Text(tag).Style(s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Unselectable()
+		ui.ButtonBase().Label(removeLabel).KeepFocus().OnClick(remove).Style(
+			s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+			s.TextColor(s.Palette.TextMuted), s.When(isPicked, s.TextColor(s.Palette.Text)),
+			s.Hover(s.Background(s.Palette.Surface), s.TextColor(s.Palette.Text)),
+			s.FocusVisible(s.Background(s.Palette.Surface), s.TextColor(s.Palette.Text)),
+			s.Pressed(s.Scale(.96)),
+			themed(func(t *ui.Theme) s.Attr {
+				size := max(t.Space(4), TouchMin())
+				return s.Of(s.Width(size), s.Height(size), s.Radius(size/2))
+			}),
+			ui.Animate(&ui.Transition{Animation: tagSnappy, Pose: true, Colors: true})).
+			Children(func() {
+				Icon(lucide.X).Style(themed(func(t *ui.Theme) s.Attr { return s.Of(s.Width(t.Space(3)), s.Height(t.Space(3))) }))
+			})
+		// The ring rides above the pill it picks, and arrives from the one
+		// picked before.
+		ui.Show(isPicked, func() {
+			ui.Box().PassThrough(true).Style(
+				s.Position(s.Absolute), s.Top(-1), s.Left(-1), s.Right(-1), s.Bottom(-1), s.BorderWidth(1),
+				s.BorderColor(s.Palette.Accent), s.Background(s.Palette.Accent.Alpha(.12)),
+				themed(func(t *ui.Theme) s.Attr { return s.Radius(tagHeight(t) / 2) }),
+				s.Enter(s.Opacity(0), s.Scale(.9)), s.Exit(s.Opacity(0), s.Scale(.9)),
+				ui.Animate(&ui.Transition{Animation: tagMorph, Pose: true, Opacity: true, Position: true, Size: true, Match: tagRingKey{}}))
+		})
+	})
 }
