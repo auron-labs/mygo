@@ -182,8 +182,14 @@ func (ed *editor) paintMarker(p *ui.Painter, pv *paraView, x, y float32) {
 		by := y + ly + (lh-box)/2
 		r := ui.Rect{X: bx, Y: by, W: box, H: box}
 		if st.Checked {
-			p.Fill(r, lk.Checkbox, box*0.25)
-			p.Icon(checkmark, r, lk.Checkmark)
+			tick := lk.Checkmark
+			if lk.CheckboxOutline {
+				p.Border(r, lk.Checkbox, 1.25, box*0.25)
+				tick = lk.Checkbox
+			} else {
+				p.Fill(r, lk.Checkbox, box*0.25)
+			}
+			p.Icon(checkmark, r, tick)
 		} else {
 			p.Border(r, lk.Muted, 1.25, box*0.25)
 		}
