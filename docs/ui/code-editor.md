@@ -111,7 +111,8 @@ Windows):
 
 - **Several carets.** Cmd+D selects the next occurrence of the selection or
   word; Cmd+Shift+L selects all occurrences; Cmd+Alt+Up and Down add a caret
-  above or below; Alt+click adds a caret, and Alt+Shift+drag selects a column.
+  above or below; Alt+click adds a caret, and Alt+Shift+drag selects a column,
+  as a middle drag does on every non-empty line, at the end of a shorter one.
   Escape collapses back to one caret; Cmd+U undoes a selection change.
 - **Selections by structure.** Ctrl+Shift+Right expands selection outward from
   word to string or brackets; Ctrl+Shift+Left shrinks it back.
