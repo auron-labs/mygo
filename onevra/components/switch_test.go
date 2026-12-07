@@ -16,11 +16,11 @@ func TestSwitchToggle(t *testing.T) {
 		if dark {
 			mode = true
 		}
-		on := false
+		on := ui.NewSignal(false)
 		tt := ui.NewTester(func() {
 			c := ui.Current()
 			c.SetTheme(theme.Palette(mode))
-			Switch(&on, "Wi-Fi")
+			Switch(on, "Wi-Fi")
 		}, 300, 100)
 		// Find returns the switch track first: it is built and labeled
 		// before the text. Click its center.
@@ -28,35 +28,35 @@ func TestSwitchToggle(t *testing.T) {
 		if !ok {
 			t.Fatal("switch not found")
 		}
-		tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
-		if !on {
+		tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
+		if !on.Peek() {
 			t.Errorf("dark=%v: click did not turn on", dark)
 		}
-		tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
-		if on {
+		tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
+		if on.Peek() {
 			t.Errorf("dark=%v: click did not turn off", dark)
 		}
 	}
 }
 
 func TestSwitchKeyboard(t *testing.T) {
-	on := false
+	on := ui.NewSignal(false)
 	tt := ui.NewTester(func() {
 		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
-		Switch(&on, "Wi-Fi")
+		Switch(on, "Wi-Fi")
 	}, 300, 100)
 	tt.Key(0, ui.KeyTab)
 	tt.Key(0, ui.KeySpace)
-	if !on {
+	if !on.Peek() {
 		t.Error("Space did not toggle the focused switch")
 	}
 }
 
 func TestSwitchHiddenLabel(t *testing.T) {
-	on := false
+	on := ui.NewSignal(false)
 	tt := ui.NewTester(func() {
-		Switch(&on, "Smart notifications", SwitchOptions{HideLabel: true})
+		Switch(on, "Smart notifications", SwitchOptions{HideLabel: true})
 	}, 300, 100)
 	if len(tt.Texts()) != 1 {
 		t.Fatalf("expected only accessible label, got %v", tt.Texts())
@@ -64,11 +64,11 @@ func TestSwitchHiddenLabel(t *testing.T) {
 	if err := tt.Click("Smart notifications"); err != nil {
 		t.Fatal(err)
 	}
-	if !on {
+	if !on.Peek() {
 		t.Fatal("named switch did not toggle")
 	}
 	tt.Key(0, ui.KeySpace)
-	if on {
+	if on.Peek() {
 		t.Fatal("keyboard did not toggle hidden-label switch")
 	}
 }
@@ -88,23 +88,23 @@ func TestSwitchDrag(t *testing.T) {
 			{"release outside", false, 14, 60, true},
 			{"jitter clicks", false, 2, 0, true},
 		} {
-			on := tc.on
+			on := ui.NewSignal(tc.on)
 			tt := ui.NewTester(func() {
 				ui.Column().Style(s.Padding(30)).Children(func() {
-					Switch(&on, "Wi-Fi", SwitchOptions{Compact: compact})
+					Switch(on, "Wi-Fi", SwitchOptions{Compact: compact})
 				})
 			}, 300, 100)
 			r, _ := tt.Find("Wi-Fi")
 			x, y := r.X+r.W/2, r.Y+r.H/2
-			tt.Press(x, y)
+			tt.Press(ui.Point{X: x, Y: y}, 0)
 			for i := float32(1); i <= 4; i++ {
-				tt.Move(x+tc.dx*i/4, y)
+				tt.MoveTo(ui.Point{X: x + tc.dx*i/4, Y: y})
 			}
-			tt.Move(x+tc.dx, y+tc.end)
-			tt.Release(x+tc.dx, y+tc.end)
+			tt.MoveTo(ui.Point{X: x + tc.dx, Y: y + tc.end})
+			tt.Release(ui.Point{X: x + tc.dx, Y: y + tc.end})
 			tt.Frame()
-			if on != tc.want {
-				t.Errorf("compact=%v %s: on = %v, want %v", compact, tc.name, on, tc.want)
+			if on.Peek() != tc.want {
+				t.Errorf("compact=%v %s: on = %v, want %v", compact, tc.name, on.Peek(), tc.want)
 			}
 		}
 	}
@@ -113,12 +113,12 @@ func TestSwitchDrag(t *testing.T) {
 func TestSwitchCompactSize(t *testing.T) {
 	var sizes [2]ui.Rect
 	for i, compact := range []bool{false, true} {
-		on := false
+		on := ui.NewSignal(false)
 		tt := ui.NewTester(func() {
-			Switch(&on, "Wi-Fi", SwitchOptions{Compact: compact})
+			Switch(on, "Wi-Fi", SwitchOptions{Compact: compact})
 		}, 300, 100)
 		sizes[i], _ = tt.Find("Wi-Fi")
-		if err := tt.Click("Wi-Fi"); err != nil || !on {
+		if err := tt.Click("Wi-Fi"); err != nil || !on.Peek() {
 			t.Fatalf("compact=%v: click did not toggle", compact)
 		}
 	}
@@ -129,10 +129,10 @@ func TestSwitchCompactSize(t *testing.T) {
 
 func TestSwitchPressRevealsGlass(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		on := false
+		on := ui.NewSignal(false)
 		tt := ui.NewTester(func() {
 			ui.Column().Style(s.Padding(30)).Children(func() {
-				Switch(&on, "Wi-Fi")
+				Switch(on, "Wi-Fi")
 			})
 		}, 300, 100)
 		tt.SetPreferences(ui.Preferences{ReduceMotion: true})
@@ -140,7 +140,7 @@ func TestSwitchPressRevealsGlass(t *testing.T) {
 		r, _ := tt.Find("Wi-Fi")
 		x, y := r.X+r.W/2, r.Y+r.H/2
 		rest := bytes.Clone(tt.Image().Pix)
-		tt.Press(x, y)
+		tt.Press(ui.Point{X: x, Y: y}, 0)
 		tt.Advance(switchTap / 2)
 		if !bytes.Equal(rest, tt.Image().Pix) {
 			t.Fatalf("dark=%v: a tap-length press showed glass", dark)
@@ -150,10 +150,10 @@ func TestSwitchPressRevealsGlass(t *testing.T) {
 			t.Fatalf("dark=%v: holding did not reveal glass", dark)
 		}
 		// Leaving straight down neither drags nor clicks.
-		tt.Move(x, y+60)
-		tt.Release(x, y+60)
+		tt.MoveTo(ui.Point{X: x, Y: y + 60})
+		tt.Release(ui.Point{X: x, Y: y + 60})
 		tt.Advance(time.Second)
-		if on || !bytes.Equal(rest, tt.Image().Pix) {
+		if on.Peek() || !bytes.Equal(rest, tt.Image().Pix) {
 			t.Fatalf("dark=%v: release did not restore the resting appearance", dark)
 		}
 	}
@@ -161,23 +161,23 @@ func TestSwitchPressRevealsGlass(t *testing.T) {
 
 // A tap slides the knob as a programmatic change does, without glass.
 func TestSwitchTapSlidesWithoutGlass(t *testing.T) {
-	build := func(on *bool) *ui.Tester {
+	build := func(on *ui.Signal[bool]) *ui.Tester {
 		return ui.NewTester(func() {
 			ui.Column().Style(s.Padding(30)).Children(func() {
 				Switch(on, "Wi-Fi", SwitchOptions{HideLabel: true})
 			})
 		}, 200, 100)
 	}
-	tapped, set := false, false
-	tt, ref := build(&tapped), build(&set)
+	tapped, set := ui.NewSignal(false), ui.NewSignal(false)
+	tt, ref := build(tapped), build(set)
 	r, _ := tt.Find("Wi-Fi")
-	tt.Press(r.X+r.W/2, r.Y+r.H/2)
+	tt.Press(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0)
 	tt.Advance(switchTap / 2)
 	ref.Advance(switchTap / 2)
-	tt.Release(r.X+r.W/2, r.Y+r.H/2)
-	set = true
+	tt.Release(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
+	set.Set(true)
 	ref.Frame()
-	if !tapped {
+	if !tapped.Peek() {
 		t.Fatal("tap did not toggle")
 	}
 	for i := range 8 {
@@ -192,18 +192,18 @@ func TestSwitchTapSlidesWithoutGlass(t *testing.T) {
 // Letting go of a lifted knob without dragging it does not toggle.
 func TestSwitchHeldReleaseKeepsState(t *testing.T) {
 	for _, held := range []time.Duration{switchTap, switchTap + switchLift, time.Second} {
-		on := false
+		on := ui.NewSignal(false)
 		tt := ui.NewTester(func() {
 			ui.Column().Style(s.Padding(30)).Children(func() {
-				Switch(&on, "Wi-Fi", SwitchOptions{HideLabel: true})
+				Switch(on, "Wi-Fi", SwitchOptions{HideLabel: true})
 			})
 		}, 200, 100)
 		r, _ := tt.Find("Wi-Fi")
 		rest := bytes.Clone(tt.Image().Pix)
-		tt.Press(r.X+r.W/2, r.Y+r.H/2)
+		tt.Press(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0)
 		tt.Advance(held)
-		tt.Release(r.X+r.W/2, r.Y+r.H/2)
-		if on {
+		tt.Release(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
+		if on.Peek() {
 			t.Fatalf("held %v: release toggled", held)
 		}
 		tt.Advance(switchLift)
@@ -217,30 +217,29 @@ func TestSwitchHeldReleaseKeepsState(t *testing.T) {
 // only once it arrives. Only the lens rises 4 DIPs past the track, so the
 // background there shows whether it is up.
 func TestSwitchLiftsLensAcross(t *testing.T) {
-	build := func(on *bool) *ui.Tester {
+	build := func(on *ui.Signal[bool]) *ui.Tester {
 		return ui.NewTester(func() {
 			ui.Column().Style(s.Padding(30)).Children(func() {
 				Switch(on, "Wi-Fi", SwitchOptions{HideLabel: true})
 			})
 		}, 200, 100)
 	}
-	end := true
-	settled := build(&end)
-	on := false
-	tt := build(&on)
+	end := ui.NewSignal(true)
+	settled := build(end)
+	on := ui.NewSignal(false)
+	tt := build(on)
 	r, _ := tt.Find("Wi-Fi")
 	up := func() bool {
 		img, y := tt.Image(), int(r.Y-4)
-		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		return img.RGBAAt(int(r.X+r.W-r.H/2), y) != img.RGBAAt(2, y)
 	}
 	x, y := r.X+r.W/2, r.Y+r.H/2
-	tt.Press(x, y)
+	tt.Press(ui.Point{X: x, Y: y}, 0)
 	for i := float32(1); i <= 4; i++ {
-		tt.Move(x+2*i, y)
+		tt.MoveTo(ui.Point{X: x + 2*i, Y: y})
 	}
-	tt.Release(x+8, y)
-	if !on {
+	tt.Release(ui.Point{X: x + 8, Y: y})
+	if !on.Peek() {
 		t.Fatal("a drag past the middle did not turn on")
 	}
 	tt.Advance(170 * time.Millisecond)
@@ -257,10 +256,10 @@ func TestSwitchLiftsLensAcross(t *testing.T) {
 // long, and pointer travel there does not move the knob.
 func TestSwitchTrackPressClicks(t *testing.T) {
 	for _, start := range []bool{false, true} {
-		on := start
+		on := ui.NewSignal(start)
 		tt := ui.NewTester(func() {
 			ui.Column().Style(s.Padding(30)).Children(func() {
-				Switch(&on, "Wi-Fi", SwitchOptions{HideLabel: true})
+				Switch(on, "Wi-Fi", SwitchOptions{HideLabel: true})
 			})
 		}, 200, 100)
 		tt.SetPreferences(ui.Preferences{ReduceMotion: true})
@@ -271,14 +270,14 @@ func TestSwitchTrackPressClicks(t *testing.T) {
 			x, dx = r.X+3, 6
 		}
 		rest := bytes.Clone(tt.Image().Pix)
-		tt.Press(x, r.Y+r.H/2)
+		tt.Press(ui.Point{X: x, Y: r.Y + r.H/2}, 0)
 		tt.Advance(time.Second)
-		tt.Move(x+dx, r.Y+r.H/2)
+		tt.MoveTo(ui.Point{X: x + dx, Y: r.Y + r.H/2})
 		if !bytes.Equal(rest, tt.Image().Pix) {
 			t.Fatalf("on=%v: pressing beside the knob lifted or moved it", start)
 		}
-		tt.Release(x+dx, r.Y+r.H/2)
-		if on == start {
+		tt.Release(ui.Point{X: x + dx, Y: r.Y + r.H/2})
+		if on.Peek() == start {
 			t.Fatalf("on=%v: a long press beside the knob did not toggle", start)
 		}
 	}

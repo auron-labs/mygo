@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/auron-labs/mygo/style"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -17,8 +17,6 @@ const (
 	stepperStandard  = 240 * time.Millisecond
 )
 
-// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 var (
 	stepperEnter    = ui.CubicBezier(0.16, 1, 0.3, 1)
 	stepperStandOut = ui.CubicBezier(0.22, 1, 0.36, 1)
@@ -28,12 +26,20 @@ var (
 	stepperSnappy = ui.Animation{Spring: ui.SpringOptions{Duration: 260 * time.Millisecond, Bounce: 0.12}}
 	stepperLeave  = ui.Animation{Duration: stepperFast, Ease: stepperStandOut}
 	stepperColor  = ui.Animation{Duration: stepperStandard, Ease: stepperStandOut}
-	stepperText   = ui.ElementTransition{
-		Duration: stepperStandard, Ease: stepperEnter, Colors: true,
-		Enter: &ui.Motion{Y: 4}, Exit: &ui.Motion{Y: -4},
-	}
-	stepperSlot = ui.ElementTransition{Size: true, Animation: &stepperSmooth}
 )
+
+// stepperText is how a description, error or caption swaps: the new text
+// rises in while the old one lifts away.
+func stepperText() s.Attr {
+	return s.Of(
+		s.Enter(s.Opacity(0), s.Y(4)), s.Exit(s.Opacity(0), s.Y(-4)),
+		ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: stepperStandard, Ease: stepperEnter}, Colors: true, Opacity: true, Pose: true, Position: true}))
+}
+
+// stepperSlot springs to the height of what it holds as that changes.
+func stepperSlot() s.Attr {
+	return ui.Animate(&ui.Transition{Animation: stepperSmooth, Size: true})
+}
 
 // StepperStep is one step of a Stepper, identified by its position.
 type StepperStep struct {
@@ -69,15 +75,25 @@ type StepperOptions struct {
 	CompleteLabel string
 }
 
-// StepperControl retains step choice separately from Element styling.
+// StepperControl exposes the layout element and the choice of a completed
+// step.
 type StepperControl struct {
 	ui.Element
-	chosen int
-	ok     bool
+	chosen func(int)
 }
 
-// Chosen reports the completed step chosen in this frame.
-func (s *StepperControl) Chosen() (int, bool) { return s.chosen, s.ok }
+// OnChoose runs fn with the index of a completed step the person chose, by
+// click or keyboard, when the stepper is Selectable.
+func (c *StepperControl) OnChoose(fn func(index int)) *StepperControl {
+	prev := c.chosen
+	c.chosen = func(i int) {
+		if prev != nil {
+			prev(i)
+		}
+		fn(i)
+	}
+	return c
+}
 
 type stepperStatus int
 
@@ -96,18 +112,61 @@ const (
 	stepperAlert
 )
 
-// stepperTravel remembers where progress came from, so a jump staggers the
-// steps it crosses.
-type stepperTravel struct {
-	to, from int
-	built    bool
+// stepperFlow is the progress the markers and connectors follow: the current
+// step, and where progress came from, so that a jump staggers the steps it
+// crosses. Values that animate with a delay register in retarget, which runs
+// once from is known.
+type stepperFlow struct {
+	active   *ui.Memo[int]
+	from     int
+	retarget []func()
 }
 
-type stepperTravelKey struct{}
+func (f *stepperFlow) delayAt(i int) time.Duration {
+	active := f.active.Peek()
+	if active > f.from && i >= f.from && i < active {
+		return time.Duration(i-f.from) * stepperStagger
+	}
+	if active < f.from && i >= active && i < f.from {
+		return time.Duration(f.from-1-i) * stepperStagger
+	}
+	return 0
+}
 
-type stepperKey struct {
-	name string
-	i    int
+func (f *stepperFlow) ringDelay() time.Duration {
+	active := f.active.Peek()
+	return time.Duration(max(0, active-f.from-1, f.from-active-1))*stepperStagger + stepperRingDelay
+}
+
+// follow makes a value that heads for target, with the animation anim gives,
+// each time the current step changes.
+func (f *stepperFlow) follow(target func() float32, anim func() ui.Animation) *ui.Animated {
+	x := ui.NewAnimated(ui.Untrack(target), stepperSmooth)
+	f.retarget = append(f.retarget, func() { x.Animate(target(), anim()) })
+	return x
+}
+
+// stepperStatusOf is the status of step i while step active is current.
+func stepperStatusOf(step StepperStep, i, active int) stepperStatus {
+	switch {
+	case step.Error != "":
+		return stepperError
+	case i < active:
+		return stepperComplete
+	case i == active:
+		return stepperCurrent
+	}
+	return stepperUpcoming
+}
+
+func stepperGlyphOf(step StepperStep, i, active int) stepperGlyph {
+	switch {
+	case step.Error != "":
+		return stepperAlert
+	case i < active:
+		return stepperCheck
+	}
+	return stepperNumber
 }
 
 // Stepper shows where a person is in a multi-step flow, for onboarding,
@@ -118,14 +177,14 @@ type stepperKey struct {
 // Completed steps show a check, the current step a ring around its number
 // and failed steps an alert. With Selectable, completed steps are buttons:
 // Tab enters the steps, the arrows move among those already reached, and
-// Home and End go to the first and the last of them. Changes of the current
-// step are announced. Reduced Motion skips the motion.
-func Stepper(steps []StepperStep, current int, opts StepperOptions) *StepperControl {
+// Home and End go to the first and the last of them; follow a choice with
+// OnChoose. Changes of the current step are announced. Reduced Motion skips
+// the motion.
+func Stepper(steps []StepperStep, current *ui.Signal[int], opts StepperOptions) *StepperControl {
 	c := ui.Current()
-	t := c.Theme()
 	words := localized()
 	count := len(steps)
-	active := min(max(current, 0), count)
+	active := ui.NewMemo(func() int { return min(max(current.Get(), 0), count) })
 	label, completeLabel := opts.Label, opts.CompleteLabel
 	if label == "" {
 		label = words.messages.Text("stepperProgress")
@@ -133,56 +192,54 @@ func Stepper(steps []StepperStep, current int, opts StepperOptions) *StepperCont
 	if completeLabel == "" {
 		completeLabel = words.messages.Text("stepperComplete")
 	}
-	var now *StepperStep
-	if active < count {
-		now = &steps[active]
-	}
+	flow := &stepperFlow{active: active, from: active.Peek()}
+	started := false
+	ui.Watch(active.Get, func(now, prev int) {
+		// The first run is the step the stepper starts on.
+		if !started {
+			started = true
+			return
+		}
+		flow.from = prev
+		for _, retarget := range flow.retarget {
+			retarget()
+		}
+		if now < count {
+			c.Announce(words.messages.Format("stepperAnnounce", map[string]any{"step": now + 1, "count": count, "label": steps[now].Label}))
+		} else {
+			c.Announce(completeLabel)
+		}
+	})
 
 	vertical := opts.Orientation == Vertical
-	s := &StepperControl{Element: ui.Column().Style(style.MinWidth(0)).Role(ui.RoleGroup).Label(label)}
+	ctl := &StepperControl{Element: ui.Column().Style(s.MinWidth(0)).Role(ui.RoleGroup).Label(label)}
 	if !vertical {
-		s.Element.FillWidth()
+		ctl.Element.Style(s.Width(s.Fill))
 	}
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	travel := ui.Local(s.Element, stepperTravelKey{}, func() stepperTravel { return stepperTravel{to: active, from: active} })
-	if travel.to != active {
-		travel.from, travel.to = travel.to, active
-		if travel.built {
-			if now != nil {
-				c.Announce(words.messages.Format("stepperAnnounce", map[string]any{"step": active + 1, "count": count, "label": now.Label}))
-			} else {
-				c.Announce(completeLabel)
-			}
-		}
-	}
-	travel.built = true
-	from := travel.from
-	delayAt := func(i int) time.Duration {
-		if active > from && i >= from && i < active {
-			return time.Duration(i-from) * stepperStagger
-		}
-		if active < from && i >= active && i < from {
-			return time.Duration(from-1-i) * stepperStagger
-		}
-		return 0
-	}
-	ringDelay := time.Duration(max(0, active-from-1, from-active-1))*stepperStagger + stepperRingDelay
-
-	marker := t.Space(7)
-	halo := t.Space(1)
-	markers := make([]ui.Element, count)
 	statusText := [...]string{
 		stepperUpcoming: words.messages.Text("stepperUpcoming"), stepperCurrent: words.messages.Text("stepperCurrent"),
 		stepperComplete: words.messages.Text("stepperCompleted"), stepperError: words.messages.Text("stepperError"),
 	}
+	markers := make([]ui.Element, count)
+	// The compact caption names the current step, or completion.
+	now := func() (caption, detail string, failed bool) {
+		a := active.Get()
+		if a >= count {
+			return completeLabel, "", false
+		}
+		step := steps[a]
+		if step.Error != "" {
+			return step.Label, step.Error, true
+		}
+		return step.Label, step.Description, false
+	}
 
-	s.Element.Children(func() {
+	ctl.Element.Children(func() {
 		var list ui.Element
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if vertical {
-			list = ui.Column().Style(style.Width(style.Fill), style.MinWidth(0))
+			list = ui.Column().Style(s.Width(s.Fill), s.MinWidth(0))
 		} else {
-			list = ui.Row().Style(style.Width(style.Fill), style.MinWidth(0), style.Align(style.Start))
+			list = ui.Row().Style(s.Width(s.Fill), s.MinWidth(0), s.Align(s.Start))
 		}
 		if opts.Selectable {
 			if vertical {
@@ -193,114 +250,101 @@ func Stepper(steps []StepperStep, current int, opts StepperOptions) *StepperCont
 		}
 		list.Children(func() {
 			for i, step := range steps {
-				status := stepperUpcoming
-				switch {
-				case step.Error != "":
-					status = stepperError
-				case i < active:
-					status = stepperComplete
-				case i == active:
-					status = stepperCurrent
+				clickable := func() bool { return opts.Selectable && i < active.Get() }
+				hover, press := ui.NewSignal(false), ui.NewSignal(false)
+				hovered := func() bool { return clickable() && hover.Get() }
+				pressed := func() bool { return clickable() && press.Get() }
+				detail := func() string {
+					if step.Error != "" {
+						return step.Error
+					}
+					if !opts.CurrentDescription || i == active.Get() {
+						return step.Description
+					}
+					return ""
 				}
-				glyph := stepperNumber
-				if step.Error != "" {
-					glyph = stepperAlert
-				} else if i < active {
-					glyph = stepperCheck
-				}
-				detail := step.Error
-				if detail == "" && (!opts.CurrentDescription || i == active) {
-					detail = step.Description
-				}
-				clickable := opts.Selectable && i < active
 
-				item := ui.Column().Key(i).Style(style.MinWidth(0))
+				item := ui.Column().Style(s.MinWidth(0))
 				last := i == count-1
 				switch {
 				case vertical && !last && opts.Compact:
-					// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-					item.Padding(0, 0, t.Space(6), 0)
+					item.Style(themed(func(t *ui.Theme) s.Attr { return s.Padding(0, 0, t.Space(6), 0) }))
 				case vertical && !last:
-					// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-					item.Padding(0, 0, t.Space(5), 0)
+					item.Style(themed(func(t *ui.Theme) s.Attr { return s.Padding(0, 0, t.Space(5), 0) }))
 				case !vertical && !last:
-					// TODO(mygo 1.0): .PaddingEnd is an attribute now: put s.PaddingEnd(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Basis is an attribute now: put s.Basis(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
-					item.Grow(1).Basis(0).PaddingEnd(t.Space(4))
+					item.Style(s.Grow(1), s.Basis(0), themed(func(t *ui.Theme) s.Attr { return s.PaddingEnd(t.Space(4)) }))
 				case !vertical:
-					// TODO(mygo 1.0): .MaxWidthPercent is an attribute now: put s.MaxWidth(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
-					item.Shrink(0).MaxWidthPercent(100)
+					item.Style(s.Shrink(0), s.MaxWidth(s.Percent(100)))
 				}
 				item.Children(func() {
 					var head ui.Element
 					if opts.Selectable {
-						head = ui.ButtonBase().Disabled(i > active).FocusRing(false)
+						head = ui.ButtonBase().Disabled(func() bool { return i > active.Get() }).DimDisabled(false).FocusRing(false)
 					} else {
 						head = ui.Box()
 					}
 					if vertical {
-						// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-						// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
-						// TODO(mygo 1.0): .FillWidth is an attribute now: put s.Width(s.Fill) in the element's Style, given a signal or a function of the state
-						// TODO(mygo 1.0): .Row is an attribute now: put s.Direction(s.Horizontal) in the element's Style, given a signal or a function of the state
-						head.Row().FillWidth().AlignItems(style.Start).Gap(t.Space(3))
+						head.Style(s.Direction(s.Horizontal), s.Justify(s.Start), s.Width(s.Fill), s.Align(s.Start),
+							themed(func(t *ui.Theme) s.Attr { return s.Gap(t.Space(3)) }))
 					} else {
-						// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-						// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
-						// TODO(mygo 1.0): .MaxWidthPercent is an attribute now: put s.MaxWidth(…) in the element's Style, given a signal or a function of the state
-						// TODO(mygo 1.0): .AlignSelf is an attribute now: put s.AlignSelf(…) in the element's Style, given a signal or a function of the state
-						// TODO(mygo 1.0): .Column is an attribute now: put s.Direction(s.Vertical) in the element's Style, given a signal or a function of the state
-						head.Column().AlignSelf(style.Start).MaxWidthPercent(100).AlignItems(style.Start).Gap(t.Space(3))
+						head.Style(s.Direction(s.Vertical), s.Justify(s.Start), s.AlignSelf(s.Start), s.MaxWidth(s.Percent(100)), s.Align(s.Start),
+							themed(func(t *ui.Theme) s.Attr { return s.Gap(t.Space(3)) }))
 					}
-					// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-					head.MinWidth(0).Radius(t.Space(2)).Label(step.Label + ", " + statusText[status])
-					if detail != "" {
-						head.Description(detail)
-					}
-					if clickable {
-						// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-						head.Cursor(style.CursorPointer)
-						// TODO(mygo 1.0): this handler changes s.chosen, s.ok, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					head.Style(s.MinWidth(0), themed(func(t *ui.Theme) s.Attr { return s.Radius(t.Space(2)) }),
+						s.Dynamic(func() s.Attr {
+							if clickable() {
+								return s.Cursor(s.CursorPointer)
+							}
+							return s.Attr{}
+						}))
+					head.Label(func() string { return step.Label + ", " + statusText[stepperStatusOf(step, i, active.Get())] })
+					head.Description(detail)
+					if opts.Selectable {
 						head.OnClick(func() {
-							s.chosen, s.ok = i, true
+							if clickable() && ctl.chosen != nil {
+								ctl.chosen(i)
+							}
 						})
-					}
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-					hovered := clickable && head.Hovered()
-					// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-					pressed := clickable && head.Pressed()
-					if focus := head.FocusVisible(); focus {
-						r := t.Space(2) + t.Space(1)
+						head.OnHover(func(in bool) { hover.Set(in) })
+						head.OnPointer(func(ev ui.PointerEvent) {
+							switch ev.Kind {
+							case ui.PointerPress:
+								press.Set(true)
+							case ui.PointerRelease, ui.PointerCancel:
+								press.Set(false)
+							}
+						})
 						head.DrawOver(func(p *ui.Painter, b ui.Rect) {
+							if !head.FocusVisible() {
+								return
+							}
+							t := p.Theme()
 							o := t.Space(1)
-							// TODO(mygo 1.0): p.FocusRing takes one radius in 1.0, not four: p.FocusRing(r, radius) (was [4]float32{r, r, r, r})
-							p.FocusRing(ui.Rect{X: b.X - o, Y: b.Y - o, W: b.W + 2*o, H: b.H + 2*o}, [4]float32{r, r, r, r})
+							p.FocusRing(ui.Rect{X: b.X - o, Y: b.Y - o, W: b.W + 2*o, H: b.H + 2*o}, t.Space(2)+t.Space(1))
 						})
+						ui.Effect(func() { head.FocusVisible(); head.Repaint() })
 					}
 					head.Children(func() {
-						markers[i] = stepperMarker(i+1, status, glyph, i == active, hovered, pressed, delayAt(i), ringDelay, marker, halo)
+						markers[i] = stepperMarker(flow, i, step, hovered, pressed)
 						if opts.Compact {
 							return
 						}
-						text := ui.Column().Style(style.MinWidth(0))
+						text := ui.Column().Style(s.MinWidth(0))
 						if vertical {
-							// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-							// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
-							text.Grow(1).Padding(t.Space(1), 0, 0, 0)
+							text.Style(s.Grow(1), themed(func(t *ui.Theme) s.Attr { return s.Padding(t.Space(1), 0, 0, 0) }))
 						}
 						text.Children(func() {
-							fg := style.Palette.TextMuted
-							switch {
-							case status == stepperCurrent || status == stepperError || hovered:
-								fg = style.Palette.Text
-							case status == stepperComplete:
-								fg = t.TextMuted.Mix(t.Text, 0.5)
-							}
-							l := Text(step.Label).Wrap().FontWeight(500).Role(ui.RoleNone)
-							l.TextColor(l.AnimateColor("color", fg, stepperColor))
+							fg := ui.AnimateColorTo(func() s.Color {
+								t := ui.Current().Theme()
+								switch status := stepperStatusOf(step, i, active.Get()); {
+								case status == stepperCurrent || status == stepperError || hovered():
+									return t.Resolve(s.Palette.Text)
+								case status == stepperComplete:
+									return t.Resolve(t.TextMuted).Mix(t.Resolve(t.Text), 0.5)
+								}
+								return t.Resolve(s.Palette.TextMuted)
+							}, stepperColor)
+							Text(step.Label).Style(s.Wrap(true), s.FontWeight(500), s.TextColor(fg.Get)).Role(ui.RoleNone)
 							stepperSwapText(detail, step.Error != "")
 						})
 					})
@@ -308,122 +352,196 @@ func Stepper(steps []StepperStep, current int, opts StepperOptions) *StepperCont
 			}
 		})
 		if count > 1 {
+			fills := make([]*ui.Animated, count-1)
+			for i := range fills {
+				fills[i] = flow.follow(
+					func() float32 { return boolToFloat(i < active.Get()) },
+					func() ui.Animation { a := stepperSmooth; a.Delay = flow.delayAt(i); return a })
+			}
 			list.Draw(func(p *ui.Painter, _ ui.Rect) {
-				for i := 0; i < count-1; i++ {
-					target := float32(0)
-					if i < active {
-						target = 1
-					}
-					a := stepperSmooth
-					a.Delay = delayAt(i)
-					// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-					fill := list.AnimateTo(stepperKey{"fill", i}, target, a)
-					stepperConnector(p, t, markers[i].LayoutBounds(), markers[i+1].LayoutBounds(), halo, vertical, fill)
+				t := p.Theme()
+				for i, fill := range fills {
+					stepperConnector(p, t, markers[i].LayoutBounds(), markers[i+1].LayoutBounds(), t.Space(1), vertical, fill.Peek())
 				}
 			})
-		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if opts.Compact && !vertical {
-			// TODO(mygo 1.0): .Margin(t.Space(3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Margin(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.Margin(t.Space(3), 0, 0, 0)).Role(ui.RoleNone).Children(func() {
-				caption, detail, failed := completeLabel, "", false
-				if now != nil {
-					caption, detail, failed = now.Label, now.Description, now.Error != ""
-					if failed {
-						detail = now.Error
-					}
+			ui.Effect(func() {
+				for _, fill := range fills {
+					fill.Get()
 				}
-				// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-				ui.Column().Key("caption").Style(style.Width(style.Fill), style.MinWidth(0)).Transition(stepperSlot).Children(func() {
-					Text(caption).Key(caption).Wrap().FontWeight(500).TextColor(style.Palette.Text).Transition(stepperText)
+				list.Repaint()
+			})
+		}
+		if opts.Compact && !vertical {
+			ui.Column().Style(s.Width(s.Fill), s.MinWidth(0), themed(func(t *ui.Theme) s.Attr { return s.Margin(t.Space(3), 0, 0, 0) })).Role(ui.RoleNone).Children(func() {
+				ui.Column().Style(s.Width(s.Fill), s.MinWidth(0), stepperSlot()).Children(func() {
+					ui.DynamicOn(func() string { caption, _, _ := now(); return caption }, func(caption string) {
+						Text(caption).Style(s.Wrap(true), s.FontWeight(500), s.TextColor(s.Palette.Text), stepperText()).Role(ui.RoleNone)
+					})
 				})
-				stepperSwapText(detail, failed)
+				stepperSwapText(func() string { _, detail, _ := now(); return detail }, false)
 			})
 		}
 	})
-	dimmed(s.Element)
-	return s
+	dimmed(ctl.Element)
+	return ctl
 }
 
 // stepperSwapText shows a description or error that rises in as it changes.
 // Its slot springs to the new height, so wrapping text eases the steps below
 // it down instead of pushing them.
-func stepperSwapText(text string, failed bool) {
-	c := ui.Current()
-	t := c.Theme()
-	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-	ui.Column().Key("detail").Style(style.Width(style.Fill), style.MinWidth(0)).Transition(stepperSlot).Children(func() {
-		if text == "" {
-			return
-		}
-		color, kind := style.Palette.TextMuted, "description"
-		if failed {
-			color, kind = style.Palette.Danger, "error"
-		}
-		Text(text).Key(kind+":"+text).Wrap().FontSize(t.Rem(.875)).TextColor(color).
-			Padding(2, 0, 0, 0).Role(ui.RoleNone).Transition(stepperText)
+func stepperSwapText(text func() string, failed bool) {
+	ui.Column().Style(s.Width(s.Fill), s.MinWidth(0), stepperSlot()).Children(func() {
+		ui.DynamicOn(text, func(text string) {
+			if text == "" {
+				return
+			}
+			color := s.Palette.TextMuted
+			if failed {
+				color = s.Palette.Danger
+			}
+			Text(text).Style(s.Wrap(true), s.TextColor(color), s.Padding(2, 0, 0, 0), stepperText(),
+				themed(func(t *ui.Theme) s.Attr { return s.FontSize(t.Rem(.875)) })).Role(ui.RoleNone)
+		})
 	})
 }
 
-// stepperMarker draws a step's disc and glyph and, on the current step, a
-// ring that grows out from behind it. The number, check and alert share one
-// spot: the outgoing glyph shrinks away while the next pops in and draws its
-// stroke.
-func stepperMarker(number int, status stepperStatus, glyph stepperGlyph, current, hovered, pressed bool, delay, ringDelay time.Duration, size, halo float32) ui.Element {
-	c := ui.Current()
-	t := c.Theme()
-	m := ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true)).Role(ui.RoleNone)
-	bg, border, fg, ring, width := style.Palette.Surface, t.Border.Mix(t.Text, 0.25), style.Palette.TextMuted, style.Palette.Accent.Alpha(0.18), float32(1)
+// stepperMarkerFace is the colors and border of a step's disc in a theme.
+type stepperMarkerFace struct {
+	bg, border, fg, ring s.Color
+	width                float32
+}
+
+func stepperFaceOf(t *ui.Theme, status stepperStatus, hovered bool) stepperMarkerFace {
+	r := func(c s.Color) s.Color { return t.Resolve(c) }
+	f := stepperMarkerFace{r(s.Palette.Surface), r(t.Border).Mix(r(t.Text), 0.25), r(s.Palette.TextMuted), r(s.Palette.Accent).Alpha(0.18), 1}
 	switch status {
 	case stepperCurrent:
-		border, fg, width = style.Palette.Accent, style.Palette.Text, 1.5
+		f.border, f.fg, f.width = r(s.Palette.Accent), r(s.Palette.Text), 1.5
 	case stepperComplete:
-		bg, border, fg = style.Palette.Accent, style.Palette.Accent, style.Palette.AccentText
+		f.bg, f.border, f.fg = r(s.Palette.Accent), r(s.Palette.Accent), r(s.Palette.AccentText)
 		if hovered {
-			bg, border = style.Palette.AccentHover, style.Palette.AccentHover
+			f.bg, f.border = r(s.Palette.AccentHover), r(s.Palette.AccentHover)
 		}
 	case stepperError:
 		mix := float32(0.1)
 		if hovered {
 			mix = 0.18
 		}
-		bg, border, fg, ring, width = t.Surface.Mix(t.Danger, mix), style.Palette.Danger, style.Palette.Danger, style.Palette.Danger.Alpha(0.16), 1.5
+		f.bg, f.border, f.fg, f.ring, f.width = r(t.Surface).Mix(r(t.Danger), mix), r(s.Palette.Danger), r(s.Palette.Danger), r(s.Palette.Danger).Alpha(0.16), 1.5
 	}
-	press := float32(1)
-	if pressed {
-		press = 0.92
-	}
-	label := strconv.Itoa(number)
-	m.Draw(func(p *ui.Painter, r ui.Rect) {
-		cx, cy := r.X+r.W/2, r.Y+r.H/2
-		// TODO(mygo 1.0): animations keyed on an element are gone: ui.AnimateColorTo(func() style.Color { … }, a) or ui.NewAnimatedColor, made once (see docs/ui/migration.md#animation)
-		ringColor := m.AnimateColor("ring", ring, stepperColor)
-		if scale, fade := stepperPop(m, "ring", current, 0.6, ringDelay); fade > 0 {
-			d := (size + 2*halo) * scale
-			p.Fill(ui.Rect{X: cx - d/2, Y: cy - d/2, W: d, H: d}, ringColor.Alpha(fade), d/2)
+	return f
+}
+
+// stepperGlyphMotion is what animates a glyph of a marker: its pop, and the
+// stroke of a check or an alert drawing itself, with the alert's dot.
+type stepperGlyphMotion struct {
+	scale, fade, draw, dot *ui.Animated
+}
+
+// stepperMarker draws a step's disc and glyph and, on the current step, a
+// ring that grows out from behind it. The number, check and alert share one
+// spot: the outgoing glyph shrinks away while the next pops in and draws its
+// stroke.
+func stepperMarker(flow *stepperFlow, i int, step StepperStep, hovered, pressed func() bool) ui.Element {
+	m := ui.Box().Style(s.NoShrink(true), themed(func(t *ui.Theme) s.Attr { return s.Of(s.Width(t.Space(7)), s.Height(t.Space(7))) })).Role(ui.RoleNone)
+	status := func() stepperStatus { return stepperStatusOf(step, i, flow.active.Get()) }
+	glyph := func() stepperGlyph { return stepperGlyphOf(step, i, flow.active.Get()) }
+	face := func() stepperMarkerFace { return stepperFaceOf(ui.Current().Theme(), status(), hovered()) }
+	bg := ui.AnimateColorTo(func() s.Color { return face().bg }, stepperColor)
+	border := ui.AnimateColorTo(func() s.Color { return face().border }, stepperColor)
+	fg := ui.AnimateColorTo(func() s.Color { return face().fg }, stepperColor)
+	ring := ui.AnimateColorTo(func() s.Color { return face().ring }, stepperColor)
+	width := ui.AnimateTo(func() float32 { return face().width }, stepperColor)
+	press := ui.AnimateTo(func() float32 {
+		if pressed() {
+			return 0.92
 		}
-		bg := m.AnimateColor("bg", bg, stepperColor)
-		border := m.AnimateColor("border", border, stepperColor)
-		fg := m.AnimateColor("fg", fg, stepperColor)
-		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		w := m.AnimateTo("border-width", width, stepperColor)
-		s := m.AnimateTo("press", press, stepperSnappy)
-		p.Transform(ui.Scaling(s, s).Around(cx, cy), func() {
-			p.Fill(r, bg, r.W/2)
-			p.Border(ui.Rect{X: r.X + w/2, Y: r.Y + w/2, W: r.W - w, H: r.H - w}, border, w, (r.W-w)/2)
-			for _, kind := range [...]stepperGlyph{stepperNumber, stepperCheck, stepperAlert} {
-				name := [...]string{"number", "check", "alert"}[kind]
-				scale, fade := stepperPop(m, name, kind == glyph, 0.5, delay)
-				if kind != glyph && fade <= 0 {
-					// A stroke that left draws itself again when it comes back.
-					// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
-					m.Jump(stepperKey{name, stepperDraw}, 0)
-					m.Jump(stepperKey{name, stepperDot}, 0)
+		return 1
+	}, stepperSnappy)
+
+	isCurrent := func() bool { return flow.active.Get() == i }
+	ringScale, ringFade := stepperPop(flow, isCurrent, 0.6, flow.ringDelay)
+
+	var motion [3]stepperGlyphMotion
+	for kind := range motion {
+		on := func() bool { return glyph() == stepperGlyph(kind) }
+		scale, fade := stepperPop(flow, on, 0.5, func() time.Duration { return flow.delayAt(i) })
+		motion[kind] = stepperGlyphMotion{scale: scale, fade: fade}
+		if kind == int(stepperNumber) {
+			continue
+		}
+		// A stroke that left stays drawn while it shrinks away, and draws itself
+		// again when it comes back.
+		g := &motion[kind]
+		delay := func() time.Duration { return flow.delayAt(i) }
+		hold := func(x **ui.Animated) float32 {
+			if on() {
+				return 1
+			}
+			if *x == nil {
+				return 0
+			}
+			return (*x).Peek()
+		}
+		g.draw = flow.follow(func() float32 { return hold(&g.draw) }, func() ui.Animation {
+			return ui.Animation{Duration: stepperStandard, Ease: stepperEnter, Delay: delay() + 40*time.Millisecond}
+		})
+		if kind == int(stepperAlert) {
+			g.dot = flow.follow(func() float32 { return hold(&g.dot) }, func() ui.Animation {
+				return ui.Animation{Spring: stepperSnappy.Spring, Delay: delay() + stepperFast}
+			})
+		}
+		ui.Watch(func() bool { return fade.Get() <= 0 }, func(gone, _ bool) {
+			if gone && !on() {
+				motion[kind].draw.Jump(0)
+				if motion[kind].dot != nil {
+					motion[kind].dot.Jump(0)
+				}
+			}
+		})
+	}
+	ui.Effect(func() {
+		bg.Get()
+		border.Get()
+		fg.Get()
+		ring.Get()
+		width.Get()
+		press.Get()
+		ringScale.Get()
+		ringFade.Get()
+		for _, g := range motion {
+			g.scale.Get()
+			g.fade.Get()
+			if g.draw != nil {
+				g.draw.Get()
+			}
+			if g.dot != nil {
+				g.dot.Get()
+			}
+		}
+		m.Repaint()
+	})
+	label := strconv.Itoa(i + 1)
+	m.Draw(func(p *ui.Painter, r ui.Rect) {
+		t := p.Theme()
+		size, halo := r.W, t.Space(1)
+		cx, cy := r.X+r.W/2, r.Y+r.H/2
+		if fade := ringFade.Peek(); fade > 0 {
+			d := (size + 2*halo) * ringScale.Peek()
+			p.Fill(ui.Rect{X: cx - d/2, Y: cy - d/2, W: d, H: d}, ring.Peek().Alpha(fade), d/2)
+		}
+		w, sc := width.Peek(), press.Peek()
+		p.Transform(ui.Scaling(sc, sc).Around(cx, cy), func() {
+			p.Fill(r, bg.Peek(), r.W/2)
+			p.Border(ui.Rect{X: r.X + w/2, Y: r.Y + w/2, W: r.W - w, H: r.H - w}, border.Peek(), w, (r.W-w)/2)
+			for kind, g := range motion {
+				scale, fade := g.scale.Peek(), g.fade.Peek()
+				if fade <= 0 && kind != int(glyph()) {
 					continue
 				}
-				color := fg.Alpha(fade)
+				color := fg.Peek().Alpha(fade)
 				p.Transform(ui.Scaling(scale, scale).Around(cx, cy), func() {
-					stepperDrawGlyph(p, m, t, kind, name, label, cx, cy, r.W, color, delay)
+					stepperDrawGlyph(p, t, stepperGlyph(kind), g, label, cx, cy, r.W, color)
 				})
 			}
 		})
@@ -431,39 +549,40 @@ func stepperMarker(number int, status stepperStatus, glyph stepperGlyph, current
 	return m
 }
 
-// Animated parts of a marker, keyed with the glyph or ring they belong to.
-const (
-	stepperScale = iota
-	stepperFade
-	stepperDraw
-	stepperDot
-)
-
-// stepperPop returns the scale and opacity of a part that pops in after delay
-// while on, and shrinks away at once when off.
-func stepperPop(m ui.Element, name string, on bool, rest float32, delay time.Duration) (scale, fade float32) {
-	if !on {
-		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		return m.AnimateTo(stepperKey{name, stepperScale}, rest, stepperLeave), m.AnimateTo(stepperKey{name, stepperFade}, 0, stepperLeave)
-	}
-	pop := stepperSnappy
-	pop.Delay = delay
-	return m.AnimateTo(stepperKey{name, stepperScale}, 1, pop), m.AnimateTo(stepperKey{name, stepperFade}, 1, ui.Animation{Duration: stepperFast, Delay: delay})
+// stepperPop makes the scale and opacity of a part that pops in after delay
+// while on holds, and shrinks away at once when it does not.
+func stepperPop(flow *stepperFlow, on func() bool, rest float32, delay func() time.Duration) (scale, fade *ui.Animated) {
+	scale = flow.follow(func() float32 {
+		if on() {
+			return 1
+		}
+		return rest
+	}, func() ui.Animation {
+		if !on() {
+			return stepperLeave
+		}
+		pop := stepperSnappy
+		pop.Delay = delay()
+		return pop
+	})
+	fade = flow.follow(func() float32 { return boolToFloat(on()) }, func() ui.Animation {
+		if !on() {
+			return stepperLeave
+		}
+		return ui.Animation{Duration: stepperFast, Delay: delay()}
+	})
+	return scale, fade
 }
 
 // stepperDrawGlyph draws a number, or a check or an alert on a 24-unit grid
 // half the disc wide whose stroke draws itself in.
-func stepperDrawGlyph(p *ui.Painter, m ui.Element, t *ui.Theme, kind stepperGlyph, name, label string, cx, cy, size float32, color style.Color, delay time.Duration) {
+func stepperDrawGlyph(p *ui.Painter, t *ui.Theme, kind stepperGlyph, g stepperGlyphMotion, label string, cx, cy, size float32, color s.Color) {
 	if kind == stepperNumber {
-		span := ui.Span{Text: label, Style: style.Of(style.FontSize(t.Rem(.85)), style.FontWeight(500), style.FontFeatures("tnum"), style.TextColor(color))}
-		// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
-		w, h := p.MeasureText(0, span)
-		// TODO(mygo 1.0): RichText reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-		p.RichText(cy-h/2, 0, span)
+		l := p.ShapeText(label, s.Of(s.FontSize(t.Rem(.85)), s.FontWeight(500), s.FontFeatures("tnum")), 0)
+		p.Text(l, cx-l.Width/2, cy-l.Height/2, color)
 		return
 	}
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	trim := m.AnimateTo(stepperKey{name, stepperDraw}, 1, ui.Animation{Duration: stepperStandard, Ease: stepperEnter, Delay: delay + 40*time.Millisecond})
+	trim := g.draw.Peek()
 	unit := size / 2 / 24
 	at := func(x, y float32) (float32, float32) { return cx + (x-12)*unit, cy + (y-12)*unit }
 	var path ui.Path
@@ -479,10 +598,9 @@ func stepperDrawGlyph(p *ui.Painter, m ui.Element, t *ui.Theme, kind stepperGlyp
 		p.StrokePath(path.Trim(0, trim), 2.5*unit, color)
 	}
 	if kind == stepperAlert {
-		dot := ui.Animation{Spring: stepperSnappy.Spring, Delay: delay + stepperFast}
-		if s := m.AnimateTo(stepperKey{name, stepperDot}, 1, dot); s > 0 {
+		if dot := g.dot.Peek(); dot > 0 {
 			x, y := at(12, 17.4)
-			r := 1.4 * unit * s
+			r := 1.4 * unit * dot
 			p.Fill(ui.Rect{X: x - r, Y: y - r, W: 2 * r, H: 2 * r}, color, r)
 		}
 	}
@@ -523,8 +641,8 @@ func stepperConnector(p *ui.Painter, t *ui.Theme, a, b ui.Rect, halo float32, ve
 			filled = ui.Rect{X: x1 - w, Y: y, W: w, H: thickness}
 		}
 	}
-	p.Fill(track, t.Border, thickness/2)
+	p.Fill(track, s.Palette.Border, thickness/2)
 	if fill > 0 {
-		p.Clip(track, thickness/2, func() { p.Fill(filled, t.Accent, thickness/2) })
+		p.Clip(track, thickness/2, func() { p.Fill(filled, s.Palette.Accent, thickness/2) })
 	}
 }

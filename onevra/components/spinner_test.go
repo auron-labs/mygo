@@ -46,27 +46,23 @@ func TestSpinnerRendering(t *testing.T) {
 func TestSpinnerSpokesTextColor(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		t.Run(fmt.Sprint(dark), func(t *testing.T) {
-			var tint *s.Color
-			var muted s.Color
-			tt := ui.NewTester(func() {
-				c := ui.Current()
-				c.SetTheme(theme.Palette(dark))
-				muted = s.Palette.TextMuted
-				e := Spinner(SpinnerSpokes).Style(s.Width(80), s.Height(40)).Label("loading")
-				if tint != nil {
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					e.TextColor(*tint)
-				}
-			}, 100, 60)
-			tt.SetPreferences(ui.Preferences{ReduceMotion: true})
-			before := append([]byte(nil), tt.Image().Pix...)
-			tint = &muted
-			tt.Frame()
+			tint := ui.NewSignal(s.Palette.TextMuted)
+			render := func(attrs ...s.Attr) *ui.Tester {
+				tt := ui.NewTester(func() {
+					c := ui.Current()
+					c.SetTheme(theme.Palette(dark))
+					Spinner(SpinnerSpokes).Style(append([]s.Attr{s.Width(80), s.Height(40)}, attrs...)...).Label("loading")
+				}, 100, 60)
+				tt.SetPreferences(ui.Preferences{ReduceMotion: true})
+				return tt
+			}
+			tt := render(s.TextColor(tint))
+			before := append([]byte(nil), render().Image().Pix...)
 			if !bytes.Equal(before, tt.Image().Pix) {
 				t.Fatal("default spokes do not use the theme's muted text color")
 			}
 			for _, color := range []s.Color{s.RGB(255, 0, 0), s.RGB(0, 255, 0)} {
-				tint = &color
+				tint.Set(color)
 				tt.Frame()
 				r, ok := tt.Find("loading")
 				if !ok {
@@ -76,7 +72,6 @@ func TestSpinnerSpokesTextColor(t *testing.T) {
 				img := tt.Image()
 				for y := int(r.Y); y < int(r.Y+r.H); y++ {
 					for x := int(r.X); x < int(r.X+r.W); x++ {
-						// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 						px := img.RGBAAt(x, y)
 						delta := int(px.R) - int(px.G)
 						if color.G > color.R {
@@ -89,7 +84,7 @@ func TestSpinnerSpokesTextColor(t *testing.T) {
 					t.Fatalf("spokes ignored TextColor(%v): channel bias = %d", color, bias)
 				}
 			}
-			tint = nil
+			tint.Set(s.Palette.TextMuted)
 			tt.Frame()
 			if !bytes.Equal(before, tt.Image().Pix) {
 				t.Fatal("removing TextColor did not restore muted spokes")
@@ -99,25 +94,29 @@ func TestSpinnerSpokesTextColor(t *testing.T) {
 }
 
 func TestSpinnerSpokesCentered(t *testing.T) {
-	render := func(width, height float32) *ui.Tester {
+	render := func(width, height float32) (*ui.Tester, ui.Rect) {
 		tt := ui.NewTester(func() {
 			c := ui.Current()
 			c.SetTheme(theme.LightPalette())
-			Spinner(SpinnerSpokes).Style(s.Width(width), s.Height(height))
+			Spinner(SpinnerSpokes).Style(s.Width(width), s.Height(height)).Label("spinner")
 		}, 100, 100)
 		tt.SetPreferences(ui.Preferences{ReduceMotion: true})
-		return tt
+		r, _ := tt.Find("spinner")
+		return tt, r
 	}
-	want := render(40, 40).Image()
+	wantTT, wantBox := render(40, 40)
+	want := wantTT.Image()
 	background := want.RGBAAt(99, 99)
-	for _, size := range [][2]int{{80, 40}, {40, 80}} {
-		got := render(float32(size[0]), float32(size[1])).Image()
-		dx, dy := (size[0]-40)/2, (size[1]-40)/2
+	for _, size := range [][2]float32{{80, 40}, {40, 80}} {
+		tt, box := render(size[0], size[1])
+		got := tt.Image()
+		// The 40 DIP circle sits in the middle of the box, whatever its shape.
+		dx, dy := int(box.X-wantBox.X)+int(size[0]-40)/2, int(box.Y-wantBox.Y)+int(size[1]-40)/2
 		for y := range 100 {
 			for x := range 100 {
 				pixel := background
-				if x >= dx && x < dx+40 && y >= dy && y < dy+40 {
-					pixel = want.RGBAAt(x-dx, y-dy)
+				if wx, wy := x-dx, y-dy; wx >= 0 && wx < 100 && wy >= 0 && wy < 100 {
+					pixel = want.RGBAAt(wx, wy)
 				}
 				if got.RGBAAt(x, y) != pixel {
 					t.Fatalf("%v spinner is not circular and centered at pixel %d,%d", size, x, y)

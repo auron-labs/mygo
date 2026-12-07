@@ -12,29 +12,9 @@ import (
 // NaN is treated as 0. Name the indicator with Label for accessibility.
 // The default height is theme-scaled; callers control width with layout methods.
 func Progress(value float64) ui.Element {
-	c := ui.Current()
-	t := c.Theme()
-	value = progressValue(value)
-	reduced := c.Preferences().ReduceMotion
-	// TODO(mygo 1.0): .Height(t.Space(1.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	e := ui.Box().Style(s.Height(t.Space(1.5)), s.Width(s.Fill)).Role(ui.RoleProgress).Range(0, 1, value)
-	e.Draw(func(p *ui.Painter, r ui.Rect) {
-		if r.W <= 0 || r.H <= 0 {
-			return
-		}
-		rad := r.H / 2
-		p.Fill(r, s.Palette.Border, rad)
-		x, w := r.X, r.W*float32(value)
-		if value < 0 {
-			phase := progressPhase(p, reduced)
-			w = r.W * 0.3
-			x = r.X + (r.W-w)*float32((1-math.Cos(phase*2*math.Pi))/2)
-		}
-		if w > 0 {
-			p.Clip(r, rad, func() { p.Fill(ui.Rect{X: x, Y: r.Y, W: w, H: r.H}, s.Palette.Accent, rad) })
-		}
-	})
-	return e
+	return ui.ProgressBar(progressValue(value)).Style(
+		s.Width(s.Fill), s.Background(s.Palette.Border), s.TextColor(s.Palette.Accent),
+		themed(func(t *ui.Theme) s.Attr { return s.Of(s.Height(t.Space(1.5)), s.Radius(t.Space(.75))) }))
 }
 
 // ProgressRing creates a circular progress indicator with the same value
@@ -42,13 +22,10 @@ func Progress(value float64) ui.Element {
 // Its default diameter is theme-scaled. A custom non-square layout keeps the
 // ring circular and centered. Reduced Motion leaves indeterminate activity static.
 func ProgressRing(value float64) ui.Element {
-	c := ui.Current()
-	t := c.Theme()
 	value = progressValue(value)
-	reduced := c.Preferences().ReduceMotion
-	// TODO(mygo 1.0): .Size(t.Space(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	e := ui.Box().Style(s.Width(t.Space(8)), s.Height(t.Space(8))).Role(ui.RoleProgress).Range(0, 1, value)
+	e := ui.Box().Style(themed(func(t *ui.Theme) s.Attr { return s.Of(s.Width(t.Space(8)), s.Height(t.Space(8))) })).Role(ui.RoleProgress).Range(0, 1, value)
 	e.Draw(func(p *ui.Painter, r ui.Rect) {
+		t := p.Theme()
 		d := min(r.W, r.H)
 		if d <= 0 {
 			return
@@ -61,7 +38,7 @@ func ProgressRing(value float64) ui.Element {
 		p.StrokePath(&track, width, s.Palette.Border)
 		start, sweep := -math.Pi/2, value*2*math.Pi
 		if value < 0 {
-			start += progressPhase(p, reduced) * 2 * math.Pi
+			start += progressPhase(p) * 2 * math.Pi
 			sweep = math.Pi / 2
 		}
 		if sweep <= 0 {
@@ -88,8 +65,8 @@ func progressValue(value float64) float64 {
 	return min(value, 1)
 }
 
-func progressPhase(p *ui.Painter, reduced bool) float64 {
-	if reduced {
+func progressPhase(p *ui.Painter) float64 {
+	if p.ReduceMotion() {
 		return 0.25
 	}
 	p.AnimationFrame()

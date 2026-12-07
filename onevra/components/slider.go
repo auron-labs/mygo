@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/plugins/glass"
-	"github.com/auron-labs/mygo/style"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -15,61 +15,63 @@ type SliderOptions struct {
 	// Zero keeps continuous pointer input and a keyboard step of (hi-lo)/100.
 	Step float64
 	// Range enables two thumbs: value is the minimum and Range is the maximum.
-	// The pointers must be distinct. Nil keeps the single-thumb slider.
-	Range *float64
+	// The signals must be distinct. Nil keeps the single-thumb slider.
+	Range *ui.Signal[float64]
 	// Accessible names for range thumbs; defaults are "minimum" and "maximum".
 	MinimumLabel, MaximumLabel string
 }
 
 // SliderControl exposes the underlying layout element. Keep this handle to
-// query Changed after applying Element layout methods, which return ui.Element.
+// follow input-driven changes with OnChange after applying Element layout
+// methods, which return ui.Element.
 type SliderControl struct {
 	ui.Element
-	thumbs  []ui.Element
-	labels  [2]string
-	changed bool
-	held    [2]bool
+	thumbs []ui.Element
+	labels [2]string
+	held   [2]*ui.Signal[bool]
 }
 
-// Changed reports an input-driven change to either value, not initial clamping.
-func (s *SliderControl) Changed() bool { return s.changed }
+// OnChange runs fn after input changes either value, not after initial
+// clamping or the application setting a value.
+func (c *SliderControl) OnChange(fn func()) *SliderControl {
+	c.Element.OnChange(fn)
+	return c
+}
 
 // Label names the slider and, in range mode, both independently focusable thumbs.
-func (s *SliderControl) Label(label string) *SliderControl {
-	s.Element.Label(label)
-	for i, thumb := range s.thumbs {
-		name := s.labels[i]
+func (c *SliderControl) Label(label string) *SliderControl {
+	c.Element.Label(label)
+	for i, thumb := range c.thumbs {
+		name := c.labels[i]
 		if label != "" {
 			name = label + " " + name
 		}
 		thumb.Label(name)
 	}
-	return s
+	return c
 }
 
 // AutoFocus focuses the single thumb or the minimum thumb of a range.
-func (s *SliderControl) AutoFocus() *SliderControl {
-	if len(s.thumbs) > 0 {
-		s.thumbs[0].AutoFocus()
+func (c *SliderControl) AutoFocus() *SliderControl {
+	if len(c.thumbs) > 0 {
+		c.thumbs[0].AutoFocus()
 	} else {
-		s.Element.AutoFocus()
+		c.Element.AutoFocus()
 	}
-	return s
+	return c
 }
 
-// Slider creates a continuous, stepped or two-thumb slider. Existing calls can
-// omit options. Range and Step may be combined. Applications own both values;
-// range values are clamped and ordered on construction. Bounds must be finite
-// with hi >= lo; values and Step must be finite. Nonpositive Step is continuous.
+// Slider creates a continuous, stepped or two-thumb slider. Range and Step may
+// be combined. Applications own both values; range values are clamped and
+// ordered on construction. Bounds must be finite with hi >= lo; values and
+// Step must be finite. Nonpositive Step is continuous.
 //
-//	s := Slider(c, &low, 0, 100, SliderOptions{Range: &high, Step: 5})
-//	s.Label("Price").FillWidth()
-//	if s.Changed() { /* use low and high */ }
+//	sl := Slider(low, 0, 100, SliderOptions{Range: high, Step: 5})
+//	sl.Label("Price").Style(s.Width(240)).OnChange(func() { /* use low and high */ })
 //
 // Pointer input uses MyGo's drag capture. Tab moves between range thumbs;
 // arrows, PageUp/PageDown, Home and End adjust the focused thumb without crossing.
-func Slider(value *float64, lo, hi float64, options ...SliderOptions) *SliderControl {
-	c := ui.Current()
+func Slider(value *ui.Signal[float64], lo, hi float64, options ...SliderOptions) *SliderControl {
 	if len(options) > 1 {
 		panic("components.Slider: at most one options value")
 	}
@@ -78,106 +80,121 @@ func Slider(value *float64, lo, hi float64, options ...SliderOptions) *SliderCon
 		o = options[0]
 	}
 	if o.Range == value {
-		panic("components.Slider: range values must use distinct pointers")
+		panic("components.Slider: range values must use distinct signals")
 	}
-	t := c.Theme()
-	thumb := t.Space(5)
 	var e ui.Element
-	s := &SliderControl{labels: [2]string{o.MinimumLabel, o.MaximumLabel}}
-	if s.labels[0] == "" {
-		s.labels[0] = localized().Minimum
+	c := &SliderControl{labels: [2]string{o.MinimumLabel, o.MaximumLabel}}
+	if c.labels[0] == "" {
+		c.labels[0] = localized().Minimum
 	}
-	if s.labels[1] == "" {
-		s.labels[1] = localized().Maximum
+	if c.labels[1] == "" {
+		c.labels[1] = localized().Maximum
 	}
 	if o.Range == nil {
 		e = ui.SliderBase(value, lo, hi, ui.SliderOptions{Step: o.Step})
-		// A touchscreen sends a finger drag as raw touches beside the
-		// scrolling it makes of it, where phones raise pointer drags.
-		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-		fingers := ui.Local(e, "slider-fingers", func() fingerTrack { return fingerTrack{} })
-		// TODO(mygo 1.0): IsDisabled is gone: a drawing reads p.Disabled(), true while the element or one it is inside is disabled
-		width, enabled := e.LayoutBounds().W-thumb, !e.IsDisabled()
-		if !enabled {
-			*fingers = fingerTrack{}
-		}
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		s.changed = e.Changed()
-		fingers.follow(e, fingerHorizontal, func(dx, _ float32) {
-			if !enabled || width <= 0 {
-				return
-			}
-			if v := sliderSnap(*value+float64(dx/width)*(hi-lo), lo, hi, o.Step); v != *value {
-				*value, s.changed = v, true
-			}
-		})
-		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-		e.HandleInput(func(ev ui.InputEvent) bool { return enabled && fingers.takesScroll(ev) })
+		sliderFingers(e, value, lo, hi, o.Step)
 	} else {
 		e = ui.Box().Role(ui.RoleGroup)
 	}
-	s.Element = e
-	// TODO(mygo 1.0): .PaddingX is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-	e.Height(t.Space(5)).MinWidth(t.Space(20)).PaddingX(thumb / 2).FocusRing(false)
-	if o.Step > 0 {
-		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-		e.Height(t.Space(7))
+	c.Element = e
+	e.FocusRing(false)
+	e.Style(themed(func(t *ui.Theme) s.Attr {
+		h := t.Space(5)
+		if o.Step > 0 {
+			h = t.Space(7)
+		}
+		return s.Of(s.Height(h), s.MinWidth(t.Space(20)), s.PaddingX(sliderThumb(t)/2))
+	}))
+	for i := range c.held {
+		c.held[i] = ui.NewSignal(false)
 	}
 	if o.Range != nil {
-		sliderRange(s, value, o.Range, lo, hi, o.Step, thumb)
-		s.Label("")
+		sliderRange(c, value, o.Range, lo, hi, o.Step)
+		c.Label("")
 	} else {
-		// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
-		_, _, held := e.Dragged()
-		s.held[0] = held && !e.IsDisabled()
+		e.OnPointer(func(ev ui.PointerEvent) {
+			if ev.Button != 0 {
+				return
+			}
+			switch ev.Kind {
+			case ui.PointerPress:
+				c.held[0].Set(true)
+			case ui.PointerRelease, ui.PointerCancel:
+				c.held[0].Set(false)
+			}
+		})
 	}
-	var glass [2]float32
-	for i, held := range s.held {
-		target := float32(0)
-		if held {
-			target = 1
+	var glass [2]*ui.Animated
+	for i, held := range c.held {
+		glass[i] = ui.AnimateTo(func() float32 { return boolToFloat(held.Get()) }, ui.Animation{Duration: 150 * time.Millisecond})
+	}
+	ui.Effect(func() {
+		value.Get()
+		if o.Range != nil {
+			o.Range.Get()
 		}
-		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		glass[i] = e.Animate(i, target, 150*time.Millisecond)
-	}
-	// Paint runs after the build pass that owns the elements, so their focus
-	// is read now.
-	var focus [2]bool
-	for i := range focus {
-		focus[i] = e.FocusVisible()
-		if i < len(s.thumbs) {
-			focus[i] = s.thumbs[i].FocusVisible()
+		glass[0].Get()
+		glass[1].Get()
+		e.FocusVisible()
+		for _, thumb := range c.thumbs {
+			thumb.FocusVisible()
 		}
-	}
+		e.Repaint()
+	})
 	e.Draw(func(p *ui.Painter, r ui.Rect) {
+		t := p.Theme()
+		thumb := sliderThumb(t)
 		h, cy := t.Space(1), r.Y+t.Space(2.5)
 		tx, tw := r.X+thumb/2, max(float32(0), r.W-thumb)
-		x0, x1 := tx, tx+tw*sliderFraction(*value, lo, hi)
+		x0, x1 := tx, tx+tw*sliderFraction(value.Peek(), lo, hi)
 		positions := []float32{x1}
 		if o.Range != nil {
-			x0, x1 = x1, tx+tw*sliderFraction(*o.Range, lo, hi)
+			x0, x1 = x1, tx+tw*sliderFraction(o.Range.Peek(), lo, hi)
 			positions = []float32{x0, x1}
 		}
-		p.Fill(ui.Rect{X: tx, Y: cy - h/2, W: tw, H: h}, style.Palette.Border, h/2)
-		p.Fill(ui.Rect{X: x0, Y: cy - h/2, W: max(float32(0), x1-x0), H: h}, style.Palette.Accent, h/2)
+		p.Fill(ui.Rect{X: tx, Y: cy - h/2, W: tw, H: h}, s.Palette.Border, h/2)
+		p.Fill(ui.Rect{X: x0, Y: cy - h/2, W: max(float32(0), x1-x0), H: h}, s.Palette.Accent, h/2)
 		// Bound tick density and work for tiny steps; snapping remains unchanged.
 		if o.Step > 0 && hi > lo {
 			count := math.Floor((hi - lo) / o.Step)
 			if count < 61 {
 				for i := 0; i <= int(count); i++ {
 					x := tx + tw*sliderFraction(lo+float64(i)*o.Step, lo, hi)
-					p.Fill(ui.Rect{X: x - t.Space(0.25), Y: cy + t.Space(3), W: t.Space(0.5), H: t.Space(0.5)}, style.Palette.Border, t.Space(0.25))
+					p.Fill(ui.Rect{X: x - t.Space(0.25), Y: cy + t.Space(3), W: t.Space(0.5), H: t.Space(0.5)}, s.Palette.Border, t.Space(0.25))
 				}
 			}
 		}
 		for i, x := range positions {
-			paintSliderKnob(p, t, sliderKnobRect(t, x, cy, glass[i]), glass[i], focus[i])
+			focus := e.FocusVisible()
+			if i < len(c.thumbs) {
+				focus = c.thumbs[i].FocusVisible()
+			}
+			paintSliderKnob(p, t, sliderKnobRect(t, x, cy, glass[i].Peek()), glass[i].Peek(), focus)
 		}
 	})
 	dimmed(e)
-	return s
+	return c
+}
+
+// sliderThumb is the width of a slider's thumb, which its ends keep half of
+// inside the track's.
+func sliderThumb(t *ui.Theme) float32 { return t.Space(5) }
+
+// sliderFingers makes a single slider follow a finger on a touchscreen, which
+// sends a drag as raw touches beside the scrolling it makes of it, where
+// phones raise pointer drags.
+func sliderFingers(e ui.Element, value *ui.Signal[float64], lo, hi, step float64) {
+	var fingers fingerTrack
+	fingers.attach(e, fingerHorizontal, func() bool { return true }, func(dx, _ float32) {
+		width := e.LayoutBounds().W - sliderThumb(ui.Current().Theme())
+		if width <= 0 {
+			return
+		}
+		if v := sliderSnap(value.Peek()+float64(dx/width)*(hi-lo), lo, hi, step); v != value.Peek() {
+			value.Set(v)
+			e.SetChanged()
+		}
+	})
 }
 
 func sliderKnobRect(t *ui.Theme, x, y, held float32) ui.Rect {
@@ -194,14 +211,14 @@ func paintSliderKnob(p *ui.Painter, t *ui.Theme, k ui.Rect, held float32, focus 
 // paintKnob paints an opaque knob that turns into the glass lens paints
 // as held goes to 1.
 func paintKnob(p *ui.Painter, k ui.Rect, held float32, focus bool, lens func(rad float32)) {
-	face, drop := style.RGB(255, 255, 255), style.RGBA(0, 0, 0, .14)
+	face, drop := s.RGB(255, 255, 255), s.RGBA(0, 0, 0, .14)
 	rad := min(k.W, k.H) / 2
 	if held > 0 {
 		p.Shadow(k, rad, 0, 8, 14, -3, drop.Alpha(held))
 	}
 	if held < 1 {
-		p.Shadow(k, rad, 0, .5, 1, 0, style.RGBA(0, 0, 0, .08*(1-held)))
-		p.Shadow(k, rad, 0, 1.5, 7, 0, style.RGBA(0, 0, 0, .1*(1-held)))
+		p.Shadow(k, rad, 0, .5, 1, 0, s.RGBA(0, 0, 0, .08*(1-held)))
+		p.Shadow(k, rad, 0, 1.5, 7, 0, s.RGBA(0, 0, 0, .1*(1-held)))
 	}
 	if held > 0 {
 		lens(rad)
@@ -211,8 +228,7 @@ func paintKnob(p *ui.Painter, k ui.Rect, held float32, focus bool, lens func(rad
 		p.Fill(k, face.Alpha(1-held), rad)
 	}
 	if focus {
-		// TODO(mygo 1.0): p.FocusRing takes one radius in 1.0, not four: p.FocusRing(r, radius) (was [4]float32{rad, rad, rad, rad})
-		p.FocusRing(k, [4]float32{rad, rad, rad, rad})
+		p.FocusRing(k, rad)
 	}
 }
 
@@ -233,11 +249,14 @@ func sliderSnap(v, lo, hi, step float64) float64 {
 	return v
 }
 
-func sliderRange(s *SliderControl, low, high *float64, lo, hi, step float64, thumb float32) {
-	c := ui.Current()
-	e := s.Element
-	*low, *high = max(lo, min(hi, min(*low, *high))), max(lo, min(hi, max(*low, *high)))
-	values := []*float64{low, high}
+// sliderRange makes e the track of two thumbs, which the pointer, a finger
+// and the keyboard move without crossing.
+func sliderRange(c *SliderControl, low, high *ui.Signal[float64], lo, hi, step float64) {
+	e := c.Element
+	a, b := low.Peek(), high.Peek()
+	low.Set(max(lo, min(hi, min(a, b))))
+	high.Set(max(lo, min(hi, max(a, b))))
+	values := []*ui.Signal[float64]{low, high}
 	keyStep := step
 	if keyStep <= 0 {
 		keyStep = (hi - lo) / 100
@@ -245,101 +264,132 @@ func sliderRange(s *SliderControl, low, high *float64, lo, hi, step float64, thu
 	set := func(k int, v float64) {
 		v = sliderSnap(v, lo, hi, step)
 		if k == 0 {
-			v = min(v, *high)
+			v = min(v, high.Peek())
 		} else {
-			v = max(v, *low)
+			v = max(v, low.Peek())
 		}
-		if *values[k] != v {
-			*values[k] = v
-			s.changed = true
+		if values[k].Peek() != v {
+			values[k].Set(v)
+			e.SetChanged()
 		}
 	}
-	// A touchscreen sends a finger drag as raw touches beside the scrolling
-	// it makes of it; the thumb nearest where the finger landed moves.
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	fingers := ui.Local(e, "slider-fingers", func() fingerTrack { return fingerTrack{} })
-	width, enabled := e.LayoutBounds().W-thumb, !e.IsDisabled()
-	if !enabled {
-		*fingers = fingerTrack{}
+	// at is the value under x, a point of the track's box, and nearest the
+	// thumb that a press there moves.
+	at := func(x float32) (v float64, ok bool) {
+		width := e.LayoutBounds().W - sliderThumb(ui.Current().Theme())
+		if width <= 0 {
+			return 0, false
+		}
+		return lo + float64(max(float32(0), min(float32(1), (x-sliderThumb(ui.Current().Theme())/2)/width)))*(hi-lo), true
 	}
-	fingers.follow(e, fingerHorizontal, func(dx, _ float32) {
-		if !enabled || width <= 0 {
+	nearest := func(v float64) int {
+		if math.Abs(v-high.Peek()) < math.Abs(v-low.Peek()) || v > high.Peek() {
+			return 1
+		}
+		return 0
+	}
+
+	// A finger moves the thumb nearest where it landed.
+	var fingers fingerTrack
+	var fingerID uint64
+	var fingerThumb int
+	fingers.attach(e, fingerHorizontal, func() bool { return true }, func(dx, _ float32) {
+		width := e.LayoutBounds().W - sliderThumb(ui.Current().Theme())
+		if width <= 0 {
 			return
 		}
-		k := 0
-		if v := lo + float64(max(0, min(1, (fingers.startX-thumb/2)/width)))*(hi-lo); math.Abs(v-*high) < math.Abs(v-*low) || v > *high {
-			k = 1
+		if fingers.id != fingerID {
+			// The first move of a finger: it began where it is less this step.
+			fingerID = fingers.id
+			start, _ := at(fingers.x - dx)
+			fingerThumb = nearest(start)
 		}
-		set(k, *values[k]+float64(dx/width)*(hi-lo))
+		k := fingerThumb
+		set(k, values[k].Peek()+float64(dx/width)*(hi-lo))
 	})
-	e.HandleInput(func(ev ui.InputEvent) bool { return enabled && fingers.takesScroll(ev) })
-	dragging := ui.Local(e, "slider-thumb", func() int { return -1 })
-	_, _, trackHeld := e.Dragged()
-	held := trackHeld
+
+	// A press on the track moves the thumb nearest it; one on a thumb moves
+	// that thumb, which takes the focus as a press focuses a control.
+	dragging := -1
+	pointer := func(thumb int) func(ui.PointerEvent) {
+		return func(ev ui.PointerEvent) {
+			if ev.Button != 0 {
+				return
+			}
+			v, ok := at(ev.Window.X - e.LayoutBounds().X)
+			switch ev.Kind {
+			case ui.PointerPress:
+				if !ok {
+					return
+				}
+				dragging = thumb
+				if dragging < 0 {
+					dragging = nearest(v)
+					c.thumbs[dragging].Focus()
+				}
+				c.held[dragging].Set(true)
+				set(dragging, v)
+			case ui.PointerMove:
+				if ok && dragging >= 0 {
+					set(dragging, v)
+				}
+			case ui.PointerRelease, ui.PointerCancel:
+				if dragging >= 0 {
+					c.held[dragging].Set(false)
+				}
+				dragging = -1
+			}
+		}
+	}
+	e.OnPointer(pointer(-1))
 	e.Children(func() {
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for k, v := range values {
-			// TODO(mygo 1.0): .Height(c.Theme().Space(5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			knob := ui.Box().Key(k).Style(style.Position(style.Absolute), style.Top(0), style.Width(thumb), style.Height(c.Theme().Space(5))).Focusable().FocusRing(false).Role(ui.RoleSlider)
-			// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
-			_, _, pressed := knob.Dragged()
-			if pressed {
-				*dragging = k
-				held = true
-			}
-			s.thumbs = append(s.thumbs, knob)
-			// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
-			switch {
-			case knob.Shortcut(0, ui.KeyLeft), knob.Shortcut(0, ui.KeyDown):
-				set(k, *v-keyStep)
-			case knob.Shortcut(0, ui.KeyRight), knob.Shortcut(0, ui.KeyUp):
-				set(k, *v+keyStep)
-			case knob.Shortcut(0, ui.KeyPageDown):
-				set(k, *v-max(keyStep, (hi-lo)/10))
-			case knob.Shortcut(0, ui.KeyPageUp):
-				set(k, *v+max(keyStep, (hi-lo)/10))
-			case knob.Shortcut(0, ui.KeyHome):
-				if k == 0 {
-					set(k, lo)
-				} else {
-					set(k, *low)
+			thumb := ui.Box().Key(k).Focusable().FocusRing(false).Role(ui.RoleSlider).OnPointer(pointer(k))
+			thumb.Style(s.Position(s.Absolute), s.Top(0),
+				themed(func(t *ui.Theme) s.Attr {
+					frac := sliderFraction(v.Get(), lo, hi)
+					return s.Of(s.Width(sliderThumb(t)), s.Height(t.Space(5)),
+						s.Left(s.Percent(frac*100)), s.MarginLeft(-frac*sliderThumb(t)))
+				}))
+			c.thumbs = append(c.thumbs, thumb)
+			thumb.OnKey(func(ev ui.KeyEvent) bool {
+				if ev.Mods != 0 {
+					return false
 				}
-			case knob.Shortcut(0, ui.KeyEnd):
-				if k == 0 {
-					set(k, *high)
-				} else {
-					set(k, hi)
+				cur := v.Peek()
+				switch ev.Key {
+				case ui.KeyLeft, ui.KeyDown:
+					set(k, cur-keyStep)
+				case ui.KeyRight, ui.KeyUp:
+					set(k, cur+keyStep)
+				case ui.KeyPageDown:
+					set(k, cur-max(keyStep, (hi-lo)/10))
+				case ui.KeyPageUp:
+					set(k, cur+max(keyStep, (hi-lo)/10))
+				case ui.KeyHome:
+					if k == 0 {
+						set(k, lo)
+					} else {
+						set(k, low.Peek())
+					}
+				case ui.KeyEnd:
+					if k == 0 {
+						set(k, high.Peek())
+					} else {
+						set(k, hi)
+					}
+				default:
+					return false
 				}
-			}
+				return true
+			})
+			ui.Effect(func() {
+				from, to := lo, high.Get()
+				if k == 1 {
+					from, to = low.Get(), hi
+				}
+				thumb.Range(from, to, v.Get()).Step(keyStep)
+			})
 		}
 	})
-	if held && !e.IsDisabled() {
-		x, _, _ := e.PointerPosition()
-		width := e.LayoutBounds().W - thumb
-		if width > 0 {
-			v := lo + float64(max(float32(0), min(float32(1), (x-thumb/2)/width)))*(hi-lo)
-			if *dragging < 0 {
-				*dragging = 0
-				if math.Abs(v-*high) < math.Abs(v-*low) || v > *high {
-					*dragging = 1
-				}
-			}
-			set(*dragging, v)
-			s.thumbs[*dragging].Focus()
-		}
-	}
-	if !held {
-		*dragging = -1
-	} else if *dragging >= 0 && !e.IsDisabled() {
-		s.held[*dragging] = true
-	}
-	for k, knob := range s.thumbs {
-		frac := sliderFraction(*values[k], lo, hi)
-		knob.LeftPercent(frac*100).Margin(0, 0, 0, -frac*thumb)
-		from, to := lo, *high
-		if k == 1 {
-			from, to = *low, hi
-		}
-		knob.Range(from, to, *values[k]).Step(keyStep)
-	}
 }

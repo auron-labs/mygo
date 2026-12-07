@@ -27,7 +27,7 @@ func TestStepperStatusLabels(t *testing.T) {
 		{9, []string{"Account, Completed", "Review, Completed"}},
 	} {
 		tt := ui.NewTester(func() {
-			Stepper(stepperSteps, tc.current, StepperOptions{})
+			Stepper(stepperSteps, ui.NewSignal(tc.current), StepperOptions{})
 		}, 600, 160)
 		for _, label := range tc.want {
 			if _, ok := tt.Find(label); !ok {
@@ -44,7 +44,7 @@ func TestStepperDescriptionsAndErrors(t *testing.T) {
 	steps := slices.Clone(stepperSteps)
 	steps[0].Error = "Email is taken"
 	tt := ui.NewTester(func() {
-		Stepper(steps, 1, StepperOptions{CurrentDescription: true})
+		Stepper(steps, ui.NewSignal(1), StepperOptions{CurrentDescription: true})
 	}, 600, 160)
 	if !tt.HasText("Email is taken") || tt.HasText("Your email") {
 		t.Fatal("an error replaces its description")
@@ -61,9 +61,7 @@ func TestStepperSelection(t *testing.T) {
 	for _, selectable := range []bool{false, true} {
 		chosen := -1
 		tt := ui.NewTester(func() {
-			if i, ok := Stepper(stepperSteps, 2, StepperOptions{Selectable: selectable}).Chosen(); ok {
-				chosen = i
-			}
+			Stepper(stepperSteps, ui.NewSignal(2), StepperOptions{Selectable: selectable}).OnChoose(func(i int) { chosen = i })
 		}, 600, 160)
 		for _, label := range []string{"Payment, Current step", "Review, Not started"} {
 			if err := tt.Click(label); err != nil {
@@ -87,27 +85,22 @@ func TestStepperKeyboard(t *testing.T) {
 	tt := ui.NewTester(func() {
 		ui.Column().Children(func() {
 			Button("Before", ButtonSecondary)
-			if i, ok := Stepper(stepperSteps, 2, StepperOptions{Selectable: true}).Chosen(); ok {
-				chosen = i
-			}
+			Stepper(stepperSteps, ui.NewSignal(2), StepperOptions{Selectable: true}).OnChoose(func(i int) { chosen = i })
 		})
 	}, 600, 200)
 	if err := tt.Click("Before"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Key(0, ui.KeyTab)
-	// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-	if !tt.Focused() {
+	if !tt.Focused("Account, Completed") {
 		t.Fatal("Tab did not enter the first step")
 	}
 	tt.Key(0, ui.KeyEnd)
-	// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-	if !tt.Focused() {
+	if !tt.Focused("Payment, Current step") {
 		t.Fatal("End did not reach the current step")
 	}
 	tt.Key(0, ui.KeyLeft)
-	// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-	if !tt.Focused() {
+	if !tt.Focused("Shipping, Completed") {
 		t.Fatal("Left did not move back")
 	}
 	tt.Key(0, ui.KeyEnter)
@@ -117,16 +110,16 @@ func TestStepperKeyboard(t *testing.T) {
 }
 
 func TestStepperAnnouncesProgress(t *testing.T) {
-	current := 0
+	current := ui.NewSignal(0)
 	tt := ui.NewTester(func() {
 		Stepper(stepperSteps, current, StepperOptions{CompleteLabel: "Done"})
 	}, 600, 160)
 	if len(tt.Announcements()) != 0 {
 		t.Fatal("announced the first frame")
 	}
-	current = 2
+	current.Set(2)
 	tt.Frame()
-	current = len(stepperSteps)
+	current.Set(len(stepperSteps))
 	tt.Frame()
 	got := tt.Announcements()
 	if want := []string{"Step 3 of 4: Payment", "Done"}; !slices.Equal(got, want) {
@@ -141,7 +134,7 @@ func TestStepperRendering(t *testing.T) {
 		for _, compact := range []bool{false, true} {
 			for _, dark := range []bool{false, true} {
 				t.Run(fmt.Sprint(vertical, "/", compact, "/", dark), func(t *testing.T) {
-					current := 1
+					current := ui.NewSignal(1)
 					tt := ui.NewTester(func() {
 						c := ui.Current()
 						c.SetTheme(theme.Palette(dark))
@@ -154,10 +147,10 @@ func TestStepperRendering(t *testing.T) {
 						t.Fatal("missing rendering")
 					}
 					// A jump across steps staggers, then settles.
-					current = 3
+					current.Set(3)
 					tt.Frame()
 					tt.Advance(time.Second)
-					if tt.Image() == nil || tt.FramePending() {
+					if tt.Image() == nil || tt.FrameRequested() {
 						t.Fatal("motion did not settle")
 					}
 					if compact && !vertical && !tt.HasText("Card declined") {

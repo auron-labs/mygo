@@ -13,47 +13,47 @@ func TestRadioSelect(t *testing.T) {
 		if dark {
 			mode = true
 		}
-		selected := "a"
+		selected := ui.NewSignal("a")
 		tt := ui.NewTester(func() {
 			c := ui.Current()
 			c.SetTheme(theme.Palette(mode))
-			Radio(&selected, "a", "Alpha")
-			Radio(&selected, "b", "Beta")
+			Radio(selected, "a", "Alpha")
+			Radio(selected, "b", "Beta")
 		}, 300, 100)
 		if err := tt.Click("Beta"); err != nil {
 			t.Fatal(err)
 		}
-		if selected != "b" {
-			t.Errorf("dark=%v: selected=%q, want b", dark, selected)
+		if selected.Peek() != "b" {
+			t.Errorf("dark=%v: selected=%q, want b", dark, selected.Peek())
 		}
 		// Clicking the chosen one keeps it.
 		if err := tt.Click("Beta"); err != nil {
 			t.Fatal(err)
 		}
-		if selected != "b" {
-			t.Errorf("dark=%v: selected=%q, want b", dark, selected)
+		if selected.Peek() != "b" {
+			t.Errorf("dark=%v: selected=%q, want b", dark, selected.Peek())
 		}
 		if err := tt.Click("Alpha"); err != nil {
 			t.Fatal(err)
 		}
-		if selected != "a" {
-			t.Errorf("dark=%v: selected=%q, want a", dark, selected)
+		if selected.Peek() != "a" {
+			t.Errorf("dark=%v: selected=%q, want a", dark, selected.Peek())
 		}
 	}
 }
 
 func TestRadioKeyboard(t *testing.T) {
-	selected := "a"
+	selected := ui.NewSignal("a")
 	tt := ui.NewTester(func() {
 		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
-		Radio(&selected, "a", "Alpha")
-		Radio(&selected, "b", "Beta")
+		Radio(selected, "a", "Alpha")
+		Radio(selected, "b", "Beta")
 	}, 300, 100)
 	tt.Key(0, ui.KeyTab)
 	tt.Key(0, ui.KeyTab)
 	tt.Key(0, ui.KeySpace)
-	if selected != "b" {
-		t.Errorf("Space did not choose the focused radio, selected=%q", selected)
+	if selected.Peek() != "b" {
+		t.Errorf("Space did not choose the focused radio, selected=%q", selected.Peek())
 	}
 }

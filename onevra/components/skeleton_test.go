@@ -69,20 +69,16 @@ func TestSkeletonLayout(t *testing.T) {
 }
 
 func TestSkeletonLabel(t *testing.T) {
-	label := ""
-	tt := ui.NewTester(func() {
-		c := ui.Current()
-		c.SetTheme(theme.LightPalette())
-		Skeleton(SkeletonOptions{Label: label})
-	}, 200, 100)
-	tt.SetLocale("zh-Hans")
-	if _, ok := tt.Find("正在加载内容"); !ok {
-		t.Fatalf("missing localized status label: %v", tt.Texts())
-	}
-	label = "Loading profile"
-	tt.Frame()
-	if _, ok := tt.Find(label); !ok {
-		t.Fatalf("missing custom status label: %v", tt.Texts())
+	for _, tc := range []struct{ label, want string }{{"", "正在加载内容"}, {"Loading profile", "Loading profile"}} {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
+			c.SetTheme(theme.LightPalette())
+			Skeleton(SkeletonOptions{Label: tc.label})
+		}, 200, 100)
+		tt.SetLocale("zh-Hans")
+		if _, ok := tt.Find(tc.want); !ok {
+			t.Fatalf("missing status label %q: %v", tc.want, tt.Texts())
+		}
 	}
 }
 
@@ -110,7 +106,7 @@ func TestSkeletonPulse(t *testing.T) {
 }
 
 func TestSkeletonContent(t *testing.T) {
-	loading := true
+	loading := ui.NewSignal(true)
 	var space func(float32) float32
 	tt := ui.NewTester(func() {
 		c := ui.Current()
@@ -134,7 +130,7 @@ func TestSkeletonContent(t *testing.T) {
 	}
 
 	tt.SetPreferences(ui.Preferences{})
-	loading = false
+	loading.Set(false)
 	tt.Frame()
 	tt.Advance(50 * time.Millisecond)
 	if r, _ := tt.Find("frame"); r.H <= space(5) || r.H >= 120 {
@@ -153,7 +149,7 @@ func TestSkeletonContent(t *testing.T) {
 
 	// Reduced Motion swaps without moving the height.
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
-	loading = true
+	loading.Set(true)
 	tt.Frame()
 	if r, _ := tt.Find("frame"); r.H != space(5) {
 		t.Fatalf("reduced-motion height = %v, want %v", r.H, space(5))

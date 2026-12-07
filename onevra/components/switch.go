@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/plugins/glass"
-	"github.com/auron-labs/mygo/style"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -21,11 +21,33 @@ type SwitchOptions struct {
 // switchDrag follows one press of a switch: when and where it began,
 // whether on the knob (grab), the knob's position then and, once the
 // pointer travels past switchDragSlop, the position it drags the knob to.
-// carry keeps the lens up after a drag until the knob comes to rest.
+// carry keeps the lens up after a drag until the knob comes to rest. settle
+// is the value a press ending in a click must leave, when that is not the
+// click's own.
 type switchDrag struct {
 	pressed, grab, moved, carry bool
 	x, from, pos                float32
 	at                          time.Time
+	cancelLift                  func()
+	settle                      *bool
+}
+
+// switchSlide is how the knob slides across the track.
+var switchSlide = ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseInOut}
+
+// switchGeo is a switch's size in a theme: its track, and its resting
+// knob, a capsule a little wider than it is high, inset by in.
+type switchGeo struct{ w, h, in, kh, kw, travel float32 }
+
+func switchGeometry(t *ui.Theme, compact bool) switchGeo {
+	g := switchGeo{w: t.Space(10), h: t.Space(5), in: t.Space(0.5)}
+	if compact {
+		g.w, g.h = t.Space(7.5), t.Space(4)
+	}
+	g.kh = g.h - 2*g.in
+	g.kw = 1.3 * g.kh
+	g.travel = g.w - 2*g.in - g.kw
+	return g
 }
 
 const (
@@ -39,7 +61,7 @@ const (
 	switchLift = 150 * time.Millisecond
 )
 
-// Switch creates a switch toggling *on, with a label. The label is also
+// Switch creates a switch toggling on, with a label. The label is also
 // the accessible name.
 //
 // A tap, Space or Enter toggles it, sliding the knob across, as does a
@@ -48,98 +70,146 @@ const (
 // nearer side. Letting go of a held knob without dragging it sets the lens
 // down and leaves the switch as it was. After a drag, the lens sets down
 // once the knob comes to rest.
-func Switch(on *bool, label string, options ...SwitchOptions) ui.Element {
-	c := ui.Current()
+func Switch(on *ui.Signal[bool], label string, options ...SwitchOptions) ui.Element {
 	var o SwitchOptions
 	if len(options) > 0 {
 		o = options[0]
 	}
-	t := c.Theme()
-	// TODO(mygo 1.0): .Gap(t.Space(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	row := ui.Row().Style(style.Gap(t.Space(2)))
+	row := ui.Row().Style(themed(func(t *ui.Theme) s.Attr { return s.Gap(t.Space(2)) }))
 	row.Children(func() {
-		w, h := t.Space(10), t.Space(5)
-		if o.Compact {
-			w, h = t.Space(7.5), t.Space(4)
-		}
-		// The resting knob is a capsule a little wider than it is high.
-		in := t.Space(0.5)
-		kh := h - 2*in
-		kw := 1.3 * kh
-		travel := w - 2*in - kw
-		// SwitchBase toggles a copy, so a click ending a drag can be undone.
-		value := *on
-		// TODO(mygo 1.0): ui.SwitchBase takes a signal in 1.0, not a pointer: keep value in a *ui.Signal and pass it
-		// TODO(mygo 1.0): .Size(w) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Radius(h / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		sw := ui.SwitchBase(&value).Style(style.Width(w), style.Height(h), style.Radius(h/2))
+		// SwitchBase toggles a copy, so that the click ending a drag can be
+		// settled on the side the knob was dragged to.
+		value := ui.NewSignal(on.Peek())
+		ui.Watch(on.Get, func(v, _ bool) { value.Set(v) })
+		sw := ui.SwitchBase(value).Style(themed(func(t *ui.Theme) s.Attr {
+			g := switchGeometry(t, o.Compact)
+			return s.Of(s.Width(g.w), s.Height(g.h), s.Radius(g.h/2))
+		}))
 		if label != "" {
 			sw.Label(label)
 		}
-		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-		drag := ui.Local(sw, "switch-drag", func() switchDrag { return switchDrag{} })
-		// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
-		_, _, pressed := sw.Dragged()
-		// TODO(mygo 1.0): IsDisabled is gone: a drawing reads p.Disabled(), true while the element or one it is inside is disabled
-		pressed = pressed && !sw.IsDisabled()
-		// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-		x, _, _ := sw.PointerPosition()
-		switch {
-		case pressed:
-			if !drag.pressed {
-				from := boolToFloat(*on)
-				left := in + from*travel
-				*drag = switchDrag{pressed: true, x: x, from: from, at: c.Now(), grab: x >= left-in && x <= left+kw+in}
-				if drag.grab {
-					// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-					c.After(switchTap)
+		knob := ui.AnimateTo(func() float32 { return boolToFloat(on.Get()) }, switchSlide)
+		held := ui.NewAnimated(0, ui.Animation{Duration: switchLift})
+		var d switchDrag
+
+		apply := func(v bool) {
+			value.Set(v)
+			// Started now, not once the change reaches the Watch, so that landed
+			// sees the knob moving.
+			knob.Animate(boolToFloat(v), switchSlide)
+			if on.Peek() != v {
+				on.Set(v)
+				row.SetChanged()
+			}
+		}
+		// The lens sets down once a drag's knob has come to rest.
+		landed := func() {
+			if d.carry && !d.pressed && knob.Settled() {
+				d.carry = false
+				held.Set(0)
+			}
+		}
+		sw.OnChange(func() {
+			v := value.Peek()
+			if d.settle != nil {
+				v, d.settle = *d.settle, nil
+			}
+			apply(v)
+			landed()
+		})
+		ui.Watch(knob.Settled, func(bool, bool) { landed() })
+
+		sw.OnPointer(func(ev ui.PointerEvent) {
+			if ev.Button != 0 {
+				return
+			}
+			c := ui.Current()
+			g := switchGeometry(c.Theme(), o.Compact)
+			switch ev.Kind {
+			case ui.PointerPress:
+				if d.cancelLift != nil {
+					d.cancelLift()
+				}
+				from := boolToFloat(on.Peek())
+				left := g.in + from*g.travel
+				d = switchDrag{pressed: true, x: ev.X, from: from, at: c.Now(), grab: ev.X >= left-g.in && ev.X <= left+g.kw+g.in}
+				if !d.grab {
+					held.Set(0)
+					return
+				}
+				d.cancelLift = c.After(switchTap, func() {
+					if d.pressed && !d.moved {
+						held.Set(1)
+					}
+				})
+			case ui.PointerMove:
+				if !d.pressed || !d.grab {
+					return
+				}
+				if !d.moved && max(ev.X-d.x, d.x-ev.X) >= switchDragSlop {
+					d.moved = true
+					held.Set(1)
+				}
+				if d.moved {
+					d.pos = max(0, min(1, d.from+(ev.X-d.x)/g.travel))
+					knob.Jump(d.pos)
+				}
+			case ui.PointerRelease, ui.PointerCancel:
+				if !d.pressed {
+					return
+				}
+				if d.cancelLift != nil {
+					d.cancelLift()
+				}
+				moved, held0 := d.moved, d.grab && c.Now().Sub(d.at) >= switchTap
+				d = switchDrag{carry: moved}
+				if !moved {
+					held.Set(0)
+				}
+				// Where the press ends: a drag settles on the nearer side, a
+				// held knob let go in place is no click.
+				var to *bool
+				switch {
+				case moved:
+					v := knob.Peek() >= 0.5
+					to = &v
+				case held0:
+					v := on.Peek()
+					to = &v
+				}
+				if to == nil {
+					return
+				}
+				// A release over the switch clicks it, which toggles the copy.
+				clicks := ev.Kind == ui.PointerRelease && ev.X >= 0 && ev.X <= g.w && ev.Y >= 0 && ev.Y <= g.h
+				if clicks {
+					d.settle = to
+				}
+				if *to == on.Peek() {
+					knob.Animate(boolToFloat(*to), switchSlide)
+				}
+				if !clicks {
+					apply(*to)
+				}
+				if !clicks || *to == on.Peek() {
+					landed()
 				}
 			}
-			if drag.grab && !drag.moved && max(x-drag.x, drag.x-x) >= switchDragSlop {
-				drag.moved = true
-			}
-			if drag.moved {
-				drag.pos = max(0, min(1, drag.from+(x-drag.x)/travel))
-			}
-		case drag.pressed:
-			switch {
-			case drag.moved:
-				value = drag.pos >= 0.5
-			case drag.grab && c.Now().Sub(drag.at) >= switchTap:
-				// A held knob let go in place is no click.
-				value = *on
-			}
-			*drag = switchDrag{carry: drag.moved}
-		}
-		if value != *on {
-			*on = value
-			sw.SetChanged()
-		}
-		sw.Checked(*on)
-		var pos float32
-		if drag.moved {
-			// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
-			pos = sw.Jump("knob", drag.pos)
-		} else {
-			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-			pos = sw.AnimateTo("knob", boolToFloat(*on), ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseInOut})
-		}
-		if !pressed && sw.Settled("knob") {
-			drag.carry = false
-		}
-		lifted := pressed && drag.grab && (drag.moved || c.Now().Sub(drag.at) >= switchTap)
-		held := sw.Animate("held", boolToFloat(lifted || drag.carry), switchLift)
-		off := t.Border.Mix(t.Text, 0.15)
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		sw.Background(off.Mix(t.Accent, pos))
+		})
 		sw.Draw(func(p *ui.Painter, r ui.Rect) {
+			t := p.Theme()
+			g := switchGeometry(t, o.Compact)
+			pos, lift := knob.Peek(), held.Peek()
+			off := t.Resolve(t.Border).Mix(t.Resolve(t.Text), 0.15)
+			p.Fill(r, off.Mix(t.Resolve(t.Accent), pos), r.H/2)
 			// Held, the knob grows into a lens well past the track, as
 			// AppKit's does, so that the glass bends the track's edges.
-			lw, lh := kw+(1.75*r.H-kw)*held, kh+(1.5*r.H-kh)*held
-			cx, cy := r.X+in+kw/2+pos*travel, r.Y+r.H/2
+			lw, lh := g.kw+(1.75*r.H-g.kw)*lift, g.kh+(1.5*r.H-g.kh)*lift
+			cx, cy := r.X+g.in+g.kw/2+pos*g.travel, r.Y+r.H/2
 			k := ui.Rect{X: cx - lw/2, Y: cy - lh/2, W: lw, H: lh}
-			paintKnob(p, k, held, false, func(rad float32) { paintClearLens(p, k, rad, 0.3*min(lw, lh)) })
+			paintKnob(p, k, lift, false, func(rad float32) { paintClearLens(p, k, rad, 0.3*min(lw, lh)) })
 		})
+		ui.Effect(func() { knob.Get(); held.Get(); sw.Repaint() })
 		if label != "" && !o.HideLabel {
 			Text(label)
 		}

@@ -17,39 +17,41 @@ func TestKnobUsesClearOnlyWhileHeld(t *testing.T) {
 			if plane {
 				k.W = k.H
 			}
-			build := func(reference bool) *ui.Tester {
+			build := func(reference bool) (*ui.Tester, func()) {
+				var box ui.Element
 				tt := ui.NewTester(func() {
-					c := ui.Current()
-					ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(0, 0, 0))).Draw(func(p *ui.Painter, _ ui.Rect) {
+					box = ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(0, 0, 0))).Draw(func(p *ui.Painter, _ ui.Rect) {
 						if reference {
 							glass.Paint(p, k, k.H/2, glass.Glass{Style: glass.Clear})
 						} else if plane {
 							paintColorPlaneKnob(p, k, held)
 						} else {
-							paintSliderKnob(p, c.Theme(), k, held, false)
+							paintSliderKnob(p, p.Theme(), k, held, false)
 						}
 					})
 				}, 100, 100)
 				tt.SetDark(dark)
-				return tt
+				return tt, box.Repaint
 			}
-			tt, reference := build(false), build(true)
+			tt, repaint := build(false)
+			reference, _ := build(true)
 			x, y := int(k.X+k.W/2), int(k.Y+k.H/2)
 			rest := bytes.Clone(tt.Image().Pix)
 			want := uint8(255)
 			if plane {
 				want = 0 // The original plane marker is a ring, not a filled thumb.
 			}
-			// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 			if pixel := tt.Image().RGBAAt(x, y); pixel.R != want {
 				t.Fatalf("dark=%v plane=%v: resting face changed: %v", dark, plane, pixel)
 			}
 			held = 1
+			repaint()
 			tt.Frame()
 			if got, want := tt.Image().RGBAAt(x, y), reference.Image().RGBAAt(x, y); got != want {
 				t.Fatalf("dark=%v plane=%v: held material %v, want Clear %v", dark, plane, got, want)
 			}
 			held = 0
+			repaint()
 			tt.Frame()
 			if !bytes.Equal(rest, tt.Image().Pix) {
 				t.Fatal("release did not restore the resting appearance")
@@ -61,14 +63,14 @@ func TestKnobUsesClearOnlyWhileHeld(t *testing.T) {
 func TestSliderPressAndReleaseAppearance(t *testing.T) {
 	for _, ranged := range []bool{false, true} {
 		for _, dark := range []bool{false, true} {
-			value, high := 50.0, 100.0
+			value, high := ui.NewSignal(50.0), ui.NewSignal(100.0)
 			tt := ui.NewTester(func() {
 				ui.Column().Style(s.Padding(30)).Children(func() {
 					o := SliderOptions{}
 					if ranged {
-						o.Range = &high
+						o.Range = high
 					}
-					Slider(&value, 0, 100, o).Label("Slider").Width(240)
+					Slider(value, 0, 100, o).Label("Slider").Style(s.Width(240))
 				})
 			}, 300, 100)
 			tt.SetPreferences(ui.Preferences{ReduceMotion: true})
@@ -76,12 +78,12 @@ func TestSliderPressAndReleaseAppearance(t *testing.T) {
 			r, _ := tt.Find("Slider")
 			x, y := r.X+r.W/2, r.Y+r.H/2
 			rest := bytes.Clone(tt.Image().Pix)
-			tt.Press(x, y)
+			tt.Press(ui.Point{X: x, Y: y}, 0)
 			if bytes.Equal(rest, tt.Image().Pix) {
 				t.Fatal("press did not reveal glass")
 			}
-			tt.Release(x, y)
-			if value != 50 || high != 100 || !bytes.Equal(rest, tt.Image().Pix) {
+			tt.Release(ui.Point{X: x, Y: y})
+			if value.Peek() != 50 || high.Peek() != 100 || !bytes.Equal(rest, tt.Image().Pix) {
 				t.Fatal("release changed values or did not restore the resting face")
 			}
 		}
