@@ -3,6 +3,7 @@ package components
 import (
 	"testing"
 
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -10,7 +11,8 @@ func TestColorConversion(t *testing.T) {
 	for r := 0; r < 256; r += 17 {
 		for g := 0; g < 256; g += 17 {
 			for b := 0; b < 256; b += 17 {
-				c := ui.Color{R: uint8(r), G: uint8(g), B: uint8(b), A: 123}
+				// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+				c := style.Color{R: uint8(r), G: uint8(g), B: uint8(b), A: 123}
 				if got := colorToHSV(c).color(c.A); got != c {
 					t.Fatalf("round trip %v -> %v", c, got)
 				}
@@ -23,7 +25,8 @@ func TestColorConversion(t *testing.T) {
 		}
 	}
 	c, ok := parseColorHex(" #12aB34 ", 20)
-	if !ok || c != (ui.Color{R: 18, G: 171, B: 52, A: 20}) {
+	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+	if !ok || c != (style.Color{R: 18, G: 171, B: 52, A: 20}) {
 		t.Fatal(c, ok)
 	}
 	c, ok = parseColorHex("12AB3480", 20)
@@ -34,18 +37,19 @@ func TestColorConversion(t *testing.T) {
 
 func TestColorViewEditing(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		value := ui.RGB(255, 0, 0)
+		value := style.RGB(255, 0, 0)
 		changes := 0
 		disabled := false
 		var state *colorViewState
-		tt := ui.NewTester(func(c *ui.Context) {
-			ui.Column(c).Disabled(disabled).Children(func() {
-				v := ColorView(c, &value)
+		tt := ui.NewTester(func() {
+			ui.Column().Disabled(disabled).Children(func() {
+				v := ColorView(&value)
+				// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 				state = ui.Local(v.Element, "color-view", func() colorViewState { return colorViewState{} })
 				if v.Changed() {
 					changes++
 				}
-				Button(c, "Outside", ButtonOutline)
+				Button("Outside", ButtonOutline)
 			})
 		}, 400, 600)
 		tt.SetDark(dark)
@@ -62,7 +66,8 @@ func TestColorViewEditing(t *testing.T) {
 			tt.Type(text)
 		}
 		typeField("Hex color", "11223380")
-		if value != (ui.Color{R: 17, G: 34, B: 51, A: 128}) {
+		// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+		if value != (style.Color{R: 17, G: 34, B: 51, A: 128}) {
 			t.Fatalf("hex: %v", value)
 		}
 		typeField("Red", "200")
@@ -91,14 +96,14 @@ func TestColorViewEditing(t *testing.T) {
 			t.Fatal("submit did not reset", state.fields)
 		}
 		count := changes
-		value = ui.RGB(0, 0, 255)
+		value = style.RGB(0, 0, 255)
 		tt.Frame()
 		if changes != count || state.fields[3] != "0000FF" {
 			t.Fatal("external change", changes, state.fields)
 		}
 		click("Hue")
 		tt.Key(0, ui.KeyHome)
-		if value != ui.RGB(255, 0, 0) {
+		if value != style.RGB(255, 0, 0) {
 			t.Fatal("hue keyboard", value)
 		}
 		tt.Key(0, ui.KeyEnd)
@@ -111,13 +116,13 @@ func TestColorViewEditing(t *testing.T) {
 		if value.A != 0 {
 			t.Fatal("opacity keyboard", value)
 		}
-		value = ui.RGB(255, 0, 0)
+		value = style.RGB(255, 0, 0)
 		tt.Frame()
 		r, _ := tt.Find("Saturation and brightness")
 		tt.Press(r.X+r.W/2, r.Y+r.H/2)
 		tt.Move(r.X+r.W+50, r.Y+r.H+50)
 		tt.Release(r.X+r.W+50, r.Y+r.H+50)
-		if value != ui.RGB(0, 0, 0) {
+		if value != style.RGB(0, 0, 0) {
 			t.Fatal("captured plane", value)
 		}
 		tt.Key(0, ui.KeyUp)
@@ -140,11 +145,12 @@ func TestColorViewEditing(t *testing.T) {
 }
 
 func TestColorViewFormats(t *testing.T) {
-	value := ui.RGB(255, 0, 0)
+	value := style.RGB(255, 0, 0)
 	changes := 0
 	var state *colorViewState
-	tt := ui.NewTester(func(c *ui.Context) {
-		v := ColorView(c, &value)
+	tt := ui.NewTester(func() {
+		v := ColorView(&value)
+		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 		state = ui.Local(v.Element, "color-view", func() colorViewState { return colorViewState{} })
 		if v.Changed() {
 			changes++
@@ -168,13 +174,13 @@ func TestColorViewFormats(t *testing.T) {
 		tt.Type(text)
 	}
 	choose("HSBA")
-	if state.format != colorHSBA || changes != 0 || value != ui.RGB(255, 0, 0) {
+	if state.format != colorHSBA || changes != 0 || value != style.RGB(255, 0, 0) {
 		t.Fatal("format changed color")
 	}
 	typeField("Hue degrees", "120")
 	typeField("Saturation percent", "50%")
 	typeField("Brightness percent", "50%")
-	if value != ui.RGB(64, 128, 64) {
+	if value != style.RGB(64, 128, 64) {
 		t.Fatal("HSB editing", value)
 	}
 	before := value
@@ -185,11 +191,11 @@ func TestColorViewFormats(t *testing.T) {
 	}
 	typeField("Brightness percent", "0")
 	typeField("Hue degrees", "240")
-	if value != ui.RGB(0, 0, 0) {
+	if value != style.RGB(0, 0, 0) {
 		t.Fatal("black hue changed RGB")
 	}
 	typeField("Brightness percent", "100")
-	if value != ui.RGB(128, 128, 255) {
+	if value != style.RGB(128, 128, 255) {
 		t.Fatal("black lost hue or saturation", value)
 	}
 	count := changes
@@ -198,7 +204,7 @@ func TestColorViewFormats(t *testing.T) {
 		t.Fatal("RGBA mode sync")
 	}
 	choose("HSBA")
-	value = ui.RGB(0, 255, 255)
+	value = style.RGB(0, 255, 255)
 	tt.Frame()
 	if state.fields[0] != "180" || state.fields[1] != "100%" || changes != count {
 		t.Fatal("HSB external sync", state.fields)
@@ -206,9 +212,9 @@ func TestColorViewFormats(t *testing.T) {
 }
 
 func TestColorPlaneCorners(t *testing.T) {
-	value := ui.RGB(255, 0, 0)
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Padding(20).Children(func() { ColorView(c, &value) })
+	value := style.RGB(255, 0, 0)
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Padding(20)).Children(func() { ColorView(&value) })
 	}, 360, 600)
 	r, ok := tt.Find("Saturation and brightness")
 	if !ok {
@@ -216,12 +222,12 @@ func TestColorPlaneCorners(t *testing.T) {
 	}
 	for _, corner := range []struct {
 		x, y float32
-		want ui.Color
+		want style.Color
 	}{
-		{r.X, r.Y, ui.RGB(255, 255, 255)},
-		{r.X + r.W, r.Y, ui.RGB(255, 0, 0)},
-		{r.X + r.W, r.Y + r.H, ui.RGB(0, 0, 0)},
-		{r.X, r.Y + r.H, ui.RGB(0, 0, 0)},
+		{r.X, r.Y, style.RGB(255, 255, 255)},
+		{r.X + r.W, r.Y, style.RGB(255, 0, 0)},
+		{r.X + r.W, r.Y + r.H, style.RGB(0, 0, 0)},
+		{r.X, r.Y + r.H, style.RGB(0, 0, 0)},
 	} {
 		tt.Press(r.X+r.W/2, r.Y+r.H/2)
 		tt.Move(corner.x, corner.y)
@@ -236,6 +242,7 @@ func TestColorPlaneCorners(t *testing.T) {
 	visible := false
 	for x := int(r.X) - 9; x < int(r.X)-2; x++ {
 		for y := int(r.Y+r.H) - 3; y < int(r.Y+r.H)+3; y++ {
+			// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 			if img.RGBAAt(x, y).A > 0 {
 				visible = true
 			}
@@ -248,9 +255,9 @@ func TestColorPlaneCorners(t *testing.T) {
 
 func TestColorChannelEndpoints(t *testing.T) {
 	value := 0.0
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Padding(20).Children(func() {
-			colorChannel(c, &value, 1, "Channel", func(p *ui.Painter, r ui.Rect) { p.Fill(r, ui.RGB(100, 100, 100), 0) })
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Padding(20)).Children(func() {
+			colorChannel(&value, 1, "Channel", func(p *ui.Painter, r ui.Rect) { p.Fill(r, style.RGB(100, 100, 100), 0) })
 		})
 	}, 300, 100)
 	r, ok := tt.Find("Channel")
@@ -266,6 +273,7 @@ func TestColorChannelEndpoints(t *testing.T) {
 		if end == 1 {
 			x = r.X + r.W - 8
 		}
+		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		pixel := tt.Image().RGBAAt(int(x), int(r.Y+r.H/2))
 		if pixel.A == 0 {
 			t.Fatalf("thumb does not overhang end %v: %v", end, pixel)
@@ -293,13 +301,13 @@ func TestColorChannelEndpoints(t *testing.T) {
 }
 
 func TestColorPicker(t *testing.T) {
-	value := ui.RGB(100, 50, 200)
+	value := style.RGB(100, 50, 200)
 	changes := 0
 	disabled := false
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Disabled(disabled).Children(func() {
-			p := ColorPicker(c, &value)
-			p.Label("Tint").Size(80, 40).Border(3, ui.RGB(0, 0, 0)).Radius(15)
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Disabled(disabled).Children(func() {
+			p := ColorPicker(&value)
+			p.Label("Tint").Size(80, 40).Border(3, style.RGB(0, 0, 0)).Radius(15)
 			if p.Changed() {
 				changes++
 			}

@@ -14,10 +14,11 @@ func TestRadioSelect(t *testing.T) {
 			mode = true
 		}
 		selected := "a"
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(mode))
-			Radio(c, &selected, "a", "Alpha")
-			Radio(c, &selected, "b", "Beta")
+			Radio(&selected, "a", "Alpha")
+			Radio(&selected, "b", "Beta")
 		}, 300, 100)
 		if err := tt.Click("Beta"); err != nil {
 			t.Fatal(err)
@@ -43,10 +44,11 @@ func TestRadioSelect(t *testing.T) {
 
 func TestRadioKeyboard(t *testing.T) {
 	selected := "a"
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
-		Radio(c, &selected, "a", "Alpha")
-		Radio(c, &selected, "b", "Beta")
+		Radio(&selected, "a", "Alpha")
+		Radio(&selected, "b", "Beta")
 	}, 300, 100)
 	tt.Key(0, ui.KeyTab)
 	tt.Key(0, ui.KeyTab)

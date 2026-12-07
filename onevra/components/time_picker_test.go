@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -13,9 +14,9 @@ func TestTimePicker(t *testing.T) {
 		original := value
 		changes := 0
 		disabled := false
-		tt := ui.NewTester(func(c *ui.Context) {
-			ui.Column(c).Fill().Disabled(disabled).Children(func() {
-				picker := TimePicker(c, &value)
+		tt := ui.NewTester(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Disabled(disabled).Children(func() {
+				picker := TimePicker(&value)
 				picker.Label("Time")
 				if picker.Changed() {
 					changes++
@@ -121,8 +122,8 @@ func TestTimePicker(t *testing.T) {
 func TestTimePickerPointerCommit(t *testing.T) {
 	value := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
 	changes := 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		picker := TimePicker(c, &value)
+	tt := ui.NewTester(func() {
+		picker := TimePicker(&value)
 		picker.Label("Time")
 		if picker.Changed() {
 			changes++

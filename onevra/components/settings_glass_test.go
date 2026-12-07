@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -16,21 +17,25 @@ func TestSettingsPreservesHostBackground(t *testing.T) {
 				t.Run(fmt.Sprintf("%v/narrow=%v/dialog=%v", dark, narrow, dialog), func(t *testing.T) {
 					state := SettingsState{}
 					open, showSettings := true, false
-					backdrop := ui.RGB(0, 0, 0)
+					backdrop := s.RGB(0, 0, 0)
 					var bounds ui.Rect
-					tt := ui.NewTester(func(c *ui.Context) {
+					tt := ui.NewTester(func() {
+						c := ui.Current()
 						c.SetTheme(theme.Palette(dark))
-						ui.Box(c).Absolute().Left(0).Top(0).Size(800, 600).Background(backdrop)
+						ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(800), s.Height(600), s.Background(backdrop))
 						build := func(panel ui.Element) {
+							// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
+							// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+							// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
 							panel.Size(700, 500).Padding(0).Gap(0).DrawOver(func(_ *ui.Painter, r ui.Rect) { bounds = r })
 							if showSettings {
-								Settings(c, &state, settingsFixture(), SettingsOptions{Narrow: narrow})
+								Settings(&state, settingsFixture(), SettingsOptions{Narrow: narrow})
 							}
 						}
 						if dialog {
-							Dialog(c, &open, DialogOptions{}, build)
+							Dialog(&open, DialogOptions{}, build)
 						} else {
-							panel := ui.Column(c)
+							panel := ui.Column()
 							panel.Children(func() { build(panel) })
 						}
 					}, 800, 600)
@@ -38,9 +43,10 @@ func TestSettingsPreservesHostBackground(t *testing.T) {
 						t.Helper()
 						tt.Frame()
 						// Empty space below the settings rows, clear of borders and controls.
+						// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 						return tt.Image().RGBAAt(int(bounds.X+x), int(bounds.Y+bounds.H-60))
 					}
-					for _, bg := range []ui.Color{ui.RGB(0, 0, 0), ui.RGB(255, 255, 255)} {
+					for _, bg := range []s.Color{s.RGB(0, 0, 0), s.RGB(255, 255, 255)} {
 						backdrop = bg
 						showSettings = false
 						wantContent, wantNav := sample(500), sample(100)

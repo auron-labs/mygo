@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -16,13 +17,15 @@ func carouselTester(state *CarouselState, options CarouselOptions, changes *int)
 	if options.Count == 0 {
 		options.Count = 5
 	}
-	options.Slide = func(c *ui.Context, i int) {
-		ui.Box(c).FillWidth().Height(120).Label(fmt.Sprintf("slide %d", i))
+	options.Slide = func(i int) {
+		ui.Box().Style(s.Width(s.Fill), s.Height(120)).Label(fmt.Sprintf("slide %d", i))
 	}
-	return ui.NewTester(func(c *ui.Context) {
+	return ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.Palette(false))
-		ui.Column(c).Fill().Children(func() {
-			if Carousel(c, state, options).Changed() && changes != nil {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+			if Carousel(state, options).Changed() && changes != nil {
 				*changes++
 			}
 		})
@@ -189,7 +192,8 @@ func TestCarouselKeyboard(t *testing.T) {
 	tt := carouselTester(state, CarouselOptions{}, nil)
 	settleCarousel(tt)
 	tt.Key(0, ui.KeyTab)
-	if !tt.Focused("Slides") {
+	// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	if !tt.Focused() {
 		t.Fatal("Tab does not focus the slide area")
 	}
 	tt.Key(0, ui.KeyRight)

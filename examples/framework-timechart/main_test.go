@@ -12,7 +12,7 @@ func newTester(t *testing.T) (*ui.Tester, *screen) {
 	t.Helper()
 	s := newScreen(synthesize(time.Date(2026, 3, 1, 22, 30, 0, 0, time.UTC)))
 	t.Cleanup(s.close)
-	tt := ui.NewTester(func(c *ui.Context) { theme.Apply(c); s.view(c) }, 1000, 760)
+	tt := ui.NewTester(func() { theme.Apply(); s.view() }, 1000, 760)
 	tt.Frame()
 	return tt, s
 }

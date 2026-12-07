@@ -1,13 +1,16 @@
 package shaders
 
-import "github.com/auron-labs/mygo/ui"
+import (
+	s "github.com/auron-labs/mygo/style"
+	"github.com/auron-labs/mygo/ui"
+	// SignalField fills its parent with a sparse grid of dots that breathe with
+	// slow noise, gather light around the pointer and pulse outward where it
+	// clicks. Its middle stays calmer than its edges, where content usually sits.
+)
 
-// SignalField fills its parent with a sparse grid of dots that breathe with
-// slow noise, gather light around the pointer and pulse outward where it
-// clicks. Its middle stays calmer than its edges, where content usually sits.
-func SignalField(c *ui.Context, o Options) ui.Element { return signalField.build(c, o) }
+func SignalField(o Options) ui.Element { return signalField.build(o) }
 
-var signalField = newEffect("onevra.shaders.signal", signalSource, func(t ui.Theme) ui.Color { return t.TextMuted })
+var signalField = newEffect("onevra.shaders.signal", signalSource, func(t ui.Theme) s.Color { return t.TextMuted })
 
 const signalSource = `package main
 

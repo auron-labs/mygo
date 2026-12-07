@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/plugins/glass"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -17,8 +18,9 @@ func TestKnobUsesClearOnlyWhileHeld(t *testing.T) {
 				k.W = k.H
 			}
 			build := func(reference bool) *ui.Tester {
-				tt := ui.NewTester(func(c *ui.Context) {
-					ui.Box(c).Fill().Background(ui.RGB(0, 0, 0)).Draw(func(p *ui.Painter, _ ui.Rect) {
+				tt := ui.NewTester(func() {
+					c := ui.Current()
+					ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(0, 0, 0))).Draw(func(p *ui.Painter, _ ui.Rect) {
 						if reference {
 							glass.Paint(p, k, k.H/2, glass.Glass{Style: glass.Clear})
 						} else if plane {
@@ -38,6 +40,7 @@ func TestKnobUsesClearOnlyWhileHeld(t *testing.T) {
 			if plane {
 				want = 0 // The original plane marker is a ring, not a filled thumb.
 			}
+			// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 			if pixel := tt.Image().RGBAAt(x, y); pixel.R != want {
 				t.Fatalf("dark=%v plane=%v: resting face changed: %v", dark, plane, pixel)
 			}
@@ -59,13 +62,13 @@ func TestSliderPressAndReleaseAppearance(t *testing.T) {
 	for _, ranged := range []bool{false, true} {
 		for _, dark := range []bool{false, true} {
 			value, high := 50.0, 100.0
-			tt := ui.NewTester(func(c *ui.Context) {
-				ui.Column(c).Padding(30).Children(func() {
+			tt := ui.NewTester(func() {
+				ui.Column().Style(s.Padding(30)).Children(func() {
 					o := SliderOptions{}
 					if ranged {
 						o.Range = &high
 					}
-					Slider(c, &value, 0, 100, o).Label("Slider").Width(240)
+					Slider(&value, 0, 100, o).Label("Slider").Width(240)
 				})
 			}, 300, 100)
 			tt.SetPreferences(ui.Preferences{ReduceMotion: true})
@@ -92,10 +95,10 @@ func TestClearLensMatchesGlass(t *testing.T) {
 	for _, scale := range []float32{1, 2} {
 		images := [2][]byte{}
 		for i := range images {
-			tt := ui.NewTester(func(c *ui.Context) {
-				ui.Box(c).Fill().Background(ui.RGB(250, 250, 250)).Draw(func(p *ui.Painter, r ui.Rect) {
+			tt := ui.NewTester(func() {
+				ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(250, 250, 250))).Draw(func(p *ui.Painter, r ui.Rect) {
 					for x := float32(0); x < r.W; x += 8 {
-						p.Fill(ui.Rect{X: x, Y: 0, W: 4, H: r.H}, ui.RGB(30, 90, 200), 0)
+						p.Fill(ui.Rect{X: x, Y: 0, W: 4, H: r.H}, s.RGB(30, 90, 200), 0)
 					}
 					if i == 0 {
 						glass.Paint(p, k, k.H/2, glass.Glass{Style: glass.Clear})

@@ -8,6 +8,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -41,52 +42,56 @@ const keyboardCoversBar = 120
 // fills the bars with the background, so only what draws over them applies
 // Context.SafeArea itself: the top bar reaches into the status bar's room, the
 // tab bar under the home indicator, and the toasts at their edge.
-func (s *Shell) phoneView(c *ui.Context) {
-	background := c.Theme().Background.Alpha(1)
-	tabs := s.phoneTabs(c)
+func (s *Shell) phoneView() {
+	background := style.Palette.Background.Alpha(1)
+	tabs := s.phoneTabs()
 	pushed := len(tabs) > 0 && !anyTabSelected(tabs)
 	// No Clip: the tab bar's background extends past the column's box, under
 	// the home indicator.
-	root := ui.Column(c).Fill().Background(background)
+	// TODO(mygo 1.0): .Background(background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	root := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(background))
 	root.Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if s.page != nil {
-			ui.Column(c).Key(true).Fill().Clip().Background(background).Children(func() { s.page(c) })
+			// TODO(mygo 1.0): .Background(background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Column().Key(true).Style(style.Width(style.Fill), style.Height(style.Fill), style.Overflow(style.Clip), style.Background(background)).Children(func() { s.page() })
 			return
 		}
-		ui.Column(c).Key("content").Grow(1).MinHeight(0).FillWidth().Clip().Children(func() {
+		ui.Column().Key("content").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Overflow(style.Clip)).Children(func() {
 			if s.options.Content != nil {
-				s.options.Content(c)
+				s.options.Content()
 			}
 		})
 		if !pushed && len(tabs) > 0 {
-			s.phoneTabBar(c, tabs)
+			s.phoneTabBar(tabs)
 		}
 	})
 	if s.page == nil {
-		s.phoneTopBar(c, pushed)
+		s.phoneTopBar(pushed)
 	}
-	components.Toasts(c, phone.ToastOptions(c, s.options.Toasts))
+	components.Toasts(phone.ToastOptions(s.options.Toasts))
 }
 
 // PhoneView returns the phone layout of a shell with options, without a
 // window, for headless tests of an application's phone screens. It draws the
 // phone layout on every system.
-func PhoneView(options ShellOptions) func(*ui.Context) {
+func PhoneView(options ShellOptions) func() {
 	s := newShell(options)
-	return func(c *ui.Context) {
+	return func() {
+		c := ui.Current()
 		if s.options.Theme != nil {
-			c.SetTheme(s.options.Theme(c))
+			c.SetTheme(s.options.Theme())
 		}
-		s.phoneView(c)
+		s.phoneView()
 	}
 }
 
 // phoneTabs reads the destinations of the frame, nil without the option.
-func (s *Shell) phoneTabs(c *ui.Context) []Tab {
+func (s *Shell) phoneTabs() []Tab {
 	if s.options.Tabs == nil {
 		return nil
 	}
-	return s.options.Tabs(c)
+	return s.options.Tabs()
 }
 
 // anyTabSelected reports whether one of the tabs is the route shown, whose
@@ -105,36 +110,43 @@ func anyTabSelected(tabs []Tab) bool {
 // the top of the window through the status bar's room, and its controls sit
 // below the safe area. A pushed screen shows the back button instead of the
 // top actions.
-func (s *Shell) phoneTopBar(c *ui.Context, pushed bool) {
+func (s *Shell) phoneTopBar(pushed bool) {
+	c := ui.Current()
 	back := pushed && s.options.OnBack != nil
 	actions := !pushed && s.options.TopActions != nil
 	if !back && !actions && s.options.ContentTitle == nil {
 		return
 	}
 	t := c.Theme()
+	// TODO(mygo 1.0): c.SafeArea() returns a ui.Reader[ui.Insets] in 1.0: read it with Get in a binding to follow it
 	top, right, _, left := c.SafeArea()
-	height := HeaderHeight(c)
-	ui.Row(c).Key("top-bar").Absolute().Top(0).Left(0).Right(0).Height(top+height).
-		AlignItems(ui.Center).Background(t.Background.Alpha(1)).
-		Padding(top, max(4, right), 4, max(4, left)).Children(func() {
+	height := HeaderHeight()
+	// TODO(mygo 1.0): .Height(top + height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(style.Palette.Background.Alpha(1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Padding(top) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Key("top-bar").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(top+height), style.Align(style.Center), style.Background(style.Palette.
+		Background.Alpha(1)), style.Padding(top, max(4, right), 4, max(4, left))).Children(func() {
 		if back {
-			b := iconButton(c, lucide.ChevronLeft(), l10n.In(c.Locale()).Text("goBack"), max(20, t.Rem(1.25)))
+			b := iconButton(lucide.ChevronLeft(), l10n.In(c.Locale()).Text("goBack"), max(20, t.Rem(1.25)))
 			// The system's back, as Android's button and the Back key, takes
 			// the pushed screen away too: asking for the key this frame tells
 			// MyGo the window takes it.
+			// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
 			key := c.Shortcut(0, ui.KeyBack)
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if b.Clicked() || key {
 				s.options.OnBack()
 			}
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if s.options.ContentTitle != nil {
-			ui.Row(c).Key("top-title").Grow(1).MinWidth(0).FillHeight().AlignItems(ui.Center).Clip().
-				Padding(0, 8, 0, 8).Children(func() { s.options.ContentTitle(c) })
+			ui.Row().Key("top-title").Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Align(style.Center), style.Overflow(style.Clip), style.Padding(0, 8, 0, 8)).Children(func() { s.options.ContentTitle() })
 		} else {
-			ui.Row(c).Grow(1)
+			ui.Row().Style(style.Grow(1))
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if actions {
-			ui.Row(c).Key("top-actions").Shrink(0).Gap(4).Children(func() { s.options.TopActions(c) })
+			ui.Row().Key("top-actions").Style(style.NoShrink(true), style.Gap(4)).Children(func() { s.options.TopActions() })
 		}
 	})
 }
@@ -144,11 +156,14 @@ func (s *Shell) phoneTopBar(c *ui.Context, pushed bool) {
 // one window, so what the app draws — headless tests and tools included — sees
 // it. The bar's background reaches the screen's edge under the home indicator,
 // and it hides while the keyboard covers it, as the system's bar does.
-func (s *Shell) phoneTabBar(c *ui.Context, tabs []Tab) {
+func (s *Shell) phoneTabBar(tabs []Tab) {
+	c := ui.Current()
 	t := c.Theme()
+	// TODO(mygo 1.0): c.SafeArea() returns a ui.Reader[ui.Insets] in 1.0: read it with Get in a binding to follow it
 	_, _, bottom, _ := c.SafeArea()
-	bar := ui.Row(c).Key("tab-bar").FillWidth().Shrink(0).Background(t.Surface).
-		Padding(0, 0, bottom, 0).Margin(0, 0, -bottom, 0).Role(ui.RoleTabList)
+	// TODO(mygo 1.0): .Padding(bottom) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Margin(-bottom) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Margin(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	bar := ui.Row().Key("tab-bar").Style(style.Width(style.Fill), style.NoShrink(true), style.Background(style.Palette.Surface), style.Padding(0, 0, bottom, 0), style.Margin(0, 0, -bottom, 0)).Role(ui.RoleTabList)
 	if bottom > keyboardCoversBar {
 		bar.Hidden(true)
 		return
@@ -156,21 +171,22 @@ func (s *Shell) phoneTabBar(c *ui.Context, tabs []Tab) {
 	height := max(52, t.Rem(3.5))
 	bar.Children(func() {
 		for i, tab := range tabs {
-			color := t.TextMuted
+			color := style.Palette.TextMuted
 			if tab.Selected {
-				color = t.Accent
+				color = style.Palette.Accent
 			}
-			item := ui.Column(c).Key(i).Grow(1).Basis(0).Height(height).
-				AlignItems(ui.Center).Justify(ui.Center).Gap(2).
+			// TODO(mygo 1.0): .Height(height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			item := ui.Column().Key(i).Style(style.Grow(1), style.Basis(0), style.Height(height), style.Align(style.Center), style.Justify(style.Center), style.Gap(2)).
 				Role(ui.RoleTab).Label(tab.Label).Checked(tab.Selected)
 			item.Children(func() {
-				components.Icon(c, tab.Icon).Size(t.Rem(1.5), t.Rem(1.5)).TextColor(color)
+				components.Icon(tab.Icon).Size(t.Rem(1.5), t.Rem(1.5)).TextColor(color)
 				if tab.Badge > 0 {
-					components.Badge(c, strconv.Itoa(tab.Badge), components.BadgeOptions{Tone: components.BadgeAccent}).
+					components.Badge(strconv.Itoa(tab.Badge), components.BadgeOptions{Tone: components.BadgeAccent}).
 						Absolute().Top(-6).Right(-14)
 				}
-				components.Text(c, tab.Label).FontSize(t.Rem(.75)).TextColor(color).NoWrap()
+				components.Text(tab.Label).FontSize(t.Rem(.75)).TextColor(color).NoWrap()
 			})
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if item.Clicked() && !tab.Selected && tab.OnSelect != nil {
 				tab.OnSelect()
 			}

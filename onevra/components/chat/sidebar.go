@@ -6,9 +6,11 @@ import (
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/onevra/internal/l10n"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // SidebarState retains a Sidebar's draft and presentation. Keep one per
 // sidebar for its lifetime: it resets the transcript's scroll and the turns'
 // folding itself when SidebarOptions.Conversation changes.
@@ -35,7 +37,7 @@ type SidebarState struct {
 // Turn builds a turn with the sidebar's retained folding, filling each
 // step's nil Group and each detailed activity's nil State by ID. Use it to
 // build turns in SidebarOptions.Transcript.
-func (s *SidebarState) Turn(c *ui.Context, options TurnOptions) ui.Element {
+func (s *SidebarState) Turn(options TurnOptions) ui.Element {
 	// Copies keep the application's slices untouched by the filled states.
 	options.Steps = slices.Clone(options.Steps)
 	for i := range options.Steps {
@@ -53,7 +55,7 @@ func (s *SidebarState) Turn(c *ui.Context, options TurnOptions) ui.Element {
 			}
 		}
 	}
-	return Turn(c, retained(&s.turns, options.ID), options)
+	return Turn(retained(&s.turns, options.ID), options)
 }
 
 func retained[T any](states *map[string]*T, key string) *T {
@@ -181,7 +183,8 @@ type SidebarResult struct {
 // model and reasoning pickers. Give its parent a bounded height. It starts
 // no work: the application runs turns, keeps conversations and applies the
 // result.
-func Sidebar(c *ui.Context, state *SidebarState, options SidebarOptions) SidebarResult {
+func Sidebar(state *SidebarState, options SidebarOptions) SidebarResult {
+	c := ui.Current()
 	var result SidebarResult
 	words := l10n.In(c.Locale())
 	if state.conversation != options.Conversation {
@@ -203,47 +206,49 @@ func Sidebar(c *ui.Context, state *SidebarState, options SidebarOptions) Sidebar
 	}
 	state.asking = asking
 	suggested := false
-	result.Root = ui.Column(c).FillWidth().Grow(1).MinHeight(0).MinWidth(0).Padding(max(0, options.TopInset), 0, 0, 0).Children(func() {
-		sidebarHeader(c, words, state, options, &result)
+	// TODO(mygo 1.0): .Padding(max(0, options.TopInset)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	result.Root = ui.Column().Style(style.Width(style.Fill), style.Grow(1), style.MinHeight(0), style.MinWidth(0), style.Padding(max(0, options.TopInset), 0, 0, 0)).Children(func() {
+		sidebarHeader(words, state, options, &result)
 		if options.Top != nil {
-			ui.Column(c).Key("top").FillWidth().MinWidth(0).Shrink(0).Padding(0, 12, 4, 12).Children(func() { options.Top(c) })
+			ui.Column().Key("top").Style(style.Width(style.Fill), style.MinWidth(0), style.NoShrink(true), style.Padding(0, 12, 4, 12)).Children(func() { options.Top() })
 		}
 		if state.History {
-			conversationList(c, words, state, options, &result)
+			conversationList(words, state, options, &result)
 		} else {
-			transcript(c, &state.transcript, words.Text("chatJumpToLatest"), 12, 14, 28, func(c *ui.Context) {
+			transcript(&state.transcript, words.Text("chatJumpToLatest"), 12, 14, 28, func() {
 				switch {
 				case options.Transcript != nil:
-					options.Transcript(c)
+					options.Transcript()
 				case len(options.Turns) == 0:
-					suggested = emptyState(c, state, options)
+					suggested = emptyState(state, options)
 				default:
 					for _, turn := range options.Turns {
-						state.Turn(c, turn)
+						state.Turn(turn)
 					}
 				}
 				if len(options.Permissions) > 0 {
-					result.Answer = permissionCard(c, words, options.Permissions)
+					result.Answer = permissionCard(words, options.Permissions)
 				}
 			})
 		}
-		ui.Column(c).Key("composer").FillWidth().MinWidth(0).Shrink(0).Padding(4, 10, 10, 10).Gap(8).Children(func() {
+		ui.Column().Key("composer").Style(style.Width(style.Fill), style.MinWidth(0), style.NoShrink(true), style.Padding(4, 10, 10, 10), style.Gap(8)).Children(func() {
 			if options.Notice != "" {
-				components.Text(c, options.Notice).Wrap().Padding(0, 4).FontSize(12).TextColor(tertiary(c.Theme()))
+				components.Text(options.Notice).Wrap().Padding(0, 4).FontSize(12).TextColor(tertiary(c.Theme()))
 			}
-			result.Composer = Composer(c, &state.Draft, sidebarComposer(words, state, options, &result))
+			result.Composer = Composer(&state.Draft, sidebarComposer(words, state, options, &result))
 		})
 	})
 	if suggested {
+		// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
 		result.Composer.Input.Focus()
 	}
 	return result
 }
 
-func sidebarHeader(c *ui.Context, words l10n.Messages, state *SidebarState, options SidebarOptions, result *SidebarResult) {
+func sidebarHeader(words l10n.Messages, state *SidebarState, options SidebarOptions, result *SidebarResult) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Row(c).Key("header").FillWidth().MinWidth(0).Shrink(0).Height(max(float32(40), components.TouchMin(c)+8)).Padding(0, 8, 0, 14).
-		AlignItems(ui.Center).Gap(2).Children(func() {
+	ui.Row().Key("header").Style(style.Width(style.Fill), style.MinWidth(0), style.NoShrink(true), style.Height(max(float32(40), components.TouchMin()+8)), style.Padding(0, 8, 0, 14), style.Align(style.Center), style.Gap(2)).Children(func() {
 		title := options.Title
 		switch {
 		case state.History:
@@ -251,60 +256,68 @@ func sidebarHeader(c *ui.Context, words l10n.Messages, state *SidebarState, opti
 		case title == "":
 			title = words.Text("chatNewConversation")
 		}
-		components.Text(c, title).Grow(1).MinWidth(0).SingleLine().Ellipsis("…").FontSize(13).FontWeight(600).TextColor(t.Text)
+		components.Text(title).Grow(1).MinWidth(0).SingleLine().Ellipsis("…").FontSize(13).FontWeight(600).TextColor(style.Palette.Text)
 		if options.HeaderActions != nil {
-			ui.Row(c).Key("actions").Shrink(0).AlignItems(ui.Center).Gap(2).Children(func() { options.HeaderActions(c) })
+			ui.Row().Key("actions").Style(style.NoShrink(true), style.Align(style.Center), style.Gap(2)).Children(func() { options.HeaderActions() })
 		}
 		if options.Conversations != nil {
-			history := IconAction(c, words.Text("chatHistory"), lucide.Clock).Checked(state.History).Disabled(options.Running)
+			history := IconAction(words.Text("chatHistory"), lucide.Clock).Checked(state.History).Disabled(options.Running)
 			if state.History {
-				history.Background(overlayStrong(t)).TextColor(t.Text)
+				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+				history.Background(overlayStrong(t)).TextColor(style.Palette.Text)
 			}
-			if history.Clicked() {
+			history.OnClick(func() {
 				state.History = !state.History
-			}
+			})
 		}
-		if IconAction(c, words.Text("chatNewConversation"), lucide.SquarePen).Disabled(options.Running).Clicked() {
+		// TODO(mygo 1.0): this handler changes state.History, result.New, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		IconAction(words.Text("chatNewConversation"), lucide.SquarePen).Disabled(options.Running).OnClick(func() {
 			state.History, result.New = false, true
-		}
+		})
 	})
 }
 
-func conversationList(c *ui.Context, words l10n.Messages, state *SidebarState, options SidebarOptions, result *SidebarResult) {
+func conversationList(words l10n.Messages, state *SidebarState, options SidebarOptions, result *SidebarResult) {
+	c := ui.Current()
 	t := c.Theme()
-	components.ScrollView(c, components.ScrollViewOptions{}).Key("history").FillWidth().Grow(1).MinHeight(0).TrackScroll(&state.history).Children(func() {
-		ui.Column(c).FillWidth().MinWidth(0).Padding(4, 8, 12, 8).Gap(1).Children(func() {
+	components.ScrollView(components.ScrollViewOptions{}).Key("history").FillWidth().Grow(1).MinHeight(0).TrackScroll(&state.history).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.Padding(4, 8, 12, 8), style.Gap(1)).Children(func() {
 			if len(options.Conversations) == 0 {
-				components.Text(c, words.Text("chatNoConversations")).Wrap().Padding(8).FontSize(12.5).TextColor(tertiary(t))
+				components.Text(words.Text("chatNoConversations")).Wrap().Padding(8).FontSize(12.5).TextColor(tertiary(t))
 				return
 			}
 			group := ""
 			for i, o := range options.Conversations {
 				if o.Group != "" && (i == 0 || o.Group != group) {
-					components.Text(c, o.Group).Padding(10, 8, 3, 8).FontSize(11.5).FontWeight(500).TextColor(tertiary(t))
+					components.Text(o.Group).Padding(10, 8, 3, 8).FontSize(11.5).FontWeight(500).TextColor(tertiary(t))
 				}
 				group = o.Group
-				ui.Row(c).Key(o.ID).FillWidth().MinWidth(0).AlignItems(ui.Center).Gap(2).Children(func() {
+				ui.Row().Key(o.ID).Style(style.Width(style.Fill), style.MinWidth(0), style.Align(style.Center), style.Gap(2)).Children(func() {
 					current := o.ID == options.Conversation
-					b := ui.ButtonBase(c).Label(o.Label).Selected(current).Grow(1).MinWidth(0).Height(max(float32(32), components.TouchMin(c))).
-						Padding(0, 8).Radius(6).Justify(ui.Start).AlignItems(ui.Center).Gap(8).Background(ui.Color{}).TextColor(t.Text)
+					b := ui.ButtonBase().Label(o.Label).Selected(current).Style(style.Grow(1), style.MinWidth(0), style.Height(max(float32(32), components.TouchMin())), style.Padding(0, 8), style.Radius(6), style.Justify(style.Start), style.Align(style.Center), style.Gap(8), style.Background(style.Transparent), style.TextColor(style.Palette.
+						Text))
+					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 					if current || b.Hovered() || b.Focused() {
+						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 						b.Background(overlay(t))
 					}
 					b.Children(func() {
 						color, weight := secondary(t), 400
 						if current {
-							color, weight = t.Text, 500
+							color, weight = style.Palette.Text, 500
 						}
-						components.Text(c, o.Label).Grow(1).MinWidth(0).SingleLine().Ellipsis("…").FontSize(13).FontWeight(weight).TextColor(color)
+						components.Text(o.Label).Grow(1).MinWidth(0).SingleLine().Ellipsis("…").FontSize(13).FontWeight(weight).TextColor(color)
 						if o.Detail != "" {
-							components.Text(c, o.Detail).Shrink(0).FontSize(11.5).TextColor(tertiary(t))
+							components.Text(o.Detail).Shrink(0).FontSize(11.5).TextColor(tertiary(t))
 						}
 					})
-					if b.Clicked() {
+					// TODO(mygo 1.0): this handler changes state.History, result.Open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					b.OnClick(func() {
 						state.History, result.Open = false, o.ID
-					}
-					if options.Deletable && IconAction(c, words.Label("chatDeleteConversation", o.Label), lucide.Trash).Clicked() {
+					})
+					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+					if options.Deletable && IconAction(words.Label("chatDeleteConversation", o.Label), lucide.Trash).Clicked() {
 						result.Delete = o.ID
 					}
 				})
@@ -315,86 +328,91 @@ func conversationList(c *ui.Context, words l10n.Messages, state *SidebarState, o
 
 // emptyState introduces a conversation without turns and reports whether a
 // suggestion filled the draft.
-func emptyState(c *ui.Context, state *SidebarState, options SidebarOptions) bool {
+func emptyState(state *SidebarState, options SidebarOptions) bool {
+	c := ui.Current()
 	if options.Empty != nil {
-		options.Empty(c)
+		options.Empty()
 		return false
 	}
 	t := c.Theme()
 	chosen := false
-	ui.Column(c).Key("empty").FillWidth().MinWidth(0).AlignItems(ui.Center).Gap(8).Padding(20, 4, 0, 4).Children(func() {
+	ui.Column().Key("empty").Style(style.Width(style.Fill), style.MinWidth(0), style.Align(style.Center), style.Gap(8), style.Padding(20, 4, 0, 4)).Children(func() {
 		icon := options.EmptyIcon
 		if icon == nil {
 			icon = lucide.Sparkles
 		}
-		ui.Row(c).Size(40, 40).Shrink(0).Radius(10).Center().Background(overlay(t)).Children(func() {
-			components.Icon(c, icon).Size(20, 20).TextColor(t.Accent)
+		ui.Row().Style(style.Width(40), style.Height(40), style.NoShrink(true), style.Radius(10), style.Align(style.Center), style.Justify(style.Center), style.Background(overlay(t))).Children(func() {
+			components.Icon(icon).Size(20, 20).TextColor(style.Palette.Accent)
 		})
 		if options.EmptyTitle != "" {
-			components.Text(c, options.EmptyTitle).Wrap().TextAlign(ui.Center).FontSize(14).FontWeight(600).TextColor(t.Text)
+			components.Text(options.EmptyTitle).Wrap().TextAlign(style.Center).FontSize(14).FontWeight(600).TextColor(style.Palette.Text)
 		}
 		if options.EmptyText != "" {
-			components.Text(c, options.EmptyText).Wrap().TextAlign(ui.Center).FontSize(12.5).TextColor(tertiary(t))
+			components.Text(options.EmptyText).Wrap().TextAlign(style.Center).FontSize(12.5).TextColor(tertiary(t))
 		}
 		if len(options.Suggestions) == 0 {
 			return
 		}
-		ui.Column(c).FillWidth().MinWidth(0).Margin(8, 0, 0, 0).Gap(6).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.Margin(8, 0, 0, 0), style.Gap(6)).Children(func() {
 			for _, s := range options.Suggestions {
-				b := ui.ButtonBase(c).Label(s.Label).FillWidth().MinWidth(0).Height(max(float32(32), components.TouchMin(c))).Padding(0, 10).
-					Radius(8).Border(1, strongBorder(t)).Justify(ui.Start).AlignItems(ui.Center).Gap(8).Background(ui.Color{}).TextColor(t.Text)
+				b := ui.ButtonBase().Label(s.Label).Style(style.Width(style.Fill), style.MinWidth(0), style.Height(max(float32(32), components.TouchMin())), style.Padding(0, 10), style.Radius(8), style.BorderWidth(1), style.BorderColor(strongBorder(t)), style.Justify(style.Start), style.Align(style.Center), style.Gap(8), style.Background(style.Transparent), style.TextColor(style.Palette.
+					Text))
+				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				if b.Hovered() || b.Focused() {
+					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					b.Background(overlay(t))
 				}
 				b.Children(func() {
 					if s.Icon != nil {
-						components.Icon(c, s.Icon).Size(14, 14).Shrink(0).TextColor(tertiary(t))
+						components.Icon(s.Icon).Size(14, 14).Shrink(0).TextColor(tertiary(t))
 					}
-					components.Text(c, s.Label).MinWidth(0).SingleLine().Ellipsis("…").FontSize(13).TextColor(secondary(t))
+					components.Text(s.Label).MinWidth(0).SingleLine().Ellipsis("…").FontSize(13).TextColor(secondary(t))
 				})
-				if b.Clicked() {
+				// TODO(mygo 1.0): this handler changes state.Draft, chosen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				b.OnClick(func() {
 					state.Draft, chosen = s.Prompt, true
 					if state.Draft == "" {
 						state.Draft = s.Label
 					}
-				}
+				})
 			}
 		})
 	})
 	return chosen
 }
 
-func permissionCard(c *ui.Context, words l10n.Messages, permissions []Permission) PermissionAnswer {
+func permissionCard(words l10n.Messages, permissions []Permission) PermissionAnswer {
+	c := ui.Current()
 	t := c.Theme()
 	p := permissions[0]
 	var answer PermissionAnswer
-	ui.Column(c).Key("permission-"+p.ID).FillWidth().MinWidth(0).Shrink(0).Padding(12).Radius(10).Border(1, strongBorder(t)).Background(t.Surface).Gap(10).Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
-			components.Icon(c, lucide.ShieldAlert).Size(13, 13).Shrink(0).TextColor(t.Warning)
-			components.Text(c, words.Text("chatNeedsApproval")).FontSize(11.5).FontWeight(600).TextColor(t.Warning)
+	ui.Column().Key("permission-"+p.ID).Style(style.Width(style.Fill), style.MinWidth(0), style.NoShrink(true), style.Padding(12), style.Radius(10), style.BorderWidth(1), style.BorderColor(strongBorder(t)), style.Background(style.Palette.Surface), style.Gap(10)).Children(func() {
+		ui.Row().Style(style.Align(style.Center), style.Gap(6)).Children(func() {
+			components.Icon(lucide.ShieldAlert).Size(13, 13).Shrink(0).TextColor(style.Palette.Warning)
+			components.Text(words.Text("chatNeedsApproval")).FontSize(11.5).FontWeight(600).TextColor(style.Palette.Warning)
 		})
-		ui.Column(c).FillWidth().MinWidth(0).Gap(4).Children(func() {
-			components.Text(c, p.Title).Wrap().FontSize(13).FontWeight(600).TextColor(t.Text)
+		ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.Gap(4)).Children(func() {
+			components.Text(p.Title).Wrap().FontSize(13).FontWeight(600).TextColor(style.Palette.Text)
 			switch {
 			case p.Content != nil:
-				p.Content(c)
+				p.Content()
 			case p.Detail != "":
-				components.Text(c, p.Detail).Wrap().Selectable().Font("monospace").FontSize(12).TextColor(secondary(t))
+				components.Text(p.Detail).Wrap().Selectable().Font("monospace").FontSize(12).TextColor(secondary(t))
 			}
 		})
-		ui.Row(c).FillWidth().MinWidth(0).Wrap().Gap(6).Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.MinWidth(0), style.Wrap(true), style.Gap(6)).Children(func() {
 			for i, o := range p.Options {
 				variant := components.ButtonSecondary
 				if i == 0 {
 					variant = components.ButtonPrimary
 				}
-				if components.Button(c, o.Label, variant).Clicked() {
+				if components.Button(o.Label, variant).Clicked() {
 					answer = PermissionAnswer{Permission: p.ID, Option: o.ID}
 				}
 			}
 		})
 		if waiting := len(permissions) - 1; waiting > 0 {
-			components.Text(c, words.Count("chatMoreWaiting", waiting)).FontSize(12).TextColor(tertiary(t))
+			components.Text(words.Count("chatMoreWaiting", waiting)).FontSize(12).TextColor(tertiary(t))
 		}
 	})
 	return answer
@@ -419,20 +437,20 @@ func sidebarComposer(words l10n.Messages, state *SidebarState, options SidebarOp
 		}
 	}
 	if accessory := composer.Accessory; len(options.Models) > 0 || len(options.Efforts) > 0 {
-		composer.Accessory = func(c *ui.Context) {
+		composer.Accessory = func() {
 			if accessory != nil {
-				accessory(c)
+				accessory()
 			}
-			ui.Row(c).Key("pickers").MinWidth(0).Shrink(1).AlignItems(ui.Center).Gap(2).Disabled(options.Running).Children(func() {
+			ui.Row().Key("pickers").Style(style.MinWidth(0), style.Shrink(1), style.Align(style.Center), style.Gap(2)).Disabled(options.Running).Children(func() {
 				if len(options.Models) > 0 {
-					result.Model = Picker(c, &state.Model, PickerOptions{
+					result.Model = Picker(&state.Model, PickerOptions{
 						Label:       optionLabel(options.Models, options.Model, words.Text("chatModel")),
 						SearchLabel: words.Text("chatSearchModels"), EmptyText: words.Text("chatNoMatches"),
 						Options: options.Models, Selected: options.Model,
 					}).Chosen
 				}
 				if len(options.Efforts) > 0 {
-					result.Effort = EffortPicker(c, &state.Effort, EffortPickerOptions{
+					result.Effort = EffortPicker(&state.Effort, EffortPickerOptions{
 						Label: words.Text("chatEffort"), Icon: lucide.Brain, Levels: options.Efforts, Selected: options.Effort,
 					}).Chosen
 				}
@@ -440,21 +458,22 @@ func sidebarComposer(words l10n.Messages, state *SidebarState, options SidebarOp
 		}
 	}
 	if footer := composer.Footer; len(options.Agents) > 0 || options.RefreshAgents {
-		composer.Footer = func(c *ui.Context) {
-			ui.Row(c).Key("agents").MinWidth(0).Shrink(1).AlignItems(ui.Center).Gap(2).Disabled(options.Running).Children(func() {
-				ui.Row(c).MinWidth(0).Shrink(1).Disabled(len(options.Agents) == 0).Children(func() {
-					result.Agent = Picker(c, &state.Agent, PickerOptions{
+		composer.Footer = func() {
+			ui.Row().Key("agents").Style(style.MinWidth(0), style.Shrink(1), style.Align(style.Center), style.Gap(2)).Disabled(options.Running).Children(func() {
+				ui.Row().Style(style.MinWidth(0), style.Shrink(1)).Disabled(len(options.Agents) == 0).Children(func() {
+					result.Agent = Picker(&state.Agent, PickerOptions{
 						Label: optionLabel(options.Agents, options.Agent, words.Text("chatChooseAgent")), Icon: lucide.Bot,
 						SearchLabel: words.Text("chatSearchAgents"), EmptyText: words.Text("chatNoMatches"),
 						Options: options.Agents, Selected: options.Agent,
 					}).Chosen
 				})
-				if options.RefreshAgents && IconAction(c, words.Text("chatRefreshAgents"), lucide.RotateCw).Clicked() {
+				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+				if options.RefreshAgents && IconAction(words.Text("chatRefreshAgents"), lucide.RotateCw).Clicked() {
 					result.RefreshAgents = true
 				}
 			})
 			if footer != nil {
-				footer(c)
+				footer()
 			}
 		}
 	}

@@ -1,33 +1,35 @@
 package theme
 
-import "github.com/auron-labs/mygo/ui"
-
-// Onevra pairs warm white and warm charcoal surfaces with a terracotta accent.
-// Dark mode lifts the accent for legibility without changing its color family.
-// Spacing and font size keep following MyGo.
+import (
+	"github.com/auron-labs/mygo/style"
+	"github.com/auron-labs/mygo/ui"
+	// Onevra pairs warm white and warm charcoal surfaces with a terracotta accent.
+	// Dark mode lifts the accent for legibility without changing its color family.
+	// Spacing and font size keep following MyGo.
+)
 
 // LightPalette returns Onevra's light palette.
 func LightPalette() *ui.Theme {
 	t := ui.LightTheme()
-	accent := ui.Hex("#bd481b")
-	black := ui.RGB(0, 0, 0)
-	t.Background = ui.Hex("#fcfbf9")
-	t.Surface = ui.Hex("#fefefd")
-	t.SurfaceHover = ui.Hex("#eceae4")
-	t.SurfacePressed = ui.Hex("#d9d7d2")
-	t.Border = ui.Hex("#deded5")
-	t.Text = ui.Hex("#33332f")
-	t.TextMuted = ui.Hex("#72726a")
+	accent := style.Hex("#bd481b")
+	black := style.RGB(0, 0, 0)
+	t.Background = style.Hex("#fcfbf9")
+	t.Surface = style.Hex("#fefefd")
+	t.SurfaceHover = style.Hex("#eceae4")
+	t.SurfacePressed = style.Hex("#d9d7d2")
+	t.Border = style.Hex("#deded5")
+	t.Text = style.Hex("#33332f")
+	t.TextMuted = style.Hex("#72726a")
 	t.Accent = accent
 	t.AccentHover = accent.Mix(black, 0.12)
 	t.AccentPressed = accent.Mix(black, 0.25)
-	t.AccentText = ui.Hex("#ffffff")
-	t.Danger = ui.Hex("#b4444c")
+	t.AccentText = style.Hex("#ffffff")
+	t.Danger = style.Hex("#b4444c")
 	// Amber complements the warm accent while remaining distinct from danger.
-	t.Warning = ui.Hex("#b45309")
-	t.Success = ui.Hex("#059669")
-	t.Selection = ui.RGBA(230, 101, 43, 0.22)
-	t.Focus = ui.RGBA(185, 71, 22, 0.55)
+	t.Warning = style.Hex("#b45309")
+	t.Success = style.Hex("#059669")
+	t.Selection = style.RGBA(230, 101, 43, 0.22)
+	t.Focus = style.RGBA(185, 71, 22, 0.55)
 	t.Scrollbar = t.Text.Alpha(.30)
 	t.Radius = 8
 	return t
@@ -38,24 +40,24 @@ func LightPalette() *ui.Theme {
 func DarkPalette() *ui.Theme {
 	t := ui.DarkTheme()
 	t.Dark = true
-	accent := ui.Hex("#ed986e")
-	black := ui.RGB(0, 0, 0)
-	white := ui.RGB(255, 255, 255)
-	t.Background = ui.Hex("#211f1c")
-	t.Surface = ui.Hex("#2b2925")
-	t.SurfaceHover = ui.Hex("#36332e")
-	t.SurfacePressed = ui.Hex("#403c36")
-	t.Border = ui.Hex("#504b43")
-	t.Text = ui.Hex("#eeeae2")
-	t.TextMuted = ui.Hex("#bdb6aa")
+	accent := style.Hex("#ed986e")
+	black := style.RGB(0, 0, 0)
+	white := style.RGB(255, 255, 255)
+	t.Background = style.Hex("#211f1c")
+	t.Surface = style.Hex("#2b2925")
+	t.SurfaceHover = style.Hex("#36332e")
+	t.SurfacePressed = style.Hex("#403c36")
+	t.Border = style.Hex("#504b43")
+	t.Text = style.Hex("#eeeae2")
+	t.TextMuted = style.Hex("#bdb6aa")
 	t.Accent = accent
 	t.AccentHover = accent.Mix(white, 0.12)
 	t.AccentPressed = accent.Mix(black, 0.12)
-	t.AccentText = ui.Hex("#291b14")
-	t.Danger = ui.Hex("#e58f95")
+	t.AccentText = style.Hex("#291b14")
+	t.Danger = style.Hex("#e58f95")
 	// Muted semantic colors stay readable without overpowering the accent.
-	t.Warning = ui.Hex("#e6b567")
-	t.Success = ui.Hex("#79bea1")
+	t.Warning = style.Hex("#e6b567")
+	t.Success = style.Hex("#79bea1")
 	t.Selection = accent.Alpha(0.24)
 	t.Focus = accent.Alpha(0.8)
 	t.Scrollbar = t.Text.Alpha(.35)
@@ -79,7 +81,8 @@ func Palette(dark bool) *ui.Theme {
 //
 // Its signature fits a Shell's Theme option. Windows a Shell does not create
 // install it with Apply.
-func Onevra(c *ui.Context) *ui.Theme {
+func Onevra() *ui.Theme {
+	c := ui.Current()
 	t := Palette(c.Theme().Dark)
 	p := c.Preferences()
 	// The same adjustments as MyGo's default theme.
@@ -99,4 +102,4 @@ func Onevra(c *ui.Context) *ui.Theme {
 // root content builder, before creating any widgets: SetTheme only affects
 // the window root and the widgets created after the call. MyGo reruns the
 // frame when the appearance or the desktop's preferences change.
-func Apply(c *ui.Context) { c.SetTheme(Onevra(c)) }
+func Apply() { c := ui.Current(); c.SetTheme(Onevra()) }

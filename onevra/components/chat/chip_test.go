@@ -7,17 +7,19 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
 func TestChip(t *testing.T) {
 	clicks := 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Children(func() {
-			if Chip(c, "Branch", ChipOptions{Icon: lucide.GitBranch, Caret: true}).Clicked() {
+	tt := ui.NewTester(func() {
+		ui.Row().Children(func() {
+			// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			Chip("Branch", ChipOptions{Icon: lucide.GitBranch, Caret: true}).OnClick(func() {
 				clicks++
-			}
-			Chip(c, "Project", ChipOptions{ReadOnly: true})
+			})
+			Chip("Project", ChipOptions{ReadOnly: true})
 		})
 	}, 500, 100)
 	tt.Key(0, ui.KeyTab)
@@ -37,8 +39,8 @@ func TestPickerGroupsSearchAndChoice(t *testing.T) {
 	for i := range 8 {
 		options = append(options, Option{ID: fmt.Sprint("x", i), Label: fmt.Sprint("Extra ", i), Group: "Two"})
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
-		r := Picker(c, &state, PickerOptions{Label: selected, SearchLabel: "Search", EmptyText: "Nothing", Options: options, Selected: selected})
+	tt := ui.NewTester(func() {
+		r := Picker(&state, PickerOptions{Label: selected, SearchLabel: "Search", EmptyText: "Nothing", Options: options, Selected: selected})
 		if r.Chosen != "" {
 			chosen, selected = r.Chosen, r.Chosen
 		}
@@ -68,8 +70,8 @@ func TestPickerGroupsSearchAndChoice(t *testing.T) {
 
 func TestContextMeterPanel(t *testing.T) {
 	var state MeterState
-	tt := ui.NewTester(func(c *ui.Context) {
-		ContextMeter(c, &state, ContextMeterOptions{Label: "Context", Title: "Context window", Value: "61k / 272k (22%)", Fraction: .22})
+	tt := ui.NewTester(func() {
+		ContextMeter(&state, ContextMeterOptions{Label: "Context", Title: "Context window", Value: "61k / 272k (22%)", Fraction: .22})
 	}, 500, 300)
 	if tt.HasText("61k") {
 		t.Fatal("panel shown before opening")
@@ -87,8 +89,8 @@ func TestQuotaSummaryPanel(t *testing.T) {
 		{Label: "Credits", Value: "$12.40", Fraction: -1},
 	}}
 	row := quota.Rows[0]
-	tt := ui.NewTester(func(c *ui.Context) {
-		r := QuotaSummary(c, &state, QuotaSummaryOptions{Label: "Usage limits", Row: row, Quotas: []QuotaOptions{quota}})
+	tt := ui.NewTester(func() {
+		r := QuotaSummary(&state, QuotaSummaryOptions{Label: "Usage limits", Row: row, Quotas: []QuotaOptions{quota}})
 		if r.Refresh != "" {
 			refresh = r.Refresh
 		}
@@ -130,9 +132,9 @@ func TestEffortPickerChoosesZones(t *testing.T) {
 	levels := []Option{{ID: "low", Label: "Low"}, {ID: "medium", Label: "Medium"}, {ID: "high", Label: "High"}, {ID: "max", Label: "Max"}}
 	var state EffortState
 	selected := "low"
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Padding(10).Children(func() {
-			if r := EffortPicker(c, &state, EffortPickerOptions{Label: "Effort", Tooltip: "Effort tip", Levels: levels, Selected: selected, Width: 228}); r.Chosen != "" {
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Padding(10)).Children(func() {
+			if r := EffortPicker(&state, EffortPickerOptions{Label: "Effort", Tooltip: "Effort tip", Levels: levels, Selected: selected, Width: 228}); r.Chosen != "" {
 				selected = r.Chosen
 			}
 		})
@@ -149,7 +151,7 @@ func TestEffortPickerChoosesZones(t *testing.T) {
 	}
 	// The bar is the first pointer target below the chip, inside the
 	// panel's start; it fills the panel's 200 DIP content width.
-	pointer := func(x, y float32) bool { tt.Move(x, y); return tt.Cursor() == ui.CursorPointer }
+	pointer := func(x, y float32) bool { tt.Move(x, y); return tt.Cursor() == s.CursorPointer }
 	top := chip.Y + chip.H
 	for !pointer(chip.X+100, top) && top < chip.Y+120 {
 		top++
@@ -200,8 +202,8 @@ func TestEffortIconPaintsOnlyWhileMoving(t *testing.T) {
 	levels := []Option{{ID: "low", Label: "Low"}, {ID: "medium", Label: "Medium"}, {ID: "high", Label: "High"}, {ID: "max", Label: "Max"}}
 	frames := func(selected string) int {
 		var state EffortState
-		tt := ui.NewTester(func(c *ui.Context) {
-			EffortPicker(c, &state, EffortPickerOptions{Label: "Effort", Icon: lucide.Brain, Levels: levels, Selected: selected})
+		tt := ui.NewTester(func() {
+			EffortPicker(&state, EffortPickerOptions{Label: "Effort", Icon: lucide.Brain, Levels: levels, Selected: selected})
 		}, 300, 100)
 		tt.Advance(2 * effortTransition)
 		paints, last := 0, state.time.at

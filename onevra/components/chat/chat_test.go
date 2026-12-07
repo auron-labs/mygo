@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -19,9 +20,9 @@ func TestTurnCompletionAndUserOverride(t *testing.T) {
 	builds := 0
 	opts := TurnOptions{
 		ID: "turn", Summary: "Worked for 1m", Working: "Working", Status: Running,
-		Steps: []Step{{ID: "m", Message: func(c *ui.Context) { builds++; components.Text(c, "Tool output").Selectable() }}},
+		Steps: []Step{{ID: "m", Message: func() { builds++; components.Text("Tool output").Selectable() }}},
 	}
-	tt := ui.NewTester(func(c *ui.Context) { Turn(c, &state, opts) }, 400, 400)
+	tt := ui.NewTester(func() { Turn(&state, opts) }, 400, 400)
 	if !tt.HasText("Tool output") || !tt.HasText("Working") {
 		t.Fatal("running content missing")
 	}
@@ -30,7 +31,7 @@ func TestTurnCompletionAndUserOverride(t *testing.T) {
 	if !tt.HasText("Tool output") || tt.HasText("Working") {
 		t.Fatal("completion without final hid the only answer")
 	}
-	opts.Final = func(c *ui.Context) { components.Text(c, "Final response") }
+	opts.Final = func() { components.Text("Final response") }
 	builds = 0
 	tt.Frame()
 	if builds != 0 || tt.HasText("Tool output") || !tt.HasText("Final response") {
@@ -72,10 +73,10 @@ func TestTurnProtectsReadingAndExceptionalStates(t *testing.T) {
 	var state TurnState
 	opts := TurnOptions{
 		ID: "turn", Summary: "Worked", Status: Running,
-		Steps: []Step{{ID: "m", Message: func(c *ui.Context) { components.Button(c, "Review", components.ButtonSecondary) }}},
-		Final: func(c *ui.Context) { components.Text(c, "Answer") },
+		Steps: []Step{{ID: "m", Message: func() { components.Button("Review", components.ButtonSecondary) }}},
+		Final: func() { components.Text("Answer") },
 	}
-	tt := ui.NewTester(func(c *ui.Context) { Turn(c, &state, opts) }, 400, 400)
+	tt := ui.NewTester(func() { Turn(&state, opts) }, 400, 400)
 	if err := tt.Click("Review"); err != nil {
 		t.Fatal(err)
 	}
@@ -101,10 +102,10 @@ func TestActivityIdentityAcrossOutOfOrderResults(t *testing.T) {
 	var state TurnState
 	draftA, draftB := "A", "B"
 	sa, sb := &ActivityState{Expanded: true}, &ActivityState{Expanded: true}
-	a := Activity{ID: "call-a", Action: "Run", Detail: "a", Status: Running, State: sa, Content: func(c *ui.Context) { components.TextBox(c, &draftA, components.TextBoxOptions{}).Label("Input A") }}
-	b := Activity{ID: "call-b", Action: "Run", Detail: "b", Status: Running, State: sb, Content: func(c *ui.Context) { components.TextBox(c, &draftB, components.TextBoxOptions{}).Label("Input B") }}
+	a := Activity{ID: "call-a", Action: "Run", Detail: "a", Status: Running, State: sa, Content: func() { components.TextBox(&draftA, components.TextBoxOptions{}).Label("Input A") }}
+	b := Activity{ID: "call-b", Action: "Run", Detail: "b", Status: Running, State: sb, Content: func() { components.TextBox(&draftB, components.TextBoxOptions{}).Label("Input B") }}
 	opts := TurnOptions{ID: "turn", Status: Running, Steps: group("Running 2 commands", a, b)}
-	tt := ui.NewTester(func(c *ui.Context) { Turn(c, &state, opts) }, 400, 500)
+	tt := ui.NewTester(func() { Turn(&state, opts) }, 400, 500)
 	if err := tt.Click("Input B"); err != nil {
 		t.Fatal(err)
 	}
@@ -123,8 +124,8 @@ func TestActivityIdentityAcrossOutOfOrderResults(t *testing.T) {
 func TestConversationFollowAndJump(t *testing.T) {
 	var state ConversationState
 	height := float32(800)
-	tt := ui.NewTester(func(c *ui.Context) {
-		Conversation(c, &state, "Latest", func(c *ui.Context) { ui.Box(c).Height(height).Shrink(0) })
+	tt := ui.NewTester(func() {
+		Conversation(&state, "Latest", func() { ui.Box().Style(style.Height(height), style.NoShrink(true)) })
 	}, 300, 300)
 	if state.Scroll.MaxY <= 0 || !state.AtLatest() {
 		t.Fatalf("initial position %+v", state.Scroll)
@@ -164,22 +165,22 @@ func TestConversationExpansionKeepsHeaderAndComposer(t *testing.T) {
 			var layout FloatingConversationState
 			var state TurnState
 			draft := ""
-			tt := ui.NewTester(func(c *ui.Context) {
-				content := func(c *ui.Context) {
-					Turn(c, &state, TurnOptions{
+			tt := ui.NewTester(func() {
+				content := func() {
+					Turn(&state, TurnOptions{
 						ID: "turn", Summary: "Details", Status: Completed,
-						Steps: []Step{{ID: "large", Message: func(c *ui.Context) { ui.Box(c).Height(1500).Shrink(0) }}},
-						Final: func(c *ui.Context) { components.Text(c, "Answer") },
+						Steps: []Step{{ID: "large", Message: func() { ui.Box().Style(style.Height(1500), style.NoShrink(true)) }}},
+						Final: func() { components.Text("Answer") },
 					})
 				}
-				ui.Column(c).Fill().Children(func() {
+				ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 					if floating {
-						FloatingConversation(c, &layout, &scroll, "Latest", content, func(c *ui.Context) {
-							GlassComposer(c, &layout, &draft, ComposerOptions{Label: "Draft", SendLabel: "Send"})
+						FloatingConversation(&layout, &scroll, "Latest", content, func() {
+							GlassComposer(&layout, &draft, ComposerOptions{Label: "Draft", SendLabel: "Send"})
 						})
 					} else {
-						Conversation(c, &scroll, "Latest", content)
-						Composer(c, &draft, ComposerOptions{Label: "Draft", SendLabel: "Send"})
+						Conversation(&scroll, "Latest", content)
+						Composer(&draft, ComposerOptions{Label: "Draft", SendLabel: "Send"})
 					}
 				})
 			}, 360, 500)
@@ -208,12 +209,12 @@ func BenchmarkCompletedTurn(b *testing.B) {
 			var state TurnState
 			steps := make([]Step, count)
 			for i := range steps {
-				steps[i] = Step{ID: fmt.Sprint(i), Message: func(*ui.Context) { b.Fatal("hidden content built") }}
+				steps[i] = Step{ID: fmt.Sprint(i), Message: func() { b.Fatal("hidden content built") }}
 			}
-			tt := ui.NewTester(func(c *ui.Context) {
-				Turn(c, &state, TurnOptions{
+			tt := ui.NewTester(func() {
+				Turn(&state, TurnOptions{
 					ID: "turn", Summary: "Completed", Status: Completed, Steps: steps,
-					Final: func(c *ui.Context) { components.Text(c, "Answer") },
+					Final: func() { components.Text("Answer") },
 				})
 			}, 400, 300)
 			b.ReportAllocs()
@@ -230,8 +231,8 @@ func BenchmarkCompletedTurn(b *testing.B) {
 func TestComposerSendVisibleWithoutInverse(t *testing.T) {
 	for _, running := range []bool{false, true} {
 		draft := "next"
-		tt := ui.NewTester(func(c *ui.Context) {
-			Composer(c, &draft, ComposerOptions{Label: "Message", SendLabel: "Send", StopLabel: "Stop", Running: running})
+		tt := ui.NewTester(func() {
+			Composer(&draft, ComposerOptions{Label: "Message", SendLabel: "Send", StopLabel: "Stop", Running: running})
 		}, 400, 160)
 		tt.Frame()
 		r, ok := tt.Find("Send")
@@ -248,8 +249,8 @@ func TestComposerSendVisibleWithoutInverse(t *testing.T) {
 // OnPaste is optional: pasting text without a hook inserts it normally.
 func TestComposerPasteWithoutHook(t *testing.T) {
 	draft := ""
-	tt := ui.NewTester(func(c *ui.Context) {
-		Composer(c, &draft, ComposerOptions{Label: "Message", SendLabel: "Send", StopLabel: "Stop"})
+	tt := ui.NewTester(func() {
+		Composer(&draft, ComposerOptions{Label: "Message", SendLabel: "Send", StopLabel: "Stop"})
 	}, 400, 160)
 	_ = tt.Click("Message")
 	tt.SetClipboard("pasted")
@@ -266,8 +267,8 @@ func TestComposerAcceptsDroppedFiles(t *testing.T) {
 	for _, accept := range []bool{false, true} {
 		draft := ""
 		var dropped []string
-		tt := ui.NewTester(func(c *ui.Context) {
-			if r := Composer(c, &draft, ComposerOptions{Label: "Message", SendLabel: "Send", StopLabel: "Stop", AcceptFiles: accept}); r.Dropped != nil {
+		tt := ui.NewTester(func() {
+			if r := Composer(&draft, ComposerOptions{Label: "Message", SendLabel: "Send", StopLabel: "Stop", AcceptFiles: accept}); r.Dropped != nil {
 				dropped = r.Dropped
 			}
 		}, 400, 160)
@@ -293,13 +294,13 @@ func TestComposerSendDuringComposition(t *testing.T) {
 					draft := "ready"
 					sends := 0
 					var composing bool
-					tt := ui.NewTester(func(c *ui.Context) {
+					tt := ui.NewTester(func() {
 						options := ComposerOptions{Label: "Message", SendLabel: "Send", StopLabel: "Stop", Running: running, SendDisabled: disabled}
 						var result ComposerResult
 						if glass {
-							result = GlassComposer(c, nil, &draft, options)
+							result = GlassComposer(nil, &draft, options)
 						} else {
-							result = Composer(c, &draft, options)
+							result = Composer(&draft, options)
 						}
 						composing = result.Input.Composing()
 						if result.Send {
@@ -341,15 +342,15 @@ func TestComposerSubmitOnEnterAndSteering(t *testing.T) {
 		t.Run(fmt.Sprintf("glass=%v", glass), func(t *testing.T) {
 			composer := Composer
 			if glass {
-				composer = func(c *ui.Context, draft *string, options ComposerOptions) ComposerResult {
-					return GlassComposer(c, nil, draft, options)
+				composer = func(draft *string, options ComposerOptions) ComposerResult {
+					return GlassComposer(nil, draft, options)
 				}
 			}
 			draft := ""
 			sends, stops := 0, 0
 			running, stopDisabled := false, false
-			tt := ui.NewTester(func(c *ui.Context) {
-				p := composer(c, &draft, ComposerOptions{
+			tt := ui.NewTester(func() {
+				p := composer(&draft, ComposerOptions{
 					Label: "Message", SendLabel: "Send", StopLabel: "Stop",
 					Running: running, StopDisabled: stopDisabled,
 				})

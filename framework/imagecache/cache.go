@@ -133,7 +133,8 @@ func newCacheState(parent context.Context, client *httpclient.Client, dir string
 	return cache
 }
 
-func (c *Cache) load(uiContext *ui.Context, rawURL string, maxSide int) (ui.ImageSource, error) {
+func (c *Cache) load(rawURL string, maxSide int) (ui.ImageSource, error) {
+	uiContext := ui.Current()
 	if err := validateRemoteURL(rawURL); err != nil {
 		return nil, err
 	}
@@ -163,8 +164,8 @@ func (c *Cache) load(uiContext *ui.Context, rawURL string, maxSide int) (ui.Imag
 		c.mu.Unlock()
 		return source, nil
 	}
-	if uiContext != nil && !slices.Contains(e.waiters, uiContext) {
-		e.waiters = append(e.waiters, uiContext)
+	if uiContext != nil && !slices.Contains(e.waiters) {
+		e.waiters = append(e.waiters)
 	}
 	if e.err != nil && now.Sub(e.failed) < c.retryAfter {
 		err := e.err

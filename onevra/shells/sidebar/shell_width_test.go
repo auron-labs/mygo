@@ -3,6 +3,7 @@ package sidebar
 import (
 	"testing"
 
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -42,7 +43,9 @@ func TestShellResizeBeyondFortyPercent(t *testing.T) {
 			var content ui.Rect
 			s := newShell(ShellOptions{
 				LeftMaxWidth: maximum,
-				Content:      func(c *ui.Context) { ui.Box(c).Fill().DrawOver(func(_ *ui.Painter, r ui.Rect) { content = r }) },
+				Content: func() {
+					ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).DrawOver(func(_ *ui.Painter, r ui.Rect) { content = r })
+				},
 			})
 			tt := ui.NewTester(s.view, 1000, 600)
 			r, ok := tt.Find("Resize sidebar")
@@ -124,7 +127,7 @@ func TestShellWidthLimitsAndReset(t *testing.T) {
 	tt.Frame()
 	s.SetLeftExpanded(true)
 	tt.Frame()
-	s.SetPage(func(*ui.Context) {})
+	s.SetPage(func() {})
 	tt.Frame()
 	s.SetPage(nil)
 	tt.Frame()

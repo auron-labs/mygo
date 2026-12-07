@@ -14,6 +14,7 @@ import (
 
 	"github.com/auron-labs/mygo"
 	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -68,42 +69,42 @@ func importEntries(ctx context.Context, report jobs.Report, names []string) erro
 // importView renders the import picker, drop zone (desktop only) and the job's
 // latest status. It reads the status from the manager, which is safe to query
 // from the UI thread while the job runs.
-func (s *screen) importView(c *ui.Context) {
+func (s *screen) importView() {
 	status, started := s.jobs.Status(importJobName)
 	running := started && status.State == jobs.Running
-	components.Text(c, locales.ImportTitle()).Bold()
+	components.Text(locales.ImportTitle()).Bold()
 	if !s.onPhone {
-		s.dropZone(c, !running)
+		s.dropZone(!running)
 	}
 	if running {
-		components.Progress(c, status.Fraction()).Label(locales.ImportProgressLabel())
-		components.Text(c, status.Message).Wrap()
-		if components.Button(c, locales.ImportCancel(), components.ButtonSecondary).Clicked() {
+		components.Progress(status.Fraction()).Label(locales.ImportProgressLabel())
+		components.Text(status.Message).Wrap()
+		if components.Button(locales.ImportCancel(), components.ButtonSecondary).Clicked() {
 			s.jobs.Cancel(importJobName)
 		}
 		return
 	}
 	switch {
 	case started && status.State == jobs.Done:
-		components.Text(c, locales.ImportFinished()).Wrap()
+		components.Text(locales.ImportFinished()).Wrap()
 	case started && status.State == jobs.Canceled:
-		components.Text(c, locales.ImportCanceled()).Wrap()
+		components.Text(locales.ImportCanceled()).Wrap()
 	case started && status.State == jobs.Failed:
-		components.Text(c, locales.ImportFailed(status.Err)).Wrap()
+		components.Text(locales.ImportFailed(status.Err)).Wrap()
 	}
 	if s.importMessage != "" {
-		components.Text(c, s.importMessage).Wrap()
+		components.Text(s.importMessage).Wrap()
 	}
 	if s.onPhone {
-		if components.Button(c, locales.ChooseFiles(), components.ButtonPrimary).Clicked() {
+		if components.Button(locales.ChooseFiles(), components.ButtonPrimary).Clicked() {
 			s.chooseFiles()
 		}
 		return
 	}
-	if components.Button(c, locales.ChooseFolder(), components.ButtonSecondary).Clicked() {
+	if components.Button(locales.ChooseFolder(), components.ButtonSecondary).Clicked() {
 		s.chooseFolder()
 	}
-	if components.Button(c, locales.StartImport(), components.ButtonPrimary).Clicked() {
+	if components.Button(locales.StartImport(), components.ButtonPrimary).Clicked() {
 		s.beginImport()
 	}
 }
@@ -120,18 +121,22 @@ func (s *screen) beginImport() {
 
 // dropZone takes a folder dragged from Finder or Explorer. Files only reach an
 // element that asks for them with DroppedFiles.
-func (s *screen) dropZone(c *ui.Context, enabled bool) {
+func (s *screen) dropZone(enabled bool) {
+	c := ui.Current()
 	t := c.Theme()
-	zone := ui.Column(c).FillWidth().Padding(16).Radius(t.Radius).Border(1, t.Border)
+	zone := ui.Column().Style(style.Width(style.Fill), style.Padding(16), style.Radius(t.Radius), style.BorderWidth(1), style.BorderColor(style.Palette.Border))
 	label := locales.DropFolder()
 	if folder := s.prefs.Get().ImportFolder; folder != "" {
 		label = locales.DropFolderLast(folder)
 	}
+	// TODO(mygo 1.0): FileDragOver() is gone: use .OnFileDragOver(func(over bool) { … })
 	if enabled && zone.FileDragOver() {
-		zone.Border(2, t.Accent)
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		zone.Border(2, style.Palette.Accent)
 		label = locales.DropFolderRelease()
 	}
-	zone.Children(func() { components.Text(c, label).Wrap() })
+	zone.Children(func() { components.Text(label).Wrap() })
+	// TODO(mygo 1.0): DroppedFiles() is gone: use .OnFileDrop(func(files []string) { … })
 	if files := zone.DroppedFiles(); enabled && len(files) > 0 {
 		s.importDropped(files)
 	}
@@ -271,6 +276,7 @@ func (s *screen) startJob(work jobs.Func) bool {
 	// a phone that ends the app mid-import keeps it and explains it next time.
 	s.kept.importRunning = true
 	if s.win != nil {
+		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		s.win.Invalidate()
 	}
 	return true

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -13,15 +14,17 @@ func TestIconButton(t *testing.T) {
 		disabled := false
 		var buttonBounds ui.Rect
 		var size float32
-		tt := ui.NewTester(func(c *ui.Context) {
-			c.Root().Background(ui.Transparent)
+		tt := ui.NewTester(func() {
+			c := ui.Current()
+			c.Root().Style(s.Background(s.Transparent))
 			size = max(32, c.Theme().Rem(2))
-			ui.Row(c).Fill().DragWindow().Cursor(ui.CursorText).Children(func() {
-				button := IconButton(c, lucide.Settings(), "Settings").Disabled(disabled).
+			ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Cursor(s.CursorText)).DragWindow().Children(func() {
+				button := IconButton(lucide.Settings(), "Settings").Disabled(disabled).
 					DrawOver(func(_ *ui.Painter, r ui.Rect) { buttonBounds = r })
-				if button.Clicked() {
+				// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				button.OnClick(func() {
 					clicks++
-				}
+				})
 			})
 		}, 200, 80)
 		tt.SetDark(dark)
@@ -35,7 +38,7 @@ func TestIconButton(t *testing.T) {
 			t.Fatal("resting button has a face")
 		}
 		tt.Move(5, 40)
-		if tt.Cursor() != ui.CursorDefault {
+		if tt.Cursor() != s.CursorDefault {
 			t.Fatal("icon button inherited the titlebar cursor")
 		}
 		hover := alpha()

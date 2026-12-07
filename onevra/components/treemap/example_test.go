@@ -17,9 +17,9 @@ func ExampleView() {
 		}},
 		{ID: "music", Label: "Music", Value: 640},
 	}
-	view := func(c *ui.Context) {
-		theme.Apply(c)
-		treemap.View(c, &state, usage, treemap.Options{
+	view := func() {
+		theme.Apply()
+		treemap.View(&state, usage, treemap.Options{
 			Label:       "Disk usage",
 			FormatValue: func(v float64) string { return fmt.Sprintf("%g MB", v) },
 		})

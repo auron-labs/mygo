@@ -15,11 +15,12 @@ func TestNumberInputOptionalControls(t *testing.T) {
 		options := NumberInputOptions{HideStepper: true}
 		unit := float32(1)
 		changes := 0
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(dark))
 			unit = c.Theme().Space(.25)
-			ui.Column(c).Disabled(disabled).Children(func() {
-				n := NumberInput(c, &value, -1, 1, .1, options).Label("Amount")
+			ui.Column().Disabled(disabled).Children(func() {
+				n := NumberInput(&value, -1, 1, .1, options).Label("Amount")
 				if n.Changed() {
 					changes++
 				}
@@ -107,10 +108,11 @@ func TestNumberInputFingerScrub(t *testing.T) {
 	var unit float32
 	changed := false
 	var num *NumberInputControl
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.Palette(false))
 		unit = c.Theme().Space(.25)
-		num = NumberInput(c, &value, -1, 1, .1, NumberInputOptions{LeadingText: "X", LeadingIcon: lucide.MoveHorizontal(), HideStepper: true})
+		num = NumberInput(&value, -1, 1, .1, NumberInputOptions{LeadingText: "X", LeadingIcon: lucide.MoveHorizontal(), HideStepper: true})
 		num.Label("Amount")
 		if num.Changed() {
 			changed = true

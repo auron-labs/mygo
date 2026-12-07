@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/components/gesture"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -200,11 +201,11 @@ func (v *view) hit(x, y float64) int {
 	return -1
 }
 
-func (v *view) cursor() ui.Cursor {
+func (v *view) cursor() style.CursorShape {
 	if v.panning {
-		return ui.CursorGrabbing
+		return style.CursorGrabbing
 	}
-	return ui.CursorGrab
+	return style.CursorGrab
 }
 
 // input pans when empty space is dragged, leaving presses on nodes to
@@ -212,6 +213,7 @@ func (v *view) cursor() ui.Cursor {
 // zooms.
 func (v *view) input(ev ui.InputEvent) bool {
 	x, y := float64(ev.X), float64(ev.Y)
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	switch ev.Kind {
 	case ui.InputPointerDown:
 		// Button 2 is the middle button.
@@ -273,8 +275,8 @@ func (v *view) navigate(e gesture.Event) {
 }
 
 type colors struct {
-	line, emphasis, ring          ui.Color
-	label, labelFace, labelBorder ui.Color
+	line, emphasis, ring          style.Color
+	label, labelFace, labelBorder style.Color
 }
 
 func (v *view) palette(t *ui.Theme) colors {
@@ -354,11 +356,11 @@ func (v *view) paintEdges(p *ui.Painter, r ui.Rect, c colors) {
 			}
 			if pass == 1 {
 				width += .5
-				if color == (ui.Color{}) {
+				if color == (style.Color{}) {
 					color = c.emphasis
 				}
 			}
-			if color == (ui.Color{}) {
+			if color == (style.Color{}) {
 				color = c.line
 			}
 			if v.nodes[e.source].muted || v.nodes[e.target].muted {
@@ -380,11 +382,12 @@ func (v *view) paintEdges(p *ui.Painter, r ui.Rect, c colors) {
 			alpha = mutedEdgeOpacity
 		}
 		x, y := labelAnchor(points)
-		span := ui.Span{Text: e.label, Size: labelSize, Weight: 500, Color: c.label.Alpha(alpha)}
+		span := ui.Span{Text: e.label, Style: style.Of(style.FontSize(labelSize), style.FontWeight(500), style.TextColor(c.label.Alpha(alpha)))}
+		// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 		w, h := p.MeasureText(0, span)
 		box := ui.Rect{X: float32(x) - w/2 - labelPadX, Y: float32(y) - h/2 - labelPadY, W: w + 2*labelPadX, H: h + 2*labelPadY}
 		p.Fill(box, c.labelFace.Alpha(alpha), box.H/2)
-		p.Stroke(box, c.labelBorder.Alpha(alpha), box.H/2, 1)
+		p.Border(box, c.labelBorder.Alpha(alpha), 1, box.H/2)
 		p.RichText(box.X+labelPadX, box.Y+labelPadY, 0, span)
 	}
 }
@@ -398,7 +401,7 @@ func (v *view) paintSelection(p *ui.Painter, r ui.Rect, c colors) {
 	n := &v.nodes[i]
 	w, h := n.size()
 	box := ui.Rect{X: r.X + float32(n.x) - ringGap, Y: r.Y + float32(n.y) - ringGap, W: float32(w) + 2*ringGap, H: float32(h) + 2*ringGap}
-	p.Stroke(box, c.ring, CardRadius+ringGap, ringWidth)
+	p.Border(box, c.ring, ringWidth, CardRadius+ringGap)
 }
 
 // labelAnchor is the middle of a route's longest segment.
@@ -414,7 +417,7 @@ func labelAnchor(points []point) (float64, float64) {
 }
 
 // drawRoute draws a route with rounded bends, ending in an arrowhead.
-func drawRoute(p *ui.Painter, points []point, width float32, c ui.Color, dashed bool) {
+func drawRoute(p *ui.Painter, points []point, width float32, c style.Color, dashed bool) {
 	n := len(points)
 	end, before := points[n-1], points[n-2]
 	dx, dy := end.x-before.x, end.y-before.y

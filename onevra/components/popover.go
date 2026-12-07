@@ -2,6 +2,7 @@ package components
 
 import (
 	"github.com/auron-labs/mygo/plugins/glass"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -17,13 +18,22 @@ import (
 // in a ScrollView with Shrink(1) so it scrolls inside the panel. Keep anchor and panel
 // handles within the current build pass and use keyed parents for independent
 // popovers. Label the panel in build when an accessible name is needed.
-func Popover(c *ui.Context, anchor ui.Element, open *bool, build func(panel ui.Element)) ui.Element {
+func Popover(anchor ui.Element, open *bool, build func(panel ui.Element)) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	return ui.PopoverBase(c, anchor, open, func(panel ui.Element) {
+	return ui.PopoverBase(anchor, open, func(panel ui.Element) {
+		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Column is an attribute now: put s.Direction(s.Vertical) in the element's Style, given a signal or a function of the state
 		panel.Column().Padding(t.Space(4)).Gap(t.Space(3)).
 			Margin(t.Space(1), 0, 0, 0).Radius(t.Radius*1.5).
-			Material(glass.Glass{Tint: t.Background.Alpha(.92)}).TextColor(t.Text).Border(1, t.Border).
-			Shadow(0, t.Space(1), t.Space(4), 0, ui.RGBA(0, 0, 0, .14))
+			Material(glass.Glass{Tint: s.Palette.Background.Alpha(.92)}).TextColor(s.Palette.Text).Border(1, s.Palette.Border).
+			Shadow(0, t.Space(1), t.Space(4), 0, s.RGBA(0, 0, 0, .14))
 		if build != nil {
 			build(panel)
 		}

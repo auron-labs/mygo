@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/auron-labs/mygo/onevra/components"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -22,30 +23,37 @@ type MeterState struct{ Open bool }
 // ContextMeter is a small ring gauge, suited to the composer's Trailing slot,
 // that opens a panel with the value and a bar. It fills with the accent,
 // warns from 80% and alerts from 95%. The application measures usage.
-func ContextMeter(c *ui.Context, state *MeterState, options ContextMeterOptions) ui.Element {
+func ContextMeter(state *MeterState, options ContextMeterOptions) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	fill := meterColor(t, options.Fraction)
-	b := ui.ButtonBase(c).Label(options.Label).Height(max(float32(20), components.TouchMin(c))).
-		MinWidth(max(float32(23), components.TouchMin(c))).Padding(0, 5).Radius(5).Shrink(0).Center().Background(ui.Color{})
+	b := ui.ButtonBase().Label(options.Label).Style(s.Height(max(float32(20), components.TouchMin())), s.MinWidth(max(float32(23), components.TouchMin())), s.Padding(0, 5), s.Radius(5), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.Background(s.Transparent))
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if state.Open {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(overlayStrong(t))
 	} else if b.Hovered() || b.Focused() {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(overlay(t))
 	}
-	b.Children(func() { gauge(c, options.Fraction, fill) })
+	b.Children(func() { gauge(options.Fraction, fill) })
 	if options.Tooltip != "" {
-		components.Tooltip(c, b, options.Tooltip)
+		components.Tooltip(b, options.Tooltip)
 	}
-	if b.Clicked() {
+	// TODO(mygo 1.0): this handler changes state.Open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	b.OnClick(func() {
 		state.Open = !state.Open
-	}
-	components.Popover(c, b, &state.Open, func(panel ui.Element) {
+	})
+	components.Popover(b, &state.Open, func(panel ui.Element) {
+		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 		panel.Label(options.Title).Width(320).Padding(14).Gap(7).Children(func() {
-			ui.Row(c).FillWidth().MinWidth(0).AlignItems(ui.Center).Gap(8).Children(func() {
-				components.Text(c, options.Title).Grow(1).MinWidth(0).SingleLine().Ellipsis("…").FontSize(12.5)
-				components.Text(c, options.Value).Shrink(0).FontSize(12.5).TextColor(tertiary(t))
+			ui.Row().Style(s.Width(s.Fill), s.MinWidth(0), s.Align(s.Center), s.Gap(8)).Children(func() {
+				components.Text(options.Title).Grow(1).MinWidth(0).SingleLine().Ellipsis("…").FontSize(12.5)
+				components.Text(options.Value).Shrink(0).FontSize(12.5).TextColor(tertiary(t))
 			})
-			bar(c, options.Fraction, fill).FillWidth().Height(6)
+			bar(options.Fraction, fill).Style(s.Width(s.Fill), s.Height(6))
 		})
 	})
 	return b
@@ -53,9 +61,9 @@ func ContextMeter(c *ui.Context, state *MeterState, options ContextMeterOptions)
 
 // bar is a track filled to fraction; negative draws only the track. Size it
 // with the returned element.
-func bar(c *ui.Context, fraction float64, fill ui.Color) ui.Element {
+func bar(fraction float64, fill s.Color) ui.Element {
 	value := max(fraction, 0)
-	return ui.Box(c).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) {
+	return ui.Box().Style(s.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
 		p.Fill(r, p.Theme().Border, r.H/2)
 		if w := r.W * float32(min(value, 1)); w > 0 {
 			p.Fill(ui.Rect{X: r.X, Y: r.Y, W: max(w, r.H), H: r.H}, fill, r.H/2)
@@ -63,7 +71,7 @@ func bar(c *ui.Context, fraction float64, fill ui.Color) ui.Element {
 	})
 }
 
-func meterColor(t *ui.Theme, fraction float64) ui.Color {
+func meterColor(t *ui.Theme, fraction float64) s.Color {
 	switch {
 	case fraction >= .95:
 		return t.Danger
@@ -75,8 +83,8 @@ func meterColor(t *ui.Theme, fraction float64) ui.Color {
 
 // gauge draws a ring on the theme border; a fraction at or below zero draws
 // only the track.
-func gauge(c *ui.Context, fraction float64, fill ui.Color) {
-	ui.Box(c).Size(13, 13).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) {
+func gauge(fraction float64, fill s.Color) {
+	ui.Box().Style(s.Width(13), s.Height(13), s.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
 		const stroke = 2.5
 		radius := (r.W - stroke) / 2
 		cx, cy := r.X+r.W/2, r.Y+r.H/2

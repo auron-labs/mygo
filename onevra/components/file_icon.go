@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -136,11 +137,12 @@ func fileKindOf(name string) fileKind {
 //
 // Like Icon, it inherits font size; use Size for explicit dimensions and
 // TextColor to override the tint.
-func FileIcon(c *ui.Context, name string) ui.Element {
+func FileIcon(name string) ui.Element {
 	k := fileKindOf(name)
-	e := Icon(c, k.icon)
+	e := Icon(k.icon)
 	if k.color != "" {
-		e.TextColor(ui.Hex(k.color))
+		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+		e.TextColor(s.Hex(k.color))
 	}
 	return e
 }

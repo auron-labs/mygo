@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -13,9 +14,10 @@ func TestImageCompareInteraction(t *testing.T) {
 	for _, orientation := range []Orientation{Horizontal, Vertical} {
 		t.Run(fmt.Sprint(orientation), func(t *testing.T) {
 			position, changes := float32(50), 0
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetTheme(theme.Palette(false))
-				s := ImageCompare(c, &position, func() { ui.Box(c).Fill().Label("before") }, func() { ui.Box(c).Fill().Label("after") },
+				s := ImageCompare(&position, func() { ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Label("before") }, func() { ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Label("after") },
 					ImageCompareOptions{Orientation: orientation, AspectRatio: 1, BeforeLabel: "Before", AfterLabel: "After"})
 				s.Label("Compare").Width(200)
 				if s.Changed() {
@@ -117,14 +119,19 @@ func TestImageCompareInteraction(t *testing.T) {
 
 func TestImageCompareRevealsBefore(t *testing.T) {
 	position := float32(150)
-	tt := ui.NewTester(func(c *ui.Context) {
-		ImageCompare(c, &position, func() { ui.Box(c).Fill().Background(ui.RGB(255, 0, 0)) }, func() { ui.Box(c).Fill().Background(ui.RGB(0, 0, 255)) },
+	tt := ui.NewTester(func() {
+		ImageCompare(&position, func() {
+			ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(255, 0, 0)))
+		}, func() {
+			ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(0, 0, 255)))
+		},
 			ImageCompareOptions{AspectRatio: -1}).Size(200, 100)
 	}, 200, 100)
 	tt.Advance(time.Second)
 	if position != 150 {
 		t.Fatal("clamping wrote back the position")
 	}
+	// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 	if p := tt.Image().RGBAAt(190, 10); p.R < 200 || p.B > 50 {
 		t.Fatalf("an out-of-range position shows before everywhere: %v", p)
 	}
@@ -142,16 +149,16 @@ func TestImageCompareRevealsBefore(t *testing.T) {
 func TestImageCompareRejectsInvalidValues(t *testing.T) {
 	nan := float32(0)
 	nan /= nan
-	for name, build := range map[string]func(*ui.Context){
-		"nil": func(c *ui.Context) { ImageCompare(c, nil, nil, nil) },
-		"nan": func(c *ui.Context) { ImageCompare(c, &nan, nil, nil) },
-		"ratio": func(c *ui.Context) {
+	for name, build := range map[string]func(){
+		"nil": func() { ImageCompare(nil, nil, nil) },
+		"nan": func() { ImageCompare(&nan, nil, nil) },
+		"ratio": func() {
 			p := float32(50)
-			ImageCompare(c, &p, nil, nil, ImageCompareOptions{AspectRatio: nan})
+			ImageCompare(&p, nil, nil, ImageCompareOptions{AspectRatio: nan})
 		},
-		"double": func(c *ui.Context) {
+		"double": func() {
 			p := float32(50)
-			ImageCompare(c, &p, nil, nil, ImageCompareOptions{}, ImageCompareOptions{})
+			ImageCompare(&p, nil, nil, ImageCompareOptions{}, ImageCompareOptions{})
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -174,8 +181,8 @@ func TestImageCompareFingerDrag(t *testing.T) {
 			position := float32(50)
 			changed := false
 			var cmp *ImageCompareControl
-			tt := ui.NewTester(func(c *ui.Context) {
-				cmp = ImageCompare(c, &position, func() { ui.Box(c).Fill() }, func() { ui.Box(c).Fill() },
+			tt := ui.NewTester(func() {
+				cmp = ImageCompare(&position, func() { ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)) }, func() { ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)) },
 					ImageCompareOptions{Orientation: orientation, AspectRatio: 1})
 				cmp.Label("Compare").Width(200)
 				if cmp.Changed() {

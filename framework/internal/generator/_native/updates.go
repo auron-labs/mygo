@@ -10,7 +10,6 @@ import (
 
 	"github.com/auron-labs/mygo"
 	"github.com/auron-labs/mygo/onevra/components"
-	"github.com/auron-labs/mygo/ui"
 )
 
 const (
@@ -54,26 +53,26 @@ func (s *screen) installUpdate() {
 }
 
 // updateView renders nothing until an update has been found.
-func (s *screen) updateView(c *ui.Context) {
+func (s *screen) updateView() {
 	if s.update == nil {
 		return
 	}
 	status, started := s.jobs.Status(updateInstallJob)
 	switch {
 	case started && status.State == jobs.Running:
-		components.Text(c, locales.UpdateInstalling(s.update.Version)).Wrap()
-		components.Progress(c, status.Fraction()).Label(locales.UpdateProgressLabel())
+		components.Text(locales.UpdateInstalling(s.update.Version)).Wrap()
+		components.Progress(status.Fraction()).Label(locales.UpdateProgressLabel())
 	case started && status.State == jobs.Done:
-		components.Text(c, locales.UpdateInstalled(s.update.Version)).Wrap()
-		if components.Button(c, locales.UpdateRestart(), components.ButtonPrimary).Clicked() {
+		components.Text(locales.UpdateInstalled(s.update.Version)).Wrap()
+		if components.Button(locales.UpdateRestart(), components.ButtonPrimary).Clicked() {
 			mygo.App.Relaunch()
 		}
 	default:
 		if started && status.State == jobs.Failed {
-			components.Text(c, locales.UpdateFailed()).Wrap()
+			components.Text(locales.UpdateFailed()).Wrap()
 		}
-		components.Text(c, locales.UpdateAvailable(s.update.Version)).Wrap()
-		if components.Button(c, locales.UpdateInstall(), components.ButtonPrimary).Clicked() {
+		components.Text(locales.UpdateAvailable(s.update.Version)).Wrap()
+		if components.Button(locales.UpdateInstall(), components.ButtonPrimary).Clicked() {
 			s.installUpdate()
 		}
 	}

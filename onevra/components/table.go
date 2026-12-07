@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -45,7 +46,7 @@ func tableColumnID(col *ui.TableColumn) string {
 	return col.Title
 }
 
-func newTableColumns(c *ui.Context, s *TableState, columns []ui.TableColumn) *tableColumns {
+func newTableColumns(s *TableState, columns []ui.TableColumn) *tableColumns {
 	l := &tableColumns{state: s, columns: columns}
 	// Fixed columns keep their places; movable ones follow the layout order,
 	// then the application's order.
@@ -73,13 +74,14 @@ func newTableColumns(c *ui.Context, s *TableState, columns []ui.TableColumn) *ta
 		if w, ok := l.width(&columns[j]); ok {
 			l.least += w
 		} else {
-			l.least += l.flexMin(c, &columns[j])
+			l.least += l.flexMin(&columns[j])
 		}
 	}
 	return l
 }
 
-func (l *tableColumns) flexMin(c *ui.Context, col *ui.TableColumn) float32 {
+func (l *tableColumns) flexMin(col *ui.TableColumn) float32 {
+	c := ui.Current()
 	return max(col.MinWidth, c.Theme().Space(15))
 }
 
@@ -115,23 +117,32 @@ func (l *tableColumns) setWidth(col *ui.TableColumn, w float32) {
 
 // cells builds a row's cells in display order. Shared flex bases keep
 // variable cell content aligned with the header.
-func (l *tableColumns) cells(c *ui.Context, role ui.Role, fill func(col int)) []ui.Element {
+func (l *tableColumns) cells(role ui.AccessRole, fill func(col int)) []ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	boxes := make([]ui.Element, 0, len(l.order))
+	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	for _, j := range l.order {
 		col := &l.columns[j]
-		box := ui.Row(c).Key(tableColumnID(col)).Padding(t.Space(1.5), t.Space(2.5)).
-			AlignItems(ui.Center).Shrink(0).MinWidth(0).Clip().Role(role)
+		// TODO(mygo 1.0): .Padding(t.Space(1.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		box := ui.Row().Key(tableColumnID(col)).Style(style.Padding(t.Space(1.5), t.Space(2.5)), style.Align(style.Center), style.NoShrink(true), style.MinWidth(0), style.Overflow(style.Clip)).Role(role)
 		if w, ok := l.width(col); ok {
+			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 			box.Width(w)
 		} else {
-			box.Basis(0).Grow(1).Shrink(1).MinWidth(l.flexMin(c, col))
+			// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Basis is an attribute now: put s.Basis(…) in the element's Style, given a signal or a function of the state
+			box.Basis(0).Grow(1).Shrink(1).MinWidth(l.flexMin(col))
 		}
 		switch col.Align {
-		case ui.Center:
-			box.Justify(ui.Center)
-		case ui.End:
-			box.Justify(ui.End)
+		case style.Center:
+			// TODO(mygo 1.0): .Justify is an attribute now: put s.Justify(…) in the element's Style, given a signal or a function of the state
+			box.Justify(style.Center)
+		case style.End:
+			// TODO(mygo 1.0): .Justify is an attribute now: put s.Justify(…) in the element's Style, given a signal or a function of the state
+			box.Justify(style.End)
 		}
 		box.Children(func() {
 			if fill != nil {
@@ -145,29 +156,32 @@ func (l *tableColumns) cells(c *ui.Context, role ui.Role, fill func(col int)) []
 
 // header builds the column titles. Sorting, moving and resizing respond to the
 // pointer only, matching MyGo's table; disabled ancestors suppress them.
-func (l *tableColumns) header(c *ui.Context) ui.Element {
+func (l *tableColumns) header() ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	s := l.state
-	head := ui.Row(c).FillWidth().MinHeight(t.Space(8)).Shrink(0).AlignItems(ui.Stretch).Role(ui.RoleRow).Clip()
+	// TODO(mygo 1.0): .MinHeight(t.Space(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MinHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	head := ui.Row().Style(style.Width(style.Fill), style.MinHeight(t.Space(8)), style.NoShrink(true), style.Align(style.Stretch), style.Overflow(style.Clip)).Role(ui.RoleRow)
 	head.Children(func() {
-		heads := l.cells(c, ui.RoleColumnHeader, func(j int) {
+		heads := l.cells(ui.RoleColumnHeader, func(j int) {
 			col := &l.columns[j]
 			sorted := s.Sort != nil && col.Sortable && s.Sort.Column == tableColumnID(col)
-			title := Text(c, col.Title).SingleLine().FontWeight(600).TextColor(t.TextMuted)
+			title := Text(col.Title).SingleLine().FontWeight(600).TextColor(style.Palette.TextMuted)
 			if sorted {
-				title.TextColor(t.Text)
-				tableSortArrow(c, s.Sort.Descending)
+				title.TextColor(style.Palette.Text)
+				tableSortArrow(s.Sort.Descending)
 			}
 		})
 		for k, j := range l.order {
-			l.headerInput(c, heads, k, &l.columns[j])
+			l.headerInput(heads, k, &l.columns[j])
 		}
 	})
-	ui.Box(c).FillWidth().Height(1).Shrink(0).Background(t.Border).Role(ui.RoleNone)
+	ui.Box().Style(style.Width(style.Fill), style.Height(1), style.NoShrink(true), style.Background(style.Palette.Border)).Role(ui.RoleNone)
 	return head
 }
 
-func (l *tableColumns) headerInput(c *ui.Context, heads []ui.Element, k int, col *ui.TableColumn) {
+func (l *tableColumns) headerInput(heads []ui.Element, k int, col *ui.TableColumn) {
+	c := ui.Current()
 	t := c.Theme()
 	s, h, id := l.state, heads[k], tableColumnID(col)
 	enabled := !h.IsDisabled()
@@ -183,7 +197,7 @@ func (l *tableColumns) headerInput(c *ui.Context, heads []ui.Element, k int, col
 		s.drag.moving = s.drag.moving || max(s.drag.dx, -s.drag.dx) > 4
 		if s.drag.moving {
 			l.move(heads)
-			h.Left(s.drag.dx).Background(t.Text.Alpha(.1)).Opacity(.9)
+			h.Left(s.drag.dx).Background(style.Palette.Text.Alpha(.1)).Style(ui.LiveOpacity(.9))
 		}
 	} else if s.drag.id == id && !held {
 		// The release frame also reports the click that ends a move.
@@ -204,10 +218,13 @@ func (l *tableColumns) headerInput(c *ui.Context, heads []ui.Element, k int, col
 		return
 	}
 	h.Children(func() {
-		edge := ui.Box(c).Absolute().Top(0).Bottom(0).Right(0).Width(t.Space(2)).Role(ui.RoleNone)
+		// TODO(mygo 1.0): .Width(t.Space(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		edge := ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Bottom(0), style.Right(0), style.Width(t.Space(2))).Role(ui.RoleNone)
 		if enabled {
-			edge.Cursor(ui.CursorResizeEW)
+			// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+			edge.Cursor(style.CursorResizeEW)
 		}
+		// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
 		if dx, _, held := edge.Dragged(); held && enabled && dx != 0 {
 			// Earlier flexible columns keep their widths so the edge follows
 			// the pointer; later columns or sideways scrolling absorb the rest.
@@ -224,9 +241,11 @@ func (l *tableColumns) headerInput(c *ui.Context, heads []ui.Element, k int, col
 		}
 		// Read the state while building: paint-only passes, such as an exiting
 		// Dialog's copy, cannot use the handle.
-		color := t.Border
+		color := style.Palette.Border
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 		if enabled && (edge.Hovered() || edge.Pressed()) {
-			color = t.TextMuted
+			color = style.Palette.TextMuted
 		}
 		edge.Draw(func(p *ui.Painter, r ui.Rect) {
 			p.Fill(ui.Rect{X: r.X + r.W - 1, Y: r.Y + r.H/4, W: 1, H: r.H / 2}, color, 0)
@@ -269,28 +288,32 @@ func (l *tableColumns) move(heads []ui.Element) {
 	s.Columns.Order = ids
 }
 
-func tableSortArrow(c *ui.Context, descending bool) {
+func tableSortArrow(descending bool) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Box(c).Size(t.Space(2.5), t.Space(2.5)).Shrink(0).Margin(0, 0, 0, t.Space(1)).Role(ui.RoleNone).Draw(func(p *ui.Painter, r ui.Rect) {
+	// TODO(mygo 1.0): .Size(t.Space(2.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Margin(t.Space(1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Margin(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Style(style.Width(t.Space(2.5)), style.Height(t.Space(2.5)), style.NoShrink(true), style.Margin(0, 0, 0, t.Space(1))).Role(ui.RoleNone).Draw(func(p *ui.Painter, r ui.Rect) {
 		var path ui.Path
 		if descending {
 			path.MoveTo(r.X+r.W*.1, r.Y+r.H*.3).LineTo(r.X+r.W*.5, r.Y+r.H*.7).LineTo(r.X+r.W*.9, r.Y+r.H*.3)
 		} else {
 			path.MoveTo(r.X+r.W*.1, r.Y+r.H*.7).LineTo(r.X+r.W*.5, r.Y+r.H*.3).LineTo(r.X+r.W*.9, r.Y+r.H*.7)
 		}
-		p.StrokePath(&path, 1.5, t.TextMuted)
+		p.StrokePath(&path, 1.5, style.Palette.TextMuted)
 	})
 }
 
 // Odd rows carry a faint neutral stripe, as in macOS tables; selection
 // replaces it with the stronger tint. Neither depends on hover.
-func tableRowBackground(c *ui.Context, row ui.Element, i int, selected bool) {
-	t := c.Theme()
+func tableRowBackground(row ui.Element, i int, selected bool) {
 	switch {
 	case selected:
-		row.Background(t.Text.Alpha(.1))
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		row.Background(style.Palette.Text.Alpha(.1))
 	case i%2 == 1:
-		row.Background(t.Text.Alpha(.025))
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		row.Background(style.Palette.Text.Alpha(.025))
 	}
 }
 
@@ -308,12 +331,16 @@ type (
 // columns; place it in a ScrollView when scrolling is needed. Up/Down and
 // Home/End move focus between rows. Dragging a header moves its column and
 // dragging its right edge resizes it, unless the column is Fixed.
-func Table(c *ui.Context, state *TableState, columns []ui.TableColumn, rows func()) ui.Element {
-	e := ui.Column(c).FillWidth().Role(ui.RoleTable).Clip()
+func Table(state *TableState, columns []ui.TableColumn, rows func()) ui.Element {
+	c := ui.Current()
+	e := ui.Column().Style(style.Width(style.Fill), style.Overflow(style.Clip)).Role(ui.RoleTable)
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if state == nil {
+		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 		state = ui.Local(e, "table", func() TableState { return TableState{} })
 	}
-	layout := newTableColumns(c, state, columns)
+	layout := newTableColumns(state, columns)
+	// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
 	e.MinWidth(layout.least)
 	// As in Tree, a restored build scope permits nested tables without
 	// retaining pass-local Elements across frames.
@@ -323,7 +350,7 @@ func Table(c *ui.Context, state *TableState, columns []ui.TableColumn, rows func
 	*slot = scope
 	defer func() { *slot = previous }()
 	e.Children(func() {
-		layout.header(c)
+		layout.header()
 		if rows != nil {
 			rows()
 		}
@@ -348,17 +375,19 @@ func Table(c *ui.Context, state *TableState, columns []ui.TableColumn, rows func
 // application select or activate the row. Rows alternate with a faint stripe
 // and selection uses the Tree's neutral tint, without a hover face. Call it
 // only while building a Table's rows.
-func TableRow(c *ui.Context, key any, label string, selected bool, cell func(col int)) ui.Element {
+func TableRow(key any, label string, selected bool, cell func(col int)) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
+	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 	scope := *ui.Local(c.Root(), tableScopeKey{}, func() *tableScope { return nil })
 	if scope == nil {
 		panic("components.TableRow: outside Table")
 	}
-	e := ui.ButtonBase(c).Key(key).Label(label).Role(ui.RoleRow).FillWidth().MinWidth(0).
-		MinHeight(t.Space(8)).Justify(ui.Start).AlignItems(ui.Stretch).Gap(0).
-		Radius(t.Radius).FocusRing(true).Selected(selected).Background(ui.Transparent).TextColor(t.Text)
-	tableRowBackground(c, e, len(scope.rows), selected)
+	// TODO(mygo 1.0): .MinHeight(t.Space(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MinHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	e := ui.ButtonBase().Key(key).Label(label).Role(ui.RoleRow).Style(style.Width(style.Fill), style.MinWidth(0), style.MinHeight(t.Space(8)), style.Justify(style.Start), style.Align(style.Stretch), style.Gap(0), style.Radius(t.Radius), style.Background(style.Transparent), style.TextColor(style.Palette.
+		Text)).FocusRing(true).Selected(selected)
+	tableRowBackground(e, len(scope.rows), selected)
 	scope.rows = append(scope.rows, e)
-	e.Children(func() { scope.layout.cells(c, ui.RoleCell, cell) })
+	e.Children(func() { scope.layout.cells(ui.RoleCell, cell) })
 	return e
 }

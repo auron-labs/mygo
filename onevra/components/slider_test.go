@@ -15,9 +15,10 @@ func TestSliderModes(t *testing.T) {
 			t.Run(fmt.Sprint(mode, "/", step), func(t *testing.T) {
 				low, high := 20.0, 80.0
 				changes := 0
-				tt := ui.NewTester(func(c *ui.Context) {
+				tt := ui.NewTester(func() {
+					c := ui.Current()
 					c.SetTheme(theme.Palette(mode))
-					s := Slider(c, &low, 0, 100, SliderOptions{Range: &high, Step: step})
+					s := Slider(&low, 0, 100, SliderOptions{Range: &high, Step: step})
 					s.Label("Price").AutoFocus().Width(240)
 					if s.Changed() {
 						changes++
@@ -60,8 +61,8 @@ func TestSliderModes(t *testing.T) {
 
 func TestSliderRangePointer(t *testing.T) {
 	low, high := 20.0, 80.0
-	tt := ui.NewTester(func(c *ui.Context) {
-		Slider(c, &low, 0, 100, SliderOptions{Range: &high, Step: 10}).Label("Price").Width(240)
+	tt := ui.NewTester(func() {
+		Slider(&low, 0, 100, SliderOptions{Range: &high, Step: 10}).Label("Price").Width(240)
 	}, 300, 100)
 	r, ok := tt.Find("Price")
 	if !ok {
@@ -94,12 +95,12 @@ func TestSliderGlassTracksCapturedThumb(t *testing.T) {
 	for _, ranged := range []bool{false, true} {
 		low, high := 20.0, 80.0
 		var slider *SliderControl
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
 			opts := SliderOptions{}
 			if ranged {
 				opts.Range = &high
 			}
-			slider = Slider(c, &low, 0, 100, opts)
+			slider = Slider(&low, 0, 100, opts)
 			slider.Label("Glass").Width(240)
 		}, 300, 100)
 		r, _ := tt.Find("Glass")
@@ -124,8 +125,8 @@ func TestSliderGlassTracksCapturedThumb(t *testing.T) {
 
 func TestSliderSteppedSingle(t *testing.T) {
 	value := 0.1
-	tt := ui.NewTester(func(c *ui.Context) {
-		Slider(c, &value, 0.1, 1, SliderOptions{Step: 0.2}).AutoFocus()
+	tt := ui.NewTester(func() {
+		Slider(&value, 0.1, 1, SliderOptions{Step: 0.2}).AutoFocus()
 	}, 300, 100)
 	tt.Key(0, ui.KeyRight)
 	if math.Abs(value-0.3) > 1e-12 {
@@ -140,9 +141,9 @@ func TestSliderSteppedSingle(t *testing.T) {
 func TestSliderRangeDisabledAndNormalization(t *testing.T) {
 	low, high := 120.0, -10.0
 	changes := 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Disabled(true).Children(func() {
-			s := Slider(c, &low, 0, 100, SliderOptions{Range: &high})
+	tt := ui.NewTester(func() {
+		ui.Column().Disabled(true).Children(func() {
+			s := Slider(&low, 0, 100, SliderOptions{Range: &high})
 			s.Label("Disabled").AutoFocus().Width(240)
 			if s.Changed() {
 				changes++
@@ -165,9 +166,10 @@ func TestSliderKeyboard(t *testing.T) {
 			mode = true
 		}
 		value := 50.0
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(mode))
-			Slider(c, &value, 0, 100).Label("volume").AutoFocus()
+			Slider(&value, 0, 100).Label("volume").AutoFocus()
 		}, 300, 100)
 		tt.Key(0, ui.KeyRight)
 		if value != 51 {
@@ -191,9 +193,10 @@ func TestSliderKeyboard(t *testing.T) {
 
 func TestSliderDrag(t *testing.T) {
 	value := 0.0
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
-		Slider(c, &value, 0, 100).Label("volume")
+		Slider(&value, 0, 100).Label("volume")
 	}, 300, 100)
 	r, ok := tt.Find("volume")
 	if !ok {
@@ -215,8 +218,8 @@ func TestSliderFingerDrag(t *testing.T) {
 	value := 20.0
 	changed := false
 	var slider *SliderControl
-	tt := ui.NewTester(func(c *ui.Context) {
-		slider = Slider(c, &value, 0, 100)
+	tt := ui.NewTester(func() {
+		slider = Slider(&value, 0, 100)
 		slider.Label("volume").Width(240)
 		if slider.Changed() {
 			changed = true
@@ -258,8 +261,8 @@ func TestSliderFingerDrag(t *testing.T) {
 
 func TestSliderRangeFingerDrag(t *testing.T) {
 	low, high := 20.0, 80.0
-	tt := ui.NewTester(func(c *ui.Context) {
-		Slider(c, &low, 0, 100, SliderOptions{Range: &high, Step: 10}).Label("Price").Width(240)
+	tt := ui.NewTester(func() {
+		Slider(&low, 0, 100, SliderOptions{Range: &high, Step: 10}).Label("Price").Width(240)
 	}, 300, 100)
 	tt.Frame()
 	r, ok := tt.Find("Price")

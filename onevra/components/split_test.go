@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -14,9 +15,10 @@ func TestSplitInteraction(t *testing.T) {
 		for _, dark := range []bool{false, true} {
 			t.Run(fmt.Sprint(orientation, "/", dark), func(t *testing.T) {
 				size, changes := float32(100), 0
-				tt := ui.NewTester(func(c *ui.Context) {
+				tt := ui.NewTester(func() {
+					c := ui.Current()
 					c.SetTheme(theme.Palette(dark))
-					s := Split(c, &size, func() { ui.Box(c).Fill().Label("first") }, func() { ui.Box(c).Fill().Label("second") }, SplitOptions{Orientation: orientation})
+					s := Split(&size, func() { ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Label("first") }, func() { ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Label("second") }, SplitOptions{Orientation: orientation})
 					s.Label("Resize").Fill()
 					if s.Changed() {
 						changes++
@@ -32,16 +34,17 @@ func TestSplitInteraction(t *testing.T) {
 					t.Fatal("missing divider")
 				}
 				x, y := r.X+r.W/2, r.Y+r.H/2
+				// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 				before := tt.Image().RGBAAt(int(x), int(y))
 				tt.Move(x, y)
 				if tt.Image().RGBAAt(int(x), int(y)) != before {
 					t.Fatal("hover changed line color")
 				}
-				cursor := ui.CursorResizeEW
+				cursor := style.CursorResizeEW
 				key, wrong := ui.KeyRight, ui.KeyDown
 				dx, dy := float32(30), float32(0)
 				if orientation == Vertical {
-					cursor, key, wrong = ui.CursorResizeNS, ui.KeyDown, ui.KeyRight
+					cursor, key, wrong = style.CursorResizeNS, ui.KeyDown, ui.KeyRight
 					dx, dy = 0, 30
 				}
 				if tt.Cursor() != cursor {
@@ -91,8 +94,8 @@ func TestSplitInteraction(t *testing.T) {
 
 func TestSplitDefault(t *testing.T) {
 	size, changes := float32(100), 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		s := Split(c, &size, nil, nil, SplitOptions{Default: 400})
+	tt := ui.NewTester(func() {
+		s := Split(&size, nil, nil, SplitOptions{Default: 400})
 		s.Label("Resize").Fill()
 		if s.Changed() {
 			changes++
@@ -116,8 +119,8 @@ func TestSplitConstraintsAndOrientation(t *testing.T) {
 	width := float32(300)
 	orientation := Horizontal
 	changes := 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		s := Split(c, &size, func() { ui.Box(c).Fill().Label("first") }, nil, SplitOptions{Orientation: orientation, FirstMin: 60, SecondMin: 30})
+	tt := ui.NewTester(func() {
+		s := Split(&size, func() { ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Label("first") }, nil, SplitOptions{Orientation: orientation, FirstMin: 60, SecondMin: 30})
 		s.Width(width).Height(240)
 		if s.Changed() {
 			changes++
@@ -146,9 +149,9 @@ func TestSplitConstraintsAndOrientation(t *testing.T) {
 func TestSplitDisabled(t *testing.T) {
 	size := float32(100)
 	changes := 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Disabled(true).Children(func() {
-			s := Split(c, &size, nil, nil)
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Disabled(true).Children(func() {
+			s := Split(&size, nil, nil)
 			s.AutoFocus().Fill()
 			if s.Changed() {
 				changes++
@@ -168,8 +171,8 @@ func TestSplitFocusAndCapture(t *testing.T) {
 	for _, orientation := range []Orientation{Horizontal, Vertical} {
 		size := float32(100)
 		var focused, visible bool
-		tt := ui.NewTester(func(c *ui.Context) {
-			s := Split(c, &size, func() { Button(c, "Before", ButtonOutline) }, func() { Button(c, "After", ButtonOutline) }, SplitOptions{Orientation: orientation})
+		tt := ui.NewTester(func() {
+			s := Split(&size, func() { Button("Before", ButtonOutline) }, func() { Button("After", ButtonOutline) }, SplitOptions{Orientation: orientation})
 			s.Fill().Padding(20)
 			focused, visible = s.divider.Focused(), s.divider.FocusVisible()
 		}, 300, 300)
@@ -227,7 +230,7 @@ func TestSplitInvalidInputs(t *testing.T) {
 					t.Error("invalid input accepted")
 				}
 			}()
-			ui.NewTester(func(c *ui.Context) { Split(c, test.size, nil, nil, test.options...).Fill() }, 300, 300)
+			ui.NewTester(func() { Split(test.size, nil, nil, test.options...).Fill() }, 300, 300)
 		}()
 		func() {
 			defer func() {
@@ -235,7 +238,7 @@ func TestSplitInvalidInputs(t *testing.T) {
 					t.Error("invalid percentage input accepted")
 				}
 			}()
-			ui.NewTester(func(c *ui.Context) { SplitPercent(c, test.size, nil, nil, test.options...).Fill() }, 300, 300)
+			ui.NewTester(func() { SplitPercent(test.size, nil, nil, test.options...).Fill() }, 300, 300)
 		}()
 	}
 }
@@ -244,8 +247,8 @@ func TestSplitPercent(t *testing.T) {
 	percent, width := float32(25), float32(301)
 	orientation := Horizontal
 	changes := 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		s := SplitPercent(c, &percent, func() { ui.Box(c).Fill().Label("first") }, nil, SplitOptions{Orientation: orientation, FirstMin: 60, SecondMin: 30, Default: 40})
+	tt := ui.NewTester(func() {
+		s := SplitPercent(&percent, func() { ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Label("first") }, nil, SplitOptions{Orientation: orientation, FirstMin: 60, SecondMin: 30, Default: 40})
 		s.Label("Resize").Width(width).Height(201)
 		if s.Changed() {
 			changes++

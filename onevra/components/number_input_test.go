@@ -14,19 +14,21 @@ func TestNumberInput(t *testing.T) {
 		changes := 0
 		selectAll := false
 		var draft string
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(dark))
-			ui.Column(c).Disabled(disabled).Children(func() {
-				control := NumberInput(c, &value, -1, 1, 0.1).Label("Amount")
+			ui.Column().Disabled(disabled).Children(func() {
+				control := NumberInput(&value, -1, 1, 0.1).Label("Amount")
 				if selectAll {
 					control.input.SetTextSelection(0, 100)
 					selectAll = false
 				}
+				// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 				draft = ui.Local(control.Element, "number-input", func() numberInputState { return numberInputState{} }).text
 				if control.Changed() {
 					changes++
 				}
-				Button(c, "Outside", ButtonOutline)
+				Button("Outside", ButtonOutline)
 			})
 		}, 300, 120)
 		click := func(label string) {
@@ -129,11 +131,11 @@ func TestNumberInput(t *testing.T) {
 func TestNumberInputClampAndIsolation(t *testing.T) {
 	a, b := 20.0, 0.0
 	var changed bool
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Children(func() {
-			n := NumberInput(c, &a, 0, 10, 1).Label("A")
+	tt := ui.NewTester(func() {
+		ui.Column().Children(func() {
+			n := NumberInput(&a, 0, 10, 1).Label("A")
 			changed = n.Changed()
-			NumberInput(c, &b, 0, 10, 1).Label("B")
+			NumberInput(&b, 0, 10, 1).Label("B")
 		})
 	}, 300, 120)
 	if a != 10 || changed {

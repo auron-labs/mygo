@@ -3,9 +3,11 @@ package mygomcp
 import (
 	"testing"
 
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 type touchState struct {
 	taps, longs int
 	scroll      ui.ScrollState
@@ -13,22 +15,26 @@ type touchState struct {
 }
 
 func touchFixture(st *touchState) Fixture {
-	return Fixture{Name: "touch", Width: 200, Height: 400, Scale: 1, Factory: func() (func(*ui.Context), func(), error) {
-		return func(c *ui.Context) {
+	return Fixture{Name: "touch", Width: 200, Height: 400, Scale: 1, Factory: func() (func(), func(), error) {
+		return func() {
+			c := ui.Current()
+			// TODO(mygo 1.0): c.SafeArea() returns a ui.Reader[ui.Insets] in 1.0: read it with Get in a binding to follow it
 			st.safe[0], st.safe[1], st.safe[2], st.safe[3] = c.SafeArea()
-			ui.Column(c).Fill().Children(func() {
-				ui.Scroll(c).Height(150).TrackScroll(&st.scroll).Children(func() {
-					ui.Column(c).Height(800).Shrink(0).Children(func() {
-						ui.Box(c).Size(150, 600).Shrink(0)
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+				ui.ScrollView().Style(style.Height(150)).TrackScroll(&st.scroll).Children(func() {
+					ui.Column().Style(style.Height(800), style.NoShrink(true)).Children(func() {
+						ui.Box().Style(style.Width(150), style.Height(600), style.NoShrink(true))
 					})
 				})
-				b := ui.Box(c).Size(150, 60).Shrink(0)
+				b := ui.Box().Style(style.Width(150), style.Height(60), style.NoShrink(true))
+				// TODO(mygo 1.0): LongPressed() is gone: use .OnLongPress(func() { … })
 				if b.LongPressed() {
 					st.longs++
 				}
-				if b.Clicked() {
+				// TODO(mygo 1.0): this handler changes st.taps, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				b.OnClick(func() {
 					st.taps++
-				}
+				})
 			})
 		}, nil, nil
 	}}

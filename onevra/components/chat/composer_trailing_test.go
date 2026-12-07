@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/components"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -16,23 +17,24 @@ func TestComposerTrailingLayoutAndInteraction(t *testing.T) {
 				for _, draft := range []string{"", "Next message"} {
 					t.Run(fmt.Sprintf("glass=%v/width=%d/running=%v/draft=%q", glass, width, running, draft), func(t *testing.T) {
 						clicks, sends, stops := 0, 0, 0
-						tt := ui.NewTester(func(c *ui.Context) {
+						tt := ui.NewTester(func() {
 							options := ComposerOptions{
 								Label: "Message", SendLabel: "Send", StopLabel: "Stop", Running: running,
-								Accessory: func(c *ui.Context) {
-									components.Text(c, "A long model label with reasoning and service tier").MinWidth(0).SingleLine().Ellipsis("…")
+								Accessory: func() {
+									components.Text("A long model label with reasoning and service tier").MinWidth(0).SingleLine().Ellipsis("…")
 								},
-								Trailing: func(c *ui.Context) {
-									if ui.ButtonBase(c).Label("Details").Size(24, 20).Clicked() {
+								Trailing: func() {
+									// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+									ui.ButtonBase().Label("Details").Style(s.Width(24), s.Height(20)).OnClick(func() {
 										clicks++
-									}
+									})
 								},
 							}
 							var result ComposerResult
 							if glass {
-								result = GlassComposer(c, nil, &draft, options)
+								result = GlassComposer(nil, &draft, options)
 							} else {
-								result = Composer(c, &draft, options)
+								result = Composer(&draft, options)
 							}
 							if result.Send {
 								sends++

@@ -8,6 +8,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -47,8 +48,8 @@ func TestSettingsStateAndBuilders(t *testing.T) {
 		state := SettingsState{Category: "obsolete"}
 		catalog := settingsFixture()
 		enabled := false
-		catalog[1].Groups[0].Items[0].Build = func(c *ui.Context) { Switch(c, &enabled, "Enable theme") }
-		tt := ui.NewTester(func(c *ui.Context) { Settings(c, &state, catalog, SettingsOptions{Narrow: narrow}) }, 800, 600)
+		catalog[1].Groups[0].Items[0].Build = func() { Switch(&enabled, "Enable theme") }
+		tt := ui.NewTester(func() { Settings(&state, catalog, SettingsOptions{Narrow: narrow}) }, 800, 600)
 		tt.Frame()
 		if state.Category != "account" || !tt.HasText("Alerts") || tt.HasText("Theme") {
 			t.Fatal("initial selection", tt.Texts())
@@ -107,10 +108,11 @@ func TestSettingsSidebarSpacing(t *testing.T) {
 	for _, mode := range []bool{false, true} {
 		state := SettingsState{}
 		var itemGap, sectionGap float32
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(mode))
 			itemGap, sectionGap = c.Theme().Space(1), c.Theme().Space(3)
-			Settings(c, &state, catalog, SettingsOptions{})
+			Settings(&state, catalog, SettingsOptions{})
 		}, 800, 600)
 		find := func(label string) ui.Rect {
 			t.Helper()
@@ -149,12 +151,12 @@ func TestSettingsSidebarSpacing(t *testing.T) {
 
 func TestSettingsLocalizedAndIndependent(t *testing.T) {
 	a, b := SettingsState{Query: "not found"}, SettingsState{}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Fill().Children(func() {
-			ui.Column(c).Key("a").Fill().Children(func() {
-				Settings(c, &a, settingsFixture(), SettingsOptions{Narrow: true, Title: "偏好设置", ResultsTitle: "搜索结果", SearchLabel: "搜索设置", EmptyText: "无结果"})
+	tt := ui.NewTester(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.Column().Key("a").Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+				Settings(&a, settingsFixture(), SettingsOptions{Narrow: true, Title: "偏好设置", ResultsTitle: "搜索结果", SearchLabel: "搜索设置", EmptyText: "无结果"})
 			})
-			ui.Column(c).Key("b").Fill().Children(func() { Settings(c, &b, settingsFixture(), SettingsOptions{Narrow: true}) })
+			ui.Column().Key("b").Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() { Settings(&b, settingsFixture(), SettingsOptions{Narrow: true}) })
 		})
 	}, 900, 600)
 	tt.Frame()
@@ -168,12 +170,13 @@ func TestSettingsGroupActions(t *testing.T) {
 		state := SettingsState{}
 		catalog := settingsFixture()
 		clicks := 0
-		catalog[0].Groups[0].Actions = func(c *ui.Context) {
-			if Button(c, "Refresh", ButtonSecondary).Clicked() {
+		catalog[0].Groups[0].Actions = func() {
+			// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			Button("Refresh", ButtonSecondary).OnClick(func() {
 				clicks++
-			}
+			})
 		}
-		tt := ui.NewTester(func(c *ui.Context) { Settings(c, &state, catalog, SettingsOptions{Narrow: narrow}) }, 800, 600)
+		tt := ui.NewTester(func() { Settings(&state, catalog, SettingsOptions{Narrow: narrow}) }, 800, 600)
 		tt.Frame()
 		title, ok := tt.Find("Security")
 		action, found := tt.Find("Refresh")
@@ -208,15 +211,16 @@ func TestSettingsSectionActions(t *testing.T) {
 		state := SettingsState{}
 		var sections []string
 		clicks := 0
-		opts := SettingsOptions{Narrow: narrow, SectionActions: func(c *ui.Context, section string) {
+		opts := SettingsOptions{Narrow: narrow, SectionActions: func(section string) {
 			sections = append(sections, section)
-			if IconButton(c, lucide.Plus(), "Add "+section, IconButtonCompact).Clicked() {
+			// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			IconButton(lucide.Plus(), "Add "+section, IconButtonCompact).OnClick(func() {
 				clicks++
-			}
+			})
 		}}
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
 			sections = nil
-			Settings(c, &state, settingsFixture(), opts)
+			Settings(&state, settingsFixture(), opts)
 		}, 800, 600)
 		tt.Frame()
 		// Only the named section has actions; in the narrow layout, only the
@@ -251,10 +255,10 @@ func TestSettingsPlaceholder(t *testing.T) {
 		state := SettingsState{Category: "services"}
 		catalog := append(settingsFixture(), SettingsCategory{
 			ID: "services", Title: "Services", Section: "Connected",
-			Placeholder: func(c *ui.Context) { Text(c, "None yet") },
+			Placeholder: func() { Text("None yet") },
 			Groups:      []SettingsGroup{{ID: "hidden", Items: []SettingsItem{{ID: "hidden", Title: "Hidden"}}}},
 		})
-		tt := ui.NewTester(func(c *ui.Context) { Settings(c, &state, catalog, SettingsOptions{Narrow: narrow}) }, 800, 600)
+		tt := ui.NewTester(func() { Settings(&state, catalog, SettingsOptions{Narrow: narrow}) }, 800, 600)
 		tt.Frame()
 		// A placeholder is never selected, so Settings opens on the first page.
 		if state.Category != "account" || !tt.HasText("Security") || tt.HasText("Hidden") {
@@ -286,13 +290,14 @@ func TestSettingsDescriptionContent(t *testing.T) {
 	state := SettingsState{}
 	catalog := settingsFixture()
 	clicks := 0
-	catalog[0].Groups[0].Items[0].DescriptionContent = func(c *ui.Context) {
-		ui.Text(c, "New sign-in · ")
-		if Button(c, "3 devices", ButtonLink).Clicked() {
+	catalog[0].Groups[0].Items[0].DescriptionContent = func() {
+		ui.Text("New sign-in · ")
+		// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		Button("3 devices", ButtonLink).OnClick(func() {
 			clicks++
-		}
+		})
 	}
-	tt := ui.NewTester(func(c *ui.Context) { Settings(c, &state, catalog, SettingsOptions{}) }, 800, 600)
+	tt := ui.NewTester(func() { Settings(&state, catalog, SettingsOptions{}) }, 800, 600)
 	tt.Frame()
 	title, ok := tt.Find("Alerts")
 	link, found := tt.Find("3 devices")
@@ -317,9 +322,10 @@ func TestSettingsCategoryImage(t *testing.T) {
 		{ID: "project", Title: "Project", Icon: lucide.Folder(), Image: solidBitmap(16, 16, red)},
 	}
 	state := SettingsState{}
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
-		Settings(c, &state, catalog, SettingsOptions{})
+		Settings(&state, catalog, SettingsOptions{})
 	}, 800, 600)
 	general, _ := tt.Find("General")
 	project, ok := tt.Find("Project")
@@ -328,6 +334,7 @@ func TestSettingsCategoryImage(t *testing.T) {
 	}
 	found := false
 	for x := project.X; x < project.X+project.H && !found; x++ {
+		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		found = tt.Image().RGBAAt(int(x), int(project.Y+project.H/2)) == red
 	}
 	if !found {
@@ -342,7 +349,7 @@ func TestSettingsHideSearchAndSidebar(t *testing.T) {
 	for _, narrow := range []bool{false, true} {
 		state := SettingsState{Query: "dark"}
 		opts := SettingsOptions{Narrow: narrow, HideSearch: true}
-		tt := ui.NewTester(func(c *ui.Context) { Settings(c, &state, settingsFixture(), opts) }, 800, 600)
+		tt := ui.NewTester(func() { Settings(&state, settingsFixture(), opts) }, 800, 600)
 		tt.Frame()
 		if _, ok := tt.Find("Search settings"); ok || !tt.HasText("Alerts") || tt.HasText("Theme") || narrow == tt.HasText("Appearance") {
 			t.Fatalf("narrow %v: hidden search: %v", narrow, tt.Texts())
@@ -366,7 +373,7 @@ func TestSettingsHideSearchAndSidebar(t *testing.T) {
 		// A single category drops its redundant title.
 		state.Query = ""
 		single := settingsFixture()[:1]
-		tt = ui.NewTester(func(c *ui.Context) { Settings(c, &state, single, opts) }, 800, 600)
+		tt = ui.NewTester(func() { Settings(&state, single, opts) }, 800, 600)
 		tt.Frame()
 		if tt.HasText("Account") || !tt.HasText("Alerts") || !tt.HasText("Settings") {
 			t.Fatalf("narrow %v: single category: %v", narrow, tt.Texts())
@@ -380,18 +387,19 @@ func TestSettingsItemSlots(t *testing.T) {
 		catalog := settingsFixture()
 		name, clicks := "", 0
 		items := &catalog[0].Groups[0].Items
-		(*items)[0].Leading = func(c *ui.Context) { Text(c, "Mark") }
+		(*items)[0].Leading = func() { Text("Mark") }
 		*items = append(*items,
-			SettingsItem{ID: "name", Title: "Display name", Stacked: true, Build: func(c *ui.Context) {
-				TextBox(c, &name, TextBoxOptions{}).Label("Name field").FillWidth()
+			SettingsItem{ID: "name", Title: "Display name", Stacked: true, Build: func() {
+				TextBox(&name, TextBoxOptions{}).Label("Name field").Style(s.Width(s.Fill))
 			}},
-			SettingsItem{ID: "profile", Title: "Profile card", Keywords: []string{"avatar"}, Content: func(c *ui.Context) {
-				if Button(c, "Edit profile", ButtonSecondary).Clicked() {
+			SettingsItem{ID: "profile", Title: "Profile card", Keywords: []string{"avatar"}, Content: func() {
+				// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				Button("Edit profile", ButtonSecondary).OnClick(func() {
 					clicks++
-				}
+				})
 			}},
 		)
-		tt := ui.NewTester(func(c *ui.Context) { Settings(c, &state, catalog, SettingsOptions{Narrow: narrow}) }, 800, 600)
+		tt := ui.NewTester(func() { Settings(&state, catalog, SettingsOptions{Narrow: narrow}) }, 800, 600)
 		tt.Frame()
 		mark, _ := tt.Find("Mark")
 		alerts, ok := tt.Find("Alerts")
@@ -421,8 +429,8 @@ func TestSettingsItemSlots(t *testing.T) {
 func TestSettingsCloseButton(t *testing.T) {
 	state := SettingsState{}
 	closed := 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		Settings(c, &state, settingsFixture(), SettingsOptions{Close: func() { closed++ }})
+	tt := ui.NewTester(func() {
+		Settings(&state, settingsFixture(), SettingsOptions{Close: func() { closed++ }})
 	}, 800, 600)
 	tt.Frame()
 	if err := tt.Click("Close settings"); err != nil {
@@ -432,13 +440,13 @@ func TestSettingsCloseButton(t *testing.T) {
 		t.Fatalf("close button calls = %d", closed)
 	}
 	// The button is opt-in and its label is overridable.
-	tt = ui.NewTester(func(c *ui.Context) { Settings(c, &state, settingsFixture(), SettingsOptions{}) }, 800, 600)
+	tt = ui.NewTester(func() { Settings(&state, settingsFixture(), SettingsOptions{}) }, 800, 600)
 	tt.Frame()
 	if _, ok := tt.Find("Close settings"); ok {
 		t.Fatal("close button shown without a callback")
 	}
-	tt = ui.NewTester(func(c *ui.Context) {
-		Settings(c, &state, settingsFixture(), SettingsOptions{Close: func() {}, CloseLabel: "Dismiss"})
+	tt = ui.NewTester(func() {
+		Settings(&state, settingsFixture(), SettingsOptions{Close: func() {}, CloseLabel: "Dismiss"})
 	}, 800, 600)
 	tt.Frame()
 	if _, ok := tt.Find("Dismiss"); !ok {

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -23,12 +24,13 @@ func TestAvatarInitials(t *testing.T) {
 func TestAvatarContentAndLabels(t *testing.T) {
 	photo := ui.NewBitmap(image.NewNRGBA(image.Rect(0, 0, 8, 8)))
 	var missing *ui.Bitmap
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.Palette(false))
-		ui.Row(c).Gap(8).Children(func() {
-			Avatar(c, "Maya Chen", AvatarOptions{Status: AvatarOnline, Size: 88})
-			Avatar(c, "Leo Park", AvatarOptions{Image: photo, Status: AvatarOffline})
-			Avatar(c, "Sara Ruiz", AvatarOptions{Image: missing})
+		ui.Row().Style(s.Gap(8)).Children(func() {
+			Avatar("Maya Chen", AvatarOptions{Status: AvatarOnline, Size: 88})
+			Avatar("Leo Park", AvatarOptions{Image: photo, Status: AvatarOffline})
+			Avatar("Sara Ruiz", AvatarOptions{Image: missing})
 		})
 	}, 300, 120)
 	for _, label := range []string{"Maya Chen, online", "Leo Park, offline", "Sara Ruiz"} {
@@ -59,8 +61,8 @@ func avatarTeam(names ...string) []AvatarGroupMember {
 func TestAvatarGroupOverflow(t *testing.T) {
 	members := avatarTeam("Maya Chen", "Leo Park", "Sara Ruiz", "Tom Hale", "Ines Ma")
 	options := AvatarGroupOptions{Max: 3, Label: "Editors"}
-	tt := ui.NewTester(func(c *ui.Context) {
-		AvatarGroup(c, members, options)
+	tt := ui.NewTester(func() {
+		AvatarGroup(members, options)
 	}, 400, 120)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	for _, label := range []string{"Editors", "Maya Chen", "Sara Ruiz", "2 more members", "+2"} {
@@ -115,9 +117,9 @@ func TestAvatarGroupHover(t *testing.T) {
 				}
 				return boxes
 			}
-			tt := ui.NewTester(func(c *ui.Context) {
-				ui.Column(c).Padding(60).Children(func() {
-					AvatarGroup(c, members, AvatarGroupOptions{Reverse: reverse})
+			tt := ui.NewTester(func() {
+				ui.Column().Style(s.Padding(60)).Children(func() {
+					AvatarGroup(members, AvatarGroupOptions{Reverse: reverse})
 				})
 			}, 300, 200)
 			before := positions(tt)
@@ -158,8 +160,8 @@ func TestAvatarGroupOverlap(t *testing.T) {
 	build := func(options AvatarGroupOptions) *ui.Tester {
 		options.Label = "Editors"
 		options.Size = 48
-		tt := ui.NewTester(func(c *ui.Context) {
-			AvatarGroup(c, members, options)
+		tt := ui.NewTester(func() {
+			AvatarGroup(members, options)
 		}, 500, 120)
 		tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 		return tt
@@ -203,10 +205,11 @@ func TestAvatarGroupReverse(t *testing.T) {
 		{Name: "Leo Park", Image: blue},
 	}
 	build := func(reverse bool, direction ui.Direction) *ui.Tester {
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(false))
-			ui.Box(c).Background(c.Theme().Background).Children(func() {
-				AvatarGroup(c, members, AvatarGroupOptions{
+			ui.Box().Style(s.Background(s.Palette.Background)).Children(func() {
+				AvatarGroup(members, AvatarGroupOptions{
 					Size: 48, Overlap: 32, Reverse: reverse, Label: "Editors",
 				})
 			})
@@ -234,6 +237,7 @@ func TestAvatarGroupReverse(t *testing.T) {
 			x = second.X + second.W - 32/2
 		}
 		px, py := int(x), int(first.Y+first.H/2)
+		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		if got := normal.Image().RGBAAt(px, py); got.B < 150 || got.R > 100 {
 			t.Fatalf("%v: later member should be in front: %v", direction, got)
 		}
@@ -246,10 +250,11 @@ func TestAvatarGroupReverse(t *testing.T) {
 func TestAvatarGroupHoverRing(t *testing.T) {
 	members := avatarTeam("Maya Chen", "Leo Park", "Sara Ruiz")
 	palette := theme.Palette(false)
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(palette)
-		ui.Column(c).Padding(60).Children(func() {
-			AvatarGroup(c, members, AvatarGroupOptions{Size: 48})
+		ui.Column().Style(s.Padding(60)).Children(func() {
+			AvatarGroup(members, AvatarGroupOptions{Size: 48})
 		})
 	}, 400, 200)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})

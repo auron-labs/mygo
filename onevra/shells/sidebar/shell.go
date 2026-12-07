@@ -11,6 +11,7 @@ import (
 	"github.com/auron-labs/mygo"
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -34,15 +35,15 @@ type ShellOptions struct {
 	// Left and Content build full-height regions behind the floating header.
 	// Use HeaderHeight(c) as top padding to keep controls below it while
 	// allowing a region's background to extend to the top. Nil leaves it empty.
-	Left, Content func(*ui.Context)
+	Left, Content func()
 	// ContentTitle builds the leading main-content titlebar area. It may contain
 	// a title, breadcrumbs or actions; nil leaves it blank. Shell clips it to
 	// the room after the sidebar control and hides it on replacement pages.
-	ContentTitle func(*ui.Context)
+	ContentTitle func()
 	// LeftHeader builds trailing actions beside the sidebar toggle, within the
 	// expanded sidebar's header. It is clipped to the available safe area and
 	// omitted while collapsed, animating, or showing a replacement page.
-	LeftHeader func(*ui.Context)
+	LeftHeader func()
 	// LeftToggleTrailing moves the sidebar toggle to the trailing edge of the
 	// expanded sidebar's header, after LeftHeader, when it fits. While the
 	// sidebar is collapsed or animating, the toggle keeps its leading place.
@@ -50,7 +51,7 @@ type ShellOptions struct {
 	LeftToggleTrailing bool
 	// LeftToolbar builds a fixed bottom toolbar beneath Left; nil omits it.
 	// Use IconButton for actions and ui.Spacer for trailing alignment.
-	LeftToolbar func(*ui.Context)
+	LeftToolbar func()
 	// Default left sidebar width in DIPs; non-positive values use 220.
 	// Clamped to LeftMinWidth/LeftMaxWidth at creation. Dragging or focused
 	// arrow keys adjust the width; double-clicking the separator restores it.
@@ -69,13 +70,13 @@ type ShellOptions struct {
 	// Content and ends with the right sidebar's toggle while it is closed. Like Left, it shows
 	// the window's material and owns its top inset: use HeaderHeight(c) to
 	// keep controls below RightHeader.
-	Right func(*ui.Context)
+	Right func()
 	// RightHeader builds the right sidebar's own draggable header, clipped to
 	// its width, before the sidebar's toggle, which ends that header while
 	// the sidebar is open. It is omitted while the right sidebar is
 	// collapsed, animating, or a replacement page shows. On Windows the
 	// caption buttons follow the toggle.
-	RightHeader func(*ui.Context)
+	RightHeader func()
 	// RightWidth, RightMinWidth and RightMaxWidth are LeftWidth's and its
 	// limits for the right sidebar; non-positive values use 320 and 200.
 	RightWidth                   int
@@ -90,11 +91,11 @@ type ShellOptions struct {
 	// without the tab bar — for the routes a desktop reaches from the
 	// sidebar's footer; OnBack reports the back. Nil Tabs leaves the phone
 	// without a tab bar.
-	Tabs func(*ui.Context) []Tab
+	Tabs func() []Tab
 	// TopActions builds trailing controls at the top bar's end on phones,
 	// such as the account or Settings button that opens a pushed screen.
 	// Phones only: desktops leave footer routes to the sidebar's LeftToolbar.
-	TopActions func(*ui.Context)
+	TopActions func()
 	// OnBack runs when the user takes the pushed screen away on a phone —
 	// its back button, the keyboard's Back key or the system's back — to
 	// return to the route a tab shows. Nil omits the back button.
@@ -106,7 +107,7 @@ type ShellOptions struct {
 	// on every frame, so it can follow application state; pass theme.Onevra
 	// for Onevra's palettes. Nil keeps MyGo's frame theme. Light or dark
 	// belongs to mygo.Theme.SetSource, which also covers native chrome.
-	Theme func(*ui.Context) *ui.Theme
+	Theme func() *ui.Theme
 }
 
 // Shell owns window presentation, sidebar state and the active page.
@@ -116,7 +117,7 @@ type Shell struct {
 	window    *mygo.Window
 	host      shellWindow
 	options   ShellOptions
-	page      func(*ui.Context)
+	page      func()
 	leftOpen  bool
 	leftWidth float32
 	// rightOpen and rightWidth are the right sidebar's, as leftOpen and
@@ -228,7 +229,7 @@ func (s *Shell) Window() *mygo.Window { return s.window }
 // Replacement pages receive an opaque background and the same floating header
 // as the default page. The builder owns its top inset; use
 // HeaderHeight(c) to keep interactive content below the header.
-func (s *Shell) SetPage(page func(*ui.Context)) {
+func (s *Shell) SetPage(page func()) {
 	s.page = page
 	s.refresh()
 }
@@ -287,6 +288,7 @@ func (s *Shell) SetRightExpanded(open bool) {
 
 func (s *Shell) refresh() {
 	if s.host != nil {
+		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		s.host.Invalidate()
 	}
 }
@@ -299,7 +301,8 @@ func (s *Shell) refresh() {
 // keep interactive body content below this height. On phones the shell's top
 // bar uses the same height below the status bar, so content clears both with
 // the one call.
-func HeaderHeight(c *ui.Context) float32 {
+func HeaderHeight() float32 {
+	c := ui.Current()
 	return max(48, c.TitleBar().Height, c.Theme().Rem(3))
 }
 
@@ -312,21 +315,22 @@ func openFraction(open bool) float32 {
 	return 0
 }
 
-func (s *Shell) view(c *ui.Context) {
+func (s *Shell) view() {
 	// The theme must be installed before any widget is created.
+	c := ui.Current()
 	if s.options.Theme != nil {
-		c.SetTheme(s.options.Theme(c))
+		c.SetTheme(s.options.Theme())
 	}
 	if phone.On() {
-		s.phoneView(c)
+		s.phoneView()
 		return
 	}
-	components.WithDialogWindowDrag(c, HeaderHeight(c), func() { s.build(c) })
+	components.WithDialogWindowDrag(HeaderHeight(), func() { s.build() })
 	toasts := s.options.Toasts
 	if toasts.Placement.Top() {
-		toasts.Inset += HeaderHeight(c)
+		toasts.Inset += HeaderHeight()
 	}
-	components.Toasts(c, toasts)
+	components.Toasts(toasts)
 }
 
 // SetToasts changes toast placement without recreating the window or toasts.
@@ -336,26 +340,32 @@ func (s *Shell) SetToasts(options components.ToastOptions) {
 	s.refresh()
 }
 
-func (s *Shell) build(c *ui.Context) {
+func (s *Shell) build() {
+	c := ui.Current()
+	// TODO(mygo 1.0): c.Vibrancy() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
 	vibrant := c.Vibrancy()
 	if vibrant {
-		c.Root().Background(ui.Transparent)
+		c.Root().Style(style.Background(style.Transparent))
 	}
-	background := c.Theme().Background.Alpha(1)
-	root := ui.Column(c).Fill().Clip()
+	background := style.Palette.Background.Alpha(1)
+	root := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Overflow(style.Clip))
 	if !vibrant {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		root.Background(background)
 	}
 	// Snapshot the page for this frame; callbacks can change it for the next.
 	page := s.page
 	leftTarget := openFraction(s.leftOpen)
+	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 	leftProgress := root.Animate("left", leftTarget, sidebarDuration)
 	// Also snap an animation already running when Reduce Motion is enabled.
 	if c.Preferences().ReduceMotion {
 		leftProgress = leftTarget
 	}
+	// TODO(mygo 1.0): c.TitleBar() returns a ui.Reader[ui.TitleBar] in 1.0: read it with Get in a binding to follow it
 	bar := c.TitleBar()
-	headerHeight := HeaderHeight(c)
+	headerHeight := HeaderHeight()
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	width, _ := c.Size()
 	// Keep the full resize handle reachable at the window's right edge.
 	maxLeftWidth := max(float32(0), width-3)
@@ -382,56 +392,68 @@ func (s *Shell) build(c *ui.Context) {
 	}
 	rightReady := page == nil && s.rightOpen && hasRight && rightProgress == 1
 	root.Children(func() {
-		ui.Column(c).Key(page != nil).Fill().Clip().Children(func() {
+		ui.Column().Key(page != nil).Style(style.Width(style.Fill), style.Height(style.Fill), style.Overflow(style.Clip)).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if page != nil {
-				ui.Column(c).Fill().Background(background).Children(func() { page(c) })
+				// TODO(mygo 1.0): .Background(background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(background)).Children(func() { page() })
 				return
 			}
-			ui.Row(c).Fill().Children(func() {
+			ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if leftProgress > 0 {
 					// Only the visible slice changes width. Sidebar content stays put
 					// while the opaque main region covers or uncovers it.
-					sidebar := ui.Column(c).Key("left").Width(leftWidth * leftProgress).Shrink(0).FillHeight().Clip()
+					// TODO(mygo 1.0): .Width(leftWidth * leftProgress) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					sidebar := ui.Column().Key("left").Style(style.Width(leftWidth*leftProgress), style.NoShrink(true), style.Height(style.Fill), style.Overflow(style.Clip))
 					if !vibrant {
-						sidebar.Background(c.Theme().Surface.Alpha(1))
+						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+						sidebar.Background(style.Palette.Surface.Alpha(1))
 					}
 					sidebar.Children(func() {
-						ui.Column(c).Width(leftWidth).Shrink(0).FillHeight().
+						// TODO(mygo 1.0): .Width(leftWidth) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Column().Style(style.Width(leftWidth), style.NoShrink(true), style.Height(style.Fill)).
 							Disabled(!s.leftOpen).Children(func() {
-							ui.Column(c).FillWidth().Grow(1).MinHeight(0).Clip().Children(func() {
+							ui.Column().Style(style.Width(style.Fill), style.Grow(1), style.MinHeight(0), style.Overflow(style.Clip)).Children(func() {
 								if s.options.Left != nil {
-									s.options.Left(c)
+									s.options.Left()
 								}
 							})
 							if s.options.LeftToolbar != nil {
-								ui.Toolbar(c, func() { s.options.LeftToolbar(c) }).
-									FillWidth().Shrink(0).Padding(8)
+								ui.Toolbar(func() { s.options.LeftToolbar() }).
+									Style(style.Width(style.Fill), style.NoShrink(true), style.Padding(8))
 							}
 						})
 					})
 				}
-				ui.Column(c).Key("content").Grow(1).MinWidth(0).FillHeight().Background(background).Clip().Children(func() {
-					ui.Column(c).Fill().Children(func() {
+				// TODO(mygo 1.0): .Background(background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Column().Key("content").Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Background(background), style.Overflow(style.Clip)).Children(func() {
+					ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 						if s.options.Content != nil {
-							s.options.Content(c)
+							s.options.Content()
 						}
 					})
 					if leftProgress > 0 {
-						shellSeparator(c)
+						shellSeparator()
 					}
+					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if rightProgress > 0 {
-						ui.Box(c).Key("right-separator").Absolute().Right(0).Top(0).Bottom(0).Width(1).Background(c.Theme().Border)
+						ui.Box().Key("right-separator").Style(style.Position(style.Absolute), style.Right(0), style.Top(0), style.Bottom(0), style.Width(1), style.Background(style.Palette.Border))
 					}
 				})
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if rightProgress > 0 {
 					// As the left sidebar, only the visible slice changes width.
-					right := ui.Column(c).Key("right").Width(rightWidth * rightProgress).Shrink(0).FillHeight().Clip()
+					// TODO(mygo 1.0): .Width(rightWidth * rightProgress) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					right := ui.Column().Key("right").Style(style.Width(rightWidth*rightProgress), style.NoShrink(true), style.Height(style.Fill), style.Overflow(style.Clip))
 					if !vibrant {
-						right.Background(c.Theme().Surface.Alpha(1))
+						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+						right.Background(style.Palette.Surface.Alpha(1))
 					}
 					right.Children(func() {
-						ui.Column(c).Width(rightWidth).Shrink(0).FillHeight().
-							Disabled(!s.rightOpen).Children(func() { s.options.Right(c) })
+						// TODO(mygo 1.0): .Width(rightWidth) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Column().Style(style.Width(rightWidth), style.NoShrink(true), style.Height(style.Fill)).
+							Disabled(!s.rightOpen).Children(func() { s.options.Right() })
 					})
 				}
 			})
@@ -447,7 +469,7 @@ func (s *Shell) build(c *ui.Context) {
 		rightInset := max(8, bar.Right)
 		captions := runtime.GOOS == "windows"
 		if captions {
-			rightInset += captionWidth(c)
+			rightInset += captionWidth()
 		}
 		mainInset := rightInset
 		if rightShown > 0 {
@@ -457,30 +479,33 @@ func (s *Shell) build(c *ui.Context) {
 		// main header otherwise.
 		toggleInRight := page == nil && hasRight && s.rightOpen
 		toggleRight := func() {
-			if IconButton(c, lucide.PanelRight(), l10n.In(c.Locale()).Text("toggleRightSidebar")).Clicked() {
+			IconButton(lucide.PanelRight(), l10n.In(c.Locale()).Text("toggleRightSidebar")).OnClick(func() {
 				s.SetRightExpanded(!s.rightOpen)
-			}
+			})
 		}
-		ui.Row(c).Key("header").Absolute().Top(0).Left(0).Right(rightShown).Height(headerHeight).
-			AlignItems(ui.Center).Padding(6, mainInset, 6, leftInset).
+		// TODO(mygo 1.0): .Right(rightShown) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Right(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Height(headerHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Padding(mainInset) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Row().Key("header").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(rightShown), style.Height(headerHeight), style.Align(style.Center), style.Padding(6, mainInset, 6, leftInset)).
 			DragWindow().Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if page == nil {
 				toggleLeft := func() {
-					if IconButton(c, lucide.PanelLeft(), l10n.In(c.Locale()).Text("toggleSidebar")).Clicked() {
+					IconButton(lucide.PanelLeft(), l10n.In(c.Locale()).Text("toggleSidebar")).OnClick(func() {
 						s.SetLeftExpanded(!s.leftOpen)
-					}
+					})
 				}
 				toggleSize := max(32, c.Theme().Rem(2))
 				// The sidebar's header ends 8 DIPs before its edge.
 				leftRoom := leftWidth - 8 - leftInset
 				var titleInset float32
 				if s.options.LeftToggleTrailing && s.leftOpen && leftProgress == 1 && leftRoom >= toggleSize {
-					ui.Row(c).Key("left-header").Width(leftRoom).Shrink(0).FillHeight().
-						AlignItems(ui.Center).Clip().Children(func() {
-						ui.Row(c).Grow(1).MinWidth(0).FillHeight().AlignItems(ui.Center).Clip().Children(func() {
-							ui.Spacer(c)
+					// TODO(mygo 1.0): .Width(leftRoom) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Row().Key("left-header").Style(style.Width(leftRoom), style.NoShrink(true), style.Height(style.Fill), style.Align(style.Center), style.Overflow(style.Clip)).Children(func() {
+						ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Align(style.Center), style.Overflow(style.Clip)).Children(func() {
+							ui.Spacer()
 							if s.options.LeftHeader != nil {
-								s.options.LeftHeader(c)
+								s.options.LeftHeader()
 							}
 						})
 						toggleLeft()
@@ -493,17 +518,18 @@ func (s *Shell) build(c *ui.Context) {
 					// leading toggle when the sidebar is narrow or collapsed.
 					titleInset = max(8, leftWidth*leftProgress+16-leftInset-toggleSize)
 					if s.options.LeftHeader != nil && s.leftOpen && leftProgress == 1 && titleInset > 24 {
-						ui.Row(c).Key("left-header").Width(titleInset - 24).Shrink(0).FillHeight().
-							AlignItems(ui.Center).Clip().Children(func() {
-							ui.Spacer(c)
-							s.options.LeftHeader(c)
+						// TODO(mygo 1.0): .Width(titleInset - 24) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Row().Key("left-header").Style(style.Width(titleInset-24), style.NoShrink(true), style.Height(style.Fill), style.Align(style.Center), style.Overflow(style.Clip)).Children(func() {
+							ui.Spacer()
+							s.options.LeftHeader()
 						})
 						titleInset = 24
 					}
 				}
-				ui.Row(c).Grow(1).MinWidth(0).FillHeight().Clip().Padding(0, 8, 0, titleInset).Children(func() {
+				// TODO(mygo 1.0): .Padding(titleInset) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Overflow(style.Clip), style.Padding(0, 8, 0, titleInset)).Children(func() {
 					if s.options.ContentTitle != nil {
-						s.options.ContentTitle(c)
+						s.options.ContentTitle()
 					}
 				})
 				if hasRight && !toggleInRight {
@@ -511,18 +537,22 @@ func (s *Shell) build(c *ui.Context) {
 				}
 			}
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if rightShown > 0 {
 			// The header keeps the sidebar's full width at the window's edge
 			// while the sidebar slides, so its toggle stays in place.
-			ui.Box(c).Key("right-header").Absolute().Top(0).Right(0).Width(rightShown).Height(headerHeight).
-				Clip().DragWindow().Children(func() {
-				ui.Row(c).Absolute().Top(0).Right(0).Width(rightWidth).Height(headerHeight).
-					AlignItems(ui.Center).Gap(4).Padding(6, rightInset, 6, 8).Children(func() {
+			// TODO(mygo 1.0): .Width(rightShown) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Height(headerHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Key("right-header").Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Width(rightShown), style.Height(headerHeight), style.Overflow(style.Clip)).DragWindow().Children(func() {
+				// TODO(mygo 1.0): .Width(rightWidth) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Height(headerHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Padding(rightInset) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Row().Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Width(rightWidth), style.Height(headerHeight), style.Align(style.Center), style.Gap(4), style.Padding(6, rightInset, 6, 8)).Children(func() {
 					if rightReady && s.options.RightHeader != nil {
-						ui.Row(c).Key("right-header-content").Grow(1).MinWidth(0).FillHeight().AlignItems(ui.Center).Clip().
-							Children(func() { s.options.RightHeader(c) })
+						ui.Row().Key("right-header-content").Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Align(style.Center), style.Overflow(style.Clip)).
+							Children(func() { s.options.RightHeader() })
 					} else {
-						ui.Spacer(c)
+						ui.Spacer()
 					}
 					if toggleInRight {
 						toggleRight()
@@ -531,15 +561,16 @@ func (s *Shell) build(c *ui.Context) {
 			})
 		}
 		if captions {
-			ui.Row(c).Key("window-controls-layer").Absolute().Top(0).Right(0).Height(headerHeight).
-				AlignItems(ui.Center).Padding(6, max(8, bar.Right), 6, 0).Children(func() { s.captionButtons(c) })
+			// TODO(mygo 1.0): .Height(headerHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Padding(max(8, bar.Right)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Row().Key("window-controls-layer").Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Height(headerHeight), style.Align(style.Center), style.Padding(6, max(8, bar.Right), 6, 0)).Children(func() { s.captionButtons() })
 		}
 		// The full-height handles win hit testing over the draggable headers.
 		if page == nil && s.leftOpen && leftProgress == 1 {
-			s.resizeHandle(c, leftWidth, maxLeftWidth)
+			s.resizeHandle(leftWidth, maxLeftWidth)
 		}
 		if rightReady {
-			s.rightResizeHandle(c, width, rightWidth, maxRightWidth)
+			s.rightResizeHandle(width, rightWidth, maxRightWidth)
 		}
 	})
 }

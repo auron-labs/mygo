@@ -9,21 +9,23 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
 func TestRichTextComposition(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		for _, width := range []int{160, 480} {
-			build := func(rich func(*ui.Context, ...ui.Span) ui.Element) *ui.Tester {
-				return ui.NewTester(func(c *ui.Context) {
+			build := func(rich func(...ui.Span) ui.Element) *ui.Tester {
+				return ui.NewTester(func() {
+					c := ui.Current()
 					c.SetTheme(theme.Palette(dark))
-					rich(c, ui.Span{Text: "Hello ", Weight: 600}, ui.Span{Text: "世界 ", Color: c.Theme().Accent, Underline: true},
-						ui.Span{Text: "italic ", Italic: true, Background: c.Theme().Surface}).
+					rich(ui.Span{Text: "Hello ", Style: s.FontWeight(600)}, ui.Span{Text: "世界 ", Style: s.Of(s.TextColor(s.Palette.Accent), s.Underline(true))},
+						ui.Span{Text: "italic ", Style: s.Of(s.Italic(true), s.Background(s.Palette.Surface))}).
 						FontSize(18).Children(func() {
-						Text(c, "with ")
-						Button(c, "a link", ButtonLink)
-						Text(c, " and wrapping text.")
+						Text("with ")
+						Button("a link", ButtonLink)
+						Text(" and wrapping text.")
 					})
 				}, width, 200)
 			}
@@ -38,9 +40,10 @@ func TestRichTextComposition(t *testing.T) {
 func TestBadge(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		for tone := BadgeNeutral; tone <= BadgeDanger; tone++ {
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetTheme(theme.Palette(dark))
-				Badge(c, "New", BadgeOptions{Tone: tone, Icon: lucide.Check()}).Label("status")
+				Badge("New", BadgeOptions{Tone: tone, Icon: lucide.Check()}).Label("status")
 			}, 200, 100)
 			r, ok := tt.Find("status")
 			if !ok || r.W <= 0 || r.H <= 0 || r.W >= 200 || !tt.HasText("New") {
@@ -53,8 +56,8 @@ func TestBadge(t *testing.T) {
 func TestBadgeMorph(t *testing.T) {
 	for _, reduce := range []bool{false, true} {
 		text := "9"
-		tt := ui.NewTester(func(c *ui.Context) {
-			Badge(c, text).Label("count")
+		tt := ui.NewTester(func() {
+			Badge(text).Label("count")
 		}, 300, 100)
 		tt.SetPreferences(ui.Preferences{ReduceMotion: reduce})
 		tt.Frame()
@@ -77,9 +80,9 @@ func TestBadgeMorph(t *testing.T) {
 func TestBreadcrumbsActivation(t *testing.T) {
 	for _, disabled := range []bool{false, true} {
 		chosen, changes := -1, 0
-		tt := ui.NewTester(func(c *ui.Context) {
-			ui.Column(c).Disabled(disabled).Children(func() {
-				b := Breadcrumbs(c, []string{"Home", "Library", "Current"}, &chosen)
+		tt := ui.NewTester(func() {
+			ui.Column().Disabled(disabled).Children(func() {
+				b := Breadcrumbs([]string{"Home", "Library", "Current"}, &chosen)
 				if b.Changed() {
 					changes++
 				}
@@ -114,8 +117,8 @@ func TestBreadcrumbsOverflow(t *testing.T) {
 	items = append(items, "Current")
 	for _, width := range []int{400, 2400} {
 		chosen, changes := -1, 0
-		tt := ui.NewTester(func(c *ui.Context) {
-			if Breadcrumbs(c, items, &chosen).Changed() {
+		tt := ui.NewTester(func() {
+			if Breadcrumbs(items, &chosen).Changed() {
 				changes++
 			}
 		}, width, 100)
@@ -154,9 +157,9 @@ func TestBreadcrumbsLayoutStable(t *testing.T) {
 	for _, items := range [][]string{{"Home"}, {"Home", "Current"}} {
 		chosen := -1
 		var h float32
-		tt := ui.NewTester(func(c *ui.Context) {
-			ui.Column(c).AlignItems(ui.Start).Children(func() {
-				Breadcrumbs(c, items, &chosen).DrawOver(func(_ *ui.Painter, r ui.Rect) { h = r.H })
+		tt := ui.NewTester(func() {
+			ui.Column().Style(s.Align(s.Start)).Children(func() {
+				Breadcrumbs(items, &chosen).DrawOver(func(_ *ui.Painter, r ui.Rect) { h = r.H })
 			})
 		}, 300, 100)
 		home, ok := tt.Find("Home")
@@ -175,9 +178,9 @@ func TestBreadcrumbsLayoutStable(t *testing.T) {
 func TestRatingInput(t *testing.T) {
 	for _, disabled := range []bool{false, true} {
 		value, changes := 0, 0
-		tt := ui.NewTester(func(c *ui.Context) {
-			ui.Column(c).Disabled(disabled).Children(func() {
-				r := Rating(c, &value, 5)
+		tt := ui.NewTester(func() {
+			ui.Column().Disabled(disabled).Children(func() {
+				r := Rating(&value, 5)
 				r.Label("rating")
 				if r.Changed() {
 					changes++
@@ -215,8 +218,8 @@ func TestRatingInput(t *testing.T) {
 func TestRatingBounds(t *testing.T) {
 	for _, maximum := range []int{-1, 0, 5} {
 		value := 10
-		ui.NewTester(func(c *ui.Context) {
-			r := Rating(c, &value, maximum)
+		ui.NewTester(func() {
+			r := Rating(&value, maximum)
 			if r.Changed() {
 				t.Fatal("clamping reported user input")
 			}
@@ -232,17 +235,20 @@ func TestRatingBounds(t *testing.T) {
 func TestRatingSelectedStroke(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		value := 1
-		got := ui.NewTester(func(c *ui.Context) {
+		got := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(dark))
-			Rating(c, &value, 1)
+			Rating(&value, 1)
 		}, 100, 100)
-		want := ui.NewTester(func(c *ui.Context) {
+		want := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(dark))
 			t := c.Theme()
-			ui.Box(c).Size(t.Rem(1.5), t.Rem(1.5)).Draw(func(p *ui.Painter, r ui.Rect) {
+			// TODO(mygo 1.0): .Size(t.Rem(1.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(s.Width(t.Rem(1.5)), s.Height(t.Rem(1.5))).Draw(func(p *ui.Painter, r ui.Rect) {
 				path := ratingStar(r)
-				p.FillPath(path, t.Warning)
-				p.StrokePath(path, 1.2, t.Warning)
+				p.FillPath(path, s.Palette.Warning)
+				p.StrokePath(path, 1.2, s.Palette.Warning)
 			})
 		}, 100, 100)
 		got.Move(90, 90)

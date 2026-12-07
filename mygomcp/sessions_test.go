@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -188,13 +189,14 @@ func TestCancelledHTTPClickFinishesWithoutReplay(t *testing.T) {
 	started, release := make(chan struct{}), make(chan struct{})
 	defer close(release)
 	clicks := 0
-	s := testService(t, Fixture{Name: "blocking handler", Width: 200, Height: 100, Factory: func() (func(*ui.Context), func(), error) {
-		return func(c *ui.Context) {
-			if ui.Button(c, "Click").Size(100, 40).Clicked() {
+	s := testService(t, Fixture{Name: "blocking handler", Width: 200, Height: 100, Factory: func() (func(), func(), error) {
+		return func() {
+			// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			ui.Button("Click").Style(style.Width(100), style.Height(40)).OnClick(func() {
 				clicks++
 				close(started)
 				<-release
-			}
+			})
 		}, nil, nil
 	}})
 	cs := testClient(t, s)
@@ -233,14 +235,14 @@ func TestShutdownWaitsForSynchronousRenderAndCleansOnce(t *testing.T) {
 	defer close(release)
 	var block bool
 	var cleaned atomic.Int32
-	f := Fixture{Name: "blocking", Width: 100, Height: 50, Factory: func() (func(*ui.Context), func(), error) {
-		return func(c *ui.Context) {
+	f := Fixture{Name: "blocking", Width: 100, Height: 50, Factory: func() (func(), func(), error) {
+		return func() {
 			if block {
 				close(started)
 				<-release
 				block = false
 			}
-			ui.Text(c, "view")
+			ui.Text("view")
 		}, func() { cleaned.Add(1) }, nil
 	}}
 	s, err := newService(ctx, []Fixture{f})
@@ -286,23 +288,23 @@ func TestSessionPanicsAndConstructionFailures(t *testing.T) {
 	})
 	var renderPanic bool
 	fixtures := []Fixture{
-		{Name: "factory panic", Width: 100, Height: 50, Factory: func() (func(*ui.Context), func(), error) { panic("secret text") }},
-		{Name: "factory error", Width: 100, Height: 50, Factory: func() (func(*ui.Context), func(), error) {
+		{Name: "factory panic", Width: 100, Height: 50, Factory: func() (func(), func(), error) { panic("secret text") }},
+		{Name: "factory error", Width: 100, Height: 50, Factory: func() (func(), func(), error) {
 			return nil, func() { t.Error("partial cleanup belongs to factory") }, errors.New("service unavailable")
 		}},
-		{Name: "render panic", Width: 100, Height: 50, Factory: func() (func(*ui.Context), func(), error) {
-			return func(*ui.Context) { panic("secret text") }, func() { cleaned.Add(1) }, nil
+		{Name: "render panic", Width: 100, Height: 50, Factory: func() (func(), func(), error) {
+			return func() { panic("secret text") }, func() { cleaned.Add(1) }, nil
 		}},
-		{Name: "later panic", Width: 100, Height: 50, Factory: func() (func(*ui.Context), func(), error) {
-			return func(c *ui.Context) {
+		{Name: "later panic", Width: 100, Height: 50, Factory: func() (func(), func(), error) {
+			return func() {
 				if renderPanic {
 					panic("secret text")
 				}
-				ui.Text(c, "safe")
+				ui.Text("safe")
 			}, func() { cleaned.Add(1); panic("cleanup panic") }, nil
 		}},
 		demoFixture("healthy", 1),
-		{Name: "nil view", Width: 100, Height: 50, Factory: func() (func(*ui.Context), func(), error) { return nil, func() { cleaned.Add(1) }, nil }},
+		{Name: "nil view", Width: 100, Height: 50, Factory: func() (func(), func(), error) { return nil, func() { cleaned.Add(1) }, nil }},
 	}
 	s := testService(t, fixtures...)
 	cs := testClient(t, s)

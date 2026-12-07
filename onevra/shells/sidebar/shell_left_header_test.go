@@ -10,10 +10,10 @@ import (
 
 func TestShellLeftHeader(t *testing.T) {
 	clicks := 0
-	s := newShell(ShellOptions{LeftWidth: 252, LeftHeader: func(c *ui.Context) {
-		IconButton(c, lucide.ArrowLeft(), "Back").OnClick(func() { clicks++ })
-		IconButton(c, lucide.ArrowRight(), "Forward")
-	}, ContentTitle: func(c *ui.Context) { ui.Text(c, "Document") }})
+	s := newShell(ShellOptions{LeftWidth: 252, LeftHeader: func() {
+		IconButton(lucide.ArrowLeft(), "Back").OnClick(func() { clicks++ })
+		IconButton(lucide.ArrowRight(), "Forward")
+	}, ContentTitle: func() { ui.Text("Document") }})
 	tt := ui.NewTester(s.view, 980, 820)
 	tt.SetTitleBar(ui.TitleBar{Height: 48, Left: 80})
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
@@ -45,7 +45,7 @@ func TestShellLeftHeader(t *testing.T) {
 	}
 	s.SetLeftExpanded(true)
 	tt.Frame()
-	s.SetPage(func(*ui.Context) {})
+	s.SetPage(func() {})
 	tt.Frame()
 	if _, ok := tt.Find("Back"); ok {
 		t.Fatal("replacement page retained header actions")
@@ -58,9 +58,9 @@ func TestShellLeftHeader(t *testing.T) {
 }
 
 func TestShellLeftToggleTrailing(t *testing.T) {
-	options := ShellOptions{LeftWidth: 252, LeftHeader: func(c *ui.Context) {
-		IconButton(c, lucide.ArrowLeft(), "Back")
-	}, ContentTitle: func(c *ui.Context) { ui.Text(c, "Document") }}
+	options := ShellOptions{LeftWidth: 252, LeftHeader: func() {
+		IconButton(lucide.ArrowLeft(), "Back")
+	}, ContentTitle: func() { ui.Text("Document") }}
 	tester := func(s *Shell) *ui.Tester {
 		tt := ui.NewTester(s.view, 980, 820)
 		tt.SetTitleBar(ui.TitleBar{Height: 48, Left: 80})
@@ -112,7 +112,7 @@ func TestShellLeftToggleTrailing(t *testing.T) {
 	if r := find(tt, "Toggle sidebar"); r.X+r.W != 244 {
 		t.Fatalf("expanded sidebar did not restore trailing toggle: %+v", r)
 	}
-	s.SetPage(func(*ui.Context) {})
+	s.SetPage(func() {})
 	tt.Frame()
 	if _, ok := tt.Find("Toggle sidebar"); ok {
 		t.Fatal("replacement page retained the toggle")

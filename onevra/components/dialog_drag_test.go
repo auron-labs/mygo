@@ -9,16 +9,18 @@ import (
 func TestDialogWindowDragStrip(t *testing.T) {
 	outer, inner := true, true
 	backgroundClicks, outerClicks := 0, 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		if Button(c, "Background", ButtonPrimary).Clicked() {
+	tt := ui.NewTester(func() {
+		// TODO(mygo 1.0): this handler changes backgroundClicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		Button("Background", ButtonPrimary).OnClick(func() {
 			backgroundClicks++
-		}
-		Dialog(c, &outer, DialogOptions{Inset: 48, WindowDragHeight: 48}, func(p ui.Element) {
-			if Button(c, "Outer action", ButtonPrimary).Clicked() {
+		})
+		Dialog(&outer, DialogOptions{Inset: 48, WindowDragHeight: 48}, func(p ui.Element) {
+			// TODO(mygo 1.0): this handler changes outerClicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			Button("Outer action", ButtonPrimary).OnClick(func() {
 				outerClicks++
-			}
-			Dialog(c, &inner, DialogOptions{Inset: 48, WindowDragHeight: 48}, func(p ui.Element) {
-				Text(c, "Inner")
+			})
+			Dialog(&inner, DialogOptions{Inset: 48, WindowDragHeight: 48}, func(p ui.Element) {
+				Text("Inner")
 			})
 		})
 	}, 600, 500)
@@ -60,8 +62,10 @@ func TestDialogCustomClearance(t *testing.T) {
 		for _, dragHeight := range []float32{0, 48, 64} {
 			open := true
 			var bounds ui.Rect
-			tt := ui.NewTester(func(c *ui.Context) {
-				Dialog(c, &open, DialogOptions{Inset: inset, WindowDragHeight: dragHeight}, func(p ui.Element) {
+			tt := ui.NewTester(func() {
+				Dialog(&open, DialogOptions{Inset: inset, WindowDragHeight: dragHeight}, func(p ui.Element) {
+					// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 					p.Width(1000).Height(1000).DrawOver(func(_ *ui.Painter, r ui.Rect) { bounds = r })
 				})
 			}, 360, 480)

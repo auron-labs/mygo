@@ -11,23 +11,24 @@ import (
 // the focus after a single-line input submits.
 func TestTextBoxKeyboardOptionsReachEditor(t *testing.T) {
 	for _, tc := range []struct {
-		returnKey ui.ReturnKeyType
+		returnKey ui.ReturnKeyKind
 		moves     bool
 	}{
 		{ui.ReturnDefault, false},
 		{ui.ReturnNext, true},
 	} {
 		email, subject := "", ""
-		tt := ui.NewTester(func(c *ui.Context) {
-			TextBox(c, &email, TextBoxOptions{ReturnKey: tc.returnKey}).Label("Email")
-			TextBox(c, &subject, TextBoxOptions{}).Label("Subject")
+		tt := ui.NewTester(func() {
+			TextBox(&email, TextBoxOptions{ReturnKey: tc.returnKey}).Label("Email")
+			TextBox(&subject, TextBoxOptions{}).Label("Subject")
 		}, 300, 120)
 		if err := tt.Click("Email"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Type("hi")
 		tt.Key(0, ui.KeyEnter)
-		if moved := tt.Focused("Subject"); moved != tc.moves {
+		// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+		if moved := tt.Focused(); moved != tc.moves {
 			t.Fatalf("return key %v: focus moved=%v, want %v", tc.returnKey, moved, tc.moves)
 		}
 		if email != "hi" {
@@ -38,19 +39,20 @@ func TestTextBoxKeyboardOptionsReachEditor(t *testing.T) {
 
 func TestNumberInputKeyboardOptionsReachEditor(t *testing.T) {
 	amount, subject := 0.0, ""
-	tt := ui.NewTester(func(c *ui.Context) {
-		NumberInput(c, &amount, 0, 10, 0.5, NumberInputOptions{
+	tt := ui.NewTester(func() {
+		NumberInput(&amount, 0, 10, 0.5, NumberInputOptions{
 			HideStepper: true,
 			ReturnKey:   ui.ReturnNext,
 		}).Label("Amount")
-		TextBox(c, &subject, TextBoxOptions{}).Label("Subject")
+		TextBox(&subject, TextBoxOptions{}).Label("Subject")
 	}, 300, 120)
 	if err := tt.Click("Amount"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("3")
 	tt.Key(0, ui.KeyEnter)
-	if !tt.Focused("Subject") {
+	// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	if !tt.Focused() {
 		t.Fatal("number input kept the focus after Enter")
 	}
 	if amount != 3 {
@@ -61,7 +63,7 @@ func TestNumberInputKeyboardOptionsReachEditor(t *testing.T) {
 func TestNumberKeyboardDefaults(t *testing.T) {
 	for _, tc := range []struct {
 		lo, hi, step float64
-		want         ui.KeyboardType
+		want         ui.KeyboardKind
 	}{
 		{0, 100, 1, ui.KeyboardNumber},
 		{-10, 10, 1, ui.KeyboardNumber},

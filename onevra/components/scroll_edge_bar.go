@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/auron-labs/mygo/plugins/glass"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -46,12 +47,12 @@ type ScrollEdgeBarOptions struct {
 	// and is the bar's own surface in ScrollEdgeSoft and ScrollEdgeHard.
 	// Unset, glass takes Background at 85% and blur at 93%; soft and hard
 	// bars stay transparent.
-	Color ui.Color
+	Color s.Color
 	// Uncolored leaves glass and blur bare, without Color.
 	Uncolored bool
 	// Background is what the content scrolls over, which ScrollEdgeSoft and
 	// ScrollEdgeHard fade toward; unset, the theme's Background.
-	Background ui.Color
+	Background s.Color
 }
 
 // Extra room the effects take beyond the bar, as MyGo's glass gallery and
@@ -78,7 +79,8 @@ const (
 	glassHardEdge = 0.8245
 )
 
-func (o ScrollEdgeBarOptions) resolved(c *ui.Context) ScrollEdgeBarOptions {
+func (o ScrollEdgeBarOptions) resolved() ScrollEdgeBarOptions {
+	c := ui.Current()
 	if o.Height <= 0 {
 		o.Height = 52
 	}
@@ -86,11 +88,11 @@ func (o ScrollEdgeBarOptions) resolved(c *ui.Context) ScrollEdgeBarOptions {
 		o.Inset = c.Theme().Space(3)
 	}
 	if o.Uncolored {
-		o.Color = ui.Color{}
+		o.Color = s.Color{}
 	} else if (o.Style == ScrollEdgeGlass || o.Style == ScrollEdgeBlur) && o.Color.A == 0 {
 		o.Color = o.Background
 		if o.Color.A == 0 {
-			o.Color = c.Theme().Background
+			o.Color = s.Palette.Background
 		}
 		if o.Style == ScrollEdgeGlass {
 			o.Color = o.Color.Alpha(scrollEdgeGlassColor)
@@ -105,8 +107,8 @@ func (o ScrollEdgeBarOptions) resolved(c *ui.Context) ScrollEdgeBarOptions {
 // options reaches, in DIPs: the scroll content's padding on that edge, plus
 // any spacing, and its ScrollbarInsets keep content and scroll bar clear of
 // the bar.
-func ScrollEdgeBarExtent(c *ui.Context, options ScrollEdgeBarOptions) float32 {
-	o := options.resolved(c)
+func ScrollEdgeBarExtent(options ScrollEdgeBarOptions) float32 {
+	o := options.resolved()
 	return o.Inset + o.Height
 }
 
@@ -130,18 +132,23 @@ func ScrollEdgeBarExtent(c *ui.Context, options ScrollEdgeBarOptions) float32 {
 // transparent, so the controls should carry their own surfaces, such as
 // interactive glass. The effect layer never takes input, so content under
 // it beside the bar stays reachable.
-func ScrollEdgeBar(c *ui.Context, options ScrollEdgeBarOptions, content func()) ui.Element {
-	o := options.resolved(c)
+func ScrollEdgeBar(options ScrollEdgeBarOptions, content func()) ui.Element {
+	o := options.resolved()
 	edge := ScrollEdgeOptions{Style: o.Style, Bottom: o.Bottom, Extent: o.Inset + o.Height, Background: o.Background}
 	if o.Style == ScrollEdgeBlur {
 		edge.Color, edge.Uncolored = o.Color, o.Uncolored
 	}
-	ScrollEdge(c, edge)
-	bar := ui.Row(c).Absolute().Left(o.Inset).Right(o.Inset).Height(o.Height).
-		Padding(0, 6).Gap(6).AlignItems(ui.Center).Radius(o.Height / 2)
+	ScrollEdge(edge)
+	// TODO(mygo 1.0): .Left(o.Inset) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Right(o.Inset) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Right(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Height(o.Height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Radius(o.Height / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	bar := ui.Row().Style(s.Position(s.Absolute), s.Left(o.Inset), s.Right(o.Inset), s.Height(o.Height), s.Padding(0, 6), s.Gap(6), s.Align(s.Center), s.Radius(o.Height/2))
 	if o.Bottom {
+		// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
 		bar.Bottom(o.Inset)
 	} else {
+		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 		bar.Top(o.Inset)
 	}
 	if o.Style == ScrollEdgeGlass {
@@ -153,6 +160,7 @@ func ScrollEdgeBar(c *ui.Context, options ScrollEdgeBarOptions, content func()) 
 			bar.Material(material)
 		}
 	} else if o.Style != ScrollEdgeBlur && o.Color.A > 0 {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		bar.Background(o.Color)
 	} else {
 		bar.PassThrough()
@@ -189,10 +197,10 @@ type ScrollEdgeOptions struct {
 	Extent float32
 	// Background is what the content scrolls over, which ScrollEdgeSoft and
 	// ScrollEdgeHard fade toward; unset, the theme's Background.
-	Background ui.Color
+	Background s.Color
 	// Color tints ScrollEdgeBlur's blur, fading out with it, so that
 	// controls over it stay legible; unset, Background at 93%.
-	Color ui.Color
+	Color s.Color
 	// Uncolored leaves the blur bare, without Color.
 	Uncolored bool
 }
@@ -201,11 +209,13 @@ type ScrollEdgeOptions struct {
 // controls over an edge of scrolling content, such as a composer. Build it
 // after the content in the same bounded, clipping container. It never takes
 // input; ScrollEdgeGlass has no edge of its own, so it draws nothing.
-func ScrollEdge(c *ui.Context, options ScrollEdgeOptions) ui.Element {
-	edge := ui.Box(c).Absolute().Left(0).Right(0).PassThrough()
+func ScrollEdge(options ScrollEdgeOptions) ui.Element {
+	edge := ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0)).PassThrough(true)
 	if options.Bottom {
+		// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
 		edge.Bottom(0)
 	} else {
+		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 		edge.Top(0)
 	}
 	extent := max(0, options.Extent)
@@ -213,24 +223,27 @@ func ScrollEdge(c *ui.Context, options ScrollEdgeOptions) ui.Element {
 	// together they reach scrollEdgeBackground at the bar's edge.
 	bg := options.Background
 	if bg.A == 0 {
-		bg = c.Theme().Background
+		bg = s.Palette.Background
 	}
-	thicken := func(base float32) ui.Color {
+	thicken := func(base float32) s.Color {
 		return bg.Alpha(1 - (1-scrollEdgeBackground)/(1-base))
 	}
 	switch options.Style {
 	case ScrollEdgeGlass:
+		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 		edge.Height(extent)
 	case ScrollEdgeHard:
 		over := thicken(glassHardEdge)
 		material := glass.ScrollEdge{Hard: true, Bottom: options.Bottom, Background: options.Background}
+		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 		edge.Height(extent).Material(tinted{material, ui.LinearGradient{From: over, To: over}})
 	case ScrollEdgeBlur:
-		mask := &ui.LinearGradient{From: ui.RGB(0, 0, 0), To: ui.Transparent, Angle: 180, Start: 0.3, End: 1}
+		mask := &ui.LinearGradient{From: s.RGB(0, 0, 0), To: s.Transparent, Angle: 180, Start: 0.3, End: 1}
 		if options.Bottom {
 			mask.Angle = 0
 		}
 		blur := glass.Blur{Radius: scrollEdgeBlur, Mask: mask}
+		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 		edge.Height(extent + scrollEdgeBlurExtra)
 		color := options.Color
 		if color.A == 0 {
@@ -249,6 +262,7 @@ func ScrollEdge(c *ui.Context, options ScrollEdgeOptions) ui.Element {
 			over.Angle = 0
 		}
 		material := glass.ScrollEdge{Bottom: options.Bottom, Background: options.Background}
+		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 		edge.Height(extent + scrollEdgeSoftExtra).Material(tinted{material, over})
 	}
 	return edge

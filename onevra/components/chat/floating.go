@@ -4,6 +4,7 @@ import (
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/plugins/glass"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -30,8 +31,8 @@ const (
 // parent a bounded height and supply a localized jumpLabel; composer typically
 // builds a GlassComposer. Applications own both states and all content;
 // builders run synchronously.
-func FloatingConversation(c *ui.Context, layout *FloatingConversationState, state *ConversationState, jumpLabel string, content, composer View) ui.Element {
-	return FloatingConversationWith(c, layout, state, FloatingConversationOptions{JumpLabel: jumpLabel, Content: content, Composer: composer})
+func FloatingConversation(layout *FloatingConversationState, state *ConversationState, jumpLabel string, content, composer View) ui.Element {
+	return FloatingConversationWith(layout, state, FloatingConversationOptions{JumpLabel: jumpLabel, Content: content, Composer: composer})
 }
 
 // FloatingConversationOptions supplies FloatingConversation's views. The
@@ -47,10 +48,11 @@ type FloatingConversationOptions struct {
 }
 
 // FloatingConversationWith is FloatingConversation with its views as options.
-func FloatingConversationWith(c *ui.Context, layout *FloatingConversationState, state *ConversationState, options FloatingConversationOptions) ui.Element {
+func FloatingConversationWith(layout *FloatingConversationState, state *ConversationState, options FloatingConversationOptions) ui.Element {
+	c := ui.Current()
 	jumpLabel, content, composer := options.JumpLabel, options.Content, options.Composer
 	inset := max(0, options.TopInset)
-	return ui.Column(c).FillWidth().Grow(1).MinHeight(0).MinWidth(0).Clip().Children(func() {
+	return ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.MinWidth(0), s.Overflow(s.Clip)).Children(func() {
 		height := layout.height
 		if height <= 0 {
 			height = 140
@@ -65,20 +67,22 @@ func FloatingConversationWith(c *ui.Context, layout *FloatingConversationState, 
 		}
 		// Leave a small gap above the floating composer without shortening
 		// the transcript viewport that scrolls behind it.
-		viewport := components.ScrollView(c, components.ScrollViewOptions{}).Key("transcript").FillWidth().Grow(1).MinHeight(0).
+		viewport := components.ScrollView(components.ScrollViewOptions{}).Key("transcript").FillWidth().Grow(1).MinHeight(0).
 			ScrollbarInsets(inset, 0, height+8, 0).TrackScroll(&state.Scroll)
 		viewport.Children(func() {
-			ui.Column(c).FillWidth().MinWidth(0).Shrink(0).AlignItems(ui.Center).Padding(22+inset, 20, 0, 20).Children(func() {
-				ui.Column(c).FillWidth().MaxWidth(ContentWidth).MinWidth(0).Gap(48).Children(func() {
-					slot := conversationSlot(c)
+			// TODO(mygo 1.0): .Padding(22 + inset) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Column().Style(s.Width(s.Fill), s.MinWidth(0), s.NoShrink(true), s.Align(s.Center), s.Padding(22+inset, 20, 0, 20)).Children(func() {
+				ui.Column().Style(s.Width(s.Fill), s.MaxWidth(ContentWidth), s.MinWidth(0), s.Gap(48)).Children(func() {
+					slot := conversationSlot()
 					saved := *slot
 					*slot = conversationScope{state: state, previousY: previousY, reading: !follow}
 					defer func() { *slot = saved }()
 					if content != nil {
-						content(c)
+						content()
 					}
 				})
-				ui.Box(c).Key("composer-clearance").Height(height + 22).Shrink(0)
+				// TODO(mygo 1.0): .Height(height + 22) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Key("composer-clearance").Style(s.Height(height+22), s.NoShrink(true))
 			})
 		})
 		// Disclosures may cancel following while building the transcript.
@@ -91,42 +95,42 @@ func FloatingConversationWith(c *ui.Context, layout *FloatingConversationState, 
 		}
 		edge := 8 + layout.footerHeight + card/2 - edgeBlurFade
 		// Bare blur: the default background tint would wash out the transcript.
-		components.ScrollEdge(c, components.ScrollEdgeOptions{Style: components.ScrollEdgeBlur, Bottom: true, Extent: edge, Uncolored: true}).Key("bottom-edge")
+		components.ScrollEdge(components.ScrollEdgeOptions{Style: components.ScrollEdgeBlur, Bottom: true, Extent: edge, Uncolored: true}).Key("bottom-edge")
 		if !follow {
-			hit := max(float32(32), components.TouchMin(c))
-			b := components.Button(c, "", components.ButtonGhost).Label(jumpLabel).Absolute().Attach(ui.AnchorBottom, ui.AnchorBottom).
+			hit := max(float32(32), components.TouchMin())
+			b := components.Button("", components.ButtonGhost).Label(jumpLabel).Absolute().Attach(s.AnchorBottom, s.AnchorBottom).
 				Bottom(height+12).Size(hit, hit).Padding(0).Radius(hit / 2)
 			t := c.Theme()
-			tint := t.Background.Alpha(.75)
+			tint := s.Palette.Background.Alpha(.75)
 			if b.Hovered() {
-				tint = t.Background.Alpha(.85)
+				tint = s.Palette.Background.Alpha(.85)
 			}
 			// A soft lift separates the floating control from the transcript it
 			// covers without reading as a hard edge.
-			shadow := ui.RGBA(0, 0, 0, 0.08)
+			shadow := s.RGBA(0, 0, 0, 0.08)
 			if t.Dark {
-				shadow = ui.RGBA(0, 0, 0, 0.22)
+				shadow = s.RGBA(0, 0, 0, 0.22)
 			}
-			b.Border(0, ui.Transparent).TextColor(t.Text).
+			b.Border(0, s.Transparent).TextColor(s.Palette.Text).
 				Material(glass.Glass{Style: glass.Regular, Tint: tint, Interactive: true}).
 				Shadow(0, 1, 2, 0, shadow)
-			b.Children(func() { components.Icon(c, lucide.ArrowDown).Size(16, 16) })
-			components.Tooltip(c, b, jumpLabel)
+			b.Children(func() { components.Icon(lucide.ArrowDown).Size(16, 16) })
+			components.Tooltip(b, jumpLabel)
 			if b.Clicked() {
 				state.JumpToLatest()
+				// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 				c.Invalidate()
 			}
 		}
-		ui.Row(c).Key("floating-composer").Absolute().Attach(ui.AnchorBottom, ui.AnchorBottom).
-			FillWidth().Justify(ui.Center).Padding(0, 20, 8, 20).Draw(func(_ *ui.Painter, r ui.Rect) {
+		ui.Row().Key("floating-composer").Style(s.Position(s.Absolute), s.Attach(s.AnchorBottom, s.AnchorBottom), s.Width(s.Fill), s.Justify(s.Center), s.Padding(0, 20, 8, 20)).Draw(func(_ *ui.Painter, r ui.Rect) {
 			if layout.height != r.H {
 				layout.height = r.H
 				c.Invalidate()
 			}
 		}).Children(func() {
-			ui.Column(c).FillWidth().MaxWidth(ContentWidth).MinWidth(0).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.MaxWidth(ContentWidth), s.MinWidth(0)).Children(func() {
 				if composer != nil {
-					composer(c)
+					composer()
 				}
 			})
 		})
@@ -137,12 +141,11 @@ func FloatingConversationWith(c *ui.Context, layout *FloatingConversationState, 
 // status the host overlays on a conversation, such as command output or
 // errors above the composer. Its height follows content, and its tighter
 // radius suits a panel docked near the window edge.
-func GlassPanel(c *ui.Context, content View) ui.Element {
-	t := c.Theme()
-	return ui.Column(c).FillWidth().MinWidth(0).Padding(8, 12).Radius(8).Border(1, t.Border).
-		Material(glass.Glass{Style: glass.Regular, Tint: t.Surface.Alpha(.6)}).Children(func() {
+func GlassPanel(content View) ui.Element {
+	return ui.Column().Style(s.Width(s.Fill), s.MinWidth(0), s.Padding(8, 12), s.Radius(8), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).
+		Material(glass.Glass{Style: glass.Regular, Tint: s.Palette.Surface.Alpha(.6)}).Children(func() {
 		if content != nil {
-			content(c)
+			content()
 		}
 	})
 }
@@ -151,10 +154,11 @@ func GlassPanel(c *ui.Context, content View) ui.Element {
 // The footer stays outside the glass so the card remains visually lightweight.
 // layout may be nil outside a floating conversation; with it, the
 // conversation's blur reaches the middle of the card at rest.
-func GlassComposer(c *ui.Context, layout *FloatingConversationState, draft *string, options ComposerOptions) ComposerResult {
+func GlassComposer(layout *FloatingConversationState, draft *string, options ComposerOptions) ComposerResult {
+	c := ui.Current()
 	theme := c.Theme()
-	result := Composer(c, draft, options)
-	tint := theme.Surface.Alpha(.6)
+	result := Composer(draft, options)
+	tint := s.Palette.Surface.Alpha(.6)
 	if result.Dragging {
 		tint = theme.Surface.Mix(theme.Text, .09).Alpha(.6)
 	}
@@ -169,6 +173,7 @@ func GlassComposer(c *ui.Context, layout *FloatingConversationState, draft *stri
 			result.Card.Draw(func(_ *ui.Painter, r ui.Rect) {
 				if layout.cardHeight != r.H {
 					layout.cardHeight = r.H
+					// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 					c.Invalidate()
 				}
 			})

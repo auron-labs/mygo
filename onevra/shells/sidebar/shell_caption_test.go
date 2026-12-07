@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -38,14 +39,15 @@ func TestCaptionGlyphSize(t *testing.T) {
 	for _, scale := range []float32{1, 1.5, 2} {
 		for _, dark := range []bool{false, true} {
 			s := newShell(ShellOptions{})
-			tt := ui.NewTester(func(c *ui.Context) {
-				c.Root().Background(ui.Transparent)
-				ui.Column(c).Children(func() {
-					s.captionButtons(c)
-					ui.Row(c).Children(func() {
-						IconButton(c, lucide.X(), "Toolbar close")
-						IconButton(c, lucide.Square(), "Toolbar maximize")
-						iconButton(c, lucide.Minus(), "Reference minus", c.Theme().Rem(0.875))
+			tt := ui.NewTester(func() {
+				c := ui.Current()
+				c.Root().Style(style.Background(style.Transparent))
+				ui.Column().Children(func() {
+					s.captionButtons()
+					ui.Row().Children(func() {
+						IconButton(lucide.X(), "Toolbar close")
+						IconButton(lucide.Square(), "Toolbar maximize")
+						iconButton(lucide.Minus(), "Reference minus", c.Theme().Rem(0.875))
 					})
 				})
 			}, 400, 200)
@@ -91,9 +93,10 @@ func TestCaptionFeedback(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		for _, scale := range []float32{1, 1.5, 2} {
 			s := newShell(ShellOptions{})
-			tt := ui.NewTester(func(c *ui.Context) {
-				c.Root().Background(ui.Transparent)
-				s.captionButtons(c)
+			tt := ui.NewTester(func() {
+				c := ui.Current()
+				c.Root().Style(style.Background(style.Transparent))
+				s.captionButtons()
 			}, 400, 100)
 			tt.SetDark(dark)
 			tt.SetPreferences(ui.Preferences{TextScale: scale})
@@ -157,7 +160,7 @@ func TestWindowsCaptionPages(t *testing.T) {
 		t.Skip("Windows caption layout")
 	}
 	s := newShell(ShellOptions{})
-	for _, page := range []func(*ui.Context){nil, func(c *ui.Context) { ui.Text(c, "Replacement") }} {
+	for _, page := range []func(){nil, func() { ui.Text("Replacement") }} {
 		s.SetPage(page)
 		for _, scale := range []float32{1, 1.5, 2} {
 			tt := ui.NewTester(s.view, 360, 480)

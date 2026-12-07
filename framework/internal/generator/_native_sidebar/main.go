@@ -84,7 +84,7 @@ type screen struct {
 	expandedWidth float32
 	railActive    bool
 	router        *ui.Router
-	phoneUI       func(*ui.Context)
+	phoneUI       func()
 }
 
 // keptState is what MyGo restores at the next launch: the page that was

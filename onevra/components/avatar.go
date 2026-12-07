@@ -5,6 +5,7 @@ import (
 	"unicode"
 
 	"github.com/auron-labs/mygo/onevra/internal/l10n"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -38,16 +39,16 @@ type AvatarOptions struct {
 // outline, so it sits on any surface without a seam. Applications own
 // loading, decoding and caching photos. Assistive technology sees an image
 // named name and its status. Key a parent for identity.
-func Avatar(c *ui.Context, name string, options AvatarOptions) ui.Element {
-	return avatar(c, name, options, 0)
+func Avatar(name string, options AvatarOptions) ui.Element {
+	return avatar(name, options, 0)
 }
 
 // avatar builds an Avatar with a separator of width w in the surface color,
 // which the photo leaves uncovered, so overlapping avatars in a group cut
 // into the ones beneath them.
-func avatar(c *ui.Context, name string, options AvatarOptions, w float32) ui.Element {
-	t := c.Theme()
-	d := avatarDiameter(c, options.Size)
+func avatar(name string, options AvatarOptions, w float32) ui.Element {
+	c := ui.Current()
+	d := avatarDiameter(options.Size)
 	label := name
 	switch options.Status {
 	case AvatarOnline:
@@ -55,25 +56,32 @@ func avatar(c *ui.Context, name string, options AvatarOptions, w float32) ui.Ele
 	case AvatarOffline:
 		label = l10n.In(c.Locale()).Label("avatarOffline", name)
 	}
-	e := ui.Box(c).Size(d, d).Shrink(0).Center().Radius(d/2).
-		Background(t.SurfaceHover).TextColor(t.Text).Border(w, t.Surface).
+	// TODO(mygo 1.0): .Size(d) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Radius(d / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	e := ui.Box().Style(s.Width(d), s.Height(d), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.Radius(d/2), s.Background(s.Palette.
+		SurfaceHover), s.TextColor(s.Palette.
+		Text), s.BorderWidth(w), s.BorderColor(s.Palette.
+		Surface)).
 		Role(ui.RoleImage).Label(label)
 	e.Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !imageMissing(options.Image) {
-			ui.Image(c, options.Image).Fit(ui.Cover).Size(d-2*w, d-2*w).Radius(d/2 - w)
+			// TODO(mygo 1.0): .Size(d - 2*w) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Radius(d/2 - w) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Image(options.Image).Fit(ui.Cover).Style(s.Width(d-2*w), s.Height(d-2*w), s.Radius(d/2-w))
 		} else {
-			ui.Text(c, avatarInitials(name)).SingleLine().Unselectable().
-				FontSize(avatarFontSize(d)).FontWeight(500)
+			// TODO(mygo 1.0): .FontSize(avatarFontSize(d)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(avatarInitials(name)).Style(s.SingleLine(true), s.FontSize(avatarFontSize(d)), s.FontWeight(500)).Unselectable()
+
 		}
 		if options.Status != AvatarNoStatus {
-			avatarStatusDot(c, d, options.Status)
+			avatarStatusDot(d, options.Status)
 		}
 	})
 	return e
 }
 
-func avatarStatusDot(c *ui.Context, d float32, status AvatarStatus) {
-	t := c.Theme()
+func avatarStatusDot(d float32, status AvatarStatus) {
 	// 8 DIPs at 28, 10 at 36, 12 at 48, at most 14; large avatars inset it
 	// toward the curve.
 	size := min(14, max(8, 4+d/6))
@@ -82,12 +90,19 @@ func avatarStatusDot(c *ui.Context, d float32, status AvatarStatus) {
 	if d < 32 {
 		ring = 1.5
 	}
-	color := t.Success
+	color := s.Palette.Success
 	if status == AvatarOffline {
-		color = t.TextMuted
+		color = s.Palette.TextMuted
 	}
-	ui.Box(c).Key(status).Absolute().Right(inset).Bottom(inset).Size(size, size).Radius(size/2).
-		Background(color).Border(ring, t.Surface).
+	// TODO(mygo 1.0): .Right(inset) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Right(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Bottom(inset) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Bottom(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Size(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Radius(size / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+	// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
+	ui.Box().Key(status).Style(s.Position(s.Absolute), s.Right(inset), s.Bottom(inset), s.Width(size), s.Height(size), s.Radius(size/2), s.Background(color), s.BorderWidth(ring), s.BorderColor(s.Palette.
+		Surface)).
 		Transition(ui.ElementTransition{
 			Animation: &ui.Snappy,
 			Enter:     &ui.Motion{Scale: .6},
@@ -97,7 +112,8 @@ func avatarStatusDot(c *ui.Context, d float32, status AvatarStatus) {
 
 // avatarDiameter returns size, or the standard diameter of 36 DIPs at a
 // 13-DIP font size, scaled with the text.
-func avatarDiameter(c *ui.Context, size float32) float32 {
+func avatarDiameter(size float32) float32 {
+	c := ui.Current()
 	if size > 0 {
 		return size
 	}

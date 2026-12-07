@@ -3,6 +3,7 @@ package components
 import (
 	"math"
 
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -10,17 +11,19 @@ import (
 // negative values show indeterminate activity. Values above 1 clamp to 1 and
 // NaN is treated as 0. Name the indicator with Label for accessibility.
 // The default height is theme-scaled; callers control width with layout methods.
-func Progress(c *ui.Context, value float64) ui.Element {
+func Progress(value float64) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	value = progressValue(value)
 	reduced := c.Preferences().ReduceMotion
-	e := ui.Box(c).Height(t.Space(1.5)).FillWidth().Role(ui.RoleProgress).Range(0, 1, value)
+	// TODO(mygo 1.0): .Height(t.Space(1.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	e := ui.Box().Style(s.Height(t.Space(1.5)), s.Width(s.Fill)).Role(ui.RoleProgress).Range(0, 1, value)
 	e.Draw(func(p *ui.Painter, r ui.Rect) {
 		if r.W <= 0 || r.H <= 0 {
 			return
 		}
 		rad := r.H / 2
-		p.Fill(r, t.Border, rad)
+		p.Fill(r, s.Palette.Border, rad)
 		x, w := r.X, r.W*float32(value)
 		if value < 0 {
 			phase := progressPhase(p, reduced)
@@ -28,7 +31,7 @@ func Progress(c *ui.Context, value float64) ui.Element {
 			x = r.X + (r.W-w)*float32((1-math.Cos(phase*2*math.Pi))/2)
 		}
 		if w > 0 {
-			p.Clip(r, rad, func() { p.Fill(ui.Rect{X: x, Y: r.Y, W: w, H: r.H}, t.Accent, rad) })
+			p.Clip(r, rad, func() { p.Fill(ui.Rect{X: x, Y: r.Y, W: w, H: r.H}, s.Palette.Accent, rad) })
 		}
 	})
 	return e
@@ -38,11 +41,13 @@ func Progress(c *ui.Context, value float64) ui.Element {
 // semantics as Progress. Completion starts at twelve o'clock and runs clockwise.
 // Its default diameter is theme-scaled. A custom non-square layout keeps the
 // ring circular and centered. Reduced Motion leaves indeterminate activity static.
-func ProgressRing(c *ui.Context, value float64) ui.Element {
+func ProgressRing(value float64) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	value = progressValue(value)
 	reduced := c.Preferences().ReduceMotion
-	e := ui.Box(c).Size(t.Space(8), t.Space(8)).Role(ui.RoleProgress).Range(0, 1, value)
+	// TODO(mygo 1.0): .Size(t.Space(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	e := ui.Box().Style(s.Width(t.Space(8)), s.Height(t.Space(8))).Role(ui.RoleProgress).Range(0, 1, value)
 	e.Draw(func(p *ui.Painter, r ui.Rect) {
 		d := min(r.W, r.H)
 		if d <= 0 {
@@ -53,7 +58,7 @@ func ProgressRing(c *ui.Context, value float64) ui.Element {
 		cx, cy := r.X+r.W/2, r.Y+r.H/2
 		var track ui.Path
 		track.Circle(cx, cy, radius)
-		p.StrokePath(&track, width, t.Border)
+		p.StrokePath(&track, width, s.Palette.Border)
 		start, sweep := -math.Pi/2, value*2*math.Pi
 		if value < 0 {
 			start += progressPhase(p, reduced) * 2 * math.Pi
@@ -68,7 +73,7 @@ func ProgressRing(c *ui.Context, value float64) ui.Element {
 		} else {
 			progressArc(&fill, cx, cy, radius, start, sweep)
 		}
-		p.StrokePath(&fill, width, t.Accent)
+		p.StrokePath(&fill, width, s.Palette.Accent)
 	})
 	return e
 }

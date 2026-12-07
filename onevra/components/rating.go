@@ -3,6 +3,7 @@ package components
 import (
 	"math"
 
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -20,14 +21,16 @@ func (r *RatingControl) Changed() bool { return r.changed }
 // Clicking the selected star clears the rating. Arrows, Home and End operate
 // on the focused control. Label supplies its accessible name. Keep the control
 // to query Changed after applying Element methods. Key a parent for identity.
-func Rating(c *ui.Context, value *int, maximum int) *RatingControl {
+func Rating(value *int, maximum int) *RatingControl {
+	c := ui.Current()
 	if value == nil {
 		panic("components.Rating: nil value")
 	}
 	maximum = max(0, maximum)
 	*value = min(maximum, max(0, *value))
 	t := c.Theme()
-	r := &RatingControl{Element: ui.Row(c).Gap(t.Space(.5)).Shrink(0).Focusable().Role(ui.RoleSlider)}
+	// TODO(mygo 1.0): .Gap(t.Space(.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	r := &RatingControl{Element: ui.Row().Style(s.Gap(t.Space(.5)), s.NoShrink(true)).Focusable().Role(ui.RoleSlider)}
 	set := func(v int) {
 		v = min(maximum, max(0, v))
 		if v != *value {
@@ -49,7 +52,9 @@ func Rating(c *ui.Context, value *int, maximum int) *RatingControl {
 	hover := -1
 	r.Element.Children(func() {
 		for i := range maximum {
-			star := ui.Box(c).Size(t.Rem(1.5), t.Rem(1.5)).Shrink(0).Role(ui.RoleNone)
+			// TODO(mygo 1.0): .Size(t.Rem(1.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			star := ui.Box().Style(s.Width(t.Rem(1.5)), s.Height(t.Rem(1.5)), s.NoShrink(true)).Role(ui.RoleNone)
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if star.Clicked() && !r.IsDisabled() {
 				if *value == i+1 {
 					set(0)
@@ -58,12 +63,13 @@ func Rating(c *ui.Context, value *int, maximum int) *RatingControl {
 				}
 				r.Focus()
 			}
+			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if star.Hovered() && !r.IsDisabled() {
 				hover = i
 			}
 			star.Draw(func(p *ui.Painter, bounds ui.Rect) {
 				filled := i < *value
-				color := t.Warning
+				color := s.Palette.Warning
 				if hover >= 0 {
 					filled, color = i <= hover, color.Alpha(.6)
 				}
@@ -72,7 +78,7 @@ func Rating(c *ui.Context, value *int, maximum int) *RatingControl {
 					p.FillPath(path, color)
 					p.StrokePath(path, 1.2, color)
 				} else {
-					p.StrokePath(path, 1.2, t.TextMuted)
+					p.StrokePath(path, 1.2, s.Palette.TextMuted)
 				}
 			})
 		}

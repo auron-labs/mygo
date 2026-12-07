@@ -4,18 +4,21 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
 func TestScrollViewAxes(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		for _, axes := range []ScrollAxes{ScrollVertical, ScrollHorizontal, ScrollBoth, ScrollAxes(255)} {
+			// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 			var state ui.ScrollState
 			var content ui.Rect
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetTheme(theme.Palette(dark))
-				ScrollView(c, ScrollViewOptions{Axes: axes}).Fill().TrackScroll(&state).Children(func() {
-					ui.Box(c).Size(600, 800).Shrink(0).Label("content").DrawOver(func(_ *ui.Painter, r ui.Rect) { content = r })
+				ScrollView(ScrollViewOptions{Axes: axes}).Style(s.Width(s.Fill), s.Height(s.Fill)).TrackScroll(&state).Children(func() {
+					ui.Box().Style(s.Width(600), s.Height(800), s.NoShrink(true)).Label("content").DrawOver(func(_ *ui.Painter, r ui.Rect) { content = r })
 				})
 			}, 200, 200)
 			x, y := float32(0), float32(600)
@@ -48,10 +51,10 @@ func TestScrollViewAxes(t *testing.T) {
 
 func TestScrollViewArrangement(t *testing.T) {
 	for _, axes := range []ScrollAxes{ScrollVertical, ScrollHorizontal, ScrollBoth} {
-		tt := ui.NewTester(func(c *ui.Context) {
-			ScrollView(c, ScrollViewOptions{Axes: axes}).Fill().Children(func() {
-				ui.Box(c).Size(40, 40).Shrink(0).Label("first")
-				ui.Box(c).Size(40, 40).Shrink(0).Label("second")
+		tt := ui.NewTester(func() {
+			ScrollView(ScrollViewOptions{Axes: axes}).Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+				ui.Box().Style(s.Width(40), s.Height(40), s.NoShrink(true)).Label("first")
+				ui.Box().Style(s.Width(40), s.Height(40), s.NoShrink(true)).Label("second")
 			})
 		}, 200, 200)
 		a, _ := tt.Find("first")
@@ -69,12 +72,14 @@ func TestScrollViewArrangement(t *testing.T) {
 func TestScrollViewInsets(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		for _, axes := range []ScrollAxes{ScrollVertical, ScrollHorizontal} {
+			// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 			var state ui.ScrollState
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetTheme(theme.Palette(dark))
-				ScrollView(c, ScrollViewOptions{Axes: axes}).Fill().
-					ScrollbarInsets(40, 10, 20, 30).TrackScroll(&state).Children(func() {
-					ui.Box(c).Size(600, 800).Shrink(0).Label("content")
+				ScrollView(ScrollViewOptions{Axes: axes}).Style(s.Width(s.Fill), s.Height(s.Fill)).
+					ScrollbarInsets(s.Pad(40, 10, 20, 30)).TrackScroll(&state).Children(func() {
+					ui.Box().Style(s.Width(600), s.Height(800), s.NoShrink(true)).Label("content")
 				})
 			}, 200, 200)
 			r, _ := tt.Find("content")

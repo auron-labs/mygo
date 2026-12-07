@@ -18,9 +18,10 @@ func TestDataMotionRetargetAndReset(t *testing.T) {
 	opts := Options{AnimationDuration: time.Second}
 	var current []float64
 	var settled bool
-	tt := ui.NewTester(func(c *ui.Context) {
-		e := ui.Box(c)
-		current = animateValues(c, e, bars, 2, keys, values, opts)
+	tt := ui.NewTester(func() {
+		e := ui.Box()
+		current = animateValues(e, bars, 2, keys, values, opts)
+		// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 		settled = e.Settled(dataProgress)
 	}, 100, 100)
 	if current[0] != 0 || !settled {
@@ -72,12 +73,12 @@ func TestDataMotionRetargetAndReset(t *testing.T) {
 }
 
 func TestChartDataTransitions(t *testing.T) {
-	views := map[string]func(*ui.Context, *State, Data, Options) ui.Element{}
+	views := map[string]func(*State, Data, Options) ui.Element{}
 	for name, view := range cartesianViews {
 		views[name] = view
 	}
-	views["Donut"] = func(c *ui.Context, state *State, data Data, opts Options) ui.Element {
-		return Donut(c, state, []Slice{
+	views["Donut"] = func(state *State, data Data, opts Options) ui.Element {
+		return Donut(state, []Slice{
 			{ID: "a", Label: "Alpha", Value: data.Series[0].Values[0]},
 			{ID: "b", Label: "Beta", Value: data.Series[0].Values[1]},
 		}, opts)
@@ -89,9 +90,10 @@ func TestChartDataTransitions(t *testing.T) {
 				opts := Options{Label: "Plot", AnimationDuration: time.Second}
 				state := State{Index: -1}
 				var settled bool
-				build := func(c *ui.Context) {
+				build := func() {
+					c := ui.Current()
 					c.SetTheme(theme.Palette(dark))
-					e := view(c, &state, data, opts)
+					e := view(&state, data, opts)
 					settled = e.Settled(dataProgress)
 				}
 				tt := ui.NewTester(build, 320, 380)
@@ -123,8 +125,8 @@ func TestAnimatedStackAndDomainStayTogether(t *testing.T) {
 		{ID: "a", Values: []float64{10}}, {ID: "b", Values: []float64{20}},
 	}}
 	var shown prepared
-	tt := ui.NewTester(func(c *ui.Context) {
-		shown = animatePrepared(c, ui.Box(c), data, Options{AnimationDuration: time.Second}, stacks, prepare(data, &State{}, stacks))
+	tt := ui.NewTester(func() {
+		shown = animatePrepared(ui.Box(), data, Options{AnimationDuration: time.Second}, stacks, prepare(data, &State{}, stacks))
 	}, 100, 100)
 	data.Series[0].Values[0], data.Series[1].Values[0] = -40, 80
 	tt.Frame()
@@ -147,8 +149,8 @@ func TestAnimatedDonutBoundariesStayJoined(t *testing.T) {
 	data := []Slice{{ID: "a"}, {ID: "b"}, {ID: "c"}}
 	values := []float64{10, 30, 60}
 	var arcs []base.Slice
-	tt := ui.NewTester(func(c *ui.Context) {
-		arcs = animateSlices(c, ui.Box(c), data, []int{0, 1, 2}, base.Pie(values, .025), Options{AnimationDuration: time.Second})
+	tt := ui.NewTester(func() {
+		arcs = animateSlices(ui.Box(), data, []int{0, 1, 2}, base.Pie(values, .025), Options{AnimationDuration: time.Second})
 	}, 100, 100)
 	values = []float64{60, 25, 15}
 	tt.Frame()
@@ -170,8 +172,8 @@ func TestAnimatedDonutBoundariesStayJoined(t *testing.T) {
 func TestDonutHoverFollowsChangingGeometry(t *testing.T) {
 	data := []Slice{{ID: "a", Value: 10}, {ID: "b", Value: 90}}
 	state := State{Index: -1}
-	tt := ui.NewTester(func(c *ui.Context) {
-		Donut(c, &state, data, Options{Label: "Plot", AnimationDuration: time.Second})
+	tt := ui.NewTester(func() {
+		Donut(&state, data, Options{Label: "Plot", AnimationDuration: time.Second})
 	}, 280, 400)
 	r, _ := tt.Find("Plot")
 	x, y := r.X+r.W/2+80, r.Y+r.H/2

@@ -6,6 +6,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -14,13 +15,14 @@ import (
 func TestRippleWithoutTakingClicks(t *testing.T) {
 	var s *state
 	clicks := 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		bg := SignalField(c, Options{})
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		bg := SignalField(Options{})
+		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 		s = ui.Local(bg, stateKey{}, func() state { return state{} })
 		bg.Children(func() {
-			ui.Column(c).Padding(40).Children(func() {
-				if components.Button(c, "Start", components.ButtonPrimary).Clicked() {
+			ui.Column().Style(style.Padding(40)).Children(func() {
+				if components.Button("Start", components.ButtonPrimary).Clicked() {
 					clicks++
 				}
 			})
@@ -50,15 +52,16 @@ func TestRippleWithoutTakingClicks(t *testing.T) {
 func TestRippleForContentTakingItsInput(t *testing.T) {
 	var s *state
 	selected := "a"
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		bg := SignalField(c, Options{})
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		bg := SignalField(Options{})
+		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 		s = ui.Local(bg, stateKey{}, func() state { return state{} })
 		bg.Children(func() {
 			items := []components.HoneycombItem{{ID: "a", Label: "A"}, {ID: "b", Label: "B"}}
-			if id := components.Honeycomb(c, components.HoneycombOptions{
+			if id := components.Honeycomb(components.HoneycombOptions{
 				Items: items, Selected: selected,
-				OnPress: func() { Ripple(c, bg) },
+				OnPress: func() { Ripple(bg) },
 			}); id != "" {
 				selected = id
 			}
@@ -107,8 +110,9 @@ func TestInertAndReducedMotionSkipRipples(t *testing.T) {
 	}{{"inert", Options{Inert: true}, false}, {"reduce motion", Options{}, true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			var s *state
-			tt := ui.NewTester(func(c *ui.Context) {
-				bg := SignalField(c, tc.o)
+			tt := ui.NewTester(func() {
+				bg := SignalField(tc.o)
+				// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 				s = ui.Local(bg, stateKey{}, func() state { return state{} })
 			}, 200, 200)
 			tt.SetPreferences(ui.Preferences{ReduceMotion: tc.reduce})

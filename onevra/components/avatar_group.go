@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/internal/l10n"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -68,9 +69,9 @@ type avatarGroupCount struct{ count, direction int }
 // keeps the stack still. Overlap and Reverse adjust how the avatars cover one
 // another. Applications own members, photos and localized labels. Key a
 // parent for identity.
-func AvatarGroup(c *ui.Context, members []AvatarGroupMember, options AvatarGroupOptions) ui.Element {
-	t := c.Theme()
-	d := avatarDiameter(c, options.Size)
+func AvatarGroup(members []AvatarGroupMember, options AvatarGroupOptions) ui.Element {
+	c := ui.Current()
+	d := avatarDiameter(options.Size)
 	limit := options.Max
 	if limit == 0 {
 		limit = 4
@@ -83,32 +84,43 @@ func AvatarGroup(c *ui.Context, members []AvatarGroupMember, options AvatarGroup
 	}
 	overlap := avatarGroupOverlap(options.Overlap, d)
 	reduce := c.Preferences().ReduceMotion
+	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+	// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 	slotMotion := ui.ElementTransition{
 		Animation: &ui.Smooth,
 		Enter:     &ui.Motion{Collapse: true, Scale: .9},
 		Exit:      &ui.Motion{Collapse: true, Scale: .9},
 	}
-	group := ui.Row(c).Height(d).Shrink(0).AlignSelf(ui.Start)
+	// TODO(mygo 1.0): .Height(d) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	group := ui.Row().Style(style.Height(d), style.NoShrink(true), style.AlignSelf(style.Start))
 	if options.Reverse {
+		// TODO(mygo 1.0): .Reverse is an attribute now: put s.Reverse(true) in the element's Style, given a signal or a function of the state
 		group.Reverse()
 	}
 	switch {
 	case overlap > 0:
+		// TODO(mygo 1.0): .PaddingStart is an attribute now: put s.PaddingStart(…) in the element's Style, given a signal or a function of the state
 		group.PaddingStart(overlap)
 	case overlap < 0:
+		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
 		group.Gap(-overlap)
 	}
 	group.Role(ui.RoleGroup).Label(label)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	fanned := group.Hovered() && !reduce
 	group.Children(func() {
 		var slots []ui.Element
 		hovered := -1
 		slot := func(key any) ui.Element {
-			s := ui.Row(c).Key(key).Height(d).Shrink(0)
+			// TODO(mygo 1.0): .Height(d) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			s := ui.Row().Key(key).Style(style.Height(d), style.NoShrink(true))
 			if overlap > 0 {
+				// TODO(mygo 1.0): .MarginStart is an attribute now: put s.MarginStart(…) in the element's Style, given a signal or a function of the state
 				s.MarginStart(-overlap)
 			}
+			// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
 			s.Transition(slotMotion)
+			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if s.Hovered() {
 				hovered = len(slots)
 			}
@@ -119,7 +131,8 @@ func AvatarGroup(c *ui.Context, members []AvatarGroupMember, options AvatarGroup
 		// accent rather than adding another outline over it.
 		ring := func(e ui.Element, hover bool) {
 			if hover {
-				e.Border(2, t.Accent)
+				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+				e.Border(2, style.Palette.Accent)
 			}
 		}
 		seen := map[string]int{}
@@ -136,15 +149,21 @@ func AvatarGroup(c *ui.Context, members []AvatarGroupMember, options AvatarGroup
 		if options.Reverse {
 			slices.Reverse(entries)
 		}
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, entry := range entries {
 			s := slot(entry.key)
 			hover := hovered == len(slots)-1
 			if entry.overflow > 0 {
 				s.Children(func() {
-					chip := ui.Box(c).Size(d, d).Shrink(0).Center().Radius(d/2).Clip().
-						Background(t.SurfaceHover).TextColor(t.TextMuted).Border(2, t.Surface).
+					// TODO(mygo 1.0): .Size(d) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Radius(d / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					chip := ui.Box().Style(style.Width(d), style.Height(d), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center), style.Radius(d/2), style.Overflow(style.Clip), style.Background(style.Palette.
+						SurfaceHover), style.TextColor(style.Palette.
+						TextMuted), style.BorderWidth(2), style.BorderColor(style.Palette.
+						Surface)).
 						Role(ui.RoleImage).Label(l10n.In(c.Locale()).Count("avatarGroupMore", entry.overflow))
 					ring(chip, hover)
+					// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 					last := ui.Local(chip, "count", func() avatarGroupCount {
 						return avatarGroupCount{entry.overflow, 1}
 					})
@@ -158,8 +177,8 @@ func AvatarGroup(c *ui.Context, members []AvatarGroupMember, options AvatarGroup
 					// More people rise in from below, fewer drop in from above.
 					shift := d * .2 * float32(last.direction)
 					chip.Children(func() {
-						ui.Text(c, "+"+strconv.Itoa(entry.overflow)).Key(entry.overflow).SingleLine().Unselectable().
-							FontSize(avatarFontSize(d)).FontWeight(500).
+						// TODO(mygo 1.0): .FontSize(avatarFontSize(d)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Text("+"+strconv.Itoa(entry.overflow)).Key(entry.overflow).Style(style.SingleLine(true), style.FontSize(avatarFontSize(d)), style.FontWeight(500)).Unselectable().
 							Transition(ui.ElementTransition{
 								Duration: avatarGroupDuration,
 								Enter:    &ui.Motion{Y: shift},
@@ -170,12 +189,12 @@ func AvatarGroup(c *ui.Context, members []AvatarGroupMember, options AvatarGroup
 				continue
 			}
 			s.Children(func() {
-				a := avatar(c, entry.member.Name, AvatarOptions{
+				a := avatar(entry.member.Name, AvatarOptions{
 					Image: entry.member.Image, Status: entry.member.Status, Size: d,
 				}, 2)
 				ring(a, hover)
 				// The tooltip repeats the accessible name, so it adds no description.
-				Tooltip(c, a, entry.member.Name)
+				Tooltip(a, entry.member.Name)
 				a.Description("")
 			})
 		}

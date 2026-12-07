@@ -6,6 +6,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -21,15 +22,15 @@ func coarse() ui.Preferences {
 
 func TestChatControlsTouchTarget(t *testing.T) {
 	removed := 0
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Fill().Padding(10).Gap(10).Children(func() {
-			Chip(c, "Model", ChipOptions{Caret: true})
-			IconAction(c, "Attach", lucide.Paperclip)
-			Attachment(c, AttachmentOptions{Label: "Notes.txt", Detail: "2 KB", RemoveLabel: "Remove file"})
-			if AttachmentPreview(c, AttachmentPreviewOptions{Label: "Photo", RemoveLabel: "Remove image"}).Remove {
+	tt := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(10), s.Gap(10)).Children(func() {
+			Chip("Model", ChipOptions{Caret: true})
+			IconAction("Attach", lucide.Paperclip)
+			Attachment(AttachmentOptions{Label: "Notes.txt", Detail: "2 KB", RemoveLabel: "Remove file"})
+			if AttachmentPreview(AttachmentPreviewOptions{Label: "Photo", RemoveLabel: "Remove image"}).Remove {
 				removed++
 			}
-			Quota(c, QuotaOptions{ID: "acct", Title: "Usage", RefreshLabel: "Refresh usage", Rows: []QuotaRow{
+			Quota(QuotaOptions{ID: "acct", Title: "Usage", RefreshLabel: "Refresh usage", Rows: []QuotaRow{
 				{Label: "Messages", Value: "12 / 40", Fraction: .3},
 			}})
 		})
@@ -52,9 +53,9 @@ func TestChatControlsTouchTarget(t *testing.T) {
 
 func TestContextMeterTouchTarget(t *testing.T) {
 	var state MeterState
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Row(c).Padding(10).Children(func() {
-			ContextMeter(c, &state, ContextMeterOptions{Label: "Usage meter", Title: "Usage", Value: "3 of 5", Fraction: .6})
+	tt := ui.NewTesterWith(func() {
+		ui.Row().Style(s.Padding(10)).Children(func() {
+			ContextMeter(&state, ContextMeterOptions{Label: "Usage meter", Title: "Usage", Value: "3 of 5", Fraction: .6})
 		})
 	}, 400, 200, ui.TesterOptions{Preferences: coarse()})
 	r, ok := tt.Find("Usage meter")
@@ -74,8 +75,8 @@ func TestActivityGroupTouchTarget(t *testing.T) {
 	opts := TurnOptions{ID: "turn", Status: Running, Steps: []Step{{ID: "g", Title: "Ran 2 tools", Group: g, Activities: []Activity{
 		{ID: "a", Action: "Read", Detail: "a.go"},
 	}}}}
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		Turn(c, &turn, opts)
+	tt := ui.NewTesterWith(func() {
+		Turn(&turn, opts)
 	}, 400, 400, ui.TesterOptions{Preferences: coarse()})
 	r, ok := tt.Find("Ran 2 tools")
 	if !ok {
@@ -92,13 +93,13 @@ func TestFloatingJumpTouchTarget(t *testing.T) {
 	var layout FloatingConversationState
 	var state ConversationState
 	draft := "Reply"
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		FloatingConversation(c, &layout, &state, "Latest", func(c *ui.Context) {
+	tt := ui.NewTesterWith(func() {
+		FloatingConversation(&layout, &state, "Latest", func() {
 			for i := range 20 {
-				components.Text(c, fmt.Sprintf("Message %d", i)).Height(40).Shrink(0)
+				components.Text(fmt.Sprintf("Message %d", i)).Height(40).Shrink(0)
 			}
-		}, func(c *ui.Context) {
-			GlassComposer(c, &layout, &draft, ComposerOptions{Label: "Reply", SendLabel: "Send"})
+		}, func() {
+			GlassComposer(&layout, &draft, ComposerOptions{Label: "Reply", SendLabel: "Send"})
 		})
 	}, 900, 600, ui.TesterOptions{Preferences: coarse()})
 	state.Scroll.Y = 0

@@ -11,6 +11,7 @@ import (
 	"sort"
 
 	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -26,7 +27,7 @@ type Node struct {
 	Group             string
 	Weight            float64
 	Size              float32
-	Color, LabelColor ui.Color
+	Color, LabelColor style.Color
 	Openable          bool
 }
 
@@ -38,7 +39,7 @@ type EdgeStyle struct {
 	Distance, Strength    float64
 	Width                 float32
 	Opacity, HoverOpacity float32
-	Color                 ui.Color
+	Color                 style.Color
 }
 
 // Edge joins two node IDs. Edges to unknown nodes and self-loops are ignored.
@@ -57,33 +58,33 @@ type Data struct {
 // edges fade toward Node while another node is hovered. A zero Background
 // leaves the host's surface visible.
 type Palette struct {
-	Node, NodeLabel         ui.Color
-	Isolated, IsolatedLabel ui.Color
+	Node, NodeLabel         style.Color
+	Isolated, IsolatedLabel style.Color
 	EdgeOpacity             float32
-	Background              ui.Color
+	Background              style.Color
 }
 
 // DefaultPalette returns the built-in light or dark palette.
 func DefaultPalette(dark bool) Palette {
 	if dark {
 		return Palette{
-			Node: ui.Hex("#9aa7b3"), NodeLabel: ui.Hex("#d4dbe2"),
-			Isolated: ui.Hex("#7d8894"), IsolatedLabel: ui.Hex("#b8c0c8"), EdgeOpacity: .25,
+			Node: style.Hex("#9aa7b3"), NodeLabel: style.Hex("#d4dbe2"),
+			Isolated: style.Hex("#7d8894"), IsolatedLabel: style.Hex("#b8c0c8"), EdgeOpacity: .25,
 		}
 	}
 	return Palette{
-		Node: ui.Hex("#626a70"), NodeLabel: ui.Hex("#3f474d"),
-		Isolated: ui.Hex("#7f878d"), IsolatedLabel: ui.Hex("#596168"), EdgeOpacity: .2,
+		Node: style.Hex("#626a70"), NodeLabel: style.Hex("#3f474d"),
+		Isolated: style.Hex("#7f878d"), IsolatedLabel: style.Hex("#596168"), EdgeOpacity: .2,
 	}
 }
 
 // GroupColor colors group index of count, with groups sorted by name.
-type GroupColor func(group string, index, count int, dark bool) (fill, label ui.Color)
+type GroupColor func(group string, index, count int, dark bool) (fill, label style.Color)
 
 // DefaultGroupColor spaces group hues evenly around the color wheel, so any
 // two groups stay distinguishable, and varies saturation and lightness by
 // name.
-func DefaultGroupColor(group string, index, count int, dark bool) (fill, label ui.Color) {
+func DefaultGroupColor(group string, index, count int, dark bool) (fill, label style.Color) {
 	hash := hashString(group)
 	hue := math.Round(math.Mod(208+float64(index)*360/float64(max(1, count)), 360)*10) / 10
 	saturation := float64(48 + (hash>>8)%28)
@@ -117,8 +118,8 @@ type Options struct {
 	Forces           Forces
 	HoverDepth       int
 	Open             func(id string)
-	Empty            func(*ui.Context)
-	Overlay          func(*ui.Context)
+	Empty            func()
+	Overlay          func()
 }
 
 // State retains layout, camera and hover between frames. Keep one per graph;
@@ -147,40 +148,49 @@ func (s *State) Fit() { s.fit(false) }
 // View builds the graph. Drag empty space or two fingers on a touchpad to
 // pan, drag nodes to move them, and use the wheel or a pinch to zoom around
 // the pointer; double-clicking empty space zooms in, or out with Shift.
-func View(c *ui.Context, state *State, data Data, opts Options) ui.Element {
+func View(state *State, data Data, opts Options) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	root := ui.Box(c).Clip().MinWidth(0)
+	root := ui.Box().Style(style.Overflow(style.Clip), style.MinWidth(0))
 	if opts.Height > 0 {
+		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .FillWidth is an attribute now: put s.Width(s.Fill) in the element's Style, given a signal or a function of the state
 		root.FillWidth().Height(opts.Height)
 	} else {
+		// TODO(mygo 1.0): .Fill is an attribute now: put s.Width(s.Fill), s.Height(s.Fill) in the element's Style, given a signal or a function of the state
 		root.Fill()
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if state == nil {
+		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 		state = ui.Local(root, "onevra.graph", func() State { return State{} })
 	}
 	palette := DefaultPalette(t.Dark)
 	if opts.Palette != nil {
 		palette = *opts.Palette
 	}
-	if palette.Background != (ui.Color{}) {
+	if palette.Background != (style.Color{}) {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		root.Background(palette.Background)
 	}
 	reduce := c.Preferences().ReduceMotion || c.Instant()
 	g := &state.graphView
 	g.update(data, opts, palette, t.Dark, reduce)
-	g.measureLabels(c)
+	g.measureLabels()
 	root.Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(g.nodes) == 0 {
-			ui.Column(c).Fill().AlignItems(ui.Center).Justify(ui.Center).Padding(t.Space(6)).Children(func() {
+			// TODO(mygo 1.0): .Padding(t.Space(6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.Padding(t.Space(6))).Children(func() {
 				if opts.Empty != nil {
-					opts.Empty(c)
+					opts.Empty()
 					return
 				}
 				text := opts.EmptyText
 				if text == "" {
 					text = "—"
 				}
-				components.Text(c, text).TextColor(t.TextMuted)
+				components.Text(text).TextColor(style.Palette.TextMuted)
 			})
 			return
 		}
@@ -188,16 +198,20 @@ func View(c *ui.Context, state *State, data Data, opts Options) ui.Element {
 		if label == "" {
 			label = fmt.Sprintf("%d nodes, %d edges", len(g.nodes), len(g.edges))
 		}
-		canvas := ui.Box(c).Key("onevra.graph.canvas").Fill().Role(ui.RoleImage).Label(label).Cursor(g.cursor())
+		// TODO(mygo 1.0): .Cursor(g.cursor()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Cursor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		canvas := ui.Box().Key("onevra.graph.canvas").Style(style.Width(style.Fill), style.Height(style.Fill), style.Cursor(g.cursor())).Role(ui.RoleImage).Label(label)
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if !canvas.Hovered() && g.gesture == gestureNone {
 			g.setHovered(-1)
 		}
 		open := opts.Open
-		g.navigation.Handle(c, canvas, g.navigate, func(ev ui.InputEvent) bool { return g.input(ev, open) })
+		g.navigation.Handle(canvas, g.navigate, func(ev ui.InputEvent) bool { return g.input(ev, open) })
 		canvas.Draw(func(p *ui.Painter, r ui.Rect) { g.draw(p, r) })
 		if opts.Overlay != nil {
 			inset := t.Space(2)
-			ui.Box(c).Absolute().Top(inset).Right(inset).Children(func() { opts.Overlay(c) })
+			// TODO(mygo 1.0): .Top(inset) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Right(inset) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Right(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(style.Position(style.Absolute), style.Top(inset), style.Right(inset)).Children(func() { opts.Overlay() })
 		}
 	})
 	return root
@@ -205,7 +219,7 @@ func View(c *ui.Context, state *State, data Data, opts Options) ui.Element {
 
 type renderNode struct {
 	id, label        string
-	fill, labelColor ui.Color
+	fill, labelColor style.Color
 	diameter         float32
 	openable         bool
 	fitted           string
@@ -215,7 +229,7 @@ type renderNode struct {
 
 type renderEdge struct {
 	source, target int
-	color          ui.Color
+	color          style.Color
 	opacity, hover float32
 	width          float32
 }
@@ -288,7 +302,7 @@ func (g *graphView) update(data Data, opts Options, palette Palette, dark, reduc
 		}
 		look.color(st.Color)
 	}
-	for _, c := range [...]ui.Color{palette.Node, palette.NodeLabel, palette.Isolated, palette.IsolatedLabel, palette.Background} {
+	for _, c := range [...]style.Color{palette.Node, palette.NodeLabel, palette.Isolated, palette.IsolatedLabel, palette.Background} {
 		look.color(c)
 	}
 	look.float(float64(palette.EdgeOpacity))
@@ -316,7 +330,7 @@ func (g *graphView) update(data Data, opts Options, palette Palette, dark, reduc
 	for i, name := range groups {
 		groupIndex[name] = i
 	}
-	type colors struct{ fill, label ui.Color }
+	type colors struct{ fill, label style.Color }
 	groupColors := make([]colors, len(groups))
 	for i, name := range groups {
 		groupColors[i].fill, groupColors[i].label = groupColor(name, i, len(groups), dark)
@@ -338,10 +352,10 @@ func (g *graphView) update(data Data, opts Options, palette Palette, dark, reduc
 		} else if degree[i] == 0 {
 			fill, labelColor = palette.Isolated, palette.IsolatedLabel
 		}
-		if n.Color != (ui.Color{}) {
+		if n.Color != (style.Color{}) {
 			fill = n.Color
 		}
-		if n.LabelColor != (ui.Color{}) {
+		if n.LabelColor != (style.Color{}) {
 			labelColor = n.LabelColor
 		}
 		weight := n.Weight
@@ -362,7 +376,7 @@ func (g *graphView) update(data Data, opts Options, palette Palette, dark, reduc
 	for i, l := range links {
 		st := l.edge.Style
 		e := renderEdge{source: l.source, target: l.target, color: st.Color, opacity: st.Opacity, hover: st.HoverOpacity, width: st.Width}
-		if e.color == (ui.Color{}) {
+		if e.color == (style.Color{}) {
 			if gi, ok := groupIndex[nodes[l.source].Group]; ok {
 				e.color = groupColors[gi].fill
 			} else {
@@ -548,7 +562,7 @@ func (h *hasher) bool(v bool) {
 	}
 }
 
-func (h *hasher) color(c ui.Color) {
+func (h *hasher) color(c style.Color) {
 	h.uint(uint64(c.R) | uint64(c.G)<<8 | uint64(c.B)<<16 | uint64(c.A)<<24)
 	if c != c.SRGB() {
 		// Wide-gamut components are unexported; formatting reaches them.
@@ -562,7 +576,7 @@ func hashString(s string) uint32 {
 	return h.Sum32()
 }
 
-func hsl(hue, saturation, lightness float64) ui.Color {
+func hsl(hue, saturation, lightness float64) style.Color {
 	h := math.Mod(math.Mod(hue, 360)+360, 360) / 60
 	s := max(0, min(saturation/100, 1))
 	l := max(0, min(lightness/100, 1))
@@ -585,5 +599,5 @@ func hsl(hue, saturation, lightness float64) ui.Color {
 	}
 	m := l - chroma/2
 	channel := func(v float64) uint8 { return uint8(math.Round((v + m) * 255)) }
-	return ui.RGB(channel(r), channel(g), channel(b))
+	return style.RGB(channel(r), channel(g), channel(b))
 }

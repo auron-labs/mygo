@@ -61,7 +61,8 @@ type localization struct {
 	formatLocale string
 }
 
-func localized(c *ui.Context) localization {
+func localized() localization {
+	c := ui.Current()
 	var words localization
 	m := l10n.In(c.Locale())
 	for _, field := range []struct {
@@ -112,7 +113,7 @@ func localized(c *ui.Context) localization {
 		*field.value = m.Text(field.key)
 	}
 	words.messages = m
-	words.region, words.formatLocale = formats(c)
+	words.region, words.formatLocale = formats()
 	words.Weekdays = i18n.Weekdays(words.formatLocale, i18n.Short, true)
 	return words
 }
@@ -120,11 +121,13 @@ func localized(c *ui.Context) localization {
 // formats returns the user's regional formats and the locale that writes
 // dates in them and the window's language, as MyGo's date controls do. Where
 // the system reports none, as in a headless Tester, CLDR's for the language.
-func formats(c *ui.Context) (i18n.Region, string) {
+func formats() (i18n.Region, string) {
+	c := ui.Current()
 	lang := c.Locale()
 	if lang == "" {
 		lang = "en"
 	}
+	// TODO(mygo 1.0): c.Region() returns a ui.Reader[i18n.Region] in 1.0: read it with Get in a binding to follow it
 	r := c.Region()
 	if r.HourCycle != 12 && r.HourCycle != 24 {
 		r = i18n.RegionFor(lang)

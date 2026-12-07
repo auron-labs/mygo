@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -16,30 +17,35 @@ func TestOverlayGlassTint(t *testing.T) {
 	for _, mode := range []bool{false, true} {
 		for _, kind := range []string{"Dialog", "Popover", "Tooltip", "Select"} {
 			t.Run(fmt.Sprintf("%v/%s", mode, kind), func(t *testing.T) {
-				backdrop := ui.RGB(0, 0, 0)
+				backdrop := s.RGB(0, 0, 0)
 				open := true
 				selected := "A"
 				var bounds ui.Rect
-				var tint ui.Color
-				tt := ui.NewTester(func(c *ui.Context) {
+				var tint s.Color
+				tt := ui.NewTester(func() {
+					c := ui.Current()
 					c.SetTheme(theme.Palette(mode))
-					tint = c.Theme().Background
-					ui.Box(c).Absolute().Left(0).Top(0).Size(480, 361).Background(backdrop)
+					tint = s.Palette.Background
+					ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(480), s.Height(361), s.Background(backdrop))
 					style := func(panel ui.Element) {
+						// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
 						panel.Size(180, 120).DrawOver(func(_ *ui.Painter, r ui.Rect) { bounds = r })
 					}
 					switch kind {
 					case "Dialog":
-						Dialog(c, &open, DialogOptions{}, style)
+						Dialog(&open, DialogOptions{}, style)
 					case "Popover":
-						anchor := Button(c, "Anchor", ButtonSecondary).Absolute().Left(100).Top(160).Size(100, 32)
-						style(Popover(c, anchor, &open, nil))
+						anchor := Button("Anchor", ButtonSecondary).Style(s.Position(s.Absolute), s.Left(100), s.Top(160), s.Width(100), s.Height(32))
+						style(Popover(anchor, &open, nil))
 					case "Tooltip":
-						tint = c.Theme().Text
-						anchor := Button(c, "Anchor", ButtonSecondary).Absolute().Left(100).Top(160)
-						style(Tooltip(c, anchor, "Hint"))
+						tint = s.Palette.Text
+						anchor := Button("Anchor", ButtonSecondary).Style(s.Position(s.Absolute), s.Left(100), s.Top(160))
+						style(Tooltip(anchor, "Hint"))
 					case "Select":
-						sel := Select(c, &selected)
+						sel := Select(&selected)
+						// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
+						// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
+						// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
 						sel.Trigger.Label("Anchor").Absolute().Left(100).Top(160)
 						sel.Popup(style)
 					}
@@ -58,6 +64,7 @@ func TestOverlayGlassTint(t *testing.T) {
 					if bounds.W <= 0 || bounds.H <= 0 {
 						t.Fatal("missing surface")
 					}
+					// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 					return tt.Image().RGBAAt(int(bounds.X+bounds.W/2), int(bounds.Y+bounds.H/2))
 				}
 				dark := sample()
@@ -75,7 +82,7 @@ func TestOverlayGlassTint(t *testing.T) {
 						t.Fatalf("panel border = %v, want %v", edge, want)
 					}
 				}
-				backdrop = ui.RGB(255, 255, 255)
+				backdrop = s.RGB(255, 255, 255)
 				light := sample()
 				if dark == light {
 					t.Fatal("surface is opaque: backdrop does not affect glass")

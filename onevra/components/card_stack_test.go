@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -16,12 +17,13 @@ func cardStackTester(state *CardStackState, events *[]CardStackEvent) *ui.Tester
 	items := []CardStackItem{{ID: "a", Label: "Lisbon"}, {ID: "b", Label: "Porto"}, {ID: "c", Label: "Faro"}}
 	for i := range items {
 		label := items[i].Label
-		items[i].Content = func(c *ui.Context, _ float32) { Text(c, label) }
+		items[i].Content = func(_ float32) { Text(label) }
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.Palette(false))
-		ui.Column(c).Fill().Padding(40).Children(func() {
-			if e := CardStack(c, state, CardStackOptions{Items: items, Label: "Trips"}); e.Action != CardStackNone {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(40)).Children(func() {
+			if e := CardStack(state, CardStackOptions{Items: items, Label: "Trips"}); e.Action != CardStackNone {
 				*events = append(*events, e)
 			}
 		})

@@ -10,10 +10,10 @@ import (
 func TestCatalogFollowsWindowLanguage(t *testing.T) {
 	day := time.Date(2026, 10, 9, 12, 30, 0, 0, time.UTC)
 	count := 0.0
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Children(func() {
-			Calendar(c, &day)
-			NumberInput(c, &count, 0, 10, 1).Label("数量")
+	tt := ui.NewTester(func() {
+		ui.Column().Children(func() {
+			Calendar(&day)
+			NumberInput(&count, 0, 10, 1).Label("数量")
 		})
 	}, 500, 500)
 	tt.SetLocale("zh-Hans")

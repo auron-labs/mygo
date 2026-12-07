@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -23,20 +24,21 @@ func TestImageBuildsPlaceholderThenInvalidatesWithDecodedImage(t *testing.T) {
 
 	var avatarSource ui.ImageSource
 	builds := 0
-	tester := ui.NewTester(func(c *ui.Context) {
+	tester := ui.NewTester(func() {
 		builds++
 		// Avatar-style custom rendering uses Load and owns the decoded source.
-		avatarSource, _ = cache.Load(c, rawURL, LoadOptions{MaxSide: 16})
-		cache.Image(c, rawURL, ImageOptions{
+		avatarSource, _ = cache.Load(rawURL, LoadOptions{MaxSide: 16})
+		cache.Image(rawURL, ImageOptions{
 			MaxSide:     16,
-			Placeholder: ui.RGB(0, 0, 255),
-		}).Size(20, 20)
+			Placeholder: s.RGB(0, 0, 255),
+		}).Style(s.Width(20), s.Height(20))
 	}, 60, 60)
 
 	initialBuilds := builds
 	if avatarSource != nil {
 		t.Fatalf("first frame already had an avatar source: %v", avatarSource)
 	}
+	// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 	initial := tester.Image().RGBAAt(10, 10)
 	if initial.B < 200 || initial.R > 80 {
 		t.Fatalf("first frame center = %+v, want blue placeholder", initial)
@@ -67,10 +69,10 @@ func TestImageKeepsPlaceholderAfterFailure(t *testing.T) {
 
 	var loadErr error
 	builds := 0
-	tester := ui.NewTester(func(c *ui.Context) {
+	tester := ui.NewTester(func() {
 		builds++
-		_, loadErr = cache.Load(c, rawURL, LoadOptions{MaxSide: 16})
-		cache.Image(c, rawURL, ImageOptions{MaxSide: 16, Placeholder: ui.RGB(0, 0, 255)}).Size(20, 20)
+		_, loadErr = cache.Load(rawURL, LoadOptions{MaxSide: 16})
+		cache.Image(rawURL, ImageOptions{MaxSide: 16, Placeholder: s.RGB(0, 0, 255)}).Style(s.Width(20), s.Height(20))
 	}, 60, 60)
 
 	waitFor(t, "worker failure", func() bool { return cacheError(cache, rawURL, 16) != nil })
@@ -81,6 +83,7 @@ func TestImageKeepsPlaceholderAfterFailure(t *testing.T) {
 	if loadErr == nil {
 		t.Fatal("Load did not expose the negative-cached failure")
 	}
+	// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 	pixel := tester.Image().RGBAAt(10, 10)
 	if pixel.B < 200 || pixel.R > 80 {
 		t.Fatalf("failed frame center = %+v, want blue placeholder", pixel)
@@ -105,9 +108,9 @@ func TestNegativeCachedViewRecoversWhenRetryExpires(t *testing.T) {
 	var avatarSource ui.ImageSource
 	var loadErr error
 	builds := 0
-	tester := ui.NewTester(func(c *ui.Context) {
+	tester := ui.NewTester(func() {
 		builds++
-		avatarSource, loadErr = cache.Load(c, rawURL, LoadOptions{MaxSide: 16})
+		avatarSource, loadErr = cache.Load(rawURL, LoadOptions{MaxSide: 16})
 	}, 60, 60)
 
 	waitFor(t, "initial failure", func() bool { return cacheError(cache, rawURL, 16) != nil })

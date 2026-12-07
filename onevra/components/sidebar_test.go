@@ -8,22 +8,25 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
-func sidebarFixture(dark bool, selected *int, disabled bool) func(*ui.Context) {
-	return func(c *ui.Context) {
+func sidebarFixture(dark bool, selected *int, disabled bool) func() {
+	return func() {
+		c := ui.Current()
 		c.SetTheme(theme.Palette(dark))
-		Sidebar(c).Disabled(disabled).Children(func() {
-			SidebarSection(c, "Locations", func() {
-				if SidebarItem(c, "Home", lucide.House(), *selected == 0).Clicked() {
+		Sidebar().Disabled(disabled).Children(func() {
+			SidebarSection("Locations", func() {
+				// TODO(mygo 1.0): this handler changes *selected, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				SidebarItem("Home", lucide.House(), *selected == 0).OnClick(func() {
 					*selected = 0
-				}
-				if SidebarItem(c, "Files", nil, *selected == 1).Clicked() {
+				})
+				SidebarItem("Files", nil, *selected == 1).OnClick(func() {
 					*selected = 1
-				}
+				})
 			})
-			SidebarSection(c, "Account", nil)
+			SidebarSection("Account", nil)
 		})
 	}
 }
@@ -39,7 +42,8 @@ func TestSidebarAppearance(t *testing.T) {
 		if heading.Y != 0 || home.X != 12 || home.W != 196 || files.Y-home.Y-home.H != 4 || account.Y-files.Y-files.H != 12 {
 			t.Fatalf("unexpected sidebar spacing: %v %v %v %v", heading, home, files, account)
 		}
-		blank := ui.NewTester(func(c *ui.Context) { c.SetTheme(theme.Palette(dark)) }, 220, 300)
+		blank := ui.NewTester(func() { c := ui.Current(); c.SetTheme(theme.Palette(dark)) }, 220, 300)
+		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		if tt.Image().RGBAAt(20, 299) != blank.Image().RGBAAt(20, 299) {
 			t.Fatal("sidebar must preserve its host background")
 		}
@@ -107,13 +111,14 @@ func TestSidebarImageItem(t *testing.T) {
 	// A wide image must fit the icon square whole: full width, letterboxed.
 	wide := solidBitmap(80, 40, red)
 	var size, inset float32
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
 		size, inset = c.Theme().Space(4.5), c.Theme().Space(2)
-		Sidebar(c).Children(func() {
-			SidebarItem(c, "Icon", lucide.House(), false)
-			SidebarImageItem(c, "Image", wide, false)
-			SidebarImageItem(c, "Empty", nil, false)
+		Sidebar().Children(func() {
+			SidebarItem("Icon", lucide.House(), false)
+			SidebarImageItem("Image", wide, false)
+			SidebarImageItem("Empty", nil, false)
 		})
 	}, 220, 200)
 	icon, _ := tt.Find("Icon")
@@ -122,7 +127,10 @@ func TestSidebarImageItem(t *testing.T) {
 		t.Fatalf("image item = %v, want the height of %v", item, icon)
 	}
 	x, y := item.X+inset, item.Y+item.H/2
-	isRed := func(x, y float32) bool { return tt.Image().RGBAAt(int(x), int(y)) == red }
+	isRed := func(x, y float32) bool {
+		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
+		return tt.Image().RGBAAt(int(x), int(y)) == red
+	}
 	if !isRed(x+size*.25, y) || !isRed(x+size*.75, y) {
 		t.Fatal("image does not fill the icon square's width")
 	}
@@ -137,12 +145,13 @@ func TestSidebarImageItem(t *testing.T) {
 func TestSidebarItemWithSlots(t *testing.T) {
 	label := "A project name long enough to need an ellipsis"
 	var inset float32
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
 		inset = c.Theme().Space(2)
-		Sidebar(c).Children(func() {
-			SidebarItemWithSlots(c, label, false, nil, func(c *ui.Context, size float32) {
-				ui.Box(c).Size(size, size).Shrink(0).Label("mark")
+		Sidebar().Children(func() {
+			SidebarItemWithSlots(label, false, nil, func(size float32) {
+				ui.Box().Style(s.Width(size), s.Height(size), s.NoShrink(true)).Label("mark")
 			})
 		})
 	}, 220, 200)
@@ -159,13 +168,14 @@ func TestSidebarItemWithSlots(t *testing.T) {
 
 func TestSidebarItemWithContent(t *testing.T) {
 	label := "Project"
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
-		Sidebar(c).Children(func() {
-			SidebarItemWithContent(c, label, false, nil, func(c *ui.Context) ui.Element {
-				return ui.Box(c).Size(400, 12).Shrink(0).Label("content")
-			}, func(c *ui.Context, size float32) {
-				ui.Box(c).Size(size, size).Shrink(0).Label("mark")
+		Sidebar().Children(func() {
+			SidebarItemWithContent(label, false, nil, func() ui.Element {
+				return ui.Box().Style(s.Width(400), s.Height(12), s.NoShrink(true)).Label("content")
+			}, func(size float32) {
+				ui.Box().Style(s.Width(size), s.Height(size), s.NoShrink(true)).Label("mark")
 			})
 		})
 	}, 220, 200)
@@ -184,17 +194,18 @@ func TestSidebarItemWithContent(t *testing.T) {
 func TestSidebarSectionWithActions(t *testing.T) {
 	clicks := 0
 	build := func(actions bool) *ui.Tester {
-		return ui.NewTester(func(c *ui.Context) {
-			Sidebar(c).Children(func() {
-				var add func(c *ui.Context)
+		return ui.NewTester(func() {
+			Sidebar().Children(func() {
+				var add func()
 				if actions {
-					add = func(c *ui.Context) {
-						if IconButton(c, lucide.Plus(), "Add", IconButtonCompact).Clicked() {
+					add = func() {
+						// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+						IconButton(lucide.Plus(), "Add", IconButtonCompact).OnClick(func() {
 							clicks++
-						}
+						})
 					}
 				}
-				SidebarSectionWithActions(c, "Devices", add, func() { SidebarItem(c, "Laptop", nil, false) })
+				SidebarSectionWithActions("Devices", add, func() { SidebarItem("Laptop", nil, false) })
 			})
 		}, 220, 300)
 	}

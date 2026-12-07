@@ -4,23 +4,24 @@ import (
 	"fmt"
 
 	"github.com/auron-labs/mygo/onevra/components"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
 func ExampleSidebarItemWithLeading() {
 	// The application owns what the mark represents; the slot can compose
 	// text, images and status decorations without a new component variant.
-	mark := func(c *ui.Context, size float32) {
-		ui.Box(c).Size(size, size).Shrink(0).Radius(size * .2).Center().
-			Background(c.Theme().Accent).Children(func() {
-			components.Text(c, "A").FontSize(size * .6).TextColor(c.Theme().AccentText)
+	mark := func(size float32) {
+		ui.Box().Style(s.Width(size), s.Height(size), s.NoShrink(true), s.Radius(size*.2), s.Align(s.Center), s.Justify(s.Center), s.Background(s.Palette.
+			Accent)).Children(func() {
+			components.Text("A").FontSize(size * .6).TextColor(s.Palette.AccentText)
 		})
 	}
 	state := components.SettingsState{}
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() {
-			components.SidebarItemWithLeading(c, "Workspace", true, mark)
-			components.Settings(c, &state, []components.SettingsCategory{{
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			components.SidebarItemWithLeading("Workspace", true, mark)
+			components.Settings(&state, []components.SettingsCategory{{
 				ID: "workspace", Title: "Workspace settings", Leading: mark,
 			}}, components.SettingsOptions{})
 		})

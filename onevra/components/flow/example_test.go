@@ -12,8 +12,8 @@ import (
 func ExampleView() {
 	var state flow.State
 	selected := ""
-	card := func(title, detail string) func(*ui.Context) {
-		return func(c *ui.Context) { flow.Card(c, flow.CardOptions{Title: title, Description: detail}) }
+	card := func(title, detail string) func() {
+		return func() { flow.Card(flow.CardOptions{Title: title, Description: detail}) }
 	}
 	data := flow.Data{
 		Nodes: []flow.Node{
@@ -29,9 +29,9 @@ func ExampleView() {
 			{Source: "prototype", Target: "review"},
 		},
 	}
-	view := func(c *ui.Context) {
-		theme.Apply(c)
-		flow.View(c, &state, data, flow.Options{
+	view := func() {
+		theme.Apply()
+		flow.View(&state, data, flow.Options{
 			Label: "Project plan", Height: 480, Selected: selected,
 			Select: func(id string) { selected = id },
 		})

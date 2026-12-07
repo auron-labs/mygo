@@ -12,7 +12,7 @@ import (
 func TestShellEffectiveVibrancy(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		t.Run(map[bool]string{false: "light", true: "dark"}[dark], func(t *testing.T) {
-			s := newShell(ShellOptions{Theme: theme.Onevra, LeftToolbar: func(c *ui.Context) { ui.Spacer(c) }})
+			s := newShell(ShellOptions{Theme: theme.Onevra, LeftToolbar: func() { ui.Spacer() }})
 			tt := ui.NewTester(s.view, 820, 600)
 			tt.SetDark(dark)
 			tt.SetPreferences(ui.Preferences{ReduceMotion: true})
@@ -43,7 +43,7 @@ func TestShellEffectiveVibrancy(t *testing.T) {
 					t.Fatal("collapsed sidebar left transparency")
 				}
 				s.SetLeftExpanded(true)
-				s.SetPage(func(*ui.Context) {})
+				s.SetPage(func() {})
 				tt.Frame()
 				if tt.Image().RGBAAt(100, 400).A != 255 {
 					t.Fatal("replacement page must stay opaque")

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -14,11 +15,13 @@ func TestButtonVariantsClick(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		for _, variant := range variants {
 			clicked := false
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetTheme(theme.Palette(dark))
-				if Button(c, "OK", variant).Clicked() {
+				// TODO(mygo 1.0): this handler changes clicked, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				Button("OK", variant).OnClick(func() {
 					clicked = true
-				}
+				})
 			}, 300, 100)
 			if err := tt.Click("OK"); err != nil {
 				t.Fatal(err)
@@ -33,18 +36,21 @@ func TestButtonVariantsClick(t *testing.T) {
 func TestButtonToolbarFace(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		face, hover, _, _ := toolbarFace(theme.Palette(dark))
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(dark))
-			Button(c, "Copy", ButtonToolbar)
+			Button("Copy", ButtonToolbar)
 		}, 300, 100)
 		r, ok := tt.Find("Copy")
 		if !ok {
 			t.Fatal("button not found")
 		}
 		// Inside the horizontal padding, clear of the label glyphs and border.
-		sample := func() ui.Color {
+		sample := func() s.Color {
+			// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 			p := tt.Image().RGBAAt(int(r.X+4), int(r.Y+r.H/2))
-			return ui.Color{R: p.R, G: p.G, B: p.B, A: p.A}
+			// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+			return s.Color{R: p.R, G: p.G, B: p.B, A: p.A}
 		}
 		if got := sample(); got.R != face.R || got.G != face.G || got.B != face.B {
 			t.Fatalf("dark=%v: face %v, want %v", dark, got, face)
@@ -58,21 +64,22 @@ func TestButtonToolbarFace(t *testing.T) {
 
 func TestButtonCursorOverridesParent(t *testing.T) {
 	for _, variant := range []ButtonVariant{ButtonPrimary, ButtonSecondary, ButtonOutline, ButtonGhost, ButtonLink, ButtonToolbar} {
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.LightPalette())
-			ui.Row(c).Fill().Cursor(ui.CursorText).Children(func() {
-				Button(c, "Default", variant)
-				Button(c, "Explicit", variant).Cursor(ui.CursorPointer)
+			ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Cursor(s.CursorText)).Children(func() {
+				Button("Default", variant)
+				Button("Explicit", variant).Style(s.Cursor(s.CursorPointer))
 			})
 		}, 300, 100)
-		defaultCursor := ui.CursorDefault
+		defaultCursor := s.CursorDefault
 		if variant == ButtonLink {
-			defaultCursor = ui.CursorPointer
+			defaultCursor = s.CursorPointer
 		}
 		for _, want := range []struct {
 			label  string
-			cursor ui.Cursor
-		}{{"Default", defaultCursor}, {"Explicit", ui.CursorPointer}} {
+			cursor s.CursorShape
+		}{{"Default", defaultCursor}, {"Explicit", s.CursorPointer}} {
 			r, ok := tt.Find(want.label)
 			if !ok {
 				t.Fatalf("missing %s button", want.label)
@@ -83,7 +90,7 @@ func TestButtonCursorOverridesParent(t *testing.T) {
 			}
 		}
 		tt.Move(290, 90)
-		if tt.Cursor() != ui.CursorText {
+		if tt.Cursor() != s.CursorText {
 			t.Fatal("parent cursor lost outside buttons")
 		}
 	}
@@ -91,11 +98,13 @@ func TestButtonCursorOverridesParent(t *testing.T) {
 
 func TestButtonKeyboard(t *testing.T) {
 	clicked := false
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
-		if Button(c, "Save", ButtonPrimary).Clicked() {
+		// TODO(mygo 1.0): this handler changes clicked, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		Button("Save", ButtonPrimary).OnClick(func() {
 			clicked = true
-		}
+		})
 	}, 300, 100)
 	tt.Key(0, ui.KeyTab)
 	tt.Key(0, ui.KeySpace)
@@ -107,10 +116,11 @@ func TestButtonKeyboard(t *testing.T) {
 func TestButtonDisabledDims(t *testing.T) {
 	sample := func(disabled bool) (r, g, b uint8) {
 		var rect ui.Rect
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.LightPalette())
-			ui.Column(c).Disabled(disabled).Fill().Children(func() {
-				Button(c, "OK", ButtonPrimary)
+			ui.Column().Disabled(disabled).Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+				Button("OK", ButtonPrimary)
 			})
 		}, 300, 100)
 		var ok bool
@@ -119,6 +129,7 @@ func TestButtonDisabledDims(t *testing.T) {
 			t.Fatal("button not found")
 		}
 		// Inside the left padding, clear of the label glyphs.
+		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		p := tt.Image().RGBAAt(int(rect.X+6), int(rect.Y+rect.H/2))
 		return p.R, p.G, p.B
 	}
@@ -137,16 +148,18 @@ func TestButtonLinkInline(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		for _, disabled := range []bool{false, true} {
 			clicks := 0
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetTheme(theme.Palette(dark))
-				ui.Column(c).Fill().AlignItems(ui.Start).Disabled(disabled).Children(func() {
-					ui.Text(c, "Details").Label("plain")
-					RichText(c).Children(func() {
-						ui.Text(c, "Read ")
-						if Button(c, "Details", ButtonLink).Clicked() {
+				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Start)).Disabled(disabled).Children(func() {
+					ui.Text("Details").Label("plain")
+					RichText().Children(func() {
+						ui.Text("Read ")
+						// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+						Button("Details", ButtonLink).OnClick(func() {
 							clicks++
-						}
-						ui.Text(c, " for more.")
+						})
+						ui.Text(" for more.")
 					})
 				})
 			}, 300, 120)
@@ -188,14 +201,16 @@ func TestButtonLinkInline(t *testing.T) {
 
 func TestButtonSecondaryFill(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		var want ui.Color
-		tt := ui.NewTester(func(c *ui.Context) {
+		var want s.Color
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(dark))
 			want = c.Theme().Background.Mix(c.Theme().Text, .08)
-			Button(c, "Secondary", ButtonSecondary)
+			Button("Secondary", ButtonSecondary)
 		}, 300, 100)
 		r, _ := tt.Find("Secondary")
 		tt.Move(290, 90)
+		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		pixel := tt.Image().RGBAAt(int(r.X+6), int(r.Y+r.H/2))
 		if pixel.R != want.R || pixel.G != want.G || pixel.B != want.B {
 			t.Fatalf("dark=%v: default fill = %v, want %v", dark, pixel, want)
@@ -223,13 +238,14 @@ func TestButtonSecondaryFill(t *testing.T) {
 
 func TestButtonPrimaryBorderAndHeight(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(dark))
-			ui.Row(c).Gap(12).Children(func() {
-				Button(c, "Primary", ButtonPrimary)
-				Button(c, "Secondary", ButtonSecondary)
-				Button(c, "Outline", ButtonOutline)
-				Button(c, "Ghost", ButtonGhost)
+			ui.Row().Style(s.Gap(12)).Children(func() {
+				Button("Primary", ButtonPrimary)
+				Button("Secondary", ButtonSecondary)
+				Button("Outline", ButtonOutline)
+				Button("Ghost", ButtonGhost)
 			})
 		}, 400, 100)
 		primary, ok := tt.Find("Primary")
@@ -247,8 +263,9 @@ func TestButtonPrimaryBorderAndHeight(t *testing.T) {
 			palette = theme.DarkPalette()
 		}
 		x, y := primary.X+primary.W/2, primary.Y+primary.H/2
-		check := func(want ui.Color) {
+		check := func(want s.Color) {
 			t.Helper()
+			// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 			edge := tt.Image().RGBAAt(int(x), int(primary.Y))
 			if edge.R != want.R || edge.G != want.G || edge.B != want.B {
 				t.Fatalf("dark=%v: primary border = %v, want %v", dark, edge, want)
@@ -267,18 +284,20 @@ func TestButtonPrimaryBorderAndHeight(t *testing.T) {
 func TestButtonGhostTransparentBorder(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		var palette *ui.Theme
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(dark))
 			palette = c.Theme()
-			Button(c, "Ghost", ButtonGhost)
+			Button("Ghost", ButtonGhost)
 		}, 200, 100)
 		r, ok := tt.Find("Ghost")
 		if !ok {
 			t.Fatal("ghost button not found")
 		}
 		x, y := r.X+r.W/2, r.Y+r.H/2
-		check := func(want ui.Color) {
+		check := func(want s.Color) {
 			t.Helper()
+			// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 			edge := tt.Image().RGBAAt(int(x), int(r.Y))
 			if edge.R != want.R || edge.G != want.G || edge.B != want.B {
 				t.Fatalf("dark=%v: ghost edge = %v, want %v", dark, edge, want)
@@ -295,9 +314,10 @@ func TestButtonGhostTransparentBorder(t *testing.T) {
 }
 
 func TestButtonLabel(t *testing.T) {
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
-		Button(c, "Delete", ButtonSecondary)
+		Button("Delete", ButtonSecondary)
 	}, 300, 100)
 	if !tt.HasText("Delete") {
 		t.Error("button label not shown")

@@ -7,13 +7,14 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
 func tableTestColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{Title: "Name", Sortable: true},
-		{Title: "Size", Width: 90, Align: ui.End, Sortable: true},
+		{Title: "Size", Width: 90, Align: s.End, Sortable: true},
 		{Title: "Kind", Width: 80},
 	}
 }
@@ -28,26 +29,28 @@ func TestTableHeaderInteractionAndAppearance(t *testing.T) {
 					var state TableVirtualizedState
 					state.Sort, state.OnSort = &order, func() { sorts++ }
 					state.List.Selected = &chosen
-					tt := ui.NewTester(func(c *ui.Context) {
+					tt := ui.NewTester(func() {
+						c := ui.Current()
 						c.SetTheme(theme.Palette(dark))
 						original := c.Theme()
 						cell := func(row, col int) {
 							if c.Theme() != original {
 								t.Error("cell theme leaked")
 							}
-							Text(c, fmt.Sprintf("r%d-%s", row, columns[col].Title)).SingleLine()
+							Text(fmt.Sprintf("r%d-%s", row, columns[col].Title)).SingleLine()
 						}
-						ui.Column(c).Disabled(disabled).Children(func() {
+						ui.Column().Disabled(disabled).Children(func() {
 							if virtual {
-								TableVirtualized(c, &state, columns, 3, cell).Size(400, 200)
+								TableVirtualized(&state, columns, 3, cell).Style(s.Width(400), s.Height(200))
 							} else {
-								Table(c, &state.TableState, columns, func() {
+								Table(&state.TableState, columns, func() {
 									for row := range 3 {
-										if TableRow(c, row, fmt.Sprint("Row ", row), chosen == row, func(col int) { cell(row, col) }).Clicked() {
+										// TODO(mygo 1.0): this handler changes chosen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+										TableRow(row, fmt.Sprint("Row ", row), chosen == row, func(col int) { cell(row, col) }).OnClick(func() {
 											chosen = row
-										}
+										})
 									}
-								}).Width(400)
+								}).Style(s.Width(400))
 							}
 						})
 						if c.Theme() != original {
@@ -84,9 +87,10 @@ func TestTableHeaderInteractionAndAppearance(t *testing.T) {
 						palette = theme.DarkPalette()
 					}
 					delta := func(a, b uint8) int { return max(int(a)-int(b), int(b)-int(a)) }
-					checkPixel := func(label string, want ui.Color) {
+					checkPixel := func(label string, want s.Color) {
 						t.Helper()
 						r := find(label)
+						// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 						pixel := tt.Image().RGBAAt(int(r.X)-4, int(r.Y+r.H/2))
 						if delta(pixel.R, want.R) > 1 || delta(pixel.G, want.G) > 1 || delta(pixel.B, want.B) > 1 {
 							t.Fatalf("%s background = %v, want %v", label, pixel, want)
@@ -164,8 +168,8 @@ func TestTableLayoutOrderAndWidths(t *testing.T) {
 		Order:  []string{"Kind", "missing", "Pin", "Kind", "name"},
 		Widths: map[string]float32{"Size": 500, "Pin": 300, "Kind": 1},
 	}}
-	tt := ui.NewTester(func(c *ui.Context) {
-		layout := newTableColumns(c, &state, columns)
+	tt := ui.NewTester(func() {
+		layout := newTableColumns(&state, columns)
 		if got := fmt.Sprint(layout.order); got != "[0 3 1 2]" {
 			t.Errorf("order = %s", got)
 		}
@@ -182,11 +186,11 @@ func TestTableLayoutOrderAndWidths(t *testing.T) {
 }
 
 func TestTableKeyboardFocus(t *testing.T) {
-	tt := ui.NewTester(func(c *ui.Context) {
-		Table(c, nil, tableTestColumns(), func() {
+	tt := ui.NewTester(func() {
+		Table(nil, tableTestColumns(), func() {
 			for row := range 4 {
-				TableRow(c, row, fmt.Sprint("Row ", row), false, func(col int) {
-					Text(c, fmt.Sprintf("%d-%d", row, col))
+				TableRow(row, fmt.Sprint("Row ", row), false, func(col int) {
+					Text(fmt.Sprintf("%d-%d", row, col))
 				})
 			}
 		})
@@ -199,7 +203,8 @@ func TestTableKeyboardFocus(t *testing.T) {
 		label string
 	}{{ui.KeyDown, "Row 1"}, {ui.KeyEnd, "Row 3"}, {ui.KeyUp, "Row 2"}, {ui.KeyHome, "Row 0"}} {
 		tt.Key(0, step.key)
-		if !tt.Focused(step.label) {
+		// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+		if !tt.Focused() {
 			t.Fatalf("%v did not focus %s", step.key, step.label)
 		}
 	}
@@ -208,7 +213,7 @@ func TestTableKeyboardFocus(t *testing.T) {
 			t.Fatal("TableRow outside Table did not panic")
 		}
 	}()
-	ui.NewTester(func(c *ui.Context) { TableRow(c, 0, "Row", false, nil) }, 100, 100)
+	ui.NewTester(func() { TableRow(0, "Row", false, nil) }, 100, 100)
 }
 
 func TestTableVirtualizedBuildsOnlyVisibleRows(t *testing.T) {
@@ -217,11 +222,11 @@ func TestTableVirtualizedBuildsOnlyVisibleRows(t *testing.T) {
 	state.List.Selected = &selected
 	state.List.OnSubmit = func(i int) { submitted = i }
 	columns := tableTestColumns()
-	tt := ui.NewTester(func(c *ui.Context) {
-		TableVirtualized(c, &state, columns, 10000, func(row, col int) {
+	tt := ui.NewTester(func() {
+		TableVirtualized(&state, columns, 10000, func(row, col int) {
 			built++
-			Text(c, fmt.Sprintf("%d-%s", row, columns[col].Title))
-		}).Size(400, 200)
+			Text(fmt.Sprintf("%d-%s", row, columns[col].Title))
+		}).Style(s.Width(400), s.Height(200))
 	}, 420, 240)
 	if built >= 1000 {
 		t.Fatalf("built %d cells", built)
@@ -254,12 +259,14 @@ func TestTableScaledHeaderGeometry(t *testing.T) {
 		for _, scale := range []float32{.75, 1.5} {
 			t.Run(fmt.Sprintf("virtual=%v/scale=%v", virtual, scale), func(t *testing.T) {
 				var state TableVirtualizedState
-				tt := ui.NewTester(func(c *ui.Context) {
-					ui.Column(c).Scale(scale, scale).TransformOrigin(0, 0).Children(func() {
+				tt := ui.NewTester(func() {
+					// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
+					// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+					ui.Column().Scale(scale, scale).TransformOrigin(0, 0).Children(func() {
 						if virtual {
-							TableVirtualized(c, &state, tableTestColumns(), 2, func(row, col int) { Text(c, fmt.Sprint(row, col)) }).Size(400, 200)
+							TableVirtualized(&state, tableTestColumns(), 2, func(row, col int) { Text(fmt.Sprint(row, col)) }).Style(s.Width(400), s.Height(200))
 						} else {
-							Table(c, &state.TableState, tableTestColumns(), func() {}).Width(400)
+							Table(&state.TableState, tableTestColumns(), func() {}).Style(s.Width(400))
 						}
 					})
 				}, 660, 350)

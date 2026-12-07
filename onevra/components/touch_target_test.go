@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -23,8 +24,8 @@ func coarse() ui.Preferences {
 // the other tests assert.
 func TestIconButtonTouchTarget(t *testing.T) {
 	for _, style := range []IconButtonStyle{IconButtonPlain, IconButtonToolbar, IconButtonCompact} {
-		tt := ui.NewTesterWith(func(c *ui.Context) {
-			IconButton(c, lucide.Settings(), "Settings", style)
+		tt := ui.NewTesterWith(func() {
+			IconButton(lucide.Settings(), "Settings", style)
 		}, 200, 100, ui.TesterOptions{Preferences: coarse()})
 		r, ok := tt.Find("Settings")
 		if !ok {
@@ -37,8 +38,8 @@ func TestIconButtonTouchTarget(t *testing.T) {
 }
 
 func TestSidebarItemTouchTarget(t *testing.T) {
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		SidebarItem(c, "Inbox", lucide.Inbox(), false)
+	tt := ui.NewTesterWith(func() {
+		SidebarItem("Inbox", lucide.Inbox(), false)
 	}, 240, 100, ui.TesterOptions{Preferences: coarse()})
 	r, ok := tt.Find("Inbox")
 	if !ok || r.H < 44 {
@@ -49,8 +50,8 @@ func TestSidebarItemTouchTarget(t *testing.T) {
 func TestTagRemoveTouchTarget(t *testing.T) {
 	tags := []string{"alpha", "beta"}
 	changed := false
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		if TagInput(c, &tags).Changed() {
+	tt := ui.NewTesterWith(func() {
+		if TagInput(&tags).Changed() {
 			changed = true
 		}
 	}, 400, 200, ui.TesterOptions{Preferences: coarse()})
@@ -66,9 +67,9 @@ func TestTagRemoveTouchTarget(t *testing.T) {
 }
 
 func TestMenuRowTouchTarget(t *testing.T) {
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		more := IconButton(c, lucide.Ellipsis(), "More", IconButtonPlain)
-		MenuButton(c, more, func(m *Menu) {
+	tt := ui.NewTesterWith(func() {
+		more := IconButton(lucide.Ellipsis(), "More", IconButtonPlain)
+		MenuButton(more, func(m *Menu) {
 			m.Item("Rename")
 			m.Item("Duplicate")
 		})
@@ -87,9 +88,10 @@ func TestMenuRowTouchTarget(t *testing.T) {
 
 func TestToastCloseTouchTarget(t *testing.T) {
 	closed := false
-	tt := ui.NewTesterWith(func(c *ui.Context) {
+	tt := ui.NewTesterWith(func() {
+		c := ui.Current()
 		c.AddToast(ui.Toast{ID: "Saved", Title: "Saved", Timeout: -1, OnClose: func() { closed = true }})
-		Toasts(c)
+		Toasts()
 	}, 800, 600, ui.TesterOptions{Preferences: coarse()})
 	r, ok := tt.Find("Close")
 	if !ok || r.W < 44 || r.H < 44 {
@@ -106,13 +108,14 @@ func TestToastCloseTouchTarget(t *testing.T) {
 // right-click does, and that a tap on its item chooses it.
 func TestContextMenuLongPress(t *testing.T) {
 	chosen := ""
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Column(c).Fill().Padding(20).Children(func() {
-			row := ui.ButtonBase(c).Key("row").Label("Report").Size(200, 40)
-			ContextMenu(c, row, func(m *Menu) {
-				if m.Item("Open").Chosen() {
+	tt := ui.NewTesterWith(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(20)).Children(func() {
+			row := ui.ButtonBase().Key("row").Label("Report").Style(s.Width(200), s.Height(40))
+			ContextMenu(row, func(m *Menu) {
+				// TODO(mygo 1.0): this handler changes chosen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				m.Item("Open").OnClick(func() {
 					chosen = "Open"
-				}
+				})
 			})
 		})
 	}, 500, 400, ui.TesterOptions{Preferences: coarse()})
@@ -139,9 +142,9 @@ func TestContextMenuLongPress(t *testing.T) {
 // screen, at the coarse pointer's minimum height.
 func TestContextMenuFitsPhoneWindow(t *testing.T) {
 	const w, h = 390.0, 844.0
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		card := ui.Box(c).Fill().Label("Card")
-		ContextMenu(c, card, func(m *Menu) {
+	tt := ui.NewTesterWith(func() {
+		card := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Label("Card")
+		ContextMenu(card, func(m *Menu) {
 			for i := range 12 {
 				m.Item(fmt.Sprintf("Item %02d", i))
 			}
@@ -172,8 +175,8 @@ func TestContextMenuFitsPhoneWindow(t *testing.T) {
 // still fits a phone window's width.
 func TestCalendarTouchTarget(t *testing.T) {
 	value := time.Date(2026, time.November, 19, 0, 0, 0, 0, time.UTC)
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		Calendar(c, &value)
+	tt := ui.NewTesterWith(func() {
+		Calendar(&value)
 	}, 400, 500, ui.TesterOptions{Preferences: coarse()})
 	for _, label := range []string{"Today", "Previous month", "Next month", "November 19, 2026"} {
 		r, ok := tt.Find(label)
@@ -196,8 +199,8 @@ func TestCalendarTouchTarget(t *testing.T) {
 // pointer's minimum square inside its scrolling columns.
 func TestTimePickerTouchTarget(t *testing.T) {
 	value := time.Date(2026, time.November, 19, 9, 41, 0, 0, time.UTC)
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		TimePicker(c, &value).Label("Time")
+	tt := ui.NewTesterWith(func() {
+		TimePicker(&value).Label("Time")
 	}, 400, 300, ui.TesterOptions{Preferences: coarse()})
 	if err := tt.Click("Time"); err != nil {
 		t.Fatal(err)

@@ -33,7 +33,7 @@ func newScreen(t *testing.T, initial preferences) *screen {
 }
 
 func newTester(s *screen) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) { theme.Apply(c); s.view(c) }, 640, 640)
+	return ui.NewTester(func() { theme.Apply(); s.view() }, 640, 640)
 }
 
 func TestImportJobProgressAndCancel(t *testing.T) {
@@ -769,7 +769,7 @@ func TestFoundUpdateOffersInstallAndReportsFailure(t *testing.T) {
 // area.
 func phoneTester(s *screen, width, height int) *ui.Tester {
 	s.onPhone = true
-	tt := ui.NewTester(func(c *ui.Context) { theme.Apply(c); s.view(c) }, width, height)
+	tt := ui.NewTester(func() { theme.Apply(); s.view() }, width, height)
 	tt.SetInsets(47, 12, 34, 9)
 	tt.Frame()
 	return tt
@@ -821,7 +821,7 @@ func TestPhoneFingerReachesEveryControl(t *testing.T) {
 
 // Every control on the main screen has an accessible name and a role.
 func TestPhoneControlsHaveNamesAndRoles(t *testing.T) {
-	named := []ui.Role{
+	named := []ui.AccessRole{
 		ui.RoleButton, ui.RoleLink, ui.RoleCheckBox, ui.RoleRadio, ui.RoleSwitch, ui.RoleTab,
 		ui.RoleTextField, ui.RoleComboBox, ui.RolePopUpButton, ui.RoleToggleButton, ui.RoleSlider,
 	}

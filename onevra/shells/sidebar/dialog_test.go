@@ -12,16 +12,18 @@ func TestShellDialogWindowDrag(t *testing.T) {
 		open := true
 		actions := 0
 		var height float32
-		content := func(c *ui.Context) {
-			height = HeaderHeight(c)
-			components.Dialog(c, &open, components.DialogOptions{Label: "Modal"}, func(p ui.Element) {
+		content := func() {
+			height = HeaderHeight()
+			components.Dialog(&open, components.DialogOptions{Label: "Modal"}, func(p ui.Element) {
+				// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 				p.Width(1000).Height(1000)
 			})
 		}
 		s := newShell(ShellOptions{
 			Content: content,
-			ContentTitle: func(c *ui.Context) {
-				if components.Button(c, "Header action", components.ButtonPrimary).Clicked() {
+			ContentTitle: func() {
+				if components.Button("Header action", components.ButtonPrimary).Clicked() {
 					actions++
 				}
 			},

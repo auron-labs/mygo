@@ -20,7 +20,9 @@ type dataMotion struct {
 	from, target []float64
 }
 
-func animateValues(c *ui.Context, e ui.Element, kind kind, columns int, keys []string, target []float64, opts Options) []float64 {
+func animateValues(e ui.Element, kind kind, columns int, keys []string, target []float64, opts Options) []float64 {
+	c := ui.Current()
+	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 	st := ui.Local(e, "onevra.chart.data", func() dataMotion { return dataMotion{} })
 	duration := opts.AnimationDuration
 	if duration == 0 {
@@ -38,6 +40,7 @@ func animateValues(c *ui.Context, e ui.Element, kind kind, columns int, keys []s
 	if !compatible || duration < 0 || c.Preferences().ReduceMotion || c.Instant() {
 		st.kind, st.columns, st.keys = kind, columns, slices.Clone(keys)
 		st.from, st.target = slices.Clone(target), slices.Clone(target)
+		// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 		e.Jump(dataProgress, 1)
 		return target
 	}
@@ -45,6 +48,7 @@ func animateValues(c *ui.Context, e ui.Element, kind kind, columns int, keys []s
 	if !changed && e.Settled(dataProgress) {
 		return target
 	}
+	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 	progress := e.Animate(dataProgress, 1, duration)
 	current := interpolateValues(st.from, st.target, progress)
 	if changed {
@@ -74,9 +78,9 @@ func interpolateValues(from, to []float64, progress float32) []float64 {
 	return values
 }
 
-func animatePrepared(c *ui.Context, e ui.Element, data Data, opts Options, kind kind, p prepared) prepared {
+func animatePrepared(e ui.Element, data Data, opts Options, kind kind, p prepared) prepared {
 	if !p.valid {
-		animateValues(c, e, kind, 0, nil, nil, opts)
+		animateValues(e, kind, 0, nil, nil, opts)
 		return p
 	}
 	keys := slices.Clone(data.Labels)
@@ -86,7 +90,8 @@ func animatePrepared(c *ui.Context, e ui.Element, data Data, opts Options, kind 
 		keys = append(keys, data.Series[j].ID)
 		values = append(values, p.values[k]...)
 	}
-	values = animateValues(c, e, kind, len(data.Labels), keys, values, opts)
+	values = animateValues(e, kind, len(data.Labels), keys, values, opts)
+	// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 	if e.Settled(dataProgress) {
 		return p
 	}
@@ -100,13 +105,13 @@ func animatePrepared(c *ui.Context, e ui.Element, data Data, opts Options, kind 
 	return p
 }
 
-func animateSlices(c *ui.Context, e ui.Element, data []Slice, indices []int, arcs []base.Slice, opts Options) []base.Slice {
+func animateSlices(e ui.Element, data []Slice, indices []int, arcs []base.Slice, opts Options) []base.Slice {
 	keys := make([]string, len(indices))
 	boundaries := make([]float64, len(arcs))
 	for j, i := range indices {
 		keys[j], boundaries[j] = data[i].ID, arcs[j].End
 	}
-	boundaries = animateValues(c, e, donuts, 0, keys, boundaries, opts)
+	boundaries = animateValues(e, donuts, 0, keys, boundaries, opts)
 	start := 0.0
 	for i := range arcs {
 		arcs[i].Start, arcs[i].End = start, boundaries[i]

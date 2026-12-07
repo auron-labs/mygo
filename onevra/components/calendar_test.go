@@ -7,6 +7,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -15,12 +16,13 @@ func TestCalendarPickerTextBoxAppearance(t *testing.T) {
 		date := time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC)
 		value := date.Format("2006-01-02")
 		picker := true
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(mode))
 			if picker {
-				CalendarPicker(c, &date).Width(200).Height(32)
+				CalendarPicker(&date).Width(200).Height(32)
 			} else {
-				TextBox(c, &value, TextBoxOptions{LeadingIcon: lucide.CalendarDays()}).Width(200).Height(32)
+				TextBox(&value, TextBoxOptions{LeadingIcon: lucide.CalendarDays()}).Style(s.Width(200), s.Height(32))
 			}
 		}, 220, 50)
 		first := append([]byte(nil), tt.Image().Pix...)
@@ -30,6 +32,7 @@ func TestCalendarPickerTextBoxAppearance(t *testing.T) {
 		// Compare the leading inset, including the surface, border and muted icon.
 		for y := 0; y < 32; y++ {
 			for x := 0; x < 30; x++ {
+				// TODO(mygo 1.0): .PixOffset is not in 1.0: see docs/ui/migration.md
 				i := img.PixOffset(x, y)
 				if !bytes.Equal(first[i:i+4], img.Pix[i:i+4]) {
 					t.Fatalf("picker differs from TextBox at %d,%d in theme %v", x, y, mode)
@@ -59,9 +62,9 @@ func TestCalendarPickerInteraction(t *testing.T) {
 		original := value
 		changes := 0
 		disabled := false
-		tt := ui.NewTester(func(c *ui.Context) {
-			ui.Column(c).Fill().Padding(20).Disabled(disabled).Children(func() {
-				picker := CalendarPicker(c, &value)
+		tt := ui.NewTester(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(20)).Disabled(disabled).Children(func() {
+				picker := CalendarPicker(&value)
 				picker.Label("Date").Width(400)
 				if picker.Changed() {
 					changes++
@@ -121,8 +124,8 @@ func TestCalendarPickerInteraction(t *testing.T) {
 func TestCalendarFixedGeometry(t *testing.T) {
 	var bounds ui.Rect
 	value := time.Date(2024, 2, 1, 0, 0, 0, 0, time.UTC)
-	tt := ui.NewTester(func(c *ui.Context) {
-		Calendar(c, &value).DrawOver(func(_ *ui.Painter, r ui.Rect) { bounds = r })
+	tt := ui.NewTester(func() {
+		Calendar(&value).DrawOver(func(_ *ui.Painter, r ui.Rect) { bounds = r })
 	}, 600, 500)
 	tt.Frame()
 	initial := bounds

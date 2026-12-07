@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -11,7 +12,8 @@ func TestColorHSLConversion(t *testing.T) {
 	for r := 0; r < 256; r += 17 {
 		for g := 0; g < 256; g += 17 {
 			for b := 0; b < 256; b += 17 {
-				c := ui.Color{R: uint8(r), G: uint8(g), B: uint8(b), A: 128}
+				// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+				c := s.Color{R: uint8(r), G: uint8(g), B: uint8(b), A: 128}
 				if got := colorToHSV(c).hsl().hsv().color(c.A); got != c {
 					t.Fatalf("HSL round trip %v -> %v", c, got)
 				}
@@ -21,11 +23,12 @@ func TestColorHSLConversion(t *testing.T) {
 }
 
 func TestColorHSLFields(t *testing.T) {
-	value := ui.RGB(255, 0, 0)
+	value := s.RGB(255, 0, 0)
 	changes := 0
 	var state *colorViewState
-	tt := ui.NewTester(func(c *ui.Context) {
-		v := ColorView(c, &value)
+	tt := ui.NewTester(func() {
+		v := ColorView(&value)
+		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 		state = ui.Local(v.Element, "color-view", func() colorViewState { return colorViewState{} })
 		if v.Changed() {
 			changes++
@@ -57,7 +60,7 @@ func TestColorHSLFields(t *testing.T) {
 	typeField("Hue degrees", "120")
 	typeField("Saturation percent", "50%")
 	typeField("Lightness percent", "50%")
-	if value != ui.RGB(64, 191, 64) {
+	if value != s.RGB(64, 191, 64) {
 		t.Fatal("HSL editing", value)
 	}
 	for _, end := range []string{"0", "100"} {
@@ -66,7 +69,8 @@ func TestColorHSLFields(t *testing.T) {
 		typeField("Saturation percent", "75%")
 		typeField("Opacity percent", "50%")
 		typeField("Lightness percent", "50%")
-		if value != (ui.Color{R: 32, G: 32, B: 223, A: 128}) {
+		// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+		if value != (s.Color{R: 32, G: 32, B: 223, A: 128}) {
 			t.Fatal("HSL endpoint lost channels", value)
 		}
 	}
@@ -77,7 +81,7 @@ func TestColorHSLFields(t *testing.T) {
 	if changes != count || state.fields[0] != "240" || state.fields[1] != "75%" || state.fields[2] != "50%" {
 		t.Fatal("format change rounded channels", state.fields)
 	}
-	value = ui.RGB(0, 255, 255)
+	value = s.RGB(0, 255, 255)
 	tt.Frame()
 	if state.fields[0] != "180" || state.fields[1] != "100%" || state.fields[2] != "50%" {
 		t.Fatal("external HSL sync", state.fields)
@@ -85,19 +89,23 @@ func TestColorHSLFields(t *testing.T) {
 }
 
 func TestColorCopyMenu(t *testing.T) {
-	value := ui.Color{R: 255, A: 128}
+	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+	value := s.Color{R: 255, A: 128}
 	disabled := false
 	changes := 0
 	var clipboard string
 	var state *colorViewState
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Disabled(disabled).Children(func() {
-			v := ColorView(c, &value)
+	tt := ui.NewTester(func() {
+		c := ui.Current()
+		ui.Column().Disabled(disabled).Children(func() {
+			v := ColorView(&value)
+			// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 			state = ui.Local(v.Element, "color-view", func() colorViewState { return colorViewState{} })
 			if v.Changed() {
 				changes++
 			}
 		})
+		// TODO(mygo 1.0): c.ReadClipboard is gone: c.Clipboard().Text() (Data for other formats)
 		clipboard = c.ReadClipboard()
 	}, 360, 550)
 	wants := map[string]string{
@@ -119,7 +127,8 @@ func TestColorCopyMenu(t *testing.T) {
 		if clipboard != wants[format] {
 			t.Fatalf("copy %s: %q", format, clipboard)
 		}
-		if changes != 0 || state.format != colorRGBA || value != (ui.Color{R: 255, A: 128}) {
+		// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+		if changes != 0 || state.format != colorRGBA || value != (s.Color{R: 255, A: 128}) {
 			t.Fatal("copy mutated editor")
 		}
 	}
@@ -152,15 +161,17 @@ func TestColorCopyMenu(t *testing.T) {
 }
 
 func TestColorFieldFiltering(t *testing.T) {
-	value := ui.RGB(12, 34, 56)
+	value := s.RGB(12, 34, 56)
 	var state *colorViewState
 	var paste string
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		if paste != "" {
 			c.WriteClipboard(paste)
 			paste = ""
 		}
-		v := ColorView(c, &value)
+		v := ColorView(&value)
+		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 		state = ui.Local(v.Element, "color-view", func() colorViewState { return colorViewState{} })
 	}, 360, 550)
 	replace := func(label, text string, clipboard bool) {
@@ -194,7 +205,8 @@ func TestColorFieldFiltering(t *testing.T) {
 		t.Fatal("invalid paste accepted")
 	}
 	replace("Hex color", "#AABBCC80", true)
-	if value != (ui.Color{R: 170, G: 187, B: 204, A: 128}) {
+	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+	if value != (s.Color{R: 170, G: 187, B: 204, A: 128}) {
 		t.Fatal("valid hex paste", value)
 	}
 	for _, text := range []string{"#GG0000", "123456789", "##112233", "rgb(1,2,3)"} {
@@ -232,8 +244,9 @@ func TestColorFieldFiltering(t *testing.T) {
 }
 
 func TestColorHexIsPlainText(t *testing.T) {
-	value := ui.Color{R: 12, G: 34, B: 56, A: 128}
-	tt := ui.NewTester(func(c *ui.Context) { ColorView(c, &value) }, 360, 550)
+	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+	value := s.Color{R: 12, G: 34, B: 56, A: 128}
+	tt := ui.NewTester(func() { ColorView(&value) }, 360, 550)
 	for _, label := range []string{"Adjust Hex color", "Hex color Increase", "Hex color Decrease", "Red Increase", "Opacity percent Increase"} {
 		if _, ok := tt.Find(label); ok {
 			t.Fatalf("unexpected numeric control: %s", label)
@@ -256,21 +269,25 @@ func TestColorHexIsPlainText(t *testing.T) {
 	}
 	tt.Key(selectionModifier(), ui.KeyA)
 	tt.Type("#AABBCC80")
-	if value != (ui.Color{R: 170, G: 187, B: 204, A: 128}) {
+	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+	if value != (s.Color{R: 170, G: 187, B: 204, A: 128}) {
 		t.Fatal("hex text editing", value)
 	}
 }
 
 func TestColorFieldScrub(t *testing.T) {
-	value := ui.Color{R: 100, G: 50, B: 150, A: 128}
+	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+	value := s.Color{R: 100, G: 50, B: 150, A: 128}
 	disabled := false
 	changes := 0
 	unit := float32(1)
 	var state *colorViewState
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		unit = c.Theme().Space(.25)
-		ui.Column(c).Disabled(disabled).Children(func() {
-			v := ColorView(c, &value)
+		ui.Column().Disabled(disabled).Children(func() {
+			v := ColorView(&value)
+			// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 			state = ui.Local(v.Element, "color-view", func() colorViewState { return colorViewState{} })
 			if v.Changed() {
 				changes++

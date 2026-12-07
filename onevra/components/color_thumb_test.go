@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -12,11 +13,11 @@ func TestColorPlaneThumbOverhang(t *testing.T) {
 		for _, disabled := range []bool{false, true} {
 			for _, corner := range [][2]float32{{0, 0}, {1, 0}, {0, 1}, {1, 1}} {
 				t.Run(fmt.Sprint(dark, disabled, corner), func(t *testing.T) {
-					value := ui.RGB(255, 0, 0)
+					value := s.RGB(255, 0, 0)
 					off, changes := false, 0
-					tt := ui.NewTester(func(c *ui.Context) {
-						ui.Column(c).Padding(30).Disabled(off).Children(func() {
-							if ColorView(c, &value).Changed() {
+					tt := ui.NewTester(func() {
+						ui.Column().Style(s.Padding(30)).Disabled(off).Children(func() {
+							if ColorView(&value).Changed() {
 								changes++
 							}
 						})
@@ -37,11 +38,12 @@ func TestColorPlaneThumbOverhang(t *testing.T) {
 					tt.Press(x, y)
 					tt.Move(cx, cy)
 					tt.Release(cx, cy)
+					// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 					if disabled {
 						if value != before || changes != count {
 							t.Fatal("disabled plane accepted thumb input")
 						}
-					} else if value != ui.RGB(128, 64, 64) || changes <= count || !tt.Focused("Saturation and brightness") {
+					} else if value != s.RGB(128, 64, 64) || changes <= count || !tt.Focused() {
 						t.Fatalf("overhang drag did not focus/update plane: %v, changes=%d", value, changes-count)
 					}
 				})
@@ -55,11 +57,12 @@ func TestColorChannelOverhangSemantics(t *testing.T) {
 		for _, end := range []float64{0, hi} {
 			for _, dark := range []bool{false, true} {
 				value, disabled, changes := end, false, 0
-				tt := ui.NewTester(func(c *ui.Context) {
-					ui.Column(c).Padding(30).Disabled(disabled).Children(func() {
-						e := colorChannel(c, &value, hi, "Channel", func(p *ui.Painter, r ui.Rect) {
-							p.Fill(r, ui.RGB(200, 30, 100), 0)
+				tt := ui.NewTester(func() {
+					ui.Column().Style(s.Padding(30)).Disabled(disabled).Children(func() {
+						e := colorChannel(&value, hi, "Channel", func(p *ui.Painter, r ui.Rect) {
+							p.Fill(r, s.RGB(200, 30, 100), 0)
 						})
+						// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 						if e.Changed() {
 							changes++
 						}
@@ -77,7 +80,8 @@ func TestColorChannelOverhangSemantics(t *testing.T) {
 				}
 				tt.Move(r.X+r.W/2, y)
 				tt.Release(r.X+r.W/2, y)
-				if value != hi/2 || changes != 1 || !tt.Focused("Channel") {
+				// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+				if value != hi/2 || changes != 1 || !tt.Focused() {
 					t.Fatalf("captured drag: value=%v changes=%d", value, changes)
 				}
 				tt.Key(0, ui.KeyEnd)
@@ -103,11 +107,12 @@ func TestColorChannelOverhangSemantics(t *testing.T) {
 func TestColorViewFingerDrag(t *testing.T) {
 	for _, touch := range []bool{false, true} {
 		t.Run(fmt.Sprint("raw=", touch), func(t *testing.T) {
-			value := ui.RGB(255, 0, 0)
+			value := s.RGB(255, 0, 0)
 			changes := 0
 			var state *colorViewState
-			tt := ui.NewTester(func(c *ui.Context) {
-				v := ColorView(c, &value)
+			tt := ui.NewTester(func() {
+				v := ColorView(&value)
+				// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 				state = ui.Local(v.Element, "color-view", func() colorViewState { return colorViewState{} })
 				if v.Changed() {
 					changes++
@@ -144,11 +149,11 @@ func TestColorViewFingerDrag(t *testing.T) {
 			down(plane.X+plane.W/2, plane.Y+plane.H/2)
 			move(plane.X-10, plane.Y+plane.H+10)
 			up(plane.X-10, plane.Y+plane.H+10)
-			if value != ui.RGB(0, 0, 0) || changes == 0 {
+			if value != s.RGB(0, 0, 0) || changes == 0 {
 				t.Fatalf("plane drag set %v, changes=%d", value, changes)
 			}
 
-			value, changes = ui.RGB(255, 0, 0), 0
+			value, changes = s.RGB(255, 0, 0), 0
 			tt.Frame()
 			hue, ok := tt.Find("Hue")
 			if !ok {

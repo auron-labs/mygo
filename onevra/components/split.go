@@ -3,6 +3,7 @@ package components
 import (
 	"math"
 
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -68,8 +69,8 @@ func (s *SplitControl) AutoFocus() *SplitControl {
 // move it by Theme.Space(2.5), and Home/End move to the effective limits.
 // Label defaults to "Divider". Nil builders leave their panes empty.
 // Double-clicking the divider restores SplitOptions.Default when set.
-func Split(c *ui.Context, size *float32, first, second func(), options ...SplitOptions) *SplitControl {
-	return split(c, "components.Split", size, false, first, second, options)
+func Split(size *float32, first, second func(), options ...SplitOptions) *SplitControl {
+	return split("components.Split", size, false, first, second, options)
 }
 
 // SplitPercent is Split with *percent the share of the room, from 0 to 100,
@@ -81,14 +82,15 @@ func Split(c *ui.Context, size *float32, first, second func(), options ...SplitO
 //
 //	SplitPercent(c, &percent, files, editor).Fill()
 //	SplitPercent(c, &percent, preview, console, SplitOptions{Orientation: Vertical}).Fill()
-func SplitPercent(c *ui.Context, percent *float32, first, second func(), options ...SplitOptions) *SplitControl {
-	return split(c, "components.SplitPercent", percent, true, first, second, options)
+func SplitPercent(percent *float32, first, second func(), options ...SplitOptions) *SplitControl {
+	return split("components.SplitPercent", percent, true, first, second, options)
 }
 
 // split shares the room between first and second: *value is first's size in
 // DIPs, or with percent its share of the room.
-func split(c *ui.Context, name string, value *float32, percent bool, first, second func(), options []SplitOptions) *SplitControl {
-	words := localized(c)
+func split(name string, value *float32, percent bool, first, second func(), options []SplitOptions) *SplitControl {
+	c := ui.Current()
+	words := localized()
 	if len(options) > 1 {
 		panic(name + ": at most one options value")
 	}
@@ -111,12 +113,14 @@ func split(c *ui.Context, name string, value *float32, percent bool, first, seco
 		o.SecondMin = t.Space(10)
 	}
 	vertical := o.Orientation == Vertical
-	s := &SplitControl{Element: ui.Box(c).Column().MinWidth(0).MinHeight(0)}
+	s := &SplitControl{Element: ui.Box().Style(style.Direction(style.Vertical), style.MinWidth(0), style.MinHeight(0))}
 	s.Element.Children(func() {
-		in := ui.Box(c).Key("panes").Grow(1).MinWidth(0).MinHeight(0).AlignItems(ui.Stretch).Clip()
+		in := ui.Box().Key("panes").Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.Align(style.Stretch), style.Overflow(style.Clip))
 		total := in.LayoutBounds().W
+		// TODO(mygo 1.0): .Row is an attribute now: put s.Direction(s.Horizontal) in the element's Style, given a signal or a function of the state
 		in.Row()
 		if vertical {
+			// TODO(mygo 1.0): .Column is an attribute now: put s.Direction(s.Vertical) in the element's Style, given a signal or a function of the state
 			in.Column()
 			total = in.LayoutBounds().H
 		}
@@ -128,6 +132,7 @@ func split(c *ui.Context, name string, value *float32, percent bool, first, seco
 				actual = r.H
 			}
 			if actual != total {
+				// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 				c.Invalidate()
 			}
 		})
@@ -140,24 +145,28 @@ func split(c *ui.Context, name string, value *float32, percent bool, first, seco
 		}
 		position := max(lo, min(preferred, hi))
 		in.Children(func() {
-			a := ui.Box(c).Key("first").Shrink(0).MinWidth(0).MinHeight(0).Clip()
+			a := ui.Box().Key("first").Style(style.NoShrink(true), style.MinWidth(0), style.MinHeight(0), style.Overflow(style.Clip))
 			if first != nil {
 				a.Children(first)
 			}
-			div := ui.Box(c).Key("divider").Shrink(0).Focusable().FocusRing(false).
-				Role(ui.RoleSplitter).Label(words.Divider).Background(t.Border)
+			div := ui.Box().Key("divider").Style(style.NoShrink(true), style.Background(style.Palette.
+				Border)).Focusable().FocusRing(false).
+				Role(ui.RoleSplitter).Label(words.Divider)
 			s.divider = div
-			b := ui.Box(c).Key("second").Grow(1).Shrink(1).MinWidth(0).MinHeight(0).Clip()
+			b := ui.Box().Key("second").Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.MinHeight(0), style.Overflow(style.Clip))
 			if second != nil {
 				b.Children(second)
 			}
-			handle := ui.Box(c).Key("handle").Absolute()
+			handle := ui.Box().Key("handle").Style(style.Position(style.Absolute))
 			back, forth := ui.KeyLeft, ui.KeyRight
 			if vertical {
 				back, forth = ui.KeyUp, ui.KeyDown
 			}
 			next := position
+			// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
+			// TODO(mygo 1.0): IsDisabled is gone: a drawing reads p.Disabled(), true while the element or one it is inside is disabled
 			if dx, dy, held := handle.Dragged(); held && !handle.IsDisabled() {
+				// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
 				div.Focus()
 				if vertical {
 					next += dy
@@ -166,6 +175,7 @@ func split(c *ui.Context, name string, value *float32, percent bool, first, seco
 				}
 			}
 			step := t.Space(2.5)
+			// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
 			if div.Shortcut(0, back) {
 				next -= step
 			}
@@ -178,7 +188,9 @@ func split(c *ui.Context, name string, value *float32, percent bool, first, seco
 			if div.Shortcut(0, ui.KeyEnd) {
 				next = hi
 			}
+			// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
 			if o.Default > 0 && handle.DoubleClicked() && !handle.IsDisabled() {
+				// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
 				div.Focus()
 				next = o.Default
 				if percent {
@@ -201,17 +213,32 @@ func split(c *ui.Context, name string, value *float32, percent bool, first, seco
 			}
 			grip := t.Space(1.5)
 			if vertical {
+				// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 				a.Height(position)
+				// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 				div.Height(1)
-				handle.Left(0).Right(0).Top(position - (grip-1)/2).Height(grip).Cursor(ui.CursorResizeNS)
+				// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
+				handle.Left(0).Right(0).Top(position - (grip-1)/2).Height(grip).Cursor(style.CursorResizeNS)
 			} else {
+				// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 				a.Width(position)
+				// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 				div.Width(1)
-				handle.Top(0).Bottom(0).Left(position - (grip-1)/2).Width(grip).Cursor(ui.CursorResizeEW)
+				// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
+				handle.Top(0).Bottom(0).Left(position - (grip-1)/2).Width(grip).Cursor(style.CursorResizeEW)
 			}
 			focus := div.FocusVisible()
 			handle.Draw(func(p *ui.Painter, r ui.Rect) {
 				if focus {
+					// TODO(mygo 1.0): p.FocusRing takes one radius in 1.0, not four: p.FocusRing(r, radius) (was [4]float32{})
 					p.FocusRing(r, [4]float32{})
 				}
 			})

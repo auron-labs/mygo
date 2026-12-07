@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	mygostyle "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -18,7 +19,7 @@ type tile struct {
 	// tints it; from and fromAmount are where a data transition starts.
 	rect, from         ui.Rect
 	amount, fromAmount float32
-	color              ui.Color
+	color              mygostyle.Color
 	style, hover       Style
 	branch             bool
 	// label and value share the top row; big and caption stack below it in
@@ -105,7 +106,8 @@ const (
 
 // begin prepares the frame's measurements; sizes are recomputed each frame
 // because the data is borrowed.
-func (v *view) begin(c *ui.Context, nodes []Node, opts Options) {
+func (v *view) begin(nodes []Node, opts Options) {
+	c := ui.Current()
 	t := c.Theme()
 	if v.sizes == nil {
 		v.sizes, v.measures = make(map[*Node]float64), make(map[*Node]float64)
@@ -128,7 +130,8 @@ func (v *view) begin(c *ui.Context, nodes []Node, opts Options) {
 		if m, ok := v.texts[k]; ok {
 			return m.w, m.h
 		}
-		w, h := c.MeasureText(0, ui.Span{Text: s, Size: size, Weight: weight})
+		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
+		w, h := c.MeasureText(0, ui.Span{Text: s, Style: mygostyle.Of(mygostyle.FontSize(size), mygostyle.FontWeight(mygostyle.Weight(weight)))})
 		v.texts[k] = textSize{w, h}
 		return w, h
 	}
@@ -273,7 +276,8 @@ func (v *view) order(list []Node, extra float64) []int {
 
 // place lays out the shown level and prepares the transition from the last
 // layout: a zoom when the root changed, or a morph when sizes or shades did.
-func (v *view) place(c *ui.Context, root string, shown level) {
+func (v *view) place(root string, shown level) {
+	c := ui.Current()
 	previous := v.tiles
 	v.tiles = make([]tile, 0, len(previous))
 	v.layout(shown.nodes, shown.extra, ui.Rect{W: v.width, H: v.height}, -1, shown.color)
@@ -363,7 +367,7 @@ func (v *view) morphProgress(now time.Time) float32 {
 
 // layout tiles the list within r, below the tile parent. A zero color gives
 // top-level nodes palette colors by their order.
-func (v *view) layout(list []Node, extra float64, r ui.Rect, parent int, color ui.Color) {
+func (v *view) layout(list []Node, extra float64, r ui.Rect, parent int, color mygostyle.Color) {
 	m := v.metrics
 	order := v.order(list, extra)
 	values := make([]float64, len(order))
@@ -388,10 +392,10 @@ func (v *view) layout(list []Node, extra float64, r ui.Rect, parent int, color u
 			continue
 		}
 		shade := color
-		if shade == (ui.Color{}) {
+		if shade == (mygostyle.Color{}) {
 			shade = paletteColor(i)
 		}
-		if n.Color != (ui.Color{}) {
+		if n.Color != (mygostyle.Color{}) {
 			shade = n.Color
 		}
 		tl := tile{id: n.ID, parent: parent, depth: depth, rect: cell, color: shade, style: n.Style, hover: n.HoverStyle, branch: v.branch(n)}

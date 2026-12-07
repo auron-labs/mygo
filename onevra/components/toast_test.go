@@ -6,21 +6,23 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
 func TestToastsActionAndClose(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		var undone, closed int
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(dark))
-			if Button(c, "Delete", ButtonSecondary).Clicked() {
+			Button("Delete", ButtonSecondary).OnClick(func() {
 				c.AddToast(ui.Toast{
 					ID: "deleted", Title: "Note deleted", Description: "Moved to trash", Type: ToastSuccess,
 					Timeout: -1, Action: "Undo", OnAction: func() { undone++ }, OnClose: func() { closed++ },
 				})
-			}
-			Toasts(c)
+			})
+			Toasts()
 		}, 480, 360)
 		tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 		if err := tt.Click("Delete"); err != nil {
@@ -58,17 +60,18 @@ func TestToastsActionAndClose(t *testing.T) {
 func TestToastsLocalizedCloseAndLeadingSlot(t *testing.T) {
 	leading := false
 	var closed int
-	tt := ui.NewTester(func(c *ui.Context) {
-		if Button(c, "Upload", ButtonSecondary).Clicked() {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
+		Button("Upload", ButtonSecondary).OnClick(func() {
 			c.AddToast(ui.Toast{
 				Title: "Uploading", Timeout: -1, OnClose: func() { closed++ },
 				Data: ToastContent{Leading: func() {
 					leading = true
-					Spinner(c, SpinnerRing)
+					Spinner(SpinnerRing)
 				}},
 			})
-		}
-		Toasts(c)
+		})
+		Toasts()
 	}, 480, 360)
 	tt.SetLocale("zh-Hans")
 	if err := tt.Click("Upload"); err != nil {
@@ -89,17 +92,19 @@ func TestToastsLocalizedCloseAndLeadingSlot(t *testing.T) {
 // A view's own toast viewport, built before Toasts, keeps its look.
 func TestToastsYieldToEarlierViewport(t *testing.T) {
 	custom := 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		if Button(c, "Show", ButtonSecondary).Clicked() {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
+		Button("Show", ButtonSecondary).OnClick(func() {
 			c.Toast("Saved")
-		}
-		ui.ToastViewportBase(c, func(_ ui.Element, toasts []ui.Toast) {
+		})
+		ui.ToastViewportBase(func(_ ui.Element, toasts []ui.Toast) {
 			for _, toast := range toasts {
 				custom++
-				ui.ToastBase(c, toast).Root.Children(func() { ui.Text(c, toast.Title) })
+				// TODO(mygo 1.0): ui.ToastBase is gone: ToastViewportBase's toast function gets each toast's ToastParts, and c.AddToast adds one
+				ui.ToastBase(toast).Root.Children(func() { ui.Text(toast.Title) })
 			}
 		})
-		Toasts(c)
+		Toasts()
 	}, 480, 360)
 	if err := tt.Click("Show"); err != nil {
 		t.Fatal(err)
@@ -116,23 +121,24 @@ func TestToastsPlacement(t *testing.T) {
 	for _, tc := range []struct {
 		placement ToastPlacement
 		top       bool
-		align     ui.Align
+		align     style.Alignment
 	}{
-		{ToastBottom, false, ui.Center},
-		{ToastBottomStart, false, ui.Start},
-		{ToastBottomEnd, false, ui.End},
-		{ToastTop, true, ui.Center},
-		{ToastTopStart, true, ui.Start},
-		{ToastTopEnd, true, ui.End},
+		{ToastBottom, false, style.Center},
+		{ToastBottomStart, false, style.Start},
+		{ToastBottomEnd, false, style.End},
+		{ToastTop, true, style.Center},
+		{ToastTopStart, true, style.Start},
+		{ToastTopEnd, true, style.End},
 	} {
 		added := false
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			if !added {
 				added = true
 				c.AddToast(ui.Toast{Title: "Older", Timeout: -1})
 				c.AddToast(ui.Toast{Title: "Newer", Timeout: -1})
 			}
-			Toasts(c, ToastOptions{Placement: tc.placement, Inset: 40})
+			Toasts(ToastOptions{Placement: tc.placement, Inset: 40})
 		}, 800, 600)
 		older, ok1 := tt.Find("Older")
 		newer, ok2 := tt.Find("Newer")
@@ -148,11 +154,11 @@ func TestToastsPlacement(t *testing.T) {
 			t.Fatalf("%v: newer %+v, older %+v", tc.placement, newer, older)
 		}
 		switch x := newer.X; tc.align {
-		case ui.Start:
+		case style.Start:
 			if x > 100 {
 				t.Fatalf("%v: not at the start: %v", tc.placement, x)
 			}
-		case ui.End:
+		case style.End:
 			if x < 400 {
 				t.Fatalf("%v: not at the end: %v", tc.placement, x)
 			}
@@ -169,14 +175,15 @@ func TestToastsPlacement(t *testing.T) {
 func TestToastsStack(t *testing.T) {
 	for _, placement := range []ToastPlacement{ToastBottom, ToastTop} {
 		added := false
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			if !added {
 				added = true
 				for _, title := range []string{"Toast A", "Toast B", "Toast C"} {
 					c.AddToast(ui.Toast{Title: title, Timeout: -1})
 				}
 			}
-			Toasts(c, ToastOptions{Placement: placement})
+			Toasts(ToastOptions{Placement: placement})
 		}, 800, 600)
 		tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 		find := func() (a, b, c ui.Rect) {
@@ -225,7 +232,8 @@ func TestToastsReachEveryActionWithoutHover(t *testing.T) {
 	for _, placement := range []ToastPlacement{ToastTop, ToastBottom} {
 		var acted []string
 		added := false
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			if !added {
 				added = true
 				for _, title := range []string{"Toast A", "Toast B", "Toast C"} {
@@ -235,7 +243,7 @@ func TestToastsReachEveryActionWithoutHover(t *testing.T) {
 					})
 				}
 			}
-			Toasts(c, ToastOptions{Placement: placement})
+			Toasts(ToastOptions{Placement: placement})
 		}, 800, 600)
 		tt.SetPreferences(ui.Preferences{
 			ReduceMotion: true, TextScale: 1,

@@ -26,12 +26,13 @@ func (s *NativeSelectParts) Changed() bool { return s.changed }
 // label (empty if absent); callers may replace its Children and should supply an
 // accessible Label. Enter, Space and Down open the focused trigger's menu.
 // An empty option list disables the trigger. Keep option order stable while open.
-func NativeSelect[T comparable](c *ui.Context, selected *T, options []NativeSelectOption[T]) *NativeSelectParts {
-	b := ui.ButtonBase(c).Disabled(len(options) == 0)
-	styleSelectTrigger(c, b)
+func NativeSelect[T comparable](selected *T, options []NativeSelectOption[T]) *NativeSelectParts {
+	b := ui.ButtonBase().Disabled(len(options) == 0)
+	styleSelectTrigger(b)
 	s := &NativeSelectParts{Trigger: b}
 	b.Menu(func(m *ui.Menu) {
 		for _, option := range options {
+			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 			if m.Item(option.Label).Checked(*selected == option.Value).Disabled(option.Disabled).Chosen() && *selected != option.Value {
 				*selected = option.Value
 				s.changed = true
@@ -45,6 +46,6 @@ func NativeSelect[T comparable](c *ui.Context, selected *T, options []NativeSele
 			break
 		}
 	}
-	b.Label(label).Children(func() { Text(c, label).SingleLine() })
+	b.Label(label).Children(func() { Text(label).SingleLine() })
 	return s
 }

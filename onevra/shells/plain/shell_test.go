@@ -8,6 +8,7 @@ import (
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/internal/phone"
 	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -78,10 +79,14 @@ func TestContentAndDialogClearance(t *testing.T) {
 	for _, scale := range []float32{1, 1.5, 2} {
 		open := false
 		var height float32
-		s := newShell(ShellOptions{Content: func(c *ui.Context) {
-			height = HeaderHeight(c)
-			components.Button(c, "Body action", components.ButtonPrimary)
-			components.Dialog(c, &open, components.DialogOptions{Label: "Settings"}, func(p ui.Element) { p.Width(1000).Height(1000) })
+		s := newShell(ShellOptions{Content: func() {
+			height = HeaderHeight()
+			components.Button("Body action", components.ButtonPrimary)
+			components.Dialog(&open, components.DialogOptions{Label: "Settings"}, func(p ui.Element) {
+				// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
+				p.Width(1000).Height(1000)
+			})
 		}})
 		tt := ui.NewTester(s.view, 760, 560)
 		tt.SetPreferences(ui.Preferences{TextScale: scale, ReduceMotion: true})
@@ -103,8 +108,8 @@ func TestContentAndDialogClearance(t *testing.T) {
 }
 
 func TestContentBehindHeader(t *testing.T) {
-	s := newShell(ShellOptions{ContentBehindHeader: true, Content: func(c *ui.Context) {
-		components.Button(c, "Body action", components.ButtonPrimary)
+	s := newShell(ShellOptions{ContentBehindHeader: true, Content: func() {
+		components.Button("Body action", components.ButtonPrimary)
 	}})
 	tt := ui.NewTester(s.view, 760, 560)
 	if r, ok := tt.Find("Body action"); !ok || r.Y != 0 {
@@ -133,8 +138,8 @@ func TestCaptionActionsAndTheme(t *testing.T) {
 		t.Fatalf("localized caption: %+v", w)
 	}
 	var dark bool
-	s.options.Theme = func(*ui.Context) *ui.Theme { return theme.DarkPalette() }
-	s.options.Content = func(c *ui.Context) { dark = c.Theme().Dark }
+	s.options.Theme = func() *ui.Theme { return theme.DarkPalette() }
+	s.options.Content = func() { c := ui.Current(); dark = c.Theme().Dark }
 	ui.NewTester(s.view, 760, 560)
 	if !dark {
 		t.Fatal("theme not installed before content")
@@ -162,8 +167,8 @@ func TestPanelCaptionCloseOnly(t *testing.T) {
 func TestHeaderActionsSitInTheHeader(t *testing.T) {
 	clicked := false
 	var height float32
-	s := newShell(ShellOptions{Title: "Draft", Content: func(c *ui.Context) { height = HeaderHeight(c) }, HeaderActions: func(c *ui.Context) {
-		components.Button(c, "Settings", components.ButtonToolbar).OnClick(func() { clicked = true })
+	s := newShell(ShellOptions{Title: "Draft", Content: func() { height = HeaderHeight() }, HeaderActions: func() {
+		components.Button("Settings", components.ButtonToolbar).OnClick(func() { clicked = true })
 	}})
 	tt := ui.NewTester(s.view, 760, 560)
 	r, ok := tt.Find("Settings")
@@ -180,8 +185,8 @@ func TestHeaderActionsSitInTheHeader(t *testing.T) {
 
 func TestHeaderLeadingReplacesTitle(t *testing.T) {
 	var height float32
-	s := newShell(ShellOptions{Title: "Draft", Content: func(c *ui.Context) { height = HeaderHeight(c) }, HeaderLeading: func(c *ui.Context) {
-		components.Button(c, "Note", components.ButtonToolbar)
+	s := newShell(ShellOptions{Title: "Draft", Content: func() { height = HeaderHeight() }, HeaderLeading: func() {
+		components.Button("Note", components.ButtonToolbar)
 	}})
 	tt := ui.NewTester(s.view, 760, 560)
 	r, ok := tt.Find("Note")
@@ -195,8 +200,9 @@ func TestHeaderLeadingReplacesTitle(t *testing.T) {
 
 func TestShellBuildsLocalizedToasts(t *testing.T) {
 	closed := 0
-	s := newShell(ShellOptions{Content: func(c *ui.Context) {
-		if components.Button(c, "Save", components.ButtonPrimary).Clicked() {
+	s := newShell(ShellOptions{Content: func() {
+		c := ui.Current()
+		if components.Button("Save", components.ButtonPrimary).Clicked() {
 			c.AddToast(ui.Toast{Title: "Saved", Timeout: -1, OnClose: func() { closed++ }})
 		}
 	}})
@@ -228,10 +234,10 @@ func TestPhoneShellDropsDesktopChrome(t *testing.T) {
 	onPhone(t)
 	s := newShell(ShellOptions{
 		Title:               "Draft",
-		HeaderLeading:       func(c *ui.Context) { components.Button(c, "Note", components.ButtonToolbar) },
-		HeaderActions:       func(c *ui.Context) { components.Button(c, "Settings", components.ButtonToolbar) },
+		HeaderLeading:       func() { components.Button("Note", components.ButtonToolbar) },
+		HeaderActions:       func() { components.Button("Settings", components.ButtonToolbar) },
 		ContentBehindHeader: true,
-		Content:             func(c *ui.Context) { ui.Box(c).Fill().Label("Body") },
+		Content:             func() { ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Label("Body") },
 	})
 	tt := ui.NewTester(s.view, 390, 844)
 	tt.SetInsets(47, 12, 34, 9)
@@ -255,8 +261,9 @@ func TestPhoneToastsClearTheSafeArea(t *testing.T) {
 	onPhone(t)
 	const w, h = 390.0, 844.0
 	for _, placement := range []components.ToastPlacement{components.ToastTop, components.ToastBottom} {
-		s := newShell(ShellOptions{Toasts: components.ToastOptions{Placement: placement}, Content: func(c *ui.Context) {
-			if components.Button(c, "Save", components.ButtonPrimary).Clicked() {
+		s := newShell(ShellOptions{Toasts: components.ToastOptions{Placement: placement}, Content: func() {
+			c := ui.Current()
+			if components.Button("Save", components.ButtonPrimary).Clicked() {
 				c.AddToast(ui.Toast{Title: "Saved", Timeout: -1})
 			}
 		}})

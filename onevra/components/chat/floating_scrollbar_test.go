@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/components"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -21,20 +22,21 @@ func TestFloatingConversationScrollbarClearsComposer(t *testing.T) {
 					theme = ui.DarkTheme()
 				}
 				// Isolate the scrollbar pixels from the content and glass.
-				theme.Scrollbar = ui.RGB(240, 30, 70)
-				tt := ui.NewTester(func(c *ui.Context) {
+				theme.Scrollbar = s.RGB(240, 30, 70)
+				tt := ui.NewTester(func() {
+					c := ui.Current()
 					c.SetTheme(theme)
-					FloatingConversation(c, &layout, &state, "Latest", func(c *ui.Context) {
-						ui.Box(c).Height(1800).Shrink(0)
-						components.Text(c, "Last message").Height(20)
-					}, func(c *ui.Context) {
-						ui.Column(c).Label("Composer").FillWidth().Gap(6).Children(func() {
+					FloatingConversation(&layout, &state, "Latest", func() {
+						ui.Box().Style(s.Height(1800), s.NoShrink(true))
+						components.Text("Last message").Height(20)
+					}, func() {
+						ui.Column().Label("Composer").Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 							if showError {
-								GlassPanel(c, func(c *ui.Context) { components.Text(c, "Retrying") }).Height(44)
+								GlassPanel(func() { components.Text("Retrying") }).Style(s.Height(44))
 							}
-							GlassComposer(c, &layout, &draft, ComposerOptions{
+							GlassComposer(&layout, &draft, ComposerOptions{
 								Label:  "Reply",
-								Footer: func(c *ui.Context) { components.Text(c, "Project / branch") },
+								Footer: func() { components.Text("Project / branch") },
 							})
 						})
 					}).Label("Viewport")
@@ -101,18 +103,19 @@ func TestFloatingConversationTopInsetClearsScrollbar(t *testing.T) {
 	draft := ""
 	theme := ui.LightTheme()
 	// Isolate the scrollbar pixels from the content and glass.
-	theme.Scrollbar = ui.RGB(240, 30, 70)
-	tt := ui.NewTester(func(c *ui.Context) {
+	theme.Scrollbar = s.RGB(240, 30, 70)
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme)
-		FloatingConversationWith(c, &layout, &state, FloatingConversationOptions{
+		FloatingConversationWith(&layout, &state, FloatingConversationOptions{
 			JumpLabel: "Latest",
 			TopInset:  inset,
-			Content: func(c *ui.Context) {
-				components.Text(c, "First message").Height(40).Shrink(0)
-				ui.Box(c).Height(1800).Shrink(0)
+			Content: func() {
+				components.Text("First message").Height(40).Shrink(0)
+				ui.Box().Style(s.Height(1800), s.NoShrink(true))
 			},
-			Composer: func(c *ui.Context) {
-				GlassComposer(c, &layout, &draft, ComposerOptions{Label: "Reply"})
+			Composer: func() {
+				GlassComposer(&layout, &draft, ComposerOptions{Label: "Reply"})
 			},
 		}).Label("Viewport")
 	}, 900, 600)

@@ -30,6 +30,7 @@ import (
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/shells/plain"
 	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -94,7 +95,7 @@ type keptState struct {
 	importRunning bool
 }
 
-func (s *screen) view(c *ui.Context) {
+func (s *screen) view() {
 	p := s.prefs.Get()
 	gap := float32(24)
 	if p.Compact {
@@ -102,53 +103,53 @@ func (s *screen) view(c *ui.Context) {
 	}
 	// The page scrolls: a phone's window is short, and larger text makes it
 	// shorter still.
-	ui.Scroll(c).Fill().Children(func() {
-		ui.Column(c).FillWidth().Padding(24).Gap(gap).Children(func() { s.controls(c, p) })
+	ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Padding(24), style.Gap(gap)).Children(func() { s.controls(p) })
 	})
 }
 
 // controls lists the preferences, the import and the support bundle.
-func (s *screen) controls(c *ui.Context, p preferences) {
-	components.Text(c, appName).FontSize(22).Bold()
-	s.updateView(c)
+func (s *screen) controls(p preferences) {
+	components.Text(appName).FontSize(22).Bold()
+	s.updateView()
 	compact := p.Compact
-	components.Checkbox(c, &compact, locales.CompactSpacing()).Label(locales.CompactSpacingLabel()).OnChange(func() {
+	components.Checkbox(&compact, locales.CompactSpacing()).Label(locales.CompactSpacingLabel()).OnChange(func() {
 		s.prefs.Update(func(p *preferences) { p.Compact = compact })
 	})
 	if !s.onPhone {
 		closeToTray := p.CloseToTray
-		components.Checkbox(c, &closeToTray, locales.CloseToTray()).Label(locales.CloseToTrayLabel()).OnChange(func() {
+		components.Checkbox(&closeToTray, locales.CloseToTray()).Label(locales.CloseToTrayLabel()).OnChange(func() {
 			s.prefs.Update(func(p *preferences) { p.CloseToTray = closeToTray })
 		})
 	}
 	units := p.Units
-	ui.RadioGroup(c, func() {
+	ui.RadioGroup(func() {
 		for _, option := range []struct{ value, label string }{{unitsMetric, locales.UnitsMetric()}, {unitsImperial, locales.UnitsImperial()}} {
-			components.Radio(c, &units, option.value, option.label).OnChange(func() {
+			components.Radio(&units, option.value, option.label).OnChange(func() {
 				s.prefs.Update(func(p *preferences) { p.Units = units })
 			})
 		}
 	}).Label(locales.UnitsLabel())
 	appearance := p.Theme
-	ui.RadioGroup(c, func() {
+	ui.RadioGroup(func() {
 		for _, option := range []struct{ value, label string }{{themeSystem, locales.ThemeSystem()}, {themeLight, locales.ThemeLight()}, {themeDark, locales.ThemeDark()}} {
-			components.Radio(c, &appearance, option.value, option.label).OnChange(func() {
+			components.Radio(&appearance, option.value, option.label).OnChange(func() {
 				s.prefs.Update(func(p *preferences) { p.Theme = appearance })
 			})
 		}
 	}).Label(locales.ThemeLabel())
 	if errorreport.Configured() {
 		reports := p.ErrorReports
-		components.Checkbox(c, &reports, locales.ErrorReports()).Label(locales.ErrorReportsLabel()).OnChange(func() {
+		components.Checkbox(&reports, locales.ErrorReports()).Label(locales.ErrorReportsLabel()).OnChange(func() {
 			s.prefs.Update(func(p *preferences) { p.ErrorReports = reports })
 		})
 	}
-	components.Text(c, locales.PreferencesSavedAutomatically()).Wrap()
+	components.Text(locales.PreferencesSavedAutomatically()).Wrap()
 	if s.saver.Err().Get() != nil {
-		components.Text(c, locales.PreferencesSaveFailed()).Wrap()
+		components.Text(locales.PreferencesSaveFailed()).Wrap()
 	}
-	s.importView(c)
-	if components.Button(c, locales.SaveSupportBundle(), components.ButtonSecondary).Clicked() {
+	s.importView()
+	if components.Button(locales.SaveSupportBundle(), components.ButtonSecondary).Clicked() {
 		s.saveSupportBundle()
 	}
 }
@@ -176,6 +177,7 @@ func (s *screen) beforeClose(event *mygo.CloseEvent) {
 	if err := s.saver.Flush(ctx); err != nil {
 		event.PreventDefault()
 		if s.win != nil {
+			// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 			s.win.Invalidate()
 		}
 	}
@@ -189,6 +191,7 @@ func (s *screen) beforeClose(event *mygo.CloseEvent) {
 func (s *screen) suspend() {
 	flushCtx, cancelFlush := context.WithTimeout(context.Background(), saveTimeout)
 	if err := s.saver.Flush(flushCtx); err != nil && s.win != nil {
+		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		s.win.Invalidate()
 	}
 	cancelFlush()
@@ -344,6 +347,7 @@ func run(dataDir string) (err error) {
 		win := shell.Window()
 		s.win = win
 		if s.restoreImportNotice() {
+			// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 			win.Invalidate()
 		}
 		// Update is safe from any goroutine; the view reads the job status and preferences itself.

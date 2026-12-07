@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/plugins/glass"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -23,7 +24,7 @@ type HoneycombItem struct {
 	// the cell does not clip it, so a rectangular mark would show its corners.
 	// A clipped cell would take a mask the GPU makes anew every frame as the
 	// honeycomb turns it, which costs the frame.
-	Content func(c *ui.Context, size float32)
+	Content func(size float32)
 	// Images, when it holds more than one image, draws them in the cell
 	// instead of Content or Image, overlapping as a group: the first is the
 	// largest and lies in front, each is edged in the theme's background and
@@ -32,10 +33,10 @@ type HoneycombItem struct {
 	Images []HoneycombImage
 	// Overlay, when set, builds content over the item and its ring at the
 	// given size, such as a badge on its edge. Like Content it is not clipped.
-	Overlay func(c *ui.Context, size float32)
+	Overlay func(size float32)
 	// Ring colors the ring the item nearest the middle of the view wears, such
 	// as the main color of its image; transparent uses the theme's accent.
-	Ring ui.Color
+	Ring style.Color
 	// Caption, when set, shows under the item while it is nearest the middle
 	// of the view, such as its name, fading in and out with its ring. It lies
 	// on a glass label over the items below.
@@ -53,7 +54,7 @@ type HoneycombImage struct {
 	Image ui.ImageSource
 	// Content, when set, builds the image at the given size instead of
 	// drawing Image. Like HoneycombItem.Content it fills its circle itself.
-	Content func(c *ui.Context, size float32)
+	Content func(size float32)
 }
 
 // HoneycombOptions configures a Honeycomb.
@@ -203,15 +204,19 @@ func honeycombMetricsFor(t *ui.Theme, gap float32) honeycombMetrics {
 // action a choice triggers. Items without a Content or Image builder draw
 // nothing. Call Honeycomb within a bounded parent; the view takes its height
 // from the space left to it, keeping at least two rows visible.
-func Honeycomb(c *ui.Context, options HoneycombOptions) string {
+func Honeycomb(options HoneycombOptions) string {
+	c := ui.Current()
 	m := honeycombMetricsFor(c.Theme(), options.Gap)
 	curvature := honeycombCurvature(options.Curvature)
-	view := ui.Box(c).FillWidth().MinWidth(0).Height(m.height).Grow(1).Shrink(1).MinHeight(m.minHeight).Clip()
+	// TODO(mygo 1.0): .Height(m.height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .MinHeight(m.minHeight) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MinHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	view := ui.Box().Style(style.Width(style.Fill), style.MinWidth(0), style.Height(m.height), style.Grow(1), style.Shrink(1), style.MinHeight(m.minHeight), style.Overflow(style.Clip))
 	n := len(options.Items)
 	selected := slices.IndexFunc(options.Items, func(item HoneycombItem) bool { return item.ID == options.Selected })
 	if selected < 0 {
 		return ""
 	}
+	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 	p := ui.Local(view, honeycombPanKey{}, func() honeycombPan { return honeycombPan{} })
 	now := c.Now()
 	// A new spacing, from the theme or the gap, scales the whole honeycomb at
@@ -265,6 +270,7 @@ func Honeycomb(c *ui.Context, options HoneycombOptions) string {
 	if p.scrolling && !p.pressed {
 		// Scrolling settles on the item nearest the middle once it has stopped.
 		if wait := honeycombSettle - now.Sub(p.scrolled); wait > 0 {
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(wait)
 		} else {
 			p.scrolling = false
@@ -281,13 +287,16 @@ func Honeycomb(c *ui.Context, options HoneycombOptions) string {
 		} else {
 			e := p.ease(max(t, 0))
 			p.at = honeycombPoint{p.from.x + (p.to.x-p.from.x)*e, p.from.y + (p.to.y-p.from.y)*e}
+			// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 			c.AnimationFrame()
 		}
 	}
 	if n > 1 {
+		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 		view.HandleInput(p.input)
 		if p.pressed && p.travel >= honeycombTap {
-			view.Cursor(ui.CursorGrabbing)
+			// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+			view.Cursor(style.CursorGrabbing)
 		}
 	}
 	// The view's size is the last frame's layout, which the first frame lacks:
@@ -299,12 +308,14 @@ func Honeycomb(c *ui.Context, options HoneycombOptions) string {
 	if r := view.LayoutBounds(); r.W > 0 {
 		width, height = r.W, r.H
 	} else {
+		// TODO(mygo 1.0): .Invisible is an attribute now: put s.Invisible(true) in the element's Style, given a signal or a function of the state
 		view.Invisible()
 		c.AnimationFrame()
 	}
 	centerX, centerY := width/2, height/2+options.OffsetY
 	view.Draw(func(_ *ui.Painter, r ui.Rect) {
 		if r.W != width || r.H != height {
+			// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 			c.Invalidate()
 		}
 	})
@@ -314,17 +325,20 @@ func Honeycomb(c *ui.Context, options HoneycombOptions) string {
 	edge := min(m.edge*curvature, width/2, height/2)
 	middle := p.nearest(p.at)
 	th := c.Theme()
-	accent := th.Accent
+	accent := style.Palette.Accent
 	p.hits = p.hits[:0]
 	var captions []honeycombCaption
 	view.Children(func() {
 		// Items hang from the middle of the view, offset by OffsetY.
-		ui.Box(c).Absolute().LeftPercent(50).TopPercent(50).Size(0, 0).Children(func() {
+		ui.Box().Style(style.Position(style.Absolute), style.Left(style.Percent(50)), style.Top(style.Percent(50)), style.Width(0), style.Height(0)).Children(func() {
 			for i, item := range options.Items {
 				// Every item keeps its button, faded out or not, so the keyboard
 				// reaches each one and pans the honeycomb to it. Items fade in
 				// and out as they are added and removed.
-				b := ui.ButtonBase(c).Key(item.ID).Background(ui.Color{})
+				b := ui.ButtonBase().Key(item.ID).Style(style.Background(style.Transparent))
+				// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+				// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+				// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 				b.Transition(ui.ElementTransition{
 					Duration: honeycombDuration, Ease: ui.EaseInOut, Colors: true,
 					Enter: &ui.Motion{Scale: .5}, Exit: &ui.Motion{Scale: .5},
@@ -332,8 +346,10 @@ func Honeycomb(c *ui.Context, options HoneycombOptions) string {
 				// The item slides to its cell when items before it come or go.
 				cell := p.cells[i]
 				if rescaled {
+					// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 					cell.x, cell.y = b.Jump(honeycombCellKey{0}, cell.x), b.Jump(honeycombCellKey{1}, cell.y)
 				} else {
+					// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.NewAnimated) or animate the element's style with ui.Animate(…) (see docs/ui/migration.md#animation)
 					cell.x = b.AnimateWith(honeycombCellKey{0}, cell.x, honeycombDuration, ui.EaseInOut)
 					cell.y = b.AnimateWith(honeycombCellKey{1}, cell.y, honeycombDuration, ui.EaseInOut)
 				}
@@ -358,8 +374,13 @@ func Honeycomb(c *ui.Context, options HoneycombOptions) string {
 				// Round cells, as on a watch face, but not clipped: a rounded clip
 				// under the ball's transform would take a mask the GPU makes anew
 				// every frame. Items draw their own circle instead.
+				// TODO(mygo 1.0): .Size is an attribute now: put s.Width(…), s.Height(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
 				b.Absolute().Left(cx-width/2-size/2).Top(cy-height/2-size/2).Size(size, size)
 				// Turn the item on the ball's surface, so dragging pans over it.
+				// TODO(mygo 1.0): an element's transform is attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate, s.Skew…, or s.Pose(s.Transform{…}), or ui.Transforms([]s.Transform{…}) in the order given); painting takes a ui.Matrix (p.Transform)
 				b.Transform(honeycombBall(dx, dy, m.tiltAt(d, curvature)))
 				// The ring passes from item to item as the honeycomb pans. It is
 				// painted over the item rather than set as a border, which would
@@ -376,16 +397,18 @@ func Honeycomb(c *ui.Context, options HoneycombOptions) string {
 				// The ring is a layer of its own between the item and its
 				// overlay, so an overlay can sit on top of it.
 				drawRing := func(x, y, size float32) {
-					ui.Box(c).Absolute().Left(x).Top(y).Size(size, size).Draw(func(p *ui.Painter, r ui.Rect) {
+					ui.Box().Style(style.Position(style.Absolute), style.Left(x), style.Top(y), style.Width(size), style.Height(size)).Draw(func(p *ui.Painter, r ui.Rect) {
 						if col := color.Alpha(ring * honeycombRingOpacity); col.A > 0 {
-							p.Stroke(r, col, r.W/2, m.ring)
+							p.Border(r, col, m.ring, r.W/2)
 						}
 					})
 				}
+				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				if i != selected && (b.Hovered() || b.Focused()) {
 					opacity = min(1, opacity+.25)
 				}
-				b.Opacity(opacity)
+				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+				b.Style(ui.LiveOpacity(opacity))
 				if item.Caption != "" && ring > 0 {
 					captions = append(captions, honeycombCaption{item.ID, item.Caption, cx - width/2, cy - height/2 + size/2, ring * opacity})
 				}
@@ -402,23 +425,26 @@ func Honeycomb(c *ui.Context, options HoneycombOptions) string {
 				b.Children(func() {
 					switch {
 					case len(images) > 1:
-						honeycombGroup(c, images, size, drawRing)
+						honeycombGroup(images, size, drawRing)
 					case content != nil:
-						content(c, size)
+						content(size)
 						drawRing(0, 0, size)
 					default:
-						Image(c, image).Absolute().Left(0).Top(0).Size(size, size).Fit(ui.Cover).Radius(size / 2)
+						// TODO(mygo 1.0): .Size(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						// TODO(mygo 1.0): .Radius(size / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						Image(image).Fit(ui.Cover).Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(size), style.Height(size), style.Radius(size/2))
 						drawRing(0, 0, size)
 					}
 					if overlay != nil {
-						overlay(c, size)
+						overlay(size)
 					}
 				})
-				if b.Clicked() {
+				// TODO(mygo 1.0): this handler changes chosen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				b.OnClick(func() {
 					// The keyboard or assistive technology; the pointer is the
 					// view's.
 					chosen = p.choose(item.ID, p.cells[i], now)
-				}
+				})
 				if b.FocusVisible() {
 					if p.focus != item.ID {
 						p.focus = item.ID
@@ -435,14 +461,19 @@ func Honeycomb(c *ui.Context, options HoneycombOptions) string {
 			// theirs; the pointer passes through them to the items. Each
 			// centers its label in a row of the widest a label may be.
 			for _, caption := range captions {
-				ui.Row(c).Key(honeycombCaptionKey{caption.id}).Absolute().
-					Left(caption.x - m.captionWidth/2).Top(caption.y + m.captionGap).Width(m.captionWidth).
-					Justify(ui.Center).Opacity(caption.opacity).PassThrough().Children(func() {
-					ui.Row(c).MinWidth(0).Padding(th.Space(.5), th.Space(2)).Radius(th.Space(3)).
-						Material(glass.Glass{Tint: th.Background.Alpha(.92)}).Border(1, th.Border).
-						Shadow(0, th.Space(.5), th.Space(2), 0, ui.RGBA(0, 0, 0, .1)).
-						TextColor(th.Text).FontSize(th.FontSize - 1).FontWeight(500).PassThrough().Children(func() {
-						Text(c, caption.text).SingleLine().Ellipsis("…").MinWidth(0).Unselectable().PassThrough()
+				// TODO(mygo 1.0): .Left(caption.x - m.captionWidth/2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Top(caption.y + m.captionGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Width(m.captionWidth) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Opacity(caption.opacity) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Row().Key(honeycombCaptionKey{caption.id}).Style(style.Position(style.Absolute), style.Left(caption.x-m.captionWidth/2), style.Top(caption.y+m.captionGap), style.Width(m.captionWidth), style.Justify(style.Center), style.Opacity(caption.opacity)).PassThrough(true).Children(func() {
+					// TODO(mygo 1.0): .Padding(th.Space(.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Radius(th.Space(3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Shadow(th.Space(.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Row().Style(style.MinWidth(0), style.Padding(th.Space(.5), th.Space(2)), style.Radius(th.Space(3)), style.BorderWidth(1), style.BorderColor(style.Palette.
+						Border), style.Shadow(style.BoxShadow{X: 0, Y: th.Space(.5), Blur: th.Space(2), Spread: 0, Color: style.RGBA(0, 0, 0, .1)}), style.TextColor(style.Palette.
+						Text), style.FontSize(th.FontSize-1), style.FontWeight(500)).Material(glass.Glass{Tint: style.Palette.Background.Alpha(.92)}).
+						PassThrough(true).Children(func() {
+						Text(caption.text).SingleLine().Ellipsis("…").MinWidth(0).Unselectable().PassThrough()
 					})
 				})
 			}
@@ -468,7 +499,7 @@ var honeycombGroups = [][]honeycombSpot{
 // honeycombGroup draws a cell's images overlapping in a cell of size, each
 // edged in the theme's background and ringed by ring, so the edges part the
 // images and the ring follows every one.
-func honeycombGroup(c *ui.Context, images []HoneycombImage, size float32, ring func(x, y, size float32)) {
+func honeycombGroup(images []HoneycombImage, size float32, ring func(x, y, size float32)) {
 	n := len(images)
 	spots := honeycombGroups[min(n, len(honeycombGroups)-1)]
 	// The first image lies in front, so the others fill the spots behind it
@@ -477,27 +508,35 @@ func honeycombGroup(c *ui.Context, images []HoneycombImage, size float32, ring f
 	if n == 4 {
 		order = append(order, images[3])
 	}
-	th := c.Theme()
+
 	edge := max(1, size*.03)
+	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	for i, spot := range spots {
 		d := size * spot.r
 		x, y := size/2*(1+spot.x)-d/2, size/2*(1+spot.y)-d/2
 		inner := d - 2*edge
-		ui.Box(c).Absolute().Left(x).Top(y).Size(d, d).Radius(d / 2).Background(th.Background).
-			Padding(edge).Center().Children(func() {
+		// TODO(mygo 1.0): .Left(x) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Top(y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Size(d) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Radius(d / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(style.Position(style.Absolute), style.Left(x), style.Top(y), style.Width(d), style.Height(d), style.Radius(d/2), style.Background(style.Palette.Background), style.Padding(edge), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 			switch {
 			case i == len(order):
 				// The badge's text takes whole sizes: the honeycomb resizes
 				// cells every frame of a pan, and each fractional size would
 				// load another font.
-				ui.Box(c).Size(inner, inner).Radius(inner / 2).Background(th.Accent).Center().Children(func() {
-					Text(c, "+"+strconv.Itoa(n-3)).SingleLine().FontSize(float32(math.Round(float64(inner * .5)))).
-						FontWeight(600).TextColor(th.AccentText).Unselectable()
+				// TODO(mygo 1.0): .Size(inner) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Radius(inner / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(style.Width(inner), style.Height(inner), style.Radius(inner/2), style.Background(style.Palette.Accent), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+					Text("+" + strconv.Itoa(n-3)).SingleLine().FontSize(float32(math.Round(float64(inner * .5)))).
+						FontWeight(600).TextColor(style.Palette.AccentText).Unselectable()
 				})
 			case order[i].Content != nil:
-				order[i].Content(c, inner)
+				order[i].Content(inner)
 			default:
-				Image(c, order[i].Image).Size(inner, inner).Fit(ui.Cover).Radius(inner / 2)
+				// TODO(mygo 1.0): .Size(inner) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Radius(inner / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				Image(order[i].Image).Fit(ui.Cover).Style(style.Width(inner), style.Height(inner), style.Radius(inner/2))
 			}
 		})
 		ring(x, y, d)
@@ -590,6 +629,7 @@ func (p *honeycombPan) choose(id string, cell honeycombPoint, now time.Time) str
 
 // input takes the pointer pressing, dragging and scrolling over the view.
 func (p *honeycombPan) input(ev ui.InputEvent) bool {
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	switch ev.Kind {
 	case ui.InputPointerDown:
 		if ev.Button != 0 {
@@ -802,15 +842,16 @@ func (m honeycombMetrics) lens(curvature, flat float32, measure func(fall float3
 	return flat + (measure(m.fall)-flat)*curvature
 }
 
+// TODO(mygo 1.0): ui.Transform is ui.Matrix in 1.0, whose zero value collapses the plane (ui.Transform{} was no transform): start from ui.Identity; p.Transform takes the origin as m.Around(x, y); 3D is an element's s.Pose(s.Transform{…}) or s.RotateX/s.RotateY/s.TranslateZ/s.Perspective
 // honeycombBall turns an item at dx, dy from the middle of the view to lie on
 // the surface of a ball there: it faces the viewer in the middle and is squashed
 // along the direction of its distance as it turns away, by tilt degrees at its
 // edge. The squash is affine, not a perspective, so the renderer antialiases it
 // from screen derivatives instead of integrating coverage at sample points,
 // which a screenful of items cannot afford.
-func honeycombBall(dx, dy, tilt float32) ui.Transform {
+func honeycombBall(dx, dy, tilt float32) ui.Matrix {
 	if tilt <= 0 || dx == 0 && dy == 0 {
-		return ui.Transform{}
+		return ui.Identity
 	}
 	// Squash along the radial direction: turn it to the horizontal axis, scale
 	// it there, and turn it back.

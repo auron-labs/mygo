@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/plugins/glass"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -67,7 +68,8 @@ func (s *SliderControl) AutoFocus() *SliderControl {
 //
 // Pointer input uses MyGo's drag capture. Tab moves between range thumbs;
 // arrows, PageUp/PageDown, Home and End adjust the focused thumb without crossing.
-func Slider(c *ui.Context, value *float64, lo, hi float64, options ...SliderOptions) *SliderControl {
+func Slider(value *float64, lo, hi float64, options ...SliderOptions) *SliderControl {
+	c := ui.Current()
 	if len(options) > 1 {
 		panic("components.Slider: at most one options value")
 	}
@@ -83,20 +85,23 @@ func Slider(c *ui.Context, value *float64, lo, hi float64, options ...SliderOpti
 	var e ui.Element
 	s := &SliderControl{labels: [2]string{o.MinimumLabel, o.MaximumLabel}}
 	if s.labels[0] == "" {
-		s.labels[0] = localized(c).Minimum
+		s.labels[0] = localized().Minimum
 	}
 	if s.labels[1] == "" {
-		s.labels[1] = localized(c).Maximum
+		s.labels[1] = localized().Maximum
 	}
 	if o.Range == nil {
-		e = ui.SliderBase(c, value, lo, hi).Step(o.Step)
+		e = ui.SliderBase(value, lo, hi, ui.SliderOptions{Step: o.Step})
 		// A touchscreen sends a finger drag as raw touches beside the
 		// scrolling it makes of it, where phones raise pointer drags.
+		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 		fingers := ui.Local(e, "slider-fingers", func() fingerTrack { return fingerTrack{} })
+		// TODO(mygo 1.0): IsDisabled is gone: a drawing reads p.Disabled(), true while the element or one it is inside is disabled
 		width, enabled := e.LayoutBounds().W-thumb, !e.IsDisabled()
 		if !enabled {
 			*fingers = fingerTrack{}
 		}
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		s.changed = e.Changed()
 		fingers.follow(e, fingerHorizontal, func(dx, _ float32) {
 			if !enabled || width <= 0 {
@@ -106,19 +111,25 @@ func Slider(c *ui.Context, value *float64, lo, hi float64, options ...SliderOpti
 				*value, s.changed = v, true
 			}
 		})
+		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 		e.HandleInput(func(ev ui.InputEvent) bool { return enabled && fingers.takesScroll(ev) })
 	} else {
-		e = ui.Box(c).Role(ui.RoleGroup)
+		e = ui.Box().Role(ui.RoleGroup)
 	}
 	s.Element = e
+	// TODO(mygo 1.0): .PaddingX is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 	e.Height(t.Space(5)).MinWidth(t.Space(20)).PaddingX(thumb / 2).FocusRing(false)
 	if o.Step > 0 {
+		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 		e.Height(t.Space(7))
 	}
 	if o.Range != nil {
-		sliderRange(c, s, value, o.Range, lo, hi, o.Step, thumb)
+		sliderRange(s, value, o.Range, lo, hi, o.Step, thumb)
 		s.Label("")
 	} else {
+		// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
 		_, _, held := e.Dragged()
 		s.held[0] = held && !e.IsDisabled()
 	}
@@ -128,6 +139,7 @@ func Slider(c *ui.Context, value *float64, lo, hi float64, options ...SliderOpti
 		if held {
 			target = 1
 		}
+		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 		glass[i] = e.Animate(i, target, 150*time.Millisecond)
 	}
 	// Paint runs after the build pass that owns the elements, so their focus
@@ -148,15 +160,15 @@ func Slider(c *ui.Context, value *float64, lo, hi float64, options ...SliderOpti
 			x0, x1 = x1, tx+tw*sliderFraction(*o.Range, lo, hi)
 			positions = []float32{x0, x1}
 		}
-		p.Fill(ui.Rect{X: tx, Y: cy - h/2, W: tw, H: h}, t.Border, h/2)
-		p.Fill(ui.Rect{X: x0, Y: cy - h/2, W: max(float32(0), x1-x0), H: h}, t.Accent, h/2)
+		p.Fill(ui.Rect{X: tx, Y: cy - h/2, W: tw, H: h}, style.Palette.Border, h/2)
+		p.Fill(ui.Rect{X: x0, Y: cy - h/2, W: max(float32(0), x1-x0), H: h}, style.Palette.Accent, h/2)
 		// Bound tick density and work for tiny steps; snapping remains unchanged.
 		if o.Step > 0 && hi > lo {
 			count := math.Floor((hi - lo) / o.Step)
 			if count < 61 {
 				for i := 0; i <= int(count); i++ {
 					x := tx + tw*sliderFraction(lo+float64(i)*o.Step, lo, hi)
-					p.Fill(ui.Rect{X: x - t.Space(0.25), Y: cy + t.Space(3), W: t.Space(0.5), H: t.Space(0.5)}, t.Border, t.Space(0.25))
+					p.Fill(ui.Rect{X: x - t.Space(0.25), Y: cy + t.Space(3), W: t.Space(0.5), H: t.Space(0.5)}, style.Palette.Border, t.Space(0.25))
 				}
 			}
 		}
@@ -182,14 +194,14 @@ func paintSliderKnob(p *ui.Painter, t *ui.Theme, k ui.Rect, held float32, focus 
 // paintKnob paints an opaque knob that turns into the glass lens paints
 // as held goes to 1.
 func paintKnob(p *ui.Painter, k ui.Rect, held float32, focus bool, lens func(rad float32)) {
-	face, drop := ui.RGB(255, 255, 255), ui.RGBA(0, 0, 0, .14)
+	face, drop := style.RGB(255, 255, 255), style.RGBA(0, 0, 0, .14)
 	rad := min(k.W, k.H) / 2
 	if held > 0 {
 		p.Shadow(k, rad, 0, 8, 14, -3, drop.Alpha(held))
 	}
 	if held < 1 {
-		p.Shadow(k, rad, 0, .5, 1, 0, ui.RGBA(0, 0, 0, .08*(1-held)))
-		p.Shadow(k, rad, 0, 1.5, 7, 0, ui.RGBA(0, 0, 0, .1*(1-held)))
+		p.Shadow(k, rad, 0, .5, 1, 0, style.RGBA(0, 0, 0, .08*(1-held)))
+		p.Shadow(k, rad, 0, 1.5, 7, 0, style.RGBA(0, 0, 0, .1*(1-held)))
 	}
 	if held > 0 {
 		lens(rad)
@@ -199,6 +211,7 @@ func paintKnob(p *ui.Painter, k ui.Rect, held float32, focus bool, lens func(rad
 		p.Fill(k, face.Alpha(1-held), rad)
 	}
 	if focus {
+		// TODO(mygo 1.0): p.FocusRing takes one radius in 1.0, not four: p.FocusRing(r, radius) (was [4]float32{rad, rad, rad, rad})
 		p.FocusRing(k, [4]float32{rad, rad, rad, rad})
 	}
 }
@@ -220,7 +233,8 @@ func sliderSnap(v, lo, hi, step float64) float64 {
 	return v
 }
 
-func sliderRange(c *ui.Context, s *SliderControl, low, high *float64, lo, hi, step float64, thumb float32) {
+func sliderRange(s *SliderControl, low, high *float64, lo, hi, step float64, thumb float32) {
+	c := ui.Current()
 	e := s.Element
 	*low, *high = max(lo, min(hi, min(*low, *high))), max(lo, min(hi, max(*low, *high)))
 	values := []*float64{low, high}
@@ -242,6 +256,7 @@ func sliderRange(c *ui.Context, s *SliderControl, low, high *float64, lo, hi, st
 	}
 	// A touchscreen sends a finger drag as raw touches beside the scrolling
 	// it makes of it; the thumb nearest where the finger landed moves.
+	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 	fingers := ui.Local(e, "slider-fingers", func() fingerTrack { return fingerTrack{} })
 	width, enabled := e.LayoutBounds().W-thumb, !e.IsDisabled()
 	if !enabled {
@@ -262,14 +277,18 @@ func sliderRange(c *ui.Context, s *SliderControl, low, high *float64, lo, hi, st
 	_, _, trackHeld := e.Dragged()
 	held := trackHeld
 	e.Children(func() {
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for k, v := range values {
-			knob := ui.Box(c).Key(k).Absolute().Top(0).Width(thumb).Height(c.Theme().Space(5)).Focusable().FocusRing(false).Role(ui.RoleSlider)
+			// TODO(mygo 1.0): .Height(c.Theme().Space(5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			knob := ui.Box().Key(k).Style(style.Position(style.Absolute), style.Top(0), style.Width(thumb), style.Height(c.Theme().Space(5))).Focusable().FocusRing(false).Role(ui.RoleSlider)
+			// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
 			_, _, pressed := knob.Dragged()
 			if pressed {
 				*dragging = k
 				held = true
 			}
 			s.thumbs = append(s.thumbs, knob)
+			// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
 			switch {
 			case knob.Shortcut(0, ui.KeyLeft), knob.Shortcut(0, ui.KeyDown):
 				set(k, *v-keyStep)

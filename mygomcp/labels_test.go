@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -37,13 +38,13 @@ func TestClickLabelWorkflow(t *testing.T) {
 }
 
 func TestClickLabelRejectsAmbiguityAndOffscreen(t *testing.T) {
-	s := testService(t, Fixture{Name: "labels", Width: 200, Height: 100, Factory: func() (func(*ui.Context), func(), error) {
-		return func(c *ui.Context) {
-			ui.Column(c).Children(func() {
-				ui.Button(c, "Duplicate").Size(100, 40)
-				ui.Button(c, "Duplicate").Size(100, 40)
-				ui.Button(c, "Spacer").Size(100, 20)
-				ui.Button(c, "Outside").Size(100, 40)
+	s := testService(t, Fixture{Name: "labels", Width: 200, Height: 100, Factory: func() (func(), func(), error) {
+		return func() {
+			ui.Column().Children(func() {
+				ui.Button("Duplicate").Style(style.Width(100), style.Height(40))
+				ui.Button("Duplicate").Style(style.Width(100), style.Height(40))
+				ui.Button("Spacer").Style(style.Width(100), style.Height(20))
+				ui.Button("Outside").Style(style.Width(100), style.Height(40))
 			})
 		}, nil, nil
 	}})

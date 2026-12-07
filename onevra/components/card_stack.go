@@ -8,6 +8,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/onevra/internal/l10n"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -34,7 +35,7 @@ type CardStackItem struct {
 	// The card does not clip it: a clip that moves and turns with a drag
 	// would take a mask rasterized anew every frame. Content reaching the
 	// card's edges rounds its own corners to radius, the card's.
-	Content func(c *ui.Context, radius float32)
+	Content func(radius float32)
 }
 
 // CardStackDecision is a card decided, by its ID.
@@ -67,7 +68,7 @@ type CardStackOptions struct {
 	// Empty, if set, builds what shows once every card is decided, given a
 	// function that brings all cards back, in place of the default title and
 	// Start over button.
-	Empty func(c *ui.Context, reset func())
+	Empty func(reset func())
 }
 
 // CardStackAction is what the stack's own input did in a frame.
@@ -218,7 +219,8 @@ type (
 // returns the change its own input made this frame. Applications supply the
 // cards' stable IDs, localized labels and content, and act on decisions.
 // Reduced Motion moves cards at once.
-func CardStack(c *ui.Context, state *CardStackState, options CardStackOptions) CardStackEvent {
+func CardStack(state *CardStackState, options CardStackOptions) CardStackEvent {
+	c := ui.Current()
 	t := c.Theme()
 	s := t.Space(.25)
 	m := l10n.In(c.Locale())
@@ -255,6 +257,7 @@ func CardStack(c *ui.Context, state *CardStackState, options CardStackOptions) C
 			text = m.Format("cardStackOutcome", map[string]any{"label": top.Label, "outcome": outcome})
 		}
 		c.Announce(text + " " + m.Format("cardStackRemaining", map[string]any{"count": len(items) - p - 1}))
+		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 		c.Invalidate()
 	}
 	undo := func() {
@@ -280,11 +283,15 @@ func CardStack(c *ui.Context, state *CardStackState, options CardStackOptions) C
 		c.Invalidate()
 	}
 
-	root := ui.Column(c).FillWidth().MinWidth(0).AlignItems(ui.Center).Gap(t.Space(5))
+	// TODO(mygo 1.0): .Gap(t.Space(5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	root := ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.Align(style.Center), style.Gap(t.Space(5)))
 	root.Children(func() {
-		stage := ui.Box(c).FillWidth().MaxWidth(cardStackWidth * s).Height((cardStackHeight + cardStackPeekSpace) * s).
+		// TODO(mygo 1.0): .MaxWidth(cardStackWidth * s) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MaxWidth(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Height((cardStackHeight + cardStackPeekSpace) * s) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		stage := ui.Box().Style(style.Width(style.Fill), style.MaxWidth(cardStackWidth*s), style.Height((cardStackHeight+cardStackPeekSpace)*s)).
 			Focusable().FocusRing(false).Role(ui.RoleGroup).Label(label).
 			Description(m.Format("cardStackHint", map[string]any{"left": strings.ToLower(left), "right": strings.ToLower(right)}))
+		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 		sm := ui.Local(stage, cardStackMotionKey{}, func() cardStackMotion {
 			return cardStackMotion{
 				built: map[string]bool{}, returning: map[string]cardReturn{}, exits: map[string]cardExit{},
@@ -298,6 +305,7 @@ func CardStack(c *ui.Context, state *CardStackState, options CardStackOptions) C
 		}
 
 		// Keys decide the top card or undo while the stage has the focus.
+		// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
 		switch {
 		case stage.Shortcut(0, ui.KeyLeft):
 			decide(CardLeft)
@@ -345,11 +353,14 @@ func CardStack(c *ui.Context, state *CardStackState, options CardStackOptions) C
 		built := map[string]bool{}
 		// Asking for the pointer marks the stage as following it, so on a
 		// touch screen a finger drags cards rather than panning the page.
+		// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
 		stage.PointerPosition()
+		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 		stage.HandleInput(sm.input)
 		// Linux and Windows report a finger's touches beside the scrolling
 		// they make of it, where phones raise pointer drags: follow the
 		// touches, and let input hold the page still meanwhile.
+		// TODO(mygo 1.0): Touches is gone: .OnTouch(func(t ui.Touch) { … })
 		for _, t := range stage.Touches() {
 			switch t.Phase {
 			case ui.TouchBegan:
@@ -359,6 +370,7 @@ func CardStack(c *ui.Context, state *CardStackState, options CardStackOptions) C
 				}
 			case ui.TouchMoved:
 				if t.ID == sm.touch {
+					// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 					sm.input(ui.InputEvent{Kind: ui.InputPointerMove, X: t.X, Y: t.Y, Time: c.Now()})
 				}
 			case ui.TouchEnded, ui.TouchCanceled:
@@ -378,7 +390,7 @@ func CardStack(c *ui.Context, state *CardStackState, options CardStackOptions) C
 				if d != 0 {
 					depth = 0
 				}
-				sm.card(c, item, cardFace{
+				sm.card(item, cardFace{
 					depth: depth, decision: d, interactive: d == 0 && depth == 0, focus: stage.FocusVisible(),
 					label: m.Format("cardStackCard", map[string]any{"label": item.Label, "index": i + 1, "count": len(items)}),
 					left:  left, right: right, width: width, scale: s,
@@ -394,60 +406,74 @@ func CardStack(c *ui.Context, state *CardStackState, options CardStackOptions) C
 					card(i)
 				}
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if pos >= len(items) && len(sm.flying) == 0 {
-				empty := ui.Column(c).Key("empty").Absolute().Left(0).Right(0).Top(0).Height(cardStackHeight*s).
-					Center().Gap(t.Space(3)).Padding(t.Space(6)).Radius(t.Radius*2).
-					Background(t.Background).Border(1, t.Border).TextColor(t.Text).
+				// TODO(mygo 1.0): .Height(cardStackHeight * s) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Gap(t.Space(3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Padding(t.Space(6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+				// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+				// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
+				empty := ui.Column().Key("empty").Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(0), style.Height(cardStackHeight*s), style.Align(style.Center), style.Justify(style.Center), style.Gap(t.Space(3)), style.Padding(t.Space(6)), style.Radius(t.Radius*2), style.Background(style.Palette.
+					Background), style.BorderWidth(1), style.BorderColor(style.Palette.
+					Border), style.TextColor(style.Palette.
+					Text)).
 					Transition(ui.ElementTransition{
 						Duration: 240 * time.Millisecond, Ease: cardStackEnter,
 						Enter: &ui.Motion{Y: 8 * s}, Exit: &ui.Motion{},
 					})
 				if stage.FocusVisible() {
-					empty.Border(2, t.Focus)
+					// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+					empty.Border(2, style.Palette.Focus)
 				}
 				empty.Children(func() {
 					if options.Empty != nil {
-						options.Empty(c, reset)
+						options.Empty(reset)
 						return
 					}
-					Text(c, m.Text("cardStackReviewed")).FontWeight(500).TextAlign(ui.Center)
-					if cardStackButton(c, lucide.RotateCcw, m.Text("cardStackStartOver"), ButtonOutline, false).Clicked() {
+					Text(m.Text("cardStackReviewed")).FontWeight(500).TextAlign(style.Center)
+					cardStackButton(lucide.RotateCcw, m.Text("cardStackStartOver"), ButtonOutline, false).OnClick(func() {
 						reset()
-					}
+					})
 				})
 			}
 		})
 		sm.built = built
 		if sm.drag != nil && sm.drag.id == sm.top {
-			stage.Cursor(ui.CursorGrabbing)
+			// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+			stage.Cursor(style.CursorGrabbing)
 		}
 
-		ui.Row(c).Wrap().Justify(ui.Center).Gap(t.Space(2)).Children(func() {
+		// TODO(mygo 1.0): .Gap(t.Space(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Row().Style(style.Wrap(true), style.Justify(style.Center), style.Gap(t.Space(2))).Children(func() {
 			none := position() >= len(items)
-			if cardStackButton(c, lucide.X, left, ButtonOutline, none).Clicked() {
+			cardStackButton(lucide.X, left, ButtonOutline, none).OnClick(func() {
 				decide(CardLeft)
-			}
-			if cardStackButton(c, lucide.RotateCcw, m.Text("cardStackUndo"), ButtonGhost, len(state.Decisions) == 0).Clicked() {
+			})
+			cardStackButton(lucide.RotateCcw, m.Text("cardStackUndo"), ButtonGhost, len(state.Decisions) == 0).OnClick(func() {
 				undo()
-			}
-			if cardStackButton(c, lucide.Check, right, ButtonPrimary, none).Clicked() {
+			})
+			cardStackButton(lucide.Check, right, ButtonPrimary, none).OnClick(func() {
 				decide(CardRight)
-			}
+			})
 		})
 	})
 	return event
 }
 
 // cardStackButton is a labeled action with a leading icon.
-func cardStackButton(c *ui.Context, icon func() *ui.SVG, label string, variant ButtonVariant, disabled bool) ui.Element {
+func cardStackButton(icon func() *ui.SVG, label string, variant ButtonVariant, disabled bool) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	var b ui.Element
-	ui.Box(c).Key(label).Children(func() {
-		b = Button(c, "", variant).Label(label).Gap(t.Space(1.5)).Disabled(disabled)
+	ui.Box().Key(label).Children(func() {
+		// TODO(mygo 1.0): .Gap(t.Space(1.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		b = Button("", variant).Label(label).Style(style.Gap(t.Space(1.5))).Disabled(disabled)
 		dimmed(b)
 		b.Children(func() {
-			Icon(c, icon).Size(t.Rem(1), t.Rem(1))
-			Text(c, label).SingleLine()
+			// TODO(mygo 1.0): .Size(t.Rem(1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			Icon(icon).Style(style.Width(t.Rem(1)), style.Height(t.Rem(1)))
+			Text(label).SingleLine()
 		})
 	})
 	return b
@@ -497,6 +523,7 @@ func (sm *cardStackMotion) reconcile(decisions []CardStackDecision, items []Card
 
 // input takes the pointer pressing, dragging and letting go of the top card.
 func (sm *cardStackMotion) input(ev ui.InputEvent) bool {
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	switch ev.Kind {
 	case ui.InputPointerDown:
 		if ev.Button != 0 || sm.top == "" || !sm.topRect.Contains(ev.X, ev.Y) {
@@ -557,10 +584,13 @@ type cardFace struct {
 
 // card builds one card: a slot that sinks and shrinks with its depth, and the
 // card in it, which moves and turns as it is dragged and thrown.
-func (sm *cardStackMotion) card(c *ui.Context, item CardStackItem, f cardFace) {
+func (sm *cardStackMotion) card(item CardStackItem, f cardFace) {
+	c := ui.Current()
 	t := c.Theme()
 	s := f.scale
-	slot := ui.Box(c).Key(item.ID).Absolute().Left(0).Right(0).Top(0).Height(cardStackHeight * s)
+	// TODO(mygo 1.0): .Height(cardStackHeight * s) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	slot := ui.Box().Key(item.ID).Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(0), style.Height(cardStackHeight*s))
+	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 	cm := ui.Local(slot, cardMotionKey{}, func() cardMotion {
 		return cardMotion{tilt: 1, opacity: 1, ax: cardStackSmooth, ay: cardStackSmooth, fade: ui.Animation{Duration: 160 * time.Millisecond, Ease: cardStackEnter}}
 	})
@@ -570,6 +600,7 @@ func (sm *cardStackMotion) card(c *ui.Context, item CardStackItem, f cardFace) {
 	case !cm.ready && returning:
 		// Brought back by undo or a reset after it was gone: it comes back
 		// from where it left.
+		// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 		slot.Jump("x", ret.exit.x)
 		slot.Jump("y", ret.exit.y)
 		slot.Jump("opacity", 0)
@@ -598,6 +629,7 @@ func (sm *cardStackMotion) card(c *ui.Context, item CardStackItem, f cardFace) {
 		cm.tx, cm.ty = sm.drag.x, sm.drag.y
 		cm.x, cm.y = slot.Jump("x", sm.drag.x), slot.Jump("y", sm.drag.y)
 	} else {
+		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 		cm.x, cm.y = slot.AnimateTo("x", cm.tx, cm.ax), slot.AnimateTo("y", cm.ty, cm.ay)
 	}
 	opacity := slot.AnimateTo("opacity", cm.opacity, cm.fade)
@@ -607,6 +639,7 @@ func (sm *cardStackMotion) card(c *ui.Context, item CardStackItem, f cardFace) {
 	if f.decision != 0 && slot.Settled("opacity") && opacity <= 0 {
 		// Gone: the flight ends and the card leaves the stack.
 		sm.flying = slices.DeleteFunc(sm.flying, func(other string) bool { return other == id })
+		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 		c.Invalidate()
 	}
 	if f.interactive {
@@ -617,6 +650,7 @@ func (sm *cardStackMotion) card(c *ui.Context, item CardStackItem, f cardFace) {
 				// The cards behind, built before this one, follow in the next
 				// frame the display shows rather than in one built at once.
 				sm.lift = lift
+				// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 				c.AnimationFrame()
 			}
 		}
@@ -630,8 +664,11 @@ func (sm *cardStackMotion) card(c *ui.Context, item CardStackItem, f cardFace) {
 	}
 	depth := slot.AnimateTo("depth", target, cardStackSmooth)
 	scale := 1 - depth*cardStackShrink
+	// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): an element's transform is attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate, s.Skew…, or s.Pose(s.Transform{…}), or ui.Transforms([]s.Transform{…}) in the order given); painting takes a ui.Matrix (p.Transform)
+	// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
 	slot.TransformOrigin(.5, 1).Transform(ui.Scaling(scale, scale).Then(ui.Translation(0, depth*cardStackPeek*s))).
-		Opacity(1 - cardClamp(depth-(cardStackVisible-2)))
+		Style(ui.LiveOpacity(1 - cardClamp(depth-(cardStackVisible-2))))
 	if !f.interactive {
 		slot.PassThrough()
 	}
@@ -645,75 +682,92 @@ func (sm *cardStackMotion) card(c *ui.Context, item CardStackItem, f cardFace) {
 	shadow := slot.AnimateTo("shadow", lifted, ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.CubicBezier(.22, 1, .36, 1)})
 	radius := t.Radius * 2
 	slot.Children(func() {
-		card := ui.Box(c).Absolute().Left(0).Right(0).Top(0).Bottom(0).Radius(radius).
-			Transform(ui.Rotation(cm.x / s * cardStackRotate * cm.tilt).Then(ui.Translation(cm.x, cm.y))).Opacity(opacity)
+		// TODO(mygo 1.0): .Opacity(opacity) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		card := ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(0), style.Bottom(0), style.Radius(radius), style.Opacity(opacity)).Transform(ui.Rotation(cm.x / s * cardStackRotate * cm.tilt).Then(ui.Translation(cm.x, cm.y)))
 		if f.interactive {
 			card.Role(ui.RoleGroup).Label(f.label)
 			if dragging {
-				card.Cursor(ui.CursorGrabbing)
+				// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+				card.Cursor(style.CursorGrabbing)
 			} else {
-				card.Cursor(ui.CursorGrab)
+				// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+				card.Cursor(style.CursorGrab)
 			}
 		}
 		card.Children(func() {
-			face := ui.Box(c).Absolute().Left(0).Right(0).Top(0).Bottom(0).Radius(radius).
-				Background(t.Background).TextColor(t.Text)
+			face := ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(0), style.Bottom(0), style.Radius(radius), style.Background(style.Palette.
+				Background), style.TextColor(style.Palette.
+				Text))
 			if shadow > 0 {
-				face.Shadow(0, 12*s, 32*s, 0, ui.RGBA(0, 0, 0, .16*shadow))
+				// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
+				face.Shadow(0, 12*s, 32*s, 0, style.RGBA(0, 0, 0, .16*shadow))
 			}
 			face.Children(func() {
 				if item.Content != nil {
-					item.Content(c, radius)
+					item.Content(radius)
 				}
 				// The cards behind darken a little with their depth.
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if shade := cardClamp(depth / 2); shade > 0 {
 					a := float32(.035)
 					if t.Dark {
 						a = .22
 					}
-					ui.Box(c).Absolute().Left(0).Right(0).Top(0).Bottom(0).Radius(radius).PassThrough().Background(ui.RGBA(0, 0, 0, a*shade))
+					// TODO(mygo 1.0): .Background(style.RGBA(0, 0, 0, a*shade)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(0), style.Bottom(0), style.Radius(radius), style.Background(style.RGBA(0, 0, 0, a*shade))).PassThrough(true)
 				}
 				// The border goes over content reaching the edges.
-				ui.Box(c).Absolute().Left(0).Right(0).Top(0).Bottom(0).Radius(radius).PassThrough().Border(1, t.Border)
+				ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(0), style.Bottom(0), style.Radius(radius), style.BorderWidth(1), style.BorderColor(style.Palette.Border)).PassThrough(true)
 			})
 			// Cards returning to the back of the stack carry no verdict.
 			if f.interactive || f.decision != 0 {
 				keep := cardClamp((cm.x - cardStackStampFrom*s) / ((cardStackStampTo - cardStackStampFrom) * s))
 				pass := cardClamp((-cardStackStampFrom*s - cm.x) / ((cardStackStampTo - cardStackStampFrom) * s))
 				if keep > 0 {
-					cardStamp(c, lucide.Check, f.right, t.Success, true, s).Opacity(keep)
+					// TODO(mygo 1.0): .Opacity(keep) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					cardStamp(lucide.Check, f.right, style.Palette.Success, true, s).Style(style.Opacity(keep))
 				}
 				if pass > 0 {
-					cardStamp(c, lucide.X, f.left, t.TextMuted, false, s).Opacity(pass)
+					// TODO(mygo 1.0): .Opacity(pass) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					cardStamp(lucide.X, f.left, style.Palette.TextMuted, false, s).Style(style.Opacity(pass))
 				}
 			}
 			// Keyboard focus on the stack outlines its top card.
 			if f.interactive && f.focus {
 				o := 3 * s
-				ui.Box(c).Absolute().Left(-o-2).Right(-o-2).Top(-o-2).Bottom(-o-2).PassThrough().
-					Radius(radius+o+2).Border(2, t.Focus)
+				// TODO(mygo 1.0): .Left(-o - 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Right(-o - 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Right(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Top(-o - 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Bottom(-o - 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Bottom(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Radius(radius + o + 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(style.Position(style.Absolute), style.Left(-o-2), style.Right(-o-2), style.Top(-o-2), style.Bottom(-o-2), style.Radius(radius+o+2), style.BorderWidth(2), style.BorderColor(style.Palette.
+					Focus)).PassThrough(true)
+
 			}
 		})
 	})
 }
 
 // cardStamp is the pill naming the action a card dragged that way takes.
-func cardStamp(c *ui.Context, icon func() *ui.SVG, label string, tint ui.Color, keep bool, s float32) ui.Element {
+func cardStamp(icon func() *ui.SVG, label string, tint style.Color, keep bool, s float32) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
-	border, bg := t.Border, t.Surface
+	border, bg := style.Palette.Border, style.Palette.Surface
 	if keep {
 		border, bg = t.Border.Mix(tint, .32), t.Surface.Mix(tint, .09)
 	}
-	stamp := ui.Row(c).Absolute().Top(16*s).Height(32*s).AlignItems(ui.Center).Gap(6*s).
-		Padding(0, 12*s, 0, 10*s).Radius(16*s).Border(1, border).Background(bg).TextColor(t.Text).PassThrough()
+	stamp := ui.Row().Style(style.Position(style.Absolute), style.Top(16*s), style.Height(32*s), style.Align(style.Center), style.Gap(6*s), style.Padding(0, 12*s, 0, 10*s), style.Radius(16*s), style.BorderWidth(1), style.BorderColor(border), style.Background(bg), style.TextColor(style.Palette.
+		Text)).PassThrough(true)
 	if keep {
+		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
 		stamp.Left(16 * s)
 	} else {
+		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 		stamp.Right(16 * s)
 	}
 	stamp.Children(func() {
-		Icon(c, icon).Size(16*s, 16*s).TextColor(tint)
-		Text(c, label).SingleLine().FontWeight(500).FontSize(t.Rem(.875))
+		Icon(icon).Style(style.Width(16*s), style.Height(16*s), style.TextColor(tint))
+		Text(label).SingleLine().FontWeight(500).FontSize(t.Rem(.875))
 	})
 	return stamp
 }

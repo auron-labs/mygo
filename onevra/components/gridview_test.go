@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -14,18 +15,19 @@ func TestGridViewSelectionAndVirtualization(t *testing.T) {
 		for _, disabled := range []bool{false, true} {
 			selected, built, changes, submitted := 0, 0, 0, -1
 			state := GridState{Selected: &selected, OnChange: func() { changes++ }, OnSubmit: func(i int) { submitted = i }}
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetTheme(theme.Palette(dark))
 				original := c.Theme()
-				c.Root().Background(ui.Transparent)
-				ui.Column(c).Disabled(disabled).Children(func() {
-					GridView(c, &state, 10000, 80, 50, func(i int) {
+				c.Root().Style(s.Background(s.Transparent))
+				ui.Column().Disabled(disabled).Children(func() {
+					GridView(&state, 10000, 80, 50, func(i int) {
 						built++
-						ui.Textf(c, "Item %d", i).Padding(8)
+						ui.Textf("Item %d", i).Style(s.Padding(8))
 						if c.Theme() != original {
 							t.Error("cell theme changed")
 						}
-					}).Size(300, 180)
+					}).Style(s.Width(300), s.Height(180))
 				})
 				if c.Theme() != original {
 					t.Error("grid theme changed")
@@ -42,6 +44,7 @@ func TestGridViewSelectionAndVirtualization(t *testing.T) {
 			img := tt.Image()
 			for y := int(selectedRect.Y); y < int(selectedRect.Y+selectedRect.H); y++ {
 				for x := int(selectedRect.X); x < int(selectedRect.X+selectedRect.W); x++ {
+					// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 					p := img.RGBAAt(x, y)
 					if p.R == palette.Text.R && p.G == palette.Text.G && p.B == palette.Text.B {
 						textPixels++
@@ -110,12 +113,13 @@ func TestGridViewSelectionAndVirtualization(t *testing.T) {
 
 func TestGridViewKeysSelectionAndResize(t *testing.T) {
 	selected := -1
+	// TODO(mygo 1.0): ui.Selection is gone: a multiple selection is a *ui.Set[K] (ui.NewSet[K]()) given to the collection's .SelectMany, one row a *ui.Signal[K] given to .Select
 	var selection ui.Selection[any]
 	names := []string{"Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India"}
 	state := GridState{Selected: &selected, Selection: &selection, Key: func(i int) any { return names[i] }, Label: func(i int) string { return names[i] }}
 	width := float32(300)
-	tt := ui.NewTester(func(c *ui.Context) {
-		GridView(c, &state, len(names), 80, 40, func(i int) { Text(c, names[i]).Padding(8) }).Size(width, 200)
+	tt := ui.NewTester(func() {
+		GridView(&state, len(names), 80, 40, func(i int) { Text(names[i]).Padding(8) }).Style(s.Width(width), s.Height(200))
 	}, 340, 240)
 	if err := tt.Click("Bravo"); err != nil {
 		t.Fatal(err)
@@ -153,8 +157,8 @@ func TestGridViewKeysSelectionAndResize(t *testing.T) {
 
 func TestGridViewContentSizeAndEmpty(t *testing.T) {
 	for _, state := range []*GridState{nil, {}} {
-		tt := ui.NewTester(func(c *ui.Context) {
-			GridView(c, state, 4, 80, 50, func(i int) { ui.Box(c).Fill().Label(fmt.Sprintf("cell-%d", i)) }).Size(300, 160)
+		tt := ui.NewTester(func() {
+			GridView(state, 4, 80, 50, func(i int) { ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Label(fmt.Sprintf("cell-%d", i)) }).Style(s.Width(300), s.Height(160))
 		}, 320, 180)
 		a, ok := tt.Find("cell-0")
 		if !ok || a.H != 50 || a.W < 80 {
@@ -168,7 +172,7 @@ func TestGridViewContentSizeAndEmpty(t *testing.T) {
 	}
 	selected := 5
 	state := GridState{Selected: &selected}
-	tt := ui.NewTester(func(c *ui.Context) { GridView(c, &state, -1, 0, 0, nil).Size(100, 100) }, 120, 120)
+	tt := ui.NewTester(func() { GridView(&state, -1, 0, 0, nil).Style(s.Width(100), s.Height(100)) }, 120, 120)
 	if selected != -1 {
 		t.Fatal("empty grid retained invalid selection")
 	}
@@ -183,11 +187,12 @@ func TestGridViewContentSizeAndEmpty(t *testing.T) {
 func TestGridViewRotatedKeyboardRows(t *testing.T) {
 	selected := 1
 	state := GridState{Selected: &selected}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Padding(40).Rotate(12).Scale(.9, .9).Children(func() {
-			GridView(c, &state, 20, 80, 40, func(i int) {
-				Text(c, fmt.Sprintf("Item %d", i))
-			}).Size(300, 180).AutoFocus()
+	tt := ui.NewTester(func() {
+		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+		ui.Column().Style(s.Padding(40)).Rotate(12).Scale(.9, .9).Children(func() {
+			GridView(&state, 20, 80, 40, func(i int) {
+				Text(fmt.Sprintf("Item %d", i))
+			}).Style(s.Width(300), s.Height(180)).AutoFocus()
 		})
 	}, 450, 350)
 	tt.Key(0, ui.KeyDown)

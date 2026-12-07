@@ -7,6 +7,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -20,20 +21,24 @@ func TestKeyComponentsGrowWithTextScale(t *testing.T) {
 	open := new(bool)
 	heights := map[string]float32{}
 	dark := false
-	build := func(c *ui.Context) {
-		theme.Apply(c)
+	build := func() {
+		c := ui.Current()
+		theme.Apply()
 		dark = c.Theme().Dark
-		ui.Column(c).Padding(8).Gap(8).Children(func() {
+		ui.Column().Style(s.Padding(8), s.Gap(8)).Children(func() {
 			// The menu button leads the column: the content below grows with
 			// the text scale and would otherwise push its popover off-window.
-			more := IconButton(c, lucide.Ellipsis(), "More", IconButtonPlain)
-			MenuButton(c, more, func(m *Menu) { m.Item("Duplicate").Chosen() })
-			button := Button(c, "Save the document", ButtonPrimary)
-			badge := Badge(c, "Active")
-			tabs := Tabs(c, &selection, TabsUnderline, "Overview", "Details")
-			item := SidebarItem(c, "Projects", nil, false)
-			tree := TreeItem(c, "Folder", open, false, nil)
-			cal := Calendar(c, &date)
+			more := IconButton(lucide.Ellipsis(), "More", IconButtonPlain)
+			MenuButton(more, func(m *Menu) {
+				// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
+				m.Item("Duplicate").Chosen()
+			})
+			button := Button("Save the document", ButtonPrimary)
+			badge := Badge("Active")
+			tabs := Tabs(&selection, TabsUnderline, "Overview", "Details")
+			item := SidebarItem("Projects", nil, false)
+			tree := TreeItem("Folder", open, false, nil)
+			cal := Calendar(&date)
 			heights["button"] = button.LayoutBounds().H
 			heights["badge"] = badge.LayoutBounds().H
 			heights["tabs"] = tabs.List.LayoutBounds().H

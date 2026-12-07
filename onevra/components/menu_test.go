@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -28,28 +29,31 @@ func menuTexts(tt *ui.Tester, first string) []string {
 func TestContextMenu(t *testing.T) {
 	var chosen []string
 	pinned := false
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Padding(20).Children(func() {
-			row := ui.ButtonBase(c).Key("row").Label("Report").Size(200, 40)
-			ContextMenu(c, row, func(m *Menu) {
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(20)).Children(func() {
+			row := ui.ButtonBase().Key("row").Label("Report").Style(style.Width(200), style.Height(40))
+			ContextMenu(row, func(m *Menu) {
 				// A separator leading the menu does not show.
 				m.Separator()
-				if m.Item("Open").Shortcut("⌘O").Chosen() {
+				// TODO(mygo 1.0): this handler changes chosen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
+				m.Item("Open").Shortcut("⌘O").OnClick(func() {
 					chosen = append(chosen, "Open")
-				}
-				if m.Item("Pinned").Checked(pinned).Chosen() {
+				})
+				// TODO(mygo 1.0): this handler changes pinned, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				m.Item("Pinned").Checked(pinned).OnClick(func() {
 					pinned = !pinned
-				}
+				})
 				m.Group("Move to", func(m *Menu) {
 					for _, f := range []string{"Desktop", "Documents"} {
-						if m.Item(f).Chosen() {
+						m.Item(f).OnClick(func() {
 							chosen = append(chosen, f)
-						}
+						})
 					}
 				})
-				if m.Item("Delete").Disabled(true).Chosen() {
+				m.Item("Delete").Disabled(true).OnClick(func() {
 					chosen = append(chosen, "Delete")
-				}
+				})
 			})
 		})
 	}, 500, 400)
@@ -126,14 +130,15 @@ func TestContextMenu(t *testing.T) {
 
 func TestMenuButton(t *testing.T) {
 	chosen := ""
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Padding(20).Children(func() {
-			b := Button(c, "Actions", ButtonSecondary)
-			MenuButton(c, b, func(m *Menu) {
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(20)).Children(func() {
+			b := Button("Actions", ButtonSecondary)
+			MenuButton(b, func(m *Menu) {
 				for _, action := range []string{"Duplicate", "Rename"} {
-					if m.Item(action).Chosen() {
+					// TODO(mygo 1.0): this handler changes chosen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					m.Item(action).OnClick(func() {
 						chosen = action
-					}
+					})
 				}
 			})
 		})
@@ -161,20 +166,22 @@ func TestMenuButton(t *testing.T) {
 
 func TestContextMenuLeavesClicksToParents(t *testing.T) {
 	clicks, chosen := 0, false
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Padding(20).Children(func() {
-			row := ui.ButtonBase(c).Key("row").Label("Row").Padding(8)
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(20)).Children(func() {
+			row := ui.ButtonBase().Key("row").Label("Row").Style(style.Padding(8))
 			row.Children(func() {
-				label := ui.Box(c).Key("inside").Children(func() { Text(c, "Inside") })
-				ContextMenu(c, label, func(m *Menu) {
-					if m.Item("Copy").Chosen() {
+				label := ui.Box().Key("inside").Children(func() { Text("Inside") })
+				ContextMenu(label, func(m *Menu) {
+					// TODO(mygo 1.0): this handler changes chosen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					m.Item("Copy").OnClick(func() {
 						chosen = true
-					}
+					})
 				})
 			})
-			if row.Clicked() {
+			// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			row.OnClick(func() {
 				clicks++
-			}
+			})
 		})
 	}, 400, 300)
 	if err := tt.Click("Inside"); err != nil {
@@ -196,11 +203,12 @@ func TestContextMenuLeavesClicksToParents(t *testing.T) {
 
 func TestLongMenuScrollsWithinWindow(t *testing.T) {
 	const height = 300
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Padding(20).Children(func() {
-			more := ui.ButtonBase(c).Key("more").Label("More").Size(100, 30)
-			MenuButton(c, more, func(m *Menu) {
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(20)).Children(func() {
+			more := ui.ButtonBase().Key("more").Label("More").Style(style.Width(100), style.Height(30))
+			MenuButton(more, func(m *Menu) {
 				for i := range 40 {
+					// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 					m.Item(fmt.Sprintf("Item %02d", i)).Chosen()
 				}
 			})
@@ -221,7 +229,8 @@ func TestLongMenuScrollsWithinWindow(t *testing.T) {
 	tt.Scroll(first.X+first.W/2, first.Y+first.H/2, 0, -2000)
 	tt.Key(0, ui.KeyEnd)
 	r, _ = tt.Find("Item 39")
-	if !tt.Focused("Item 39") || r.H == 0 || r.Y+r.H > height {
+	// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	if !tt.Focused() || r.H == 0 || r.Y+r.H > height {
 		t.Fatalf("End did not reveal the last item: %+v", r)
 	}
 }

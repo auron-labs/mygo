@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -28,11 +29,12 @@ func honeycombTestMetrics() honeycombMetrics {
 }
 
 func honeycombTester(items []HoneycombItem, selected *string) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
+	return ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.Palette(false))
 		// The column lays out like an item pane, the honeycomb growing to fill it.
-		ui.Column(c).Fill().Label("Honeycomb").AlignItems(ui.Center).Children(func() {
-			if id := Honeycomb(c, HoneycombOptions{Items: items, Selected: *selected, SelectedLabel: "Item"}); id != "" {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center)).Label("Honeycomb").Children(func() {
+			if id := Honeycomb(HoneycombOptions{Items: items, Selected: *selected, SelectedLabel: "Item"}); id != "" {
 				*selected = id
 			}
 		})
@@ -157,10 +159,11 @@ func TestHoneycombOffsetsItsMiddle(t *testing.T) {
 	items := honeycombItems(19)
 	selected := "p00"
 	build := func(offset float32) (item, side, view ui.Rect) {
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(false))
-			ui.Column(c).Fill().Label("Honeycomb").AlignItems(ui.Center).Children(func() {
-				Honeycomb(c, HoneycombOptions{Items: items, Selected: selected, SelectedLabel: "Item", OffsetY: offset})
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center)).Label("Honeycomb").Children(func() {
+				Honeycomb(HoneycombOptions{Items: items, Selected: selected, SelectedLabel: "Item", OffsetY: offset})
 			})
 		}, 600, 300)
 		tt.Frame()
@@ -349,10 +352,11 @@ func TestHoneycombCurvatureScalesTheTiltAndEdge(t *testing.T) {
 	// build returns the item beside the middle and the item furthest above
 	// it, which nears the top edge of the view.
 	build := func(curvature float32) (side, top ui.Rect) {
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(false))
-			ui.Column(c).Fill().AlignItems(ui.Center).Children(func() {
-				Honeycomb(c, HoneycombOptions{Items: items, Selected: "p00", Curvature: curvature})
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center)).Children(func() {
+				Honeycomb(HoneycombOptions{Items: items, Selected: "p00", Curvature: curvature})
 			})
 		}, 600, 300)
 		settleHoneycomb(tt)
@@ -399,10 +403,11 @@ func TestHoneycombGapSpacesItems(t *testing.T) {
 	var gap float32
 	// A flat honeycomb draws items unmagnified, so neighbors are an item's
 	// size and the gap apart.
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.Palette(false))
-		ui.Column(c).Fill().Children(func() {
-			Honeycomb(c, HoneycombOptions{Items: items, Selected: "p00", Curvature: -1, Gap: gap})
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			Honeycomb(HoneycombOptions{Items: items, Selected: "p00", Curvature: -1, Gap: gap})
 		})
 	}, 600, 300)
 	m := honeycombTestMetrics()
@@ -434,14 +439,15 @@ func TestHoneycombGapSpacesItems(t *testing.T) {
 
 func TestHoneycombBuildsContent(t *testing.T) {
 	var sizes []float32
-	content := func(c *ui.Context, size float32) {
+	content := func(size float32) {
 		sizes = append(sizes, size)
-		ui.Box(c).Size(size, size)
+		ui.Box().Style(style.Width(size), style.Height(size))
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.Palette(false))
 		sizes = sizes[:0]
-		Honeycomb(c, HoneycombOptions{Items: []HoneycombItem{
+		Honeycomb(HoneycombOptions{Items: []HoneycombItem{
 			{ID: "a", Label: "A", Content: content},
 			{ID: "b", Label: "B", Content: content},
 		}, Selected: "a", SelectedLabel: "Item"})
@@ -460,14 +466,15 @@ func TestHoneycombBuildsContent(t *testing.T) {
 func TestHoneycombCentersItsContent(t *testing.T) {
 	// A mark in the middle of the content finds whether the item is drawn
 	// centered in its round cell.
-	content := func(c *ui.Context, size float32) {
-		ui.Box(c).Fill().Center().Children(func() {
-			ui.Box(c).Size(size/2, size/2).Background(ui.RGB(255, 0, 0))
+	content := func(size float32) {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+			ui.Box().Style(style.Width(size/2), style.Height(size/2), style.Background(style.RGB(255, 0, 0)))
 		})
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.Palette(false))
-		Honeycomb(c, HoneycombOptions{Items: []HoneycombItem{
+		Honeycomb(HoneycombOptions{Items: []HoneycombItem{
 			{ID: "a", Label: "A", Content: content},
 			{ID: "b", Label: "B", Content: content},
 		}, Selected: "a", SelectedLabel: "Item"})
@@ -481,6 +488,7 @@ func TestHoneycombCentersItsContent(t *testing.T) {
 	minX, minY, maxX, maxY, found := 0, 0, 0, 0, false
 	for y := int(itemLogo.Y); y < int(itemLogo.Y+itemLogo.H); y++ {
 		for x := int(itemLogo.X); x < int(itemLogo.X+itemLogo.W); x++ {
+			// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 			if p := img.RGBAAt(x, y); p.R > 200 && p.G < 60 && p.B < 60 {
 				if !found {
 					minX, minY, maxX, maxY, found = x, y, x, y, true
@@ -523,10 +531,11 @@ func TestHoneycombKeyboardChoosesItems(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		items := honeycombItems(5)
 		selected := "p00"
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(dark))
-			ui.Column(c).Fill().Children(func() {
-				if id := Honeycomb(c, HoneycombOptions{Items: items, Selected: selected, SelectedLabel: "Item"}); id != "" {
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+				if id := Honeycomb(HoneycombOptions{Items: items, Selected: selected, SelectedLabel: "Item"}); id != "" {
 					selected = id
 				}
 			})
@@ -550,9 +559,10 @@ func TestHoneycombItemMenu(t *testing.T) {
 	for i := range items {
 		id := items[i].ID
 		items[i].Menu = func(m *ui.Menu) {
-			if m.Item("Open " + id).Chosen() {
+			// TODO(mygo 1.0): this handler changes opened, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			m.Item("Open " + id).OnClick(func() {
 				opened = id
-			}
+			})
 		}
 	}
 	selected := "p00"
@@ -581,11 +591,12 @@ func TestHoneycombItemMenu(t *testing.T) {
 }
 
 func TestHoneycombRingsInTheItemsColor(t *testing.T) {
-	ring := ui.RGB(0, 200, 0)
+	ring := style.RGB(0, 200, 0)
 	rings := func(items []HoneycombItem) int {
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(false))
-			Honeycomb(c, HoneycombOptions{Items: items, Selected: "a", SelectedLabel: "Item"})
+			Honeycomb(HoneycombOptions{Items: items, Selected: "a", SelectedLabel: "Item"})
 		}, 600, 300)
 		settleHoneycomb(tt)
 		itemLogo, ok := tt.Find("Item")
@@ -597,6 +608,7 @@ func TestHoneycombRingsInTheItemsColor(t *testing.T) {
 			for x := int(itemLogo.X); x < int(itemLogo.X+itemLogo.W); x++ {
 				// The ring is translucent, so look for its tint rather than its
 				// solid color.
+				// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 				if p := img.RGBAAt(x, y); p.G > 40 && int(p.G) > int(p.R)+25 && int(p.G) > int(p.B)+25 {
 					n++
 				}
@@ -615,8 +627,8 @@ func TestHoneycombRingsInTheItemsColor(t *testing.T) {
 	}
 	// An overlay lies over the ring, so one covering the cell hides it; the
 	// translucent ring would tint white.
-	items[0].Overlay = func(c *ui.Context, size float32) {
-		ui.Box(c).Absolute().Left(0).Top(0).Size(size, size).Background(ui.RGB(255, 255, 255))
+	items[0].Overlay = func(size float32) {
+		ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(size), style.Height(size), style.Background(style.RGB(255, 255, 255)))
 	}
 	if n := rings(items); n != 0 {
 		t.Fatalf("the ring drew %d pixels over the overlay", n)
@@ -625,12 +637,13 @@ func TestHoneycombRingsInTheItemsColor(t *testing.T) {
 
 func TestHoneycombScalesWithThemeSpacing(t *testing.T) {
 	measure := func(spacing float32) ui.Rect {
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			th := theme.Palette(false)
 			th.Spacing = spacing
 			c.SetTheme(th)
-			ui.Column(c).Fill().Children(func() {
-				Honeycomb(c, HoneycombOptions{Items: honeycombItems(1), Selected: "p00", SelectedLabel: "Item"})
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+				Honeycomb(HoneycombOptions{Items: honeycombItems(1), Selected: "p00", SelectedLabel: "Item"})
 			})
 		}, 600, 300)
 		tt.Frame()
@@ -648,9 +661,10 @@ func TestHoneycombScalesWithThemeSpacing(t *testing.T) {
 
 func TestHoneycombWithoutSelectedItemDrawsNothing(t *testing.T) {
 	drawn := false
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.Palette(false))
-		Honeycomb(c, HoneycombOptions{Items: honeycombItems(3), Selected: "missing", SelectedLabel: "Item"})
+		Honeycomb(HoneycombOptions{Items: honeycombItems(3), Selected: "missing", SelectedLabel: "Item"})
 		drawn = true
 	}, 600, 300)
 	tt.Frame()
@@ -668,14 +682,15 @@ func TestHoneycombCentersTheSelectionInItsView(t *testing.T) {
 	// view no longer has shows as a jump.
 	var painted []ui.Rect
 	items := honeycombItems(7)
-	items[0].Content = func(c *ui.Context, size float32) {
-		ui.Box(c).Fill().Draw(func(_ *ui.Painter, r ui.Rect) { painted = append(painted, r) })
+	items[0].Content = func(size float32) {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Draw(func(_ *ui.Painter, r ui.Rect) { painted = append(painted, r) })
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.Palette(false))
-		ui.Column(c).Fill().Children(func() {
-			ui.Column(c).Width(width).Grow(1).Children(func() {
-				Honeycomb(c, HoneycombOptions{Items: items, Selected: "p00"})
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			ui.Column().Style(style.Width(width), style.Grow(1)).Children(func() {
+				Honeycomb(HoneycombOptions{Items: items, Selected: "p00"})
 			})
 		})
 	}, 800, 300)
@@ -702,10 +717,11 @@ func TestHoneycombCentersTheSelectionInItsView(t *testing.T) {
 func TestHoneycombSlidesAsItemsComeAndGo(t *testing.T) {
 	items := honeycombItems(7)
 	selected := "p03"
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.Palette(false))
-		ui.Column(c).Fill().Children(func() {
-			Honeycomb(c, HoneycombOptions{Items: items, Selected: selected, SelectedLabel: "Item"})
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			Honeycomb(HoneycombOptions{Items: items, Selected: selected, SelectedLabel: "Item"})
 		})
 	}, 600, 300)
 	tt.Frame()
@@ -748,13 +764,14 @@ func TestHoneycombSlidesAsItemsComeAndGo(t *testing.T) {
 func TestHoneycombJumpsWhenAnimationsAreDisabled(t *testing.T) {
 	items := honeycombItems(9)
 	selected, instant := "p00", false
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.Palette(false))
 		if instant {
 			c.DisableAnimations()
 		}
-		ui.Column(c).Fill().Children(func() {
-			Honeycomb(c, HoneycombOptions{Items: items, Selected: selected, SelectedLabel: "Item"})
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			Honeycomb(HoneycombOptions{Items: items, Selected: selected, SelectedLabel: "Item"})
 		})
 	}, 600, 300)
 	settleHoneycomb(tt)
@@ -830,9 +847,9 @@ func TestHoneycombCaptionsTheMiddleItem(t *testing.T) {
 func TestHoneycombGroupsImages(t *testing.T) {
 	var sizes []float32
 	image := func(i int) HoneycombImage {
-		return HoneycombImage{Content: func(c *ui.Context, size float32) {
+		return HoneycombImage{Content: func(size float32) {
 			sizes = append(sizes, size)
-			ui.Box(c).Size(size, size).Radius(size / 2).Background(ui.RGB(255, 255, 255)).Label(fmt.Sprint("image", i))
+			ui.Box().Style(style.Width(size), style.Height(size), style.Radius(size/2), style.Background(style.RGB(255, 255, 255))).Label(fmt.Sprint("image", i))
 		}}
 	}
 	var images []HoneycombImage
@@ -840,11 +857,12 @@ func TestHoneycombGroupsImages(t *testing.T) {
 		images = append(images, image(i))
 	}
 	build := func(images []HoneycombImage) *ui.Tester {
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(false))
 			sizes = sizes[:0]
-			Honeycomb(c, HoneycombOptions{Items: []HoneycombItem{
-				{ID: "a", Label: "A", Images: images, Ring: ui.RGB(0, 200, 0)},
+			Honeycomb(HoneycombOptions{Items: []HoneycombItem{
+				{ID: "a", Label: "A", Images: images, Ring: style.RGB(0, 200, 0)},
 				{ID: "b", Label: "B"},
 			}, Selected: "a", SelectedLabel: "Item"})
 		}, 600, 300)
@@ -878,6 +896,7 @@ func TestHoneycombGroupsImages(t *testing.T) {
 		n := 0
 		for y := int(r.Y) - 3; y < int(r.Y+r.H)+3; y++ {
 			for x := int(r.X) - 3; x < int(r.X+r.W)+3; x++ {
+				// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 				if p := img.RGBAAt(x, y); p.G > 40 && int(p.G) > int(p.R)+25 && int(p.G) > int(p.B)+25 {
 					n++
 				}

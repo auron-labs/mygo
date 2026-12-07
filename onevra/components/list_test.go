@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -13,15 +14,16 @@ func TestListAppearanceAndSelection(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		selected := 0
 		state := ListState{Selected: &selected}
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(dark))
 			original := c.Theme()
-			List(c, &state, 3, func(i int) {
+			List(&state, 3, func(i int) {
 				if c.Theme() != original {
 					t.Error("row theme leaked")
 				}
-				ui.Textf(c, "Item %d", i+1).Padding(8)
-			}).Size(200, 150)
+				ui.Textf("Item %d", i+1).Style(s.Padding(8))
+			}).Style(s.Width(200), s.Height(150))
 			if c.Theme() != original {
 				t.Error("list theme leaked")
 			}
@@ -45,6 +47,7 @@ func TestListAppearanceAndSelection(t *testing.T) {
 			t.Fatal("click did not select row")
 		}
 		r, _ := tt.Find("Item 2")
+		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		p := tt.Image().RGBAAt(180, int(r.Y+r.H/2))
 		palette := theme.LightPalette()
 		if dark {
@@ -66,13 +69,14 @@ func TestListVirtualizationAndDisabled(t *testing.T) {
 	for _, disabled := range []bool{false, true} {
 		selected, built := 0, 0
 		state := ListState{Selected: &selected}
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.LightPalette())
-			ui.Column(c).Disabled(disabled).Children(func() {
-				List(c, &state, 10000, func(i int) {
+			ui.Column().Disabled(disabled).Children(func() {
+				List(&state, 10000, func(i int) {
 					built++
-					ui.Textf(c, "Item %d", i+1).Padding(8)
-				}).Size(200, 150)
+					ui.Textf("Item %d", i+1).Style(s.Padding(8))
+				}).Style(s.Width(200), s.Height(150))
 			})
 		}, 220, 200)
 		if built >= 1000 {
@@ -102,12 +106,12 @@ func TestListKeepOffset(t *testing.T) {
 		}
 		selected := 20
 		state := ListState{Selected: &selected, KeepOffset: keep, Key: func(i int) any { return rows[i] }}
-		tt := ui.NewTester(func(c *ui.Context) {
-			List(c, &state, len(rows), func(i int) {
-				ui.Textf(c, "Item %d", rows[i]).Padding(8)
-			}).Size(200, 150)
+		tt := ui.NewTester(func() {
+			List(&state, len(rows), func(i int) {
+				ui.Textf("Item %d", rows[i]).Style(s.Padding(8))
+			}).Style(s.Width(200), s.Height(150))
 		}, 220, 200)
-		state.ScrollTo(20, ui.Start)
+		state.ScrollTo(20, s.Start)
 		tt.Frame()
 		before, _ := state.Visible()
 		slices.Reverse(rows)

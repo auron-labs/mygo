@@ -8,6 +8,7 @@ import (
 	"github.com/auron-labs/mygo"
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -20,8 +21,8 @@ func (w *fakeWindow) Invalidate() { w.invalidations++ }
 
 func fixture() (*Shell, *fakeWindow) {
 	s := newShell(ShellOptions{
-		Left:    func(c *ui.Context) { ui.Text(c, "Navigation") },
-		Content: func(c *ui.Context) { ui.Text(c, "Document") },
+		Left:    func() { ui.Text("Navigation") },
+		Content: func() { ui.Text("Document") },
 		Theme:   theme.Onevra,
 	})
 	w := &fakeWindow{bounds: mygo.Rectangle{X: 50, Y: 60, Width: 820, Height: 600}}
@@ -57,7 +58,7 @@ func TestShellWidthAndPages(t *testing.T) {
 	original := w.bounds
 	for _, open := range []bool{false, true} {
 		s.SetLeftExpanded(open)
-		s.SetPage(func(c *ui.Context) { ui.Text(c, "Settings") })
+		s.SetPage(func() { ui.Text("Settings") })
 		ui.NewTester(s.view, 820, 600)
 		s.SetPage(nil)
 		ui.NewTester(s.view, 820, 600)
@@ -83,12 +84,12 @@ func TestShellLayoutAndReplacement(t *testing.T) {
 	if tt.HasText("Navigation") {
 		t.Fatal("left sidebar did not collapse internally")
 	}
-	s.SetPage(func(c *ui.Context) {
-		ui.Column(c).Fill().Padding(HeaderHeight(c), 0, 0, 0).Children(func() {
-			ui.Text(c, "Settings")
-			if ui.Button(c, "Back").Clicked() {
+	s.SetPage(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(HeaderHeight(), 0, 0, 0)).Children(func() {
+			ui.Text("Settings")
+			ui.Button("Back").OnClick(func() {
 				s.SetPage(nil)
-			}
+			})
 		})
 	})
 	tt = ui.NewTester(s.view, 820, 600)
@@ -178,10 +179,12 @@ func TestShellSidebarAnimations(t *testing.T) {
 func TestShellSidebarRevealsWithoutReflow(t *testing.T) {
 	var left, main ui.Rect
 	s, _ := fixture()
-	s.options.Left = func(c *ui.Context) {
-		ui.Box(c).FillWidth().Height(32).DrawOver(func(_ *ui.Painter, r ui.Rect) { left = r })
+	s.options.Left = func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(32)).DrawOver(func(_ *ui.Painter, r ui.Rect) { left = r })
 	}
-	s.options.Content = func(c *ui.Context) { ui.Box(c).Fill().DrawOver(func(_ *ui.Painter, r ui.Rect) { main = r }) }
+	s.options.Content = func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).DrawOver(func(_ *ui.Painter, r ui.Rect) { main = r })
+	}
 	tt := ui.NewTester(s.view, 820, 600)
 	leftBefore := left
 	s.SetLeftExpanded(false)
@@ -217,7 +220,7 @@ func TestShellSidebarResize(t *testing.T) {
 		r := separator()
 		x, y := r.X+r.W/2, r.Y+30
 		tt.Move(x, y)
-		if tt.Cursor() != ui.CursorResizeEW {
+		if tt.Cursor() != style.CursorResizeEW {
 			t.Fatal("missing resize cursor")
 		}
 		tt.Press(x, y)
@@ -254,7 +257,7 @@ func TestShellSidebarResize(t *testing.T) {
 	if r := separator(); r.X+r.W/2 != 200 || r.Y != 0 || r.H != 600 {
 		t.Fatal("misplaced resize hit area", r)
 	}
-	s.SetPage(func(*ui.Context) {})
+	s.SetPage(func() {})
 	tt.Frame()
 	if _, ok := tt.Find("Resize sidebar"); ok {
 		t.Fatal("replacement page kept resize hit area")
@@ -267,7 +270,7 @@ func TestShellSidebarResizeFullHeight(t *testing.T) {
 		tt := ui.NewTester(s.view, 820, 600)
 		tt.SetTitleBar(ui.TitleBar{Height: 48, Left: 80})
 		tt.Move(220, y)
-		if tt.Cursor() != ui.CursorResizeEW {
+		if tt.Cursor() != style.CursorResizeEW {
 			t.Fatalf("y=%v: missing resize cursor", y)
 		}
 		tt.Press(220, y)
@@ -284,8 +287,10 @@ func TestShellSeparatorsDoNotReserveSpace(t *testing.T) {
 	s, _ := fixture()
 	// Shell installs the frame theme; distinguishable pixels come from the
 	// palette it installs.
-	s.options.Theme = func(*ui.Context) *ui.Theme { return theme.DarkPalette() }
-	s.options.Content = func(c *ui.Context) { ui.Box(c).Fill().DrawOver(func(_ *ui.Painter, r ui.Rect) { main = r }) }
+	s.options.Theme = func() *ui.Theme { return theme.DarkPalette() }
+	s.options.Content = func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).DrawOver(func(_ *ui.Painter, r ui.Rect) { main = r })
+	}
 	tt := ui.NewTester(s.view, 820, 600)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	palette := theme.DarkPalette()
@@ -313,7 +318,7 @@ func TestShellSeparatorsDoNotReserveSpace(t *testing.T) {
 		t.Fatal("closed left separator reserved space", r)
 	}
 	assertPixel(0, 400, false)
-	s.SetPage(func(*ui.Context) {})
+	s.SetPage(func() {})
 	tt.Frame()
 	assertPixel(220, 400, false)
 }
@@ -334,7 +339,7 @@ func TestShellSidebarBackground(t *testing.T) {
 		s, _ := fixture()
 		s.options.Left = nil
 		s.options.Content = nil
-		s.options.LeftToolbar = func(c *ui.Context) { ui.Spacer(c) }
+		s.options.LeftToolbar = func() { ui.Spacer() }
 		tt := ui.NewTester(s.view, 820, 600)
 		tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 		tt.SetDark(dark)
@@ -355,7 +360,7 @@ func TestShellSidebarBackground(t *testing.T) {
 			t.Fatalf("collapsed sidebar left a background: %v", got)
 		}
 		s.SetLeftExpanded(true)
-		s.SetPage(func(*ui.Context) {})
+		s.SetPage(func() {})
 		tt.Frame()
 		if got := tt.Image().RGBAAt(100, 400); got != main {
 			t.Fatalf("replacement page retained sidebar background: %v", got)
@@ -389,7 +394,7 @@ func TestShellBackgroundsAndScaling(t *testing.T) {
 		if a != 65535 {
 			t.Fatal("collapsed sidebar left a transparent header gap")
 		}
-		s.SetPage(func(*ui.Context) {})
+		s.SetPage(func() {})
 		tt = ui.NewTester(s.view, 820, 600)
 		for _, y := range []int{2, 400} {
 			_, _, _, a := tt.Image().At(100, y).RGBA()
@@ -408,11 +413,12 @@ func TestShellBackgroundsAndScaling(t *testing.T) {
 
 func TestShellBuildsLocalizedToasts(t *testing.T) {
 	closed := 0
-	s := newShell(ShellOptions{Content: func(c *ui.Context) {
-		ui.Column(c).Padding(HeaderHeight(c), 0, 0, 0).Children(func() {
-			if ui.Button(c, "Save").Clicked() {
+	s := newShell(ShellOptions{Content: func() {
+		c := ui.Current()
+		ui.Column().Style(style.Padding(HeaderHeight(), 0, 0, 0)).Children(func() {
+			ui.Button("Save").OnClick(func() {
 				c.AddToast(ui.Toast{Title: "Saved", Timeout: -1, OnClose: func() { closed++ }})
-			}
+			})
 		})
 	}})
 	s.host = &fakeWindow{}
@@ -430,11 +436,12 @@ func TestShellBuildsLocalizedToasts(t *testing.T) {
 }
 
 func TestShellToastsClearHeaderByDefault(t *testing.T) {
-	s := newShell(ShellOptions{Content: func(c *ui.Context) {
-		ui.Column(c).Padding(HeaderHeight(c), 0, 0, 0).Children(func() {
-			if ui.Button(c, "Save").Clicked() {
+	s := newShell(ShellOptions{Content: func() {
+		c := ui.Current()
+		ui.Column().Style(style.Padding(HeaderHeight(), 0, 0, 0)).Children(func() {
+			ui.Button("Save").OnClick(func() {
 				c.AddToast(ui.Toast{Title: "Saved", Timeout: -1})
-			}
+			})
 		})
 	}})
 	s.host = &fakeWindow{}
@@ -443,7 +450,7 @@ func TestShellToastsClearHeaderByDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	var header float32
-	ui.NewTester(func(c *ui.Context) { header = HeaderHeight(c) }, 820, 600)
+	ui.NewTester(func() { header = HeaderHeight() }, 820, 600)
 	tt.Advance(time.Second) // The toast enters from beyond the window's edge.
 	if r, ok := tt.Find("Saved"); !ok || r.Y < header || r.Y > header+80 {
 		t.Fatalf("default toast does not sit below the header %v: %+v", header, r)

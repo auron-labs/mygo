@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -16,9 +17,10 @@ func TestSwitchToggle(t *testing.T) {
 			mode = true
 		}
 		on := false
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(mode))
-			Switch(c, &on, "Wi-Fi")
+			Switch(&on, "Wi-Fi")
 		}, 300, 100)
 		// Find returns the switch track first: it is built and labeled
 		// before the text. Click its center.
@@ -39,9 +41,10 @@ func TestSwitchToggle(t *testing.T) {
 
 func TestSwitchKeyboard(t *testing.T) {
 	on := false
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
-		Switch(c, &on, "Wi-Fi")
+		Switch(&on, "Wi-Fi")
 	}, 300, 100)
 	tt.Key(0, ui.KeyTab)
 	tt.Key(0, ui.KeySpace)
@@ -52,8 +55,8 @@ func TestSwitchKeyboard(t *testing.T) {
 
 func TestSwitchHiddenLabel(t *testing.T) {
 	on := false
-	tt := ui.NewTester(func(c *ui.Context) {
-		Switch(c, &on, "Smart notifications", SwitchOptions{HideLabel: true})
+	tt := ui.NewTester(func() {
+		Switch(&on, "Smart notifications", SwitchOptions{HideLabel: true})
 	}, 300, 100)
 	if len(tt.Texts()) != 1 {
 		t.Fatalf("expected only accessible label, got %v", tt.Texts())
@@ -86,9 +89,9 @@ func TestSwitchDrag(t *testing.T) {
 			{"jitter clicks", false, 2, 0, true},
 		} {
 			on := tc.on
-			tt := ui.NewTester(func(c *ui.Context) {
-				ui.Column(c).Padding(30).Children(func() {
-					Switch(c, &on, "Wi-Fi", SwitchOptions{Compact: compact})
+			tt := ui.NewTester(func() {
+				ui.Column().Style(s.Padding(30)).Children(func() {
+					Switch(&on, "Wi-Fi", SwitchOptions{Compact: compact})
 				})
 			}, 300, 100)
 			r, _ := tt.Find("Wi-Fi")
@@ -111,8 +114,8 @@ func TestSwitchCompactSize(t *testing.T) {
 	var sizes [2]ui.Rect
 	for i, compact := range []bool{false, true} {
 		on := false
-		tt := ui.NewTester(func(c *ui.Context) {
-			Switch(c, &on, "Wi-Fi", SwitchOptions{Compact: compact})
+		tt := ui.NewTester(func() {
+			Switch(&on, "Wi-Fi", SwitchOptions{Compact: compact})
 		}, 300, 100)
 		sizes[i], _ = tt.Find("Wi-Fi")
 		if err := tt.Click("Wi-Fi"); err != nil || !on {
@@ -127,9 +130,9 @@ func TestSwitchCompactSize(t *testing.T) {
 func TestSwitchPressRevealsGlass(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		on := false
-		tt := ui.NewTester(func(c *ui.Context) {
-			ui.Column(c).Padding(30).Children(func() {
-				Switch(c, &on, "Wi-Fi")
+		tt := ui.NewTester(func() {
+			ui.Column().Style(s.Padding(30)).Children(func() {
+				Switch(&on, "Wi-Fi")
 			})
 		}, 300, 100)
 		tt.SetPreferences(ui.Preferences{ReduceMotion: true})
@@ -159,9 +162,9 @@ func TestSwitchPressRevealsGlass(t *testing.T) {
 // A tap slides the knob as a programmatic change does, without glass.
 func TestSwitchTapSlidesWithoutGlass(t *testing.T) {
 	build := func(on *bool) *ui.Tester {
-		return ui.NewTester(func(c *ui.Context) {
-			ui.Column(c).Padding(30).Children(func() {
-				Switch(c, on, "Wi-Fi", SwitchOptions{HideLabel: true})
+		return ui.NewTester(func() {
+			ui.Column().Style(s.Padding(30)).Children(func() {
+				Switch(on, "Wi-Fi", SwitchOptions{HideLabel: true})
 			})
 		}, 200, 100)
 	}
@@ -190,9 +193,9 @@ func TestSwitchTapSlidesWithoutGlass(t *testing.T) {
 func TestSwitchHeldReleaseKeepsState(t *testing.T) {
 	for _, held := range []time.Duration{switchTap, switchTap + switchLift, time.Second} {
 		on := false
-		tt := ui.NewTester(func(c *ui.Context) {
-			ui.Column(c).Padding(30).Children(func() {
-				Switch(c, &on, "Wi-Fi", SwitchOptions{HideLabel: true})
+		tt := ui.NewTester(func() {
+			ui.Column().Style(s.Padding(30)).Children(func() {
+				Switch(&on, "Wi-Fi", SwitchOptions{HideLabel: true})
 			})
 		}, 200, 100)
 		r, _ := tt.Find("Wi-Fi")
@@ -215,9 +218,9 @@ func TestSwitchHeldReleaseKeepsState(t *testing.T) {
 // background there shows whether it is up.
 func TestSwitchLiftsLensAcross(t *testing.T) {
 	build := func(on *bool) *ui.Tester {
-		return ui.NewTester(func(c *ui.Context) {
-			ui.Column(c).Padding(30).Children(func() {
-				Switch(c, on, "Wi-Fi", SwitchOptions{HideLabel: true})
+		return ui.NewTester(func() {
+			ui.Column().Style(s.Padding(30)).Children(func() {
+				Switch(on, "Wi-Fi", SwitchOptions{HideLabel: true})
 			})
 		}, 200, 100)
 	}
@@ -228,6 +231,7 @@ func TestSwitchLiftsLensAcross(t *testing.T) {
 	r, _ := tt.Find("Wi-Fi")
 	up := func() bool {
 		img, y := tt.Image(), int(r.Y-4)
+		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		return img.RGBAAt(int(r.X+r.W-r.H/2), y) != img.RGBAAt(2, y)
 	}
 	x, y := r.X+r.W/2, r.Y+r.H/2
@@ -254,9 +258,9 @@ func TestSwitchLiftsLensAcross(t *testing.T) {
 func TestSwitchTrackPressClicks(t *testing.T) {
 	for _, start := range []bool{false, true} {
 		on := start
-		tt := ui.NewTester(func(c *ui.Context) {
-			ui.Column(c).Padding(30).Children(func() {
-				Switch(c, &on, "Wi-Fi", SwitchOptions{HideLabel: true})
+		tt := ui.NewTester(func() {
+			ui.Column().Style(s.Padding(30)).Children(func() {
+				Switch(&on, "Wi-Fi", SwitchOptions{HideLabel: true})
 			})
 		}, 200, 100)
 		tt.SetPreferences(ui.Preferences{ReduceMotion: true})

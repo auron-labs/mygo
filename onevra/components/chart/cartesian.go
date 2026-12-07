@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 	base "github.com/auron-labs/mygo/ui/chart"
 )
@@ -82,10 +83,10 @@ func (p *prepared) restack() {
 	}
 }
 
-func cartesian(c *ui.Context, state *State, data Data, opts Options, kind kind) ui.Element {
-	e, state := frame(c, state)
+func cartesian(state *State, data Data, opts Options, kind kind) ui.Element {
+	e, state := frame(state)
 	e.Children(func() {
-		p := animatePrepared(c, e, data, opts, kind, prepare(data, state, kind))
+		p := animatePrepared(e, data, opts, kind, prepare(data, state, kind))
 		if state.Index < -1 || state.Index >= len(data.Labels) || !p.valid {
 			state.Index = -1
 		}
@@ -98,24 +99,25 @@ func cartesian(c *ui.Context, state *State, data Data, opts Options, kind kind) 
 			for _, j := range p.series {
 				series := data.Series[j]
 				if v, ok := valueAt(series, i); ok {
-					s.Values = append(s.Values, Value{series.ID, series.Label, v, color(c, j, series.Color)})
+					s.Values = append(s.Values, Value{series.ID, series.Label, v, color(j, series.Color)})
 				}
 			}
 			return s
 		}
 		if p.valid {
-			plot(c, state, data, opts, kind, p, selection)
+			plot(state, data, opts, kind, p, selection)
 		} else {
-			empty(c, opts)
+			empty(opts)
 		}
 		if !opts.HideLegend {
-			seriesLegend(c, state, data)
+			seriesLegend(state, data)
 		}
 	})
 	return e
 }
 
-func plot(c *ui.Context, state *State, data Data, opts Options, kind kind, p prepared, selection func(int) Selection) {
+func plot(state *State, data Data, opts Options, kind kind, p prepared, selection func(int) Selection) {
+	c := ui.Current()
 	t := c.Theme()
 	x := base.NewBand(data.Labels...).Padding(.3, .3)
 	xs := make([]float32, len(data.Labels))
@@ -125,7 +127,7 @@ func plot(c *ui.Context, state *State, data Data, opts Options, kind kind, p pre
 	p.y.Format = opts.FormatValue
 	// Measure the previous plot for density; the first frame uses a conservative
 	// default. Every category remains selectable when tick labels are thinned.
-	holder := ui.Column(c).FillWidth().MinWidth(0).Height(plotHeight(opts)).Padding(8, 8, 0, 0)
+	holder := ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.Height(plotHeight(opts)), style.Padding(8, 8, 0, 0))
 	width := holder.LayoutBounds().W
 	if width <= 0 {
 		width = 240
@@ -133,7 +135,8 @@ func plot(c *ui.Context, state *State, data Data, opts Options, kind kind, p pre
 	axisSize := t.FontSize - 2
 	tickWidth := t.Space(11)
 	for _, label := range data.Labels {
-		w, _ := c.MeasureText(0, ui.Span{Text: label, Size: axisSize})
+		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
+		w, _ := c.MeasureText(0, ui.Span{Text: label, Style: style.FontSize(axisSize)})
 		tickWidth = max(tickWidth, min(t.Space(21), w+t.Space(3)))
 	}
 	limit := max(1, int((width-48)/tickWidth))
@@ -143,14 +146,15 @@ func plot(c *ui.Context, state *State, data Data, opts Options, kind kind, p pre
 		ticks = append(ticks, base.Tick{At: xs[i], Label: data.Labels[i]})
 	}
 	axes := base.Axes{Left: p.y.Ticks(4), Bottom: ticks, Label: func(side base.Side, tick base.Tick) {
-		label := components.Text(c, tick.Label).NoWrap().FontSize(axisSize).TextColor(t.TextMuted)
+		label := components.Text(tick.Label).NoWrap().FontSize(axisSize).TextColor(style.Palette.TextMuted)
 		if side == base.Bottom {
 			label.MaxWidth(max(24, tickWidth-8)).Ellipsis("…")
 		}
 	}}
 	holder.Children(func() {
-		base.Plot(c, axes, func(area ui.Element) {
+		base.Plot(axes, func(area ui.Element) {
 			area.Label(opts.Label).Description(opts.Description)
+			// TODO(mygo 1.0): IsDisabled is gone: a drawing reads p.Disabled(), true while the element or one it is inside is disabled
 			if !area.IsDisabled() {
 				// MyGo 0.4.3 divides local pointer X by transformed Bounds.W.
 				// Compensate in selection positions until it uses LayoutBounds.
@@ -161,28 +165,28 @@ func plot(c *ui.Context, state *State, data Data, opts Options, kind kind, p pre
 						positions[i] = x * raw / width
 					}
 				}
-				base.Select(c, area, &state.Index, positions, func(i int) string { return describe(opts, selection(i)) })
+				base.Select(area, &state.Index, positions, func(i int) string { return describe(opts, selection(i)) })
 			}
 			selected := state.Index
 			area.Draw(func(painter *ui.Painter, r ui.Rect) {
 				for _, tick := range axes.Left {
-					shade := t.Border.Alpha(.45)
+					shade := style.Palette.Border.Alpha(.45)
 					if tick.Value == 0 {
-						shade = t.Border.Alpha(.8)
+						shade = style.Palette.Border.Alpha(.8)
 					}
 					painter.Line(r.X, base.Y(r, tick.At), r.X+r.W, base.Y(r, tick.At), 1, shade)
 				}
 				if selected >= 0 {
 					w := max(12, r.W/float32(len(xs))*.8)
-					painter.Fill(ui.Rect{X: base.X(r, xs[selected]) - w/2, Y: r.Y, W: w, H: r.H}, t.Text.Alpha(.025), 6)
+					painter.Fill(ui.Rect{X: base.X(r, xs[selected]) - w/2, Y: r.Y, W: w, H: r.H}, style.Palette.Text.Alpha(.025), 6)
 				}
 			})
 			for k, j := range p.series {
 				series := data.Series[j]
-				shade := color(c, j, series.Color)
-				ui.Box(c).Key(series.ID).Absolute().Left(0).Right(0).Top(0).Bottom(0).Children(func() {
+				shade := color(j, series.Color)
+				ui.Box().Key(series.ID).Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(0), style.Bottom(0)).Children(func() {
 					if kind == lines || kind == areas {
-						drawLine(c, xs, p.values[k], p.y, shade, kind, selected)
+						drawLine(xs, p.values[k], p.y, shade, kind, selected)
 						return
 					}
 					for i, v := range p.values[k] {
@@ -206,40 +210,41 @@ func plot(c *ui.Context, state *State, data Data, opts Options, kind kind, p pre
 							w := (band.Hi - band.Lo) / float32(len(p.series))
 							band = base.Span{Lo: band.Lo + float32(k)*w, Hi: band.Lo + float32(k+1)*w - w*.12}
 						}
-						base.Rect(c, band, span).Radius(top, top, bottom, bottom).LinearGradient(ui.LinearGradient{
+						base.Rect(band, span).Radius(top, top, bottom, bottom).LinearGradient(ui.LinearGradient{
 							From: shade, To: shade.Mix(t.Background, .18), Angle: 180,
 						})
 					}
 				})
 			}
 			if selected >= 0 {
-				base.RuleX(c, xs[selected], 1).Background(t.TextMuted.Alpha(.3))
+				base.RuleX(xs[selected], 1).Background(style.Palette.TextMuted.Alpha(.3))
 			}
-			tip(c, area, opts, selection(selected), func() ui.Element { return base.RuleX(c, xs[selected], 0) })
+			tip(area, opts, selection(selected), func() ui.Element { return base.RuleX(xs[selected], 0) })
 		}).Fill().MinWidth(0).Gap(10)
 	})
 }
 
-func drawLine(c *ui.Context, xs []float32, values []float64, y base.Linear, shade ui.Color, kind kind, selected int) {
+func drawLine(xs []float32, values []float64, y base.Linear, shade style.Color, kind kind, selected int) {
 	ys, baseline := make([]float32, len(values)), make([]float32, len(values))
 	for i, v := range values {
 		ys[i], baseline[i] = y.At(v), y.At(0)
 	}
-	ui.Box(c).Absolute().Left(0).Right(0).Top(0).Bottom(0).Draw(func(p *ui.Painter, r ui.Rect) {
+	ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(0), style.Bottom(0)).Draw(func(p *ui.Painter, r ui.Rect) {
 		if kind == areas {
 			p.FillPathGradient(base.Area(r, xs, baseline, ys, base.CurveMonotone), ui.LinearGradient{
 				From: shade.Alpha(.24), To: shade.Alpha(.025), Angle: 180,
 			})
 		}
-		p.StrokePath(base.Line(r, xs, ys, base.CurveMonotone), 2, shade)
+		// TODO(mygo 1.0): Line reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+		p.StrokePath(base.Line(xs, ys, base.CurveMonotone), 2, shade)
 	})
 	for i, v := range values {
 		if !finite(v) || (len(xs) > 32 && i != selected) {
 			continue
 		}
 		if i == selected {
-			base.Point(c, xs[i], ys[i], 16, 16).Radius(8).Background(shade.Alpha(.16))
+			base.Point(xs[i], ys[i], 16, 16).Radius(8).Background(shade.Alpha(.16))
 		}
-		base.Point(c, xs[i], ys[i], 6, 6).Radius(3).Background(shade)
+		base.Point(xs[i], ys[i], 6, 6).Radius(3).Background(shade)
 	}
 }

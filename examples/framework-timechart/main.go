@@ -19,6 +19,7 @@ import (
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/shells/plain"
 	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -53,11 +54,11 @@ func newScreen(r *recording) *screen {
 	}}
 }
 
-func (s *screen) view(c *ui.Context) {
-	ui.Column(c).Fill().Padding(16).Gap(8).Children(func() {
-		components.Text(c, "Overnight recording").FontSize(20).Bold()
+func (s *screen) view() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(16), style.Gap(8)).Children(func() {
+		components.Text("Overnight recording").FontSize(20).Bold()
 		for _, chart := range s.charts {
-			chart.Build(c)
+			chart.Build()
 		}
 	})
 }

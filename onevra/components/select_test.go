@@ -6,19 +6,20 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
-func buildSelect(c *ui.Context, selected *string, options []string, style ...func(ui.Element)) {
-	sel := Select(c, selected)
-	sel.Trigger.Label("size").Children(func() { ui.Text(c, *selected).SingleLine() })
+func buildSelect(selected *string, options []string, style ...func(ui.Element)) {
+	sel := Select(selected)
+	sel.Trigger.Label("size").Children(func() { ui.Text(*selected).Style(s.SingleLine(true)) })
 	sel.Popup(func(panel ui.Element) {
 		for _, apply := range style {
 			apply(panel)
 		}
 		for _, opt := range options {
 			item := sel.Item(opt).Label("item " + opt)
-			item.Children(func() { ui.Text(c, opt).SingleLine() })
+			item.Children(func() { ui.Text(opt).Style(s.SingleLine(true)) })
 		}
 	})
 }
@@ -26,30 +27,35 @@ func buildSelect(c *ui.Context, selected *string, options []string, style ...fun
 func TestSelectItemBackgrounds(t *testing.T) {
 	for _, mode := range []bool{false, true} {
 		selected := "M"
-		reference := ui.NewTester(func(c *ui.Context) {
+		reference := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(mode))
-			ui.Column(c).Fill().Background(c.Theme().Background).Children(func() {
-				SidebarItem(c, "Selected", nil, true)
-				ui.Row(c).Label("Hover reference").Size(100, 32).Background(c.Theme().Text.Alpha(.04))
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background)).Children(func() {
+				SidebarItem("Selected", nil, true)
+				// TODO(mygo 1.0): .Background(s.Palette.Text.Alpha(.04)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Row().Label("Hover reference").Style(s.Width(100), s.Height(32), s.Background(s.Palette.Text.Alpha(.04)))
 			})
 		}, 320, 320)
 		r, _ := reference.Find("Selected")
+		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		pixel := reference.Image().RGBAAt(int(r.X+4), int(r.Y+r.H/2))
-		selectedFill := ui.RGB(pixel.R, pixel.G, pixel.B)
+		selectedFill := s.RGB(pixel.R, pixel.G, pixel.B)
 		r, _ = reference.Find("Hover reference")
 		pixel = reference.Image().RGBAAt(int(r.X+4), int(r.Y+r.H/2))
-		hoverFill := ui.RGB(pixel.R, pixel.G, pixel.B)
-		var background ui.Color
-		tt := ui.NewTester(func(c *ui.Context) {
+		hoverFill := s.RGB(pixel.R, pixel.G, pixel.B)
+		var background s.Color
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(mode))
-			background = c.Theme().Background
+			background = s.Palette.Background
 			// Isolate item state fills from the backdrop-dependent glass surface.
-			buildSelect(c, &selected, []string{"S", "M", "L"}, func(panel ui.Element) {
+			buildSelect(&selected, []string{"S", "M", "L"}, func(panel ui.Element) {
+				// TODO(mygo 1.0): .Gradient is an attribute now: put ui.GradientFill(…) in the element's Style, given a signal or a function of the state
 				panel.Gradient(background, background, 0)
 			})
 		}, 320, 320)
 		_ = tt.Click("size")
-		assertFill := func(label string, want ui.Color) {
+		assertFill := func(label string, want s.Color) {
 			t.Helper()
 			r, ok := tt.Find(label)
 			if !ok {
@@ -89,14 +95,16 @@ func TestSelectItemBackgrounds(t *testing.T) {
 func TestSelectPopupShadow(t *testing.T) {
 	for _, mode := range []bool{false, true} {
 		selected := "M"
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(mode))
-			ui.Column(c).Fill().Padding(40).Background(c.Theme().Background).Children(func() {
-				sel := Select(c, &selected)
-				sel.Trigger.Label("size").Children(func() { Text(c, selected) })
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(40), s.Background(s.Palette.Background)).Children(func() {
+				sel := Select(&selected)
+				sel.Trigger.Label("size").Children(func() { Text(selected) })
 				sel.Popup(func(panel ui.Element) {
+					// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 					panel.Label("options").Width(180)
-					sel.Item("L").Padding(10).Children(func() { Text(c, "Large") })
+					sel.Item("L").Style(s.Padding(10)).Children(func() { Text("Large") })
 				})
 			})
 		}, 320, 320)
@@ -107,6 +115,7 @@ func TestSelectPopupShadow(t *testing.T) {
 		}
 		img := tt.Image()
 		x, y := int(panel.X+panel.W/2), int(panel.Y+panel.H+3)
+		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		if img.RGBAAt(x, y) == img.RGBAAt(310, 310) {
 			t.Fatalf("mode=%v: no shadow below popup", mode)
 		}
@@ -121,9 +130,10 @@ func TestSelectChoose(t *testing.T) {
 		}
 		selected := "M"
 		options := []string{"S", "M", "L"}
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(mode))
-			buildSelect(c, &selected, options)
+			buildSelect(&selected, options)
 		}, 300, 300)
 		if tt.HasText("item S") {
 			t.Fatal("popup shows before the trigger is clicked")
@@ -150,25 +160,28 @@ func TestSelectSearch(t *testing.T) {
 	for _, mode := range []bool{false, true} {
 		selected, query := "M", ""
 		var changed bool
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(mode))
-			sel := Select(c, &selected)
-			sel.Trigger.Label("size").Children(func() { Text(c, selected) })
+			sel := Select(&selected)
+			sel.Trigger.Label("size").Children(func() { Text(selected) })
 			sel.Popup(func(panel ui.Element) {
+				// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
 				panel.MinWidth(200)
-				sel.SearchField(&query).Label("Search sizes").Placeholder("Search…")
+				sel.SearchField(&query).Placeholder("Search…").Label("Search sizes")
 				matches := 0
 				for _, option := range []string{"S", "M", "L"} {
 					if !strings.Contains(strings.ToLower(option), strings.ToLower(query)) {
 						continue
 					}
 					matches++
-					sel.Item(option).Label("item " + option).Padding(8).Children(func() { Text(c, option) })
+					sel.Item(option).Label("item " + option).Style(s.Padding(8)).Children(func() { Text(option) })
 				}
 				if matches == 0 {
-					Text(c, "No matches")
+					Text("No matches")
 				}
 			})
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			changed = changed || sel.Trigger.Changed()
 		}, 320, 320)
 		if err := tt.Click("size"); err != nil {
@@ -210,15 +223,16 @@ func TestSelectSearch(t *testing.T) {
 
 func TestSelectSearchKeyboard(t *testing.T) {
 	selected, query := "M", ""
-	tt := ui.NewTester(func(c *ui.Context) {
-		sel := Select(c, &selected)
-		sel.Trigger.Label("size").Children(func() { Text(c, selected) })
+	tt := ui.NewTester(func() {
+		sel := Select(&selected)
+		sel.Trigger.Label("size").Children(func() { Text(selected) })
 		sel.Popup(func(panel ui.Element) {
+			// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
 			panel.MinWidth(200)
 			sel.SearchField(&query).Label("Search sizes")
 			for _, option := range []string{"S", "M", "L"} {
 				if strings.Contains(strings.ToLower(option), strings.ToLower(query)) {
-					sel.Item(option).Children(func() { Text(c, option) })
+					sel.Item(option).Children(func() { Text(option) })
 				}
 			}
 		})
@@ -236,9 +250,10 @@ func TestSelectSearchKeyboard(t *testing.T) {
 func TestSelectKeyboard(t *testing.T) {
 	selected := "M"
 	options := []string{"S", "M", "L"}
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
-		buildSelect(c, &selected, options)
+		buildSelect(&selected, options)
 	}, 300, 300)
 	if err := tt.Click("size"); err != nil {
 		t.Fatal(err)
@@ -267,14 +282,16 @@ func TestSelectWheelScrollsPastHighlight(t *testing.T) {
 		options[i] = fmt.Sprintf("Option %02d", i)
 	}
 	selected := options[0]
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
-		sel := Select(c, &selected)
-		sel.Trigger.Label("size").Children(func() { ui.Text(c, "Size").SingleLine() })
+		sel := Select(&selected)
+		sel.Trigger.Label("size").Children(func() { ui.Text("Size").Style(s.SingleLine(true)) })
 		sel.Popup(func(panel ui.Element) {
-			ScrollView(c, ScrollViewOptions{}).MaxHeight(200).Children(func() {
+			ScrollView(ScrollViewOptions{}).Style(s.MaxHeight(200)).Children(func() {
+				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for _, opt := range options {
-					sel.Item(opt).Children(func() { ui.Text(c, opt).SingleLine() })
+					sel.Item(opt).Children(func() { ui.Text(opt).Style(s.SingleLine(true)) })
 				}
 			})
 		})

@@ -8,29 +8,29 @@ import (
 
 func TestDialogWindowDragScope(t *testing.T) {
 	height := float32(48)
-	other := ui.NewTester(func(c *ui.Context) {
-		if got := *dialogWindowDrag(c); got != 0 {
+	other := ui.NewTester(func() {
+		if got := *dialogWindowDrag(); got != 0 {
 			t.Fatalf("another window inherited %g", got)
 		}
 	}, 600, 500)
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
 		check := func(want float32) {
 			t.Helper()
-			if got := *dialogWindowDrag(c); got != want {
+			if got := *dialogWindowDrag(); got != want {
 				t.Fatalf("height=%g, want %g", got, want)
 			}
 		}
 		check(0)
-		WithDialogWindowDrag(c, height, func() {
+		WithDialogWindowDrag(height, func() {
 			check(height)
 			other.Frame()
-			WithDialogWindowDrag(c, 72, func() { check(72) })
+			WithDialogWindowDrag(72, func() { check(72) })
 			check(height)
-			WithDialogWindowDrag(c, -1, func() { check(0) })
+			WithDialogWindowDrag(-1, func() { check(0) })
 			check(height)
 			func() {
 				defer func() { _ = recover() }()
-				WithDialogWindowDrag(c, 100, func() { panic("restore scope") })
+				WithDialogWindowDrag(100, func() { panic("restore scope") })
 			}()
 			check(height)
 		})
@@ -57,10 +57,10 @@ func TestDialogInheritedWindowDrag(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			outer, inner := true, true
 			result := DialogNone
-			tt := ui.NewTester(func(c *ui.Context) {
-				WithDialogWindowDrag(c, 48, func() {
-					Dialog(c, &outer, DialogOptions{}, func(ui.Element) {
-						r := AlertDialog(c, &inner, AlertDialogOptions{DialogOptions: tc.options, Title: "Inner", ConfirmLabel: "OK"})
+			tt := ui.NewTester(func() {
+				WithDialogWindowDrag(48, func() {
+					Dialog(&outer, DialogOptions{}, func(ui.Element) {
+						r := AlertDialog(&inner, AlertDialogOptions{DialogOptions: tc.options, Title: "Inner", ConfirmLabel: "OK"})
 						if r != DialogNone {
 							result = r
 						}

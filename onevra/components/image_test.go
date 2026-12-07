@@ -8,6 +8,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -29,15 +30,16 @@ func TestImageSources(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			for _, dark := range []bool{false, true} {
 				for _, scale := range []float32{1, 2} {
-					build := func(create func(*ui.Context, ui.ImageSource) ui.Element) *ui.Tester {
-						tt := ui.NewTester(func(c *ui.Context) {
+					build := func(create func(ui.ImageSource) ui.Element) *ui.Tester {
+						tt := ui.NewTester(func() {
+							c := ui.Current()
 							c.SetTheme(theme.Palette(dark))
-							ui.Row(c).Gap(4).Children(func() {
-								create(c, source).Label("intrinsic")
-								create(c, source).Width(60).Label("aspect")
-								create(c, source).Size(60, 60).Fit(ui.Contain).Label("contain")
-								create(c, source).Size(60, 60).Fit(ui.Cover).Radius(12).Label("cover")
-								create(c, source).Size(60, 60).Fit(ui.FillBox).Grayscale().Label("stretch")
+							ui.Row().Style(s.Gap(4)).Children(func() {
+								create(source).Label("intrinsic")
+								create(source).Width(60).Label("aspect")
+								create(source).Size(60, 60).Fit(ui.Contain).Label("contain")
+								create(source).Size(60, 60).Fit(ui.Cover).Radius(12).Label("cover")
+								create(source).Size(60, 60).Fit(ui.FillBox).Grayscale().Label("stretch")
 							})
 						}, 400, 90)
 						tt.SetScale(scale)

@@ -14,9 +14,10 @@ func TestCheckboxToggle(t *testing.T) {
 			mode = true
 		}
 		checked := false
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(mode))
-			Checkbox(c, &checked, "Agree")
+			Checkbox(&checked, "Agree")
 		}, 300, 100)
 		if err := tt.Click("Agree"); err != nil {
 			t.Fatal(err)
@@ -35,9 +36,10 @@ func TestCheckboxToggle(t *testing.T) {
 
 func TestCheckboxKeyboard(t *testing.T) {
 	checked := false
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
-		Checkbox(c, &checked, "Agree")
+		Checkbox(&checked, "Agree")
 	}, 300, 100)
 	tt.Key(0, ui.KeyTab)
 	tt.Key(0, ui.KeySpace)

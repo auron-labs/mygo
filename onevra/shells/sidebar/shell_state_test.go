@@ -17,7 +17,7 @@ func TestLeftWidthPersistence(t *testing.T) {
 	}
 	s.SetLeftWidth(300)
 	s.SetLeftExpanded(false)
-	s.SetPage(func(*ui.Context) {})
+	s.SetPage(func() {})
 	s.SetPage(nil)
 	if s.LeftWidth() != 300 || s.options.LeftWidth != 220 {
 		t.Fatal("lost chosen width or changed reset default")

@@ -6,6 +6,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -13,9 +14,10 @@ func TestTextBoxBufferEditing(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		buffer := ui.NewTextBuffer("")
 		options := TextBoxOptions{LeadingIcon: lucide.Search()}
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(dark))
-			TextBoxBuffer(c, buffer, options).Label("Buffer").Width(240).Height(100)
+			TextBoxBuffer(buffer, options).Label("Buffer").Style(s.Width(240), s.Height(100))
 		}, 300, 120)
 		tt.ClickAt(18, 15)
 		tt.Type("Hello 世界")
@@ -57,14 +59,17 @@ func TestTextBoxBufferAppearance(t *testing.T) {
 					buffer := ui.NewTextBuffer(value)
 					options := TextBoxOptions{Multiline: multiline, ReadOnly: readOnly, LeadingIcon: icon}
 					makeTester := func(buffered bool) *ui.Tester {
-						return ui.NewTester(func(c *ui.Context) {
+						return ui.NewTester(func() {
+							c := ui.Current()
 							c.SetTheme(theme.Palette(dark))
 							var e ui.Element
 							if buffered {
-								e = TextBoxBuffer(c, buffer, options)
+								e = TextBoxBuffer(buffer, options)
 							} else {
-								e = TextBox(c, &value, options)
+								e = TextBox(&value, options)
 							}
+							// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
+							// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 							e.Label("Input").Width(240).Height(100)
 						}, 300, 120)
 					}
@@ -93,8 +98,8 @@ func TestTextBoxBufferExternalEditsAndSelection(t *testing.T) {
 		var focused bool
 		selectText := false
 		var start, end int
-		tt := ui.NewTester(func(c *ui.Context) {
-			input := TextBoxBuffer(c, buffer, TextBoxOptions{Multiline: multiline, ReadOnly: true}).Label("Buffer")
+		tt := ui.NewTester(func() {
+			input := TextBoxBuffer(buffer, TextBoxOptions{Multiline: multiline, ReadOnly: true}).Label("Buffer")
 			focused = input.Focused()
 			if selectText {
 				input.SetTextSelection(0, 2)

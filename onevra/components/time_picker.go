@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -47,13 +48,15 @@ func timePickerSet(value *time.Time, hour, minute int) bool {
 // Confirmation preserves the date, seconds, nanoseconds and location, subject to
 // time.Date's normalization of nonexistent/ambiguous local times at DST changes.
 // Key or disable a parent before construction; Label names the trigger.
-func TimePicker(c *ui.Context, value *time.Time) *TimeControl {
-	words := localized(c)
+func TimePicker(value *time.Time) *TimeControl {
+	c := ui.Current()
+	words := localized()
 	if value == nil {
 		panic("components.TimePicker: nil time")
 	}
 	t := c.Theme()
-	out := &TimeControl{Element: pickerTrigger(c, lucide.Clock())}
+	out := &TimeControl{Element: pickerTrigger(lucide.Clock())}
+	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 	open := ui.Local(out.Element, "time-open", func() bool { return false })
 	st := ui.Local(out.Element, "time-draft", func() timePickerState {
 		s := timePickerState{}
@@ -71,20 +74,27 @@ func TimePicker(c *ui.Context, value *time.Time) *TimeControl {
 	if st.last != *value {
 		st.reset(*value)
 	}
-	Popover(c, out.Element, open, func(panel ui.Element) {
+	Popover(out.Element, open, func(panel ui.Element) {
+		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Row is an attribute now: put s.Direction(s.Horizontal) in the element's Style, given a signal or a function of the state
 		panel.Row().Width(t.Space(48)).Height(t.Space(64)).Padding(t.Space(2)).Gap(t.Space(2)).Label(words.ChooseTime)
 		var columns [2]ui.Element
 		focus := -1
 		confirm := false
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for index, label := range []string{words.Hours, words.Minutes} {
-			ui.Column(c).Key(index).Width(0).Grow(1).FillHeight().Gap(t.Space(2)).Children(func() {
-				Text(c, label).SingleLine().TextColor(t.TextMuted).FillWidth().TextAlign(ui.Center)
+			// TODO(mygo 1.0): .Gap(t.Space(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Column().Key(index).Style(style.Width(0), style.Grow(1), style.Height(style.Fill), style.Gap(t.Space(2))).Children(func() {
+				Text(label).SingleLine().TextColor(style.Palette.TextMuted).FillWidth().TextAlign(style.Center)
 				current, count := &st.hour, 24
 				if index == 1 {
 					current, count = &st.minute, 60
 				}
-				column := ScrollView(c, ScrollViewOptions{}).Scrollbars(false).
-					FillWidth().Grow(1).Focusable().Role(ui.RoleList).Label(label)
+				column := ScrollView(ScrollViewOptions{}).Scrollbars(false).
+					Style(style.Width(style.Fill), style.Grow(1)).Focusable().Role(ui.RoleList).Label(label)
 				columns[index] = column
 				if index == 0 {
 					column.AutoFocus()
@@ -97,7 +107,9 @@ func TimePicker(c *ui.Context, value *time.Time) *TimeControl {
 						confirm = true
 					}
 				}
+				// TODO(mygo 1.0): IsDisabled is gone: a drawing reads p.Disabled(), true while the element or one it is inside is disabled
 				if !column.IsDisabled() {
+					// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
 					switch {
 					case column.Shortcut(0, ui.KeyUp):
 						*current = max(0, *current-1)
@@ -119,23 +131,30 @@ func TimePicker(c *ui.Context, value *time.Time) *TimeControl {
 				column.Children(func() {
 					for n := range count {
 						selected := n == *current
-						row := ui.Box(c).FillWidth().MinHeight(max(t.Space(8), TouchMin(c))).Shrink(0).Center().Radius(t.Radius).
+						// TODO(mygo 1.0): .MinHeight(max(t.Space(8), TouchMin())) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MinHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						row := ui.Box().Style(style.Width(style.Fill), style.MinHeight(max(t.Space(8), TouchMin())), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center), style.Radius(t.Radius)).
 							Role(ui.RoleListItem).Label(fmt.Sprintf("%s %02d", label, n)).Selected(selected)
-						if row.Clicked() {
+						// TODO(mygo 1.0): this handler changes *current, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+						row.OnClick(func() {
 							*current = n
 							column.Focus()
 							activate()
-						}
+						})
+						// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 						if selected {
-							row.Background(t.Accent).TextColor(t.AccentText)
+							// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+							row.Background(style.Palette.Accent).TextColor(style.Palette.AccentText)
 							column.ActiveDescendant(row)
 							if st.reveal || before != *current {
+								// TODO(mygo 1.0): .ScrollIntoView takes ui.ScrollIntoViewOptions{Align: …} in 1.0 (zero: as little as shows it) and returns nothing
 								row.ScrollIntoView()
 							}
 						} else if !row.IsDisabled() && row.Hovered() {
-							row.Background(t.SurfaceHover)
+							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+							row.Background(style.Palette.SurfaceHover)
 						}
-						row.Children(func() { Text(c, fmt.Sprintf("%02d", n)).FontFeatures("tnum") })
+						row.Children(func() { Text(fmt.Sprintf("%02d", n)).FontFeatures("tnum") })
 					}
 				})
 			})
@@ -149,7 +168,7 @@ func TimePicker(c *ui.Context, value *time.Time) *TimeControl {
 			st.last = *value
 		}
 	})
-	out.Children(func() { Text(c, value.Format("15:04")).SingleLine().FontFeatures("tnum") })
+	out.Children(func() { Text(value.Format("15:04")).SingleLine().FontFeatures("tnum") })
 	out.Expanded(*open).Value(value.Format("15:04"))
 	return out
 }

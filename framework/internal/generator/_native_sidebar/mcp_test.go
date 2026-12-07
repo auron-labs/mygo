@@ -11,7 +11,7 @@ import (
 	"time"
 
 	mygomcp "github.com/auron-labs/mygo/mygomcp"
-	"github.com/auron-labs/mygo/ui"
+
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -29,7 +29,7 @@ func TestNativeMCP(t *testing.T) {
 	fixture := nativeFixture()
 	ready := make(chan struct{})
 	factory := fixture.Factory
-	fixture.Factory = func() (func(*ui.Context), func(), error) {
+	fixture.Factory = func() (func(), func(), error) {
 		defer close(ready)
 		return factory()
 	}

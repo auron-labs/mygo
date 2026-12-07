@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -74,10 +75,12 @@ func TestSizesMeasuresAndPath(t *testing.T) {
 
 // tester shows sample in a 600×400 view at scale, without its header.
 func tester(state *State, data *[]Node, opts Options, scale float32) (*ui.Tester, func(id string) (float32, float32)) {
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Size(600, 400).Scale(scale, scale).TransformOrigin(0, 0).Children(func() {
-			View(c, state, *data, opts)
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
+		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+		ui.Column().Style(s.Width(600), s.Height(400)).Scale(scale, scale).TransformOrigin(0, 0).Children(func() {
+			View(state, *data, opts)
 		})
 	}, int(600*scale), int(400*scale))
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
@@ -225,9 +228,10 @@ func TestContextMenu(t *testing.T) {
 			return nil
 		}
 		return func(m *ui.Menu) {
-			if m.Item("Reveal " + id).Chosen() {
+			// TODO(mygo 1.0): this handler changes chosen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			m.Item("Reveal " + id).OnClick(func() {
 				chosen = append(chosen, id)
-			}
+			})
 		}
 	}}
 	tt, at := tester(&state, &data, opts, 1)
@@ -336,8 +340,8 @@ func TestTransitions(t *testing.T) {
 func TestEmptyAndInvalidRoot(t *testing.T) {
 	state := State{Root: "local"}
 	data := sample
-	tt := ui.NewTester(func(c *ui.Context) {
-		View(c, &state, data, Options{Height: 200, EmptyText: "Nothing"})
+	tt := ui.NewTester(func() {
+		View(&state, data, Options{Height: 200, EmptyText: "Nothing"})
 	}, 400, 300)
 	tt.Frame()
 	if state.Root != "" {

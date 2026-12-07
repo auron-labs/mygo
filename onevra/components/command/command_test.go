@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -46,11 +47,11 @@ func TestDialogInteraction(t *testing.T) {
 	state := State{}
 	items := []Item{{ID: "one", Title: "First", Group: "Actions"}, {ID: "disabled", Title: "Unavailable", Disabled: true}, {ID: "two", Title: "Second", Group: "Pages"}}
 	var activations []string
-	tt := ui.NewTester(func(c *ui.Context) {
-		if components.Button(c, "Open", components.ButtonPrimary).Clicked() {
+	tt := ui.NewTester(func() {
+		if components.Button("Open", components.ButtonPrimary).Clicked() {
 			open = true
 		}
-		CommandDialog(c, &open, &state, items, Options{OnActivate: func(id string) { activations = append(activations, id) }}, components.DialogOptions{})
+		CommandDialog(&open, &state, items, Options{OnActivate: func(id string) { activations = append(activations, id) }}, components.DialogOptions{})
 	}, 800, 600)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	if err := tt.Click("Open"); err != nil {
@@ -96,8 +97,8 @@ func TestCompositionAndUnavailableResults(t *testing.T) {
 	open, loading, failure := true, false, ""
 	activated := 0
 	items := []Item{{ID: "settings", Title: "设置", Keywords: []string{"settings"}}}
-	tt := ui.NewTester(func(c *ui.Context) {
-		CommandDialog(c, &open, &state, items, Options{Loading: loading, Error: failure, OnActivate: func(string) { activated++ }}, components.DialogOptions{})
+	tt := ui.NewTester(func() {
+		CommandDialog(&open, &state, items, Options{Loading: loading, Error: failure, OnActivate: func(string) { activated++ }}, components.DialogOptions{})
 	}, 640, 520)
 	tt.Compose("she", 3)
 	tt.Key(0, ui.KeyDown)
@@ -151,9 +152,9 @@ func TestExternalResultsAndScrolling(t *testing.T) {
 		items[i] = Item{ID: fmt.Sprint(i), Title: fmt.Sprintf("Command %03d", i)}
 	}
 	var activated string
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Size(400, 250).Children(func() {
-			CommandView(c, &state, items, Options{PreFiltered: true, OnActivate: func(id string) { activated = id }})
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Width(400), style.Height(250)).Children(func() {
+			CommandView(&state, items, Options{PreFiltered: true, OnActivate: func(id string) { activated = id }})
 		})
 	}, 400, 250)
 	if err := tt.Click("Search commands"); err != nil {
@@ -201,12 +202,12 @@ func TestExpandOnSearch(t *testing.T) {
 			options := Options{ExpandOnSearch: true, OnActivate: func(string) { activations++ }}
 			items := []Item{{ID: "settings", Title: "设置", Keywords: []string{"settings"}}}
 			var bounds ui.Rect
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
 				var surface ui.Element
 				if dialog {
-					surface = CommandDialog(c, &open, &s, items, options, components.DialogOptions{})
+					surface = CommandDialog(&open, &s, items, options, components.DialogOptions{})
 				} else {
-					ui.Column(c).Size(500, 440).Children(func() { surface = CommandView(c, &s, items, options) })
+					ui.Column().Style(style.Width(500), style.Height(440)).Children(func() { surface = CommandView(&s, items, options) })
 				}
 				surface.DrawOver(func(_ *ui.Painter, r ui.Rect) { bounds = r })
 			}, 700, 600)
@@ -283,14 +284,14 @@ func TestItemSlots(t *testing.T) {
 	var leadingSize float32
 	items := []Item{{
 		ID: "task", Title: "Task", Shortcut: "⌘T",
-		Leading: func(c *ui.Context, size float32) {
+		Leading: func(size float32) {
 			leadingSize = size
-			components.Text(c, "Leading content")
+			components.Text("Leading content")
 		},
-		Trailing: func(c *ui.Context) { components.Text(c, "Trailing content") },
+		Trailing: func() { components.Text("Trailing content") },
 	}}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Size(400, 250).Children(func() { CommandView(c, &state, items, Options{}) })
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Width(400), style.Height(250)).Children(func() { CommandView(&state, items, Options{}) })
 	}, 400, 250)
 	if !tt.HasText("Leading content") || !tt.HasText("Trailing content") || !tt.HasText("⌘T") || leadingSize <= 0 {
 		t.Fatalf("slots were not built: leading size %v", leadingSize)
@@ -314,10 +315,10 @@ func TestViewFilterAndFocus(t *testing.T) {
 		return items[len(items)-1:] // any query keeps only the last item
 	}
 	var activated string
-	tt := ui.NewTester(func(c *ui.Context) {
-		components.Button(c, "Elsewhere", components.ButtonPrimary)
-		ui.Column(c).Size(400, 250).Children(func() {
-			CommandView(c, &state, items, Options{Filter: filter, OnActivate: func(id string) { activated = id }})
+	tt := ui.NewTester(func() {
+		components.Button("Elsewhere", components.ButtonPrimary)
+		ui.Column().Style(style.Width(400), style.Height(250)).Children(func() {
+			CommandView(&state, items, Options{Filter: filter, OnActivate: func(id string) { activated = id }})
 		})
 	}, 400, 300)
 	if err := tt.Click("Elsewhere"); err != nil {

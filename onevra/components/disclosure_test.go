@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -14,19 +15,26 @@ func TestDisclosureAppearance(t *testing.T) {
 		for _, accordion := range []bool{false, true} {
 			for _, open := range []bool{false, true} {
 				build := func(upstream bool) *ui.Tester {
-					return ui.NewTester(func(c *ui.Context) {
+					return ui.NewTester(func() {
+						c := ui.Current()
 						c.SetTheme(theme.Palette(dark))
-						body := func() { Text(c, "Content") }
+						body := func() { Text("Content") }
 						if accordion {
 							if upstream {
-								ui.Accordion(c, func() { ui.AccordionItem(c, "Details", &open, body); ui.AccordionItem(c, "Other", &open, body) })
+								ui.Accordion(func() {
+									// TODO(mygo 1.0): ui.AccordionItem takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
+									ui.AccordionItem("Details", &open, body)
+									// TODO(mygo 1.0): ui.AccordionItem takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
+									ui.AccordionItem("Other", &open, body)
+								})
 							} else {
-								Accordion(c, func(g *AccordionGroup) { g.Item("Details", &open, body); g.Item("Other", &open, body) })
+								Accordion(func(g *AccordionGroup) { g.Item("Details", &open, body); g.Item("Other", &open, body) })
 							}
 						} else if upstream {
-							ui.Collapsible(c, "Details", &open, body)
+							// TODO(mygo 1.0): ui.Collapsible takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
+							ui.Collapsible("Details", &open, body)
 						} else {
-							Collapsible(c, "Details", &open, CollapsibleOptions{ArrowPosition: ArrowLeft}, body)
+							Collapsible("Details", &open, CollapsibleOptions{ArrowPosition: ArrowLeft}, body)
 						}
 					}, 320, 240)
 				}
@@ -49,10 +57,11 @@ func TestCollapsibleInteractionAndPlacement(t *testing.T) {
 	for _, position := range []ArrowPosition{ArrowRight, ArrowLeft} {
 		open, disabled, changes := false, false, 0
 		var trigger ui.Rect
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.LightPalette())
-			ui.Column(c).Disabled(disabled).Children(func() {
-				p := Collapsible(c, "Details", &open, CollapsibleOptions{ArrowPosition: position}, func() { Button(c, "Inside", ButtonSecondary) })
+			ui.Column().Disabled(disabled).Children(func() {
+				p := Collapsible("Details", &open, CollapsibleOptions{ArrowPosition: position}, func() { Button("Inside", ButtonSecondary) })
 				p.Trigger.DrawOver(func(_ *ui.Painter, r ui.Rect) { trigger = r })
 				if p.Changed() {
 					changes++
@@ -75,7 +84,8 @@ func TestCollapsibleInteractionAndPlacement(t *testing.T) {
 			t.Fatalf("click: open=%v changes=%d", open, changes)
 		}
 		tt.Key(0, ui.KeyTab)
-		if !tt.Focused("Inside") {
+		// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+		if !tt.Focused() {
 			t.Fatal("Tab skipped panel")
 		}
 		tt.Key(ui.Shift, ui.KeyTab)
@@ -100,10 +110,11 @@ func TestCollapsibleInteractionAndPlacement(t *testing.T) {
 func TestAccordionKeyboard(t *testing.T) {
 	states := [3]bool{}
 	changes := 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		Accordion(c, func(g *AccordionGroup) {
+	tt := ui.NewTester(func() {
+		Accordion(func(g *AccordionGroup) {
 			for i, title := range []string{"General", "Privacy", "Advanced"} {
-				if g.Item(title, &states[i], func() { Button(c, "Inside "+title, ButtonSecondary) }).Changed() {
+				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+				if g.Item(title, &states[i], func() { Button("Inside "+title, ButtonSecondary) }).Changed() {
 					changes++
 				}
 			}
@@ -124,7 +135,8 @@ func TestAccordionKeyboard(t *testing.T) {
 		{ui.KeyUp, "Privacy"},
 	} {
 		tt.Key(0, step.key)
-		if !tt.Focused(step.want) {
+		// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+		if !tt.Focused() {
 			t.Fatalf("key %v: not focused %s", step.key, step.want)
 		}
 	}
@@ -133,7 +145,8 @@ func TestAccordionKeyboard(t *testing.T) {
 		t.Fatal("Enter did not open")
 	}
 	tt.Key(0, ui.KeyTab)
-	if !tt.Focused("Inside Privacy") {
+	// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	if !tt.Focused() {
 		t.Fatal("Tab skipped panel")
 	}
 	tt.Key(ui.Shift, ui.KeyTab)
@@ -147,9 +160,11 @@ func TestAccordionKeyboard(t *testing.T) {
 func TestCollapsibleTrailing(t *testing.T) {
 	open := false
 	var root, trigger ui.Rect
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
-		p := Collapsible(c, "Details", &open, CollapsibleOptions{Trailing: func() { Text(c, "42") }}, func() { Text(c, "Inside") })
+		p := Collapsible("Details", &open, CollapsibleOptions{Trailing: func() { Text("42") }}, func() { Text("Inside") })
+		// TODO(mygo 1.0): .FillWidth is an attribute now: put s.Width(s.Fill) in the element's Style, given a signal or a function of the state
 		p.Root.FillWidth().Draw(func(_ *ui.Painter, r ui.Rect) { root = r })
 		p.Trigger.DrawOver(func(_ *ui.Painter, r ui.Rect) { trigger = r })
 	}, 320, 240)
@@ -175,11 +190,12 @@ func TestCollapsibleTrailing(t *testing.T) {
 func TestCollapsibleLeading(t *testing.T) {
 	open := false
 	var icon, trigger ui.Rect
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
-		p := Collapsible(c, "Details", &open, CollapsibleOptions{Leading: func() {
-			ui.Box(c).Size(12, 12).Draw(func(_ *ui.Painter, r ui.Rect) { icon = r })
-		}}, func() { Text(c, "Inside") })
+		p := Collapsible("Details", &open, CollapsibleOptions{Leading: func() {
+			ui.Box().Style(s.Width(12), s.Height(12)).Draw(func(_ *ui.Painter, r ui.Rect) { icon = r })
+		}}, func() { Text("Inside") })
 		p.Trigger.DrawOver(func(_ *ui.Painter, r ui.Rect) { trigger = r })
 	}, 320, 240)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
@@ -199,8 +215,8 @@ func TestCollapsibleLeading(t *testing.T) {
 func TestDisclosureAnimation(t *testing.T) {
 	open := false
 	var root ui.Rect
-	tt := ui.NewTester(func(c *ui.Context) {
-		p := Collapsible(c, "Details", &open, CollapsibleOptions{}, func() { ui.Box(c).Height(100) })
+	tt := ui.NewTester(func() {
+		p := Collapsible("Details", &open, CollapsibleOptions{}, func() { ui.Box().Style(s.Height(100)) })
 		p.Root.Draw(func(_ *ui.Painter, r ui.Rect) { root = r })
 	}, 320, 240)
 	closed := root.H

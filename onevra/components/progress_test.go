@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -31,13 +32,14 @@ func TestProgressRendering(t *testing.T) {
 		for _, dark := range []bool{false, true} {
 			for _, value := range []float64{0, 0.01, 0.5, 1, -1, math.NaN(), math.Inf(1)} {
 				t.Run(fmt.Sprint(ring, "/", dark, "/", value), func(t *testing.T) {
-					tt := ui.NewTester(func(c *ui.Context) {
+					tt := ui.NewTester(func() {
+						c := ui.Current()
 						c.SetTheme(theme.Palette(dark))
-						ui.Column(c).Fill().Children(func() {
+						ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 							if ring {
-								ProgressRing(c, value).Size(80, 40).Label("progress")
+								ProgressRing(value).Style(s.Width(80), s.Height(40)).Label("progress")
 							} else {
-								Progress(c, value).Width(180).Label("progress")
+								Progress(value).Style(s.Width(180)).Label("progress")
 							}
 						})
 					}, 200, 100)

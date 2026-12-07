@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -48,10 +49,10 @@ func newRig(t *testing.T) *rig {
 		},
 		{Range: r.rng, Label: "Flow", Location: time.UTC, Series: []Series{{ID: "flow", Label: "Flow", Kind: Step, Provider: provider(zs)}}},
 	}
-	r.tt = ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() {
+	r.tt = ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			for _, ch := range r.charts {
-				ch.Build(c).Height(200)
+				ch.Build().Style(s.Height(200))
 			}
 		})
 	}, rigWidth, rigHeight)

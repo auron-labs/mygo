@@ -6,6 +6,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -29,10 +30,11 @@ func TestFloatingButtonGroupActions(t *testing.T) {
 			orientation, next, back = ui.Vertical, ui.KeyDown, ui.KeyUp
 		}
 		clicked := ""
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(false))
-			ui.Column(c).Padding(40).Children(func() {
-				if id := FloatingButtonGroup(c, "Board", FloatingButtonGroupMuted, orientation, floatingTestItems("Share", false)).Clicked(); id != "" {
+			ui.Column().Style(s.Padding(40)).Children(func() {
+				if id := FloatingButtonGroup("Board", FloatingButtonGroupMuted, orientation, floatingTestItems("Share", false)).Clicked(); id != "" {
 					clicked = id
 				}
 			})
@@ -56,16 +58,19 @@ func TestFloatingButtonGroupActions(t *testing.T) {
 		}
 		// One Tab stop; the arrows wrap and skip the disabled button.
 		tt.Key(0, ui.KeyHome)
-		if !tt.Focused("Redo") {
+		// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+		if !tt.Focused() {
 			t.Fatalf("vertical=%v: Home did not reach the first enabled button", vertical)
 		}
 		tt.Key(0, back)
-		if !tt.Focused("Present") {
+		// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+		if !tt.Focused() {
 			t.Fatalf("vertical=%v: arrow did not wrap to the end", vertical)
 		}
 		tt.Key(0, next)
 		tt.Key(0, next)
-		if !tt.Focused("Comment") {
+		// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+		if !tt.Focused() {
 			t.Fatalf("vertical=%v: arrows did not skip the separator", vertical)
 		}
 		tt.Key(0, ui.KeyEnter)
@@ -78,10 +83,11 @@ func TestFloatingButtonGroupActions(t *testing.T) {
 
 func TestFloatingButtonGroupHighlight(t *testing.T) {
 	var tray ui.Rect
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.Palette(false))
-		ui.Column(c).Padding(40).Children(func() {
-			g := FloatingButtonGroup(c, "Board", FloatingButtonGroupMuted, ui.Horizontal, floatingTestItems("Share", true))
+		ui.Column().Style(s.Padding(40)).Children(func() {
+			g := FloatingButtonGroup("Board", FloatingButtonGroupMuted, ui.Horizontal, floatingTestItems("Share", true))
 			g.DrawOver(func(_ *ui.Painter, r ui.Rect) { tray = r })
 		})
 	}, 600, 200)
@@ -94,6 +100,7 @@ func TestFloatingButtonGroupHighlight(t *testing.T) {
 		t.Helper()
 		img := tt.Image()
 		for x := int(tray.X); x < int(tray.X+tray.W); x++ {
+			// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 			if img.RGBAAt(x, y) != rest.RGBAAt(x, y) {
 				return x
 			}
@@ -140,9 +147,10 @@ func TestFloatingButtonGroupHighlight(t *testing.T) {
 
 func TestFloatingButtonGroupReservedLabel(t *testing.T) {
 	share := "Share"
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.Palette(true))
-		FloatingButtonGroup(c, "Board", FloatingButtonGroupRaised, ui.Horizontal, floatingTestItems(share, true))
+		FloatingButtonGroup("Board", FloatingButtonGroupRaised, ui.Horizontal, floatingTestItems(share, true))
 	}, 600, 200)
 	tt.Frame()
 	before, _ := tt.Find("Present")

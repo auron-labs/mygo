@@ -6,6 +6,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/components/graph"
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -16,16 +17,16 @@ func ExampleView() {
 		Nodes: []graph.Node{
 			{ID: "index", Label: "Index", Openable: true},
 			{ID: "ideas", Label: "Ideas", Group: "notes", Openable: true},
-			{ID: "sketch", Label: "sketch.png", Group: "notes", Size: 8, Color: ui.Hex("#e0b35a")},
+			{ID: "sketch", Label: "sketch.png", Group: "notes", Size: 8, Color: s.Hex("#e0b35a")},
 		},
 		Edges: []graph.Edge{
 			{Source: "index", Target: "ideas", Style: graph.EdgeStyle{Distance: 160}},
 			{Source: "ideas", Target: "sketch", Style: graph.EdgeStyle{Distance: 64, Opacity: .13}},
 		},
 	}
-	view := func(c *ui.Context) {
-		theme.Apply(c)
-		graph.View(c, &state, data, graph.Options{
+	view := func() {
+		theme.Apply()
+		graph.View(&state, data, graph.Options{
 			Label: "Notes graph", Height: 360,
 			Open: func(id string) { opened = id },
 		})

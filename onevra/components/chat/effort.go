@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -49,7 +50,8 @@ const effortTransition = 900 * time.Millisecond
 // wash, then drifting aurora, floating motes and a turning border. Motion
 // stays slow, quickening a little at the top, and each effect fades in or
 // out as the level changes. Reduced Motion keeps them still.
-func EffortPicker(c *ui.Context, state *EffortState, options EffortPickerOptions) PickerResult {
+func EffortPicker(state *EffortState, options EffortPickerOptions) PickerResult {
+	c := ui.Current()
 	n := len(options.Levels)
 	if n == 0 {
 		return PickerResult{}
@@ -71,15 +73,17 @@ func EffortPicker(c *ui.Context, state *EffortState, options EffortPickerOptions
 	// The icon paints after the build, so it reads the motion animated on
 	// the finished trigger.
 	var m effortMotion
-	trigger := Chip(c, level, ChipOptions{Caret: true, Leading: func(c *ui.Context, size float32) {
-		ui.Box(c).Size(size, size).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) { paintEffortIcon(p, r, icon, m) })
+	trigger := Chip(level, ChipOptions{Caret: true, Leading: func(size float32) {
+		ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) { paintEffortIcon(p, r, icon, m) })
 	}})
 	trigger.Label(options.Label).Value(level)
 	if state.Open {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		trigger.Background(overlayStrong(t))
 	}
 	// Effects follow these values, not the level, so changing the level
 	// blends them rather than switching.
+	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 	m = effortMotion{
 		strength: trigger.Animate("strength", effortStrength(selected, n, options.Off), effortTransition),
 		off:      trigger.Animate("off", effortFlag(off), effortTransition/2),
@@ -90,17 +94,18 @@ func EffortPicker(c *ui.Context, state *EffortState, options EffortPickerOptions
 	if tooltip == "" {
 		tooltip = options.Label
 	}
-	components.Tooltip(c, trigger, tooltip)
-	if trigger.Clicked() {
+	components.Tooltip(trigger, tooltip)
+	// TODO(mygo 1.0): this handler changes state.Open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	trigger.OnClick(func() {
 		state.Open = !state.Open
-	}
+	})
 
 	var chosen string
 	width := options.Width
 	if width <= 0 {
 		width = 260
 	}
-	components.Popover(c, trigger, &state.Open, func(panel ui.Element) {
+	components.Popover(trigger, &state.Open, func(panel ui.Element) {
 		const padding, minGap = 14, 12
 		// Names are laid out at their selected weight, so selecting one
 		// does not move the others.
@@ -131,24 +136,30 @@ func EffortPicker(c *ui.Context, state *EffortState, options EffortPickerOptions
 		}
 		// The popover's radius, to keep the backdrop inside its corners.
 		radius := t.Radius * 1.5
+		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 		panel.Width(width).Padding(padding).Gap(10).Draw(func(p *ui.Painter, r ui.Rect) { paintEffortBackdrop(p, r, radius, m) })
 		panel.Children(func() {
-			ui.Row(c).FillWidth().MinWidth(0).AlignItems(ui.Center).Gap(8).Children(func() {
-				components.Text(c, options.Label).Grow(1).MinWidth(0).SingleLine().Ellipsis("…").FontSize(12.5)
-				components.Text(c, level).Shrink(0).FontSize(12.5).FontWeight(600).TextColor(m.ink(t))
+			ui.Row().Style(style.Width(style.Fill), style.MinWidth(0), style.Align(style.Center), style.Gap(8)).Children(func() {
+				components.Text(options.Label).Grow(1).MinWidth(0).SingleLine().Ellipsis("…").FontSize(12.5)
+				components.Text(level).Shrink(0).FontSize(12.5).FontWeight(600).TextColor(m.ink(t))
 			})
 			value := float64(selected)
 			// The bar's width divides evenly between the levels around the
 			// spread names, so pressing a name or the bar above it selects
 			// that level.
-			bar := ui.SliderBase(c, &value, 0, float64(n-1)).Step(1).Label(options.Label).Value(level).
-				Size(inner, effortBarHeight+effortNameGap+effortNameHeight).
-				FocusRing(false).Cursor(ui.CursorPointer).AutoFocus()
+			// TODO(mygo 1.0): ui.SliderBase takes a signal in 1.0, not a pointer: keep value in a *ui.Signal and pass it
+			// TODO(mygo 1.0): .Size(inner) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			bar := ui.SliderBase(&value, 0, float64(n-1), ui.SliderOptions{Step: 1}).Label(options.Label).Value(level).
+				Style(style.Width(inner), style.Height(effortBarHeight+effortNameGap+effortNameHeight), style.Cursor(style.CursorPointer)).FocusRing(false).AutoFocus()
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			if bar.Changed() {
 				if i := int(math.Round(value)); i >= 0 && i < n && i != selected {
 					chosen = options.Levels[i].ID
 				}
 			}
+			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			e := effortPaint{
 				effortMotion: m, fraction: effortEnd(ends, bar.Animate("fill", float32(selected), effortTransition*2/3)),
 				hovered: bar.Hovered(), focus: bar.FocusVisible(), rtl: c.Direction() == ui.RightToLeft,
@@ -221,13 +232,13 @@ func (m effortMotion) clock(p *ui.Painter, every time.Duration) (float64, bool) 
 	if m.still || m.strength < .001 {
 		return m.time.seconds, false
 	}
-	p.After(every)
+	p.RepaintAfter(every)
 	return m.time.advance(p.Now(), 1+.8*float64(smoothstep(.6, 1, m.strength))), true
 }
 
 // ink is readable violet text, warming toward fuchsia with strength and
 // muted while off.
-func (m effortMotion) ink(t *ui.Theme) ui.Color {
+func (m effortMotion) ink(t *ui.Theme) style.Color {
 	return effortInk(t, m.strength).Mix(t.TextMuted, m.off)
 }
 
@@ -259,19 +270,19 @@ func effortNameFont(selected bool) ui.Font {
 
 // The bar's violets, from indigo to fuchsia.
 var (
-	effortIndigo  = ui.Hex("#6366f1")
-	effortViolet  = ui.Hex("#8b5cf6")
-	effortPurple  = ui.Hex("#a855f7")
-	effortFuchsia = ui.Hex("#d946ef")
-	effortCycle   = []ui.Color{effortIndigo, effortViolet, effortFuchsia, effortPurple}
-	effortWhite   = ui.RGB(255, 255, 255)
+	effortIndigo  = style.Hex("#6366f1")
+	effortViolet  = style.Hex("#8b5cf6")
+	effortPurple  = style.Hex("#a855f7")
+	effortFuchsia = style.Hex("#d946ef")
+	effortCycle   = []style.Color{effortIndigo, effortViolet, effortFuchsia, effortPurple}
+	effortWhite   = style.RGB(255, 255, 255)
 )
 
-func effortInk(t *ui.Theme, strength float32) ui.Color {
+func effortInk(t *ui.Theme, strength float32) style.Color {
 	if t.Dark {
-		return ui.Hex("#a78bfa").Mix(ui.Hex("#e879f9"), .5*strength)
+		return style.Hex("#a78bfa").Mix(style.Hex("#e879f9"), .5*strength)
 	}
-	return ui.Hex("#7c3aed").Mix(ui.Hex("#c026d3"), .5*strength)
+	return style.Hex("#7c3aed").Mix(style.Hex("#c026d3"), .5*strength)
 }
 
 type effortPaint struct {
@@ -311,7 +322,7 @@ func paintEffort(p *ui.Painter, r ui.Rect, e effortPaint) {
 	if lively {
 		flow = effortPhase(clock, 16)
 	}
-	color := func(u float32) ui.Color {
+	color := func(u float32) style.Color {
 		f := u / max(track.W, 1)
 		across := effortIndigo.Mix(effortViolet, .25).Mix(effortViolet.Mix(effortFuchsia, .6*s), clamp01(f))
 		if top <= 0 {
@@ -371,6 +382,7 @@ func paintEffort(p *ui.Painter, r ui.Rect, e effortPaint) {
 		effortSparks(p, track, at, s, clock, end)
 	}
 	if e.focus {
+		// TODO(mygo 1.0): p.FocusRing takes one radius in 1.0, not four: p.FocusRing(r, radius) (was [4]float32{radius, radius, radius, radius})
 		p.FocusRing(track, [4]float32{radius, radius, radius, radius})
 	}
 
@@ -420,7 +432,7 @@ func paintEffortBackdrop(p *ui.Painter, r ui.Rect, radius float32, m effortMotio
 		}}, 0)
 		// Aurora: soft glows wandering slowly, more of them as the level
 		// rises.
-		for j, c := range []ui.Color{effortViolet, effortFuchsia, effortIndigo} {
+		for j, c := range []style.Color{effortViolet, effortFuchsia, effortIndigo} {
 			shown := smoothstep(.45+.15*float32(j), 1, s)
 			if shown <= 0 {
 				continue
@@ -489,7 +501,7 @@ func paintEffortIcon(p *ui.Painter, r ui.Rect, icon *ui.SVG, m effortMotion) {
 		p.FillPath(&circle, effortViolet.Alpha(halo*(.12+.18*pulse)))
 	}
 	if top := smoothstep(.75, 1, s); top > 0 && lively {
-		ink = ink.Mix(effortColor([]ui.Color{effortInk(t, 0), effortInk(t, 1), effortInk(t, .5)}, effortPhase(clock, 12)), top)
+		ink = ink.Mix(effortColor([]style.Color{effortInk(t, 0), effortInk(t, 1), effortInk(t, .5)}, effortPhase(clock, 12)), top)
 		effortBurst(p, cx, cy, top, clock)
 	}
 	ink = ink.Alpha(1 - .5*m.off)
@@ -635,7 +647,7 @@ func effortSparks(p *ui.Painter, track ui.Rect, at func(float32) float32, streng
 }
 
 // effortStar fills a four-pointed star of radius size.
-func effortStar(p *ui.Painter, cx, cy, size float32, c ui.Color) {
+func effortStar(p *ui.Painter, cx, cy, size float32, c style.Color) {
 	var star ui.Path
 	star.MoveTo(cx, cy-size)
 	star.QuadTo(cx, cy, cx+size, cy)
@@ -662,7 +674,7 @@ func roundedRect(path *ui.Path, r ui.Rect, radius float32) {
 }
 
 // effortColor samples a cyclic palette at f, so a flow repeats seamlessly.
-func effortColor(palette []ui.Color, f float32) ui.Color {
+func effortColor(palette []style.Color, f float32) style.Color {
 	n := len(palette)
 	f -= float32(math.Floor(float64(f)))
 	x := f * float32(n)

@@ -4,10 +4,10 @@ import (
 	"math"
 	"testing"
 
-	"github.com/auron-labs/mygo/ui"
+	s "github.com/auron-labs/mygo/style"
 )
 
-func luminance(c ui.Color) float64 {
+func luminance(c s.Color) float64 {
 	linear := func(v uint8) float64 {
 		x := float64(v) / 255
 		if x <= 0.04045 {
@@ -18,32 +18,32 @@ func luminance(c ui.Color) float64 {
 	return 0.2126*linear(c.R) + 0.7152*linear(c.G) + 0.0722*linear(c.B)
 }
 
-func contrast(a, b ui.Color) float64 {
+func contrast(a, b s.Color) float64 {
 	x, y := luminance(a), luminance(b)
 	return (max(x, y) + 0.05) / (min(x, y) + 0.05)
 }
 
 func TestDarkPaletteContrast(t *testing.T) {
 	p := DarkPalette()
-	for name, bg := range map[string]ui.Color{
+	for name, bg := range map[string]s.Color{
 		"background": p.Background, "surface": p.Surface,
 		"hover": p.SurfaceHover, "pressed": p.SurfacePressed,
 		"selection": p.Selection.Over(p.Surface),
 	} {
-		for role, fg := range map[string]ui.Color{"text": p.Text, "muted": p.TextMuted} {
+		for role, fg := range map[string]s.Color{"text": p.Text, "muted": p.TextMuted} {
 			if ratio := contrast(fg, bg); ratio < 4.5 {
 				t.Errorf("%s on %s contrast = %.2f, want >= 4.5", role, name, ratio)
 			}
 		}
 	}
-	for name, bg := range map[string]ui.Color{
+	for name, bg := range map[string]s.Color{
 		"accent": p.Accent, "hover": p.AccentHover, "pressed": p.AccentPressed,
 	} {
 		if ratio := contrast(p.AccentText, bg); ratio < 4.5 {
 			t.Errorf("accent text on %s contrast = %.2f, want >= 4.5", name, ratio)
 		}
 	}
-	for name, fg := range map[string]ui.Color{
+	for name, fg := range map[string]s.Color{
 		"focus":  p.Focus.Over(p.SurfacePressed),
 		"danger": p.Danger, "warning": p.Warning, "success": p.Success,
 	} {
@@ -55,7 +55,7 @@ func TestDarkPaletteContrast(t *testing.T) {
 
 func TestDarkPaletteHierarchy(t *testing.T) {
 	p := DarkPalette()
-	layers := []ui.Color{p.Background, p.Surface, p.SurfaceHover, p.SurfacePressed, p.Border}
+	layers := []s.Color{p.Background, p.Surface, p.SurfaceHover, p.SurfacePressed, p.Border}
 	for i, c := range layers {
 		if i > 0 && luminance(c) <= luminance(layers[i-1]) { // #nosec G602 -- i > 0 guards the previous layer index.
 			t.Errorf("layer %d must be lighter than the preceding layer", i)

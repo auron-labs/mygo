@@ -8,13 +8,12 @@ import (
 
 	mygomcp "github.com/auron-labs/mygo/mygomcp"
 	"github.com/auron-labs/mygo/onevra/theme"
-	"github.com/auron-labs/mygo/ui"
 )
 
 func nativeFixture() mygomcp.Fixture {
 	return mygomcp.Fixture{
 		Name: appName, Width: defaultWidth, Height: defaultHeight,
-		Factory: func() (func(*ui.Context), func(), error) {
+		Factory: func() (func(), func(), error) {
 			manager := jobs.New(context.Background())
 			// The harness never persists preferences.
 			cell := state.NewCell(preferences{Units: unitsMetric, Theme: themeSystem, Profile: "Default"})
@@ -24,7 +23,7 @@ func nativeFixture() mygomcp.Fixture {
 				_ = saver.Close(context.Background())
 				_ = manager.Shutdown(context.Background())
 			}
-			return func(c *ui.Context) { theme.Apply(c); s.view(c) }, cleanup, nil
+			return func() { theme.Apply(); s.view() }, cleanup, nil
 		},
 	}
 }

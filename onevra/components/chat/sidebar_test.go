@@ -27,7 +27,7 @@ func collect(got *SidebarResult, r SidebarResult) {
 	}
 }
 
-func text(s string) View { return func(c *ui.Context) { components.Text(c, s) } }
+func text(s string) View { return func() { components.Text(s) } }
 
 func TestSidebarRetainsTurnFoldingPerConversation(t *testing.T) {
 	var state SidebarState
@@ -35,7 +35,7 @@ func TestSidebarRetainsTurnFoldingPerConversation(t *testing.T) {
 		ID: "turn", Status: Completed, Summary: "Worked", Final: text("Answer"),
 		Steps: []Step{{ID: "step", Title: "Ran 1 command", Activities: []Activity{{ID: "call", Action: "Run", Detail: "ls", Content: text("output")}}}},
 	}}}
-	tt := ui.NewTester(func(c *ui.Context) { Sidebar(c, &state, opts) }, 360, 640)
+	tt := ui.NewTester(func() { Sidebar(&state, opts) }, 360, 640)
 	if !tt.HasText("Answer") || tt.HasText("Ran 1 command") {
 		t.Fatal("completed turn did not fold its steps")
 	}
@@ -67,7 +67,7 @@ func TestSidebarSuggestionsHistoryAndNew(t *testing.T) {
 		Conversations: []Option{{ID: "one", Label: "First chat", Detail: "2h"}, {ID: "two", Label: "Second chat"}},
 		Deletable:     true,
 	}
-	tt := ui.NewTester(func(c *ui.Context) { collect(&got, Sidebar(c, &state, opts)) }, 360, 640)
+	tt := ui.NewTester(func() { collect(&got, Sidebar(&state, opts)) }, 360, 640)
 	if err := tt.Click("Summarize"); err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestSidebarPermissionsWhileRunning(t *testing.T) {
 			{ID: "p2", Title: "Edit package.json", Options: answers},
 		},
 	}
-	tt := ui.NewTester(func(c *ui.Context) { collect(&got, Sidebar(c, &state, opts)) }, 360, 640)
+	tt := ui.NewTester(func() { collect(&got, Sidebar(&state, opts)) }, 360, 640)
 	if !tt.HasText("Run npm test") || tt.HasText("Edit package.json") || !tt.HasText("1 more request waiting") {
 		t.Fatal("the first permission and the waiting count are not shown")
 	}
@@ -140,11 +140,14 @@ func TestSidebarPickersKeepApplicationControls(t *testing.T) {
 		Models: []Option{{ID: "opus", Label: "Opus"}, {ID: "sonnet", Label: "Sonnet"}}, Model: "opus",
 		RefreshAgents: true,
 		Composer: ComposerOptions{
-			Accessory: func(c *ui.Context) { attached = attached || IconAction(c, "Attach files", lucide.Paperclip).Clicked() },
-			Footer:    text("Branch main"),
+			Accessory: func() {
+				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+				attached = attached || IconAction("Attach files", lucide.Paperclip).Clicked()
+			},
+			Footer: text("Branch main"),
 		},
 	}
-	tt := ui.NewTester(func(c *ui.Context) { collect(&got, Sidebar(c, &state, opts)) }, 360, 640)
+	tt := ui.NewTester(func() { collect(&got, Sidebar(&state, opts)) }, 360, 640)
 	if !tt.HasText("Branch main") {
 		t.Fatal("the application's footer was replaced")
 	}

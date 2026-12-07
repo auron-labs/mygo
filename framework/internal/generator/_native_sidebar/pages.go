@@ -26,7 +26,7 @@ type route struct {
 	inNav bool
 	// count is the optional badge number; zero shows no badge.
 	count func(*screen) int
-	view  func(*ui.Context, *screen)
+	view  func(*screen)
 }
 
 func routes() []route {

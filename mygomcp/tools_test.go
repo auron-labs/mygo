@@ -17,7 +17,7 @@ import (
 )
 
 func demoFixture(name string, scale float32) Fixture {
-	return Fixture{Name: name, Width: 321, Height: 201, Scale: scale, Factory: func() (func(*ui.Context), func(), error) {
+	return Fixture{Name: name, Width: 321, Height: 201, Scale: scale, Factory: func() (func(), func(), error) {
 		s := demo.New()
 		return s.View, nil, nil
 	}}
@@ -145,7 +145,7 @@ func hasText(t *testing.T, s *service, id, text string) bool {
 func TestHeadlessMCPWorkflow(t *testing.T) {
 	var state *demo.State
 	first := demoFixture("first", 1.25)
-	first.Factory = func() (func(*ui.Context), func(), error) { state = demo.New(); return state.View, nil, nil }
+	first.Factory = func() (func(), func(), error) { state = demo.New(); return state.View, nil, nil }
 	s := testService(t, first, demoFixture("second", 1))
 	cs := testClient(t, s)
 	var list struct {
@@ -280,10 +280,11 @@ func TestToolInputErrors(t *testing.T) {
 
 func TestContinuousFramesAreBounded(t *testing.T) {
 	frames := 0
-	s := testService(t, Fixture{Name: "animated", Width: 100, Height: 50, Factory: func() (func(*ui.Context), func(), error) {
-		return func(c *ui.Context) {
+	s := testService(t, Fixture{Name: "animated", Width: 100, Height: 50, Factory: func() (func(), func(), error) {
+		return func() {
 			frames++
-			ui.Text(c, "animation").Animate("pulse", float32(frames%2), time.Second)
+			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
+			ui.Text("animation").Animate("pulse", float32(frames%2), time.Second)
 		}, nil, nil
 	}})
 	cs := testClient(t, s)

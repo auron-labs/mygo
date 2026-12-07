@@ -11,8 +11,8 @@ import (
 )
 
 func sample() Data {
-	card := func(title string) func(*ui.Context) {
-		return func(c *ui.Context) { Card(c, CardOptions{Title: title, Description: title + " details"}) }
+	card := func(title string) func() {
+		return func() { Card(CardOptions{Title: title, Description: title + " details"}) }
 	}
 	return Data{
 		Nodes: []Node{
@@ -49,9 +49,9 @@ func newHarness(t *testing.T) *harness {
 		Select: func(id string) { h.selected = append(h.selected, id); h.opts.Selected = id },
 		Open:   func(id string) { h.opened = append(h.opened, id) },
 	}
-	h.tt = ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		View(c, &h.state, h.data, h.opts)
+	h.tt = ui.NewTester(func() {
+		theme.Apply()
+		View(&h.state, h.data, h.opts)
 	}, 900, 700)
 	h.tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	h.settle()
@@ -110,15 +110,15 @@ func TestViewMeasuresAndLaysOut(t *testing.T) {
 }
 
 func TestCardSlots(t *testing.T) {
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		Card(c, CardOptions{
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		Card(CardOptions{
 			Title:    "Replaced title",
-			Header:   func(c *ui.Context) { components.Text(c, "Status") },
-			Leading:  func(c *ui.Context) { components.Text(c, "Icon") },
-			Body:     func(c *ui.Context) { components.Text(c, "Custom body") },
-			Trailing: func(c *ui.Context) { components.Text(c, "Badge") },
-			Footer:   func(c *ui.Context) { components.Text(c, "Counts") },
+			Header:   func() { components.Text("Status") },
+			Leading:  func() { components.Text("Icon") },
+			Body:     func() { components.Text("Custom body") },
+			Trailing: func() { components.Text("Badge") },
+			Footer:   func() { components.Text("Counts") },
 		})
 	}, 400, 300)
 	tt.Frame()
@@ -195,7 +195,7 @@ func TestViewPansAndZooms(t *testing.T) {
 
 func TestViewRelaysOutWhenDataChanges(t *testing.T) {
 	h := newHarness(t)
-	h.data.Nodes = append(h.data.Nodes, Node{ID: "docs", Label: "Docs", Content: func(c *ui.Context) { Card(c, CardOptions{Title: "Docs"}) }})
+	h.data.Nodes = append(h.data.Nodes, Node{ID: "docs", Label: "Docs", Content: func() { Card(CardOptions{Title: "Docs"}) }})
 	h.data.Edges = append(h.data.Edges, Edge{Source: "ship", Target: "docs"})
 	h.settle()
 	_, shipY, _ := h.state.Position("ship")
@@ -207,7 +207,7 @@ func TestViewRelaysOutWhenDataChanges(t *testing.T) {
 		t.Fatal("new node is unmeasured")
 	}
 	// Content that grows is measured and laid out again.
-	h.data.Nodes[0].Content = func(c *ui.Context) { Card(c, CardOptions{Width: 320, Title: "Plan"}) }
+	h.data.Nodes[0].Content = func() { Card(CardOptions{Width: 320, Title: "Plan"}) }
 	h.settle()
 	if n := h.state.view.nodes[0]; n.width != 320 {
 		t.Fatalf("resized card measured %v wide", n.width)
@@ -227,12 +227,12 @@ func TestViewShownAgainKeepsLayout(t *testing.T) {
 	var state State
 	data := sample()
 	shown, collapsed := true, false
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
+	tt := ui.NewTester(func() {
+		theme.Apply()
 		if !shown {
 			return
 		}
-		View(c, &state, data, Options{Label: "Pipeline"})
+		View(&state, data, Options{Label: "Pipeline"})
 		for _, n := range state.view.nodes {
 			collapsed = collapsed || (state.view.ready && n.width == 0)
 		}
@@ -250,9 +250,9 @@ func TestViewShownAgainKeepsLayout(t *testing.T) {
 func TestViewPlacesSettlingContentAtOnce(t *testing.T) {
 	var state State
 	data := sample()
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		View(c, &state, data, Options{Label: "Pipeline"})
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		View(&state, data, Options{Label: "Pipeline"})
 	}, 900, 700)
 	v := &state.view
 	moved := func() bool {
@@ -265,7 +265,7 @@ func TestViewPlacesSettlingContentAtOnce(t *testing.T) {
 		return v.shown != v.camera
 	}
 	// Content that settles to a new size places the diagram at once.
-	data.Nodes[0].Content = func(c *ui.Context) { Card(c, CardOptions{Width: 320, Title: "Plan"}) }
+	data.Nodes[0].Content = func() { Card(CardOptions{Width: 320, Title: "Plan"}) }
 	tt.Frame()
 	if moved() {
 		t.Fatal("resized content animated the layout")

@@ -4,22 +4,24 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
 func TestGrowingControlsKeepContentHeight(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		value := "Name"
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(dark))
-			ui.Column(c).Fill().Children(func() {
-				ui.Row(c).Children(func() {
-					ui.Column(c).Grow(1).Children(func() {
-						Button(c, "Save", ButtonSecondary).Grow(1)
-						TextBox(c, &value, TextBoxOptions{}).Label("Name").Grow(1)
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+				ui.Row().Children(func() {
+					ui.Column().Style(s.Grow(1)).Children(func() {
+						Button("Save", ButtonSecondary).Style(s.Grow(1))
+						TextBox(&value, TextBoxOptions{}).Label("Name").Style(s.Grow(1))
 					})
 				})
-				Text(c, "After")
+				Text("After")
 			})
 		}, 400, 300)
 		button, buttonOK := tt.Find("Save")
@@ -37,19 +39,20 @@ func TestGrowingControlsKeepContentHeight(t *testing.T) {
 func TestListHorizontalScrollWithHeader(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		state := ListState{}
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(dark))
-			ui.Column(c).Fill().Children(func() {
-				header := ui.Row(c).Height(24).Shrink(0).Clip().Children(func() {
-					Text(c, "Header").Width(500).Shrink(0)
-					Text(c, "Size").Width(100).Shrink(0)
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+				header := ui.Row().Style(s.Height(24), s.NoShrink(true), s.Overflow(s.Clip)).Children(func() {
+					Text("Header").Width(500).Shrink(0)
+					Text("Size").Width(100).Shrink(0)
 				})
-				list := List(c, &state, 50, func(i int) {
-					ui.Row(c).Height(24).Children(func() {
-						Text(c, "Row").Width(500).Shrink(0)
-						ui.Textf(c, "%d KB", i).Width(100).Shrink(0)
+				list := List(&state, 50, func(i int) {
+					ui.Row().Style(s.Height(24)).Children(func() {
+						Text("Row").Width(500).Shrink(0)
+						ui.Textf("%d KB", i).Style(s.Width(100), s.NoShrink(true))
 					})
-				}).Grow(1).RowWidth(600)
+				}).Style(s.Grow(1)).RowWidth(600)
 				header.ScrollWith(list)
 			})
 		}, 300, 200)

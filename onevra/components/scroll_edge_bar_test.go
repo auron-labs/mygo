@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	mygostyle "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -16,25 +17,30 @@ func TestScrollEdgeBar(t *testing.T) {
 			t.Run(fmt.Sprintf("%v/%d", bottom, style), func(t *testing.T) {
 				clicked, actions := 0, 0
 				var extent float32
-				tt := ui.NewTester(func(c *ui.Context) {
+				tt := ui.NewTester(func() {
+					c := ui.Current()
 					c.SetTheme(theme.Palette(false))
 					options := ScrollEdgeBarOptions{Style: style, Bottom: bottom}
-					extent = ScrollEdgeBarExtent(c, options)
-					ui.Box(c).Fill().Clip().Children(func() {
-						ui.Box(c).Fill().Background(ui.RGB(0, 0, 0))
-						under := Button(c, "Under", ButtonSecondary).Absolute().Left(0).Width(4).Height(4)
+					extent = ScrollEdgeBarExtent(options)
+					ui.Box().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Overflow(mygostyle.Clip)).Children(func() {
+						ui.Box().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Background(mygostyle.RGB(0, 0, 0)))
+						under := Button("Under", ButtonSecondary).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(0), mygostyle.Width(4), mygostyle.Height(4))
 						if bottom {
+							// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
 							under.Bottom(0)
 						} else {
+							// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 							under.Top(0)
 						}
-						if under.Clicked() {
+						// TODO(mygo 1.0): this handler changes clicked, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+						under.OnClick(func() {
 							clicked++
-						}
-						ScrollEdgeBar(c, options, func() {
-							if Button(c, "Action", ButtonSecondary).Clicked() {
+						})
+						ScrollEdgeBar(options, func() {
+							// TODO(mygo 1.0): this handler changes actions, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+							Button("Action", ButtonSecondary).OnClick(func() {
 								actions++
-							}
+							})
 						}).Label("Bar")
 					})
 				}, 300, 300)
@@ -58,7 +64,10 @@ func TestScrollEdgeBar(t *testing.T) {
 				if bottom {
 					near, far = 293, 150
 				}
-				at := func(y int) uint8 { return img.RGBAAt(int(150*s), int(float32(y)*s)).R }
+				at := func(y int) uint8 {
+					// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
+					return img.RGBAAt(int(150*s), int(float32(y)*s)).R
+				}
 				edge, middle := at(near), at(far)
 				if middle > 8 {
 					t.Fatalf("content away from the bar changed: %d", middle)
@@ -90,12 +99,13 @@ func TestScrollEdge(t *testing.T) {
 		height float32
 	}{{ScrollEdgeGlass, false, 40}, {ScrollEdgeHard, true, 40}, {ScrollEdgeSoft, false, 50}, {ScrollEdgeBlur, true, 64}} {
 		clicked := 0
-		tt := ui.NewTester(func(c *ui.Context) {
-			ui.Box(c).Fill().Clip().Children(func() {
-				if Button(c, "Under", ButtonSecondary).Fill().Clicked() {
+		tt := ui.NewTester(func() {
+			ui.Box().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Overflow(mygostyle.Clip)).Children(func() {
+				// TODO(mygo 1.0): this handler changes clicked, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				Button("Under", ButtonSecondary).Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill)).OnClick(func() {
 					clicked++
-				}
-				ScrollEdge(c, ScrollEdgeOptions{Style: tc.style, Bottom: tc.bottom, Extent: 40}).Label("Edge")
+				})
+				ScrollEdge(ScrollEdgeOptions{Style: tc.style, Bottom: tc.bottom, Extent: 40}).Label("Edge")
 			})
 		}, 300, 300)
 		edge, ok := tt.Find("Edge")
@@ -119,15 +129,17 @@ func TestScrollEdgeBlurColor(t *testing.T) {
 		{ScrollEdgeOptions{Style: ScrollEdgeBlur, Bottom: true, Extent: 40}, [2]uint8{218, 255}},
 		{ScrollEdgeOptions{Style: ScrollEdgeBlur, Bottom: true, Extent: 40, Uncolored: true}, [2]uint8{0, 16}},
 	} {
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(false))
-			ui.Box(c).Fill().Clip().Children(func() {
-				ui.Box(c).Fill().Background(ui.RGB(0, 0, 0))
-				ScrollEdge(c, tc.options)
+			ui.Box().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Overflow(mygostyle.Clip)).Children(func() {
+				ui.Box().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Background(mygostyle.RGB(0, 0, 0)))
+				ScrollEdge(tc.options)
 			})
 		}, 300, 300)
 		img := tt.Image()
 		s := float32(img.Bounds().Dx()) / 300
+		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		if px := img.RGBAAt(int(150*s), int(294*s)); px.R < tc.r[0] || px.R > tc.r[1] {
 			t.Fatalf("%+v: edge %v", tc.options, px)
 		}
@@ -137,7 +149,7 @@ func TestScrollEdgeBlurColor(t *testing.T) {
 // A color lays over the bar in every style, under its controls; glass and
 // blur take the background by default unless uncolored.
 func TestScrollEdgeBarColor(t *testing.T) {
-	red := ui.RGB(255, 0, 0)
+	red := mygostyle.RGB(255, 0, 0)
 	for _, tc := range []struct {
 		options ScrollEdgeBarOptions
 		r, g    [2]uint8 // the bar's red and green bounds over black
@@ -154,17 +166,19 @@ func TestScrollEdgeBarColor(t *testing.T) {
 		{ScrollEdgeBarOptions{Style: ScrollEdgeGlass, Color: red, Uncolored: true}, [2]uint8{0, 150}, [2]uint8{0, 150}},
 		{ScrollEdgeBarOptions{Style: ScrollEdgeBlur, Uncolored: true}, [2]uint8{0, 16}, [2]uint8{0, 16}},
 	} {
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(false))
-			ui.Box(c).Fill().Clip().Children(func() {
-				ui.Box(c).Fill().Background(ui.RGB(0, 0, 0))
-				ScrollEdgeBar(c, tc.options, func() {
-					Button(c, "Action", ButtonSecondary)
+			ui.Box().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Overflow(mygostyle.Clip)).Children(func() {
+				ui.Box().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Background(mygostyle.RGB(0, 0, 0)))
+				ScrollEdgeBar(tc.options, func() {
+					Button("Action", ButtonSecondary)
 				})
 			})
 		}, 300, 300)
 		img := tt.Image()
 		s := float32(img.Bounds().Dx()) / 300
+		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		px := img.RGBAAt(int(240*s), int(38*s))
 		if px.R < tc.r[0] || px.R > tc.r[1] || px.G < tc.g[0] || px.G > tc.g[1] {
 			t.Fatalf("%+v: bar %v", tc.options, px)

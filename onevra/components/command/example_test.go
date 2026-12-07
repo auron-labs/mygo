@@ -5,6 +5,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/components/command"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -17,11 +18,12 @@ func ExampleCommandDialog() {
 		inputSource = command.InputSourceABC
 	}
 	items := []command.Item{{ID: "settings", Title: "Settings", Keywords: []string{"preferences"}}}
-	view := func(c *ui.Context) {
-		if c.Shortcut(ui.Cmd, ui.KeyF) {
+	view := func() {
+		// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		ui.Shortcut(ui.Cmd, ui.KeyF, func() {
 			open = true
-		}
-		command.CommandDialog(c, &open, &state, items, command.Options{
+		})
+		command.CommandDialog(&open, &state, items, command.Options{
 			// Omit this to show results immediately, even with an empty query.
 			InputSource:    inputSource,
 			ExpandOnSearch: true,
@@ -37,10 +39,10 @@ func ExampleCommandDialog() {
 func ExampleCommandView() {
 	var state command.State
 	items := []command.Item{{ID: "settings", Title: "Settings"}}
-	view := func(c *ui.Context) {
+	view := func() {
 		// A bounded parent, such as a panel window's content, sizes the view.
-		ui.Column(c).Fill().Children(func() {
-			command.CommandView(c, &state, items, command.Options{
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			command.CommandView(&state, items, command.Options{
 				OnActivate: func(id string) { /* Run id; hide the window if needed. */ },
 			})
 		})

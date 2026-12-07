@@ -17,6 +17,7 @@ import (
 
 	"github.com/auron-labs/mygo/framework/httpclient"
 
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -70,7 +71,7 @@ type ImageOptions struct {
 	Fit ui.Fit
 	// Placeholder fills the element while the image loads and after failure.
 	// The zero value uses the theme's border color.
-	Placeholder ui.Color
+	Placeholder s.Color
 }
 
 // New creates a cache whose workers stop when parent is canceled or Shutdown
@@ -137,26 +138,29 @@ func newCache(parent context.Context, options Options, workers int) (*Cache, err
 //
 // uiContext may be nil, in which case no invalidation waiter is registered.
 // Only Context.Invalidate is ever called off the UI thread.
-func (c *Cache) Load(uiContext *ui.Context, rawURL string, options LoadOptions) (ui.ImageSource, error) {
-	return c.load(uiContext, rawURL, effectiveMaxSide(options.MaxSide))
+func (c *Cache) Load(rawURL string, options LoadOptions) (ui.ImageSource, error) {
+	return c.load(rawURL, effectiveMaxSide(options.MaxSide))
 }
 
 // Image returns an element for the remote image at url: a theme-colored
 // placeholder while loading or after failure, and a ui.Image once decoded.
 // It is safe to call from a native view builder.
-func (c *Cache) Image(uiContext *ui.Context, rawURL string, options ImageOptions) ui.Element {
-	source, _ := c.Load(uiContext, rawURL, LoadOptions{MaxSide: options.MaxSide})
+func (c *Cache) Image(rawURL string, options ImageOptions) ui.Element {
+	uiContext := ui.Current()
+	source, _ := c.Load(rawURL, LoadOptions{MaxSide: options.MaxSide})
 	if uiContext == nil {
 		return ui.Element{}
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if source == nil {
 		fill := options.Placeholder
-		if fill == (ui.Color{}) {
-			fill = uiContext.Theme().Border
+		if fill == (s.Color{}) {
+			fill = s.Palette.Border
 		}
-		return ui.Box(uiContext).Background(fill).Role(ui.RoleImage)
+		// TODO(mygo 1.0): .Background(fill) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		return ui.Box().Style(s.Background(fill)).Role(ui.RoleImage)
 	}
-	return ui.Image(uiContext, source).Fit(options.Fit).Role(ui.RoleImage)
+	return ui.Image(source).Fit(options.Fit).Role(ui.RoleImage)
 }
 
 // Shutdown cancels queued and in-flight work, then waits for workers. It is

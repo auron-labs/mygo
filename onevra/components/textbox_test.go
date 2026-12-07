@@ -7,6 +7,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -15,9 +16,10 @@ func TestTextBoxLeadingIcon(t *testing.T) {
 		for _, multiline := range []bool{false, true} {
 			value := ""
 			options := TextBoxOptions{Multiline: multiline}
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetTheme(theme.Palette(mode))
-				TextBox(c, &value, options).Label("Search").Width(240).Height(100)
+				TextBox(&value, options).Label("Search").Style(s.Width(240), s.Height(100))
 			}, 300, 120)
 			plain := append([]byte(nil), tt.Image().Pix...)
 			options.LeadingIcon = lucide.Search()
@@ -26,6 +28,7 @@ func TestTextBoxLeadingIcon(t *testing.T) {
 			changed := 0
 			for y := 0; y < 120; y++ {
 				for x := 0; x < 300; x++ {
+					// TODO(mygo 1.0): .PixOffset is not in 1.0: see docs/ui/migration.md
 					i := img.PixOffset(x, y)
 					if !bytes.Equal(plain[i:i+4], img.Pix[i:i+4]) {
 						changed++
@@ -62,13 +65,16 @@ func TestTextBoxLeadingText(t *testing.T) {
 				buffer := ui.NewTextBuffer("")
 				options := TextBoxOptions{Multiline: multiline, LeadingIcon: lucide.Search()}
 				var input ui.Element
-				tt := ui.NewTester(func(c *ui.Context) {
+				tt := ui.NewTester(func() {
+					c := ui.Current()
 					c.SetTheme(theme.Palette(mode))
 					if buffered {
-						input = TextBoxBuffer(c, buffer, options)
+						input = TextBoxBuffer(buffer, options)
 					} else {
-						input = TextBox(c, &value, options)
+						input = TextBox(&value, options)
 					}
+					// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 					input.Label("Amount").Width(240).Height(100)
 				}, 300, 120)
 				plain := append([]byte(nil), tt.Image().Pix...)
@@ -78,6 +84,7 @@ func TestTextBoxLeadingText(t *testing.T) {
 				changed := 0
 				for y := 0; y < 120; y++ {
 					for x := 0; x < 300; x++ {
+						// TODO(mygo 1.0): .PixOffset is not in 1.0: see docs/ui/migration.md
 						i := img.PixOffset(x, y)
 						if !bytes.Equal(plain[i:i+4], img.Pix[i:i+4]) {
 							changed++
@@ -135,9 +142,10 @@ func TestTextBoxType(t *testing.T) {
 			mode = true
 		}
 		value := ""
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(mode))
-			TextBox(c, &value, TextBoxOptions{}).Label("Name").Placeholder("Ada").AutoFocus()
+			TextBox(&value, TextBoxOptions{}).Label("Name").Placeholder("Ada").AutoFocus()
 		}, 300, 100)
 		tt.Type("Ada")
 		if value != "Ada" {
@@ -153,10 +161,11 @@ func TestTextBoxReadOnly(t *testing.T) {
 			readOnly := true
 			var focused, selectText bool
 			var start, end int
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetTheme(theme.Palette(mode))
-				input := TextBox(c, &value, TextBoxOptions{Multiline: multiline, ReadOnly: readOnly}).
-					Label("Input").Width(240).Height(100)
+				input := TextBox(&value, TextBoxOptions{Multiline: multiline, ReadOnly: readOnly}).
+					Label("Input").Style(s.Width(240), s.Height(100))
 				focused = input.Focused()
 				if selectText {
 					input.SetTextSelection(0, 10)
@@ -195,19 +204,21 @@ func TestTextBoxReadOnlyAppearance(t *testing.T) {
 	for _, mode := range []bool{false, true} {
 		for _, multiline := range []bool{false, true} {
 			var backgrounds, borders [2]color.RGBA
-			var neutral ui.Color
+			var neutral s.Color
 			for i, readOnly := range []bool{false, true} {
 				value := ""
-				tt := ui.NewTester(func(c *ui.Context) {
+				tt := ui.NewTester(func() {
+					c := ui.Current()
 					c.SetTheme(theme.Palette(mode))
 					neutral = c.Theme().Border.Mix(c.Theme().Text, 0.25)
-					TextBox(c, &value, TextBoxOptions{Multiline: multiline, ReadOnly: readOnly}).
-						Label("Input").Width(240).Height(100)
+					TextBox(&value, TextBoxOptions{Multiline: multiline, ReadOnly: readOnly}).
+						Label("Input").Style(s.Width(240), s.Height(100))
 				}, 300, 120)
 				if err := tt.Click("Input"); err != nil {
 					t.Fatal(err)
 				}
 				img := tt.Image()
+				// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 				backgrounds[i], borders[i] = img.RGBAAt(120, 50), img.RGBAAt(120, 0)
 			}
 			if backgrounds[0] == backgrounds[1] || borders[0] == borders[1] {
@@ -224,8 +235,8 @@ func TestTextBoxReadOnlyAppearance(t *testing.T) {
 func TestTextBoxModeSwitch(t *testing.T) {
 	value := ""
 	multiline := false
-	tt := ui.NewTester(func(c *ui.Context) {
-		TextBox(c, &value, TextBoxOptions{Multiline: multiline}).AutoFocus()
+	tt := ui.NewTester(func() {
+		TextBox(&value, TextBoxOptions{Multiline: multiline}).AutoFocus()
 	}, 300, 120)
 	tt.Type("one")
 	tt.Key(0, ui.KeyEnter)
@@ -249,9 +260,10 @@ func TestTextBoxModeSwitch(t *testing.T) {
 
 func TestTextBoxMultilineType(t *testing.T) {
 	value := ""
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.DarkPalette())
-		TextBox(c, &value, TextBoxOptions{Multiline: true}).Label("Notes").AutoFocus()
+		TextBox(&value, TextBoxOptions{Multiline: true}).Label("Notes").AutoFocus()
 	}, 300, 120)
 	tt.Type("line one")
 	tt.Key(0, ui.KeyEnter)

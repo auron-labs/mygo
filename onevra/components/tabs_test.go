@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -14,9 +15,10 @@ func TestTabsClick(t *testing.T) {
 	for _, variant := range []TabsVariant{TabsUnderline, TabsSegmented, TabsHighlight} {
 		for _, dark := range []bool{false, true} {
 			selected := 0
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetTheme(theme.Palette(dark))
-				Tabs(c, &selected, variant, "General", "Appearance", "Advanced")
+				Tabs(&selected, variant, "General", "Appearance", "Advanced")
 			}, 400, 100)
 			if err := tt.Click("Appearance"); err != nil {
 				t.Fatal(err)
@@ -39,8 +41,8 @@ func TestTabsWithLeading(t *testing.T) {
 	for _, variant := range []TabsVariant{TabsUnderline, TabsSegmented, TabsHighlight} {
 		selected := 0
 		marks := []string{"[g]", "[a]"}
-		tt := ui.NewTester(func(c *ui.Context) {
-			TabsWithLeading(c, &selected, variant, func(c *ui.Context, i int, _ float32) { Text(c, marks[i]) }, "General", "Appearance")
+		tt := ui.NewTester(func() {
+			TabsWithLeading(&selected, variant, func(i int, _ float32) { Text(marks[i]) }, "General", "Appearance")
 		}, 400, 100)
 		for i, label := range []string{"General", "Appearance"} {
 			mark, ok := tt.Find(marks[i])
@@ -63,8 +65,8 @@ func TestTabsTrailing(t *testing.T) {
 	for _, variant := range []TabsVariant{TabsUnderline, TabsSegmented, TabsHighlight} {
 		selected := 0
 		counts := []string{"[3]", "[5]"}
-		tt := ui.NewTester(func(c *ui.Context) {
-			TabsWith(c, &selected, TabsOptions{Variant: variant, Trailing: func(c *ui.Context, i int, _ float32) { Text(c, counts[i]) }}, "General", "Appearance")
+		tt := ui.NewTester(func() {
+			TabsWith(&selected, TabsOptions{Variant: variant, Trailing: func(i int, _ float32) { Text(counts[i]) }}, "General", "Appearance")
 		}, 400, 100)
 		for i, label := range []string{"General", "Appearance"} {
 			count, ok := tt.Find(counts[i])
@@ -88,15 +90,16 @@ func TestTabsMenu(t *testing.T) {
 	for _, variant := range []TabsVariant{TabsUnderline, TabsSegmented, TabsHighlight} {
 		selected := 0
 		opened := -1
-		tt := ui.NewTester(func(c *ui.Context) {
-			TabsWith(c, &selected, TabsOptions{Variant: variant, Menu: func(i int) func(m *ui.Menu) {
+		tt := ui.NewTester(func() {
+			TabsWith(&selected, TabsOptions{Variant: variant, Menu: func(i int) func(m *ui.Menu) {
 				if i == 0 {
 					return nil
 				}
 				return func(m *ui.Menu) {
-					if m.Item("Open").Chosen() {
+					// TODO(mygo 1.0): this handler changes opened, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					m.Item("Open").OnClick(func() {
 						opened = i
-					}
+					})
 				}
 			}}, "General", "Appearance", "Advanced")
 		}, 400, 100)
@@ -125,15 +128,17 @@ func TestTabsIndicatorAnimation(t *testing.T) {
 	for _, mode := range []bool{false, true} {
 		selected := 0
 		var list ui.Rect
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(mode))
-			parts := Tabs(c, &selected, TabsUnderline, "General", "Appearance", "Advanced")
+			parts := Tabs(&selected, TabsUnderline, "General", "Appearance", "Advanced")
 			parts.List.Draw(func(_ *ui.Painter, r ui.Rect) { list = r })
 		}, 400, 100)
 		underline := func() (int, int) {
 			t.Helper()
 			img := tt.Image()
 			y := int(list.Y + list.H - 1)
+			// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 			bg := img.RGBAAt(399, y)
 			left, right := -1, -1
 			for x := 0; x < 400; x++ {
@@ -195,9 +200,10 @@ func TestTabsIndicatorAnimation(t *testing.T) {
 func TestTabsSegmentedThumb(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		selected := 0
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(dark))
-			Tabs(c, &selected, TabsSegmented, "General", "Appearance", "Advanced")
+			Tabs(&selected, TabsSegmented, "General", "Appearance", "Advanced")
 		}, 400, 100)
 		tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 		pal := theme.Palette(dark)
@@ -205,14 +211,16 @@ func TestTabsSegmentedThumb(t *testing.T) {
 		if dark {
 			want = pal.SurfaceHover
 		}
-		above := func(label string) ui.Color {
+		above := func(label string) s.Color {
 			t.Helper()
 			r, ok := tt.Find(label)
 			if !ok {
 				t.Fatalf("missing %s", label)
 			}
+			// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 			p := tt.Image().RGBAAt(int(r.X+r.W/2), int(r.Y-2))
-			return ui.Color{R: p.R, G: p.G, B: p.B, A: p.A}
+			// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+			return s.Color{R: p.R, G: p.G, B: p.B, A: p.A}
 		}
 		thumb := above("General")
 		if thumb.R != want.R || thumb.G != want.G || thumb.B != want.B {
@@ -250,9 +258,10 @@ func TestTabsSegmentedThumb(t *testing.T) {
 // segment instead of jumping there, and finishes when the frame settles.
 func TestTabsSegmentedThumbAnimation(t *testing.T) {
 	selected := 0
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
-		Tabs(c, &selected, TabsSegmented, "General", "Appearance", "Advanced")
+		Tabs(&selected, TabsSegmented, "General", "Appearance", "Advanced")
 	}, 400, 100)
 	tt.Frame()
 	thumb := theme.LightPalette().Surface
@@ -262,6 +271,7 @@ func TestTabsSegmentedThumbAnimation(t *testing.T) {
 		if !ok {
 			t.Fatalf("missing %s", label)
 		}
+		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		p := tt.Image().RGBAAt(int(r.X+r.W/2), int(r.Y-2))
 		return p.R == thumb.R && p.G == thumb.G && p.B == thumb.B
 	}
@@ -288,9 +298,10 @@ func TestTabsSegmentedThumbAnimation(t *testing.T) {
 func TestTabsSegmentedHoverDoesNotChangeAppearance(t *testing.T) {
 	for _, mode := range []bool{false, true} {
 		selected := 0
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(mode))
-			Tabs(c, &selected, TabsSegmented, "General", "Appearance")
+			Tabs(&selected, TabsSegmented, "General", "Appearance")
 		}, 400, 100)
 		before := bytes.Clone(tt.Image().Pix)
 		for _, label := range []string{"General", "Appearance"} {
@@ -309,7 +320,7 @@ func TestTabsSegmentedHoverDoesNotChangeAppearance(t *testing.T) {
 func TestTabsEmpty(t *testing.T) {
 	for _, variant := range []TabsVariant{TabsUnderline, TabsSegmented, TabsHighlight} {
 		selected := 0
-		tt := ui.NewTester(func(c *ui.Context) { Tabs(c, &selected, variant) }, 400, 100)
+		tt := ui.NewTester(func() { Tabs(&selected, variant) }, 400, 100)
 		tt.Frame()
 	}
 }
@@ -317,9 +328,10 @@ func TestTabsEmpty(t *testing.T) {
 func TestTabsKeyboard(t *testing.T) {
 	for _, variant := range []TabsVariant{TabsUnderline, TabsSegmented, TabsHighlight} {
 		selected := 0
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.LightPalette())
-			Tabs(c, &selected, variant, "General", "Appearance", "Advanced")
+			Tabs(&selected, variant, "General", "Appearance", "Advanced")
 		}, 400, 100)
 		tt.Key(0, ui.KeyTab)
 		tt.Key(0, ui.KeyRight)
@@ -338,10 +350,12 @@ func TestTabsKeyboard(t *testing.T) {
 func TestTabsHighlightBlock(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		selected := 0
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(dark))
-			Tabs(c, &selected, TabsHighlight, "General", "Appearance", "Advanced")
+			Tabs(&selected, TabsHighlight, "General", "Appearance", "Advanced")
 		}, 400, 100)
+		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		bg := tt.Image().RGBAAt(399, 99)
 		filled := func(label string) bool {
 			t.Helper()

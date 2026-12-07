@@ -4,9 +4,11 @@ package components
 import (
 	"runtime"
 
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
+// TODO(mygo 1.0): ui.Selection is gone: a multiple selection is a *ui.Set[K] (ui.NewSet[K]()) given to the collection's .SelectMany, one row a *ui.Signal[K] given to .Select
 // TreeVirtualizedState keeps keyed expansion, list selection and scrolling.
 // Use one state per tree and do not copy it after first use. Keys must be unique
 // throughout an acyclic tree. List.Selected optionally exposes the cursor;
@@ -88,7 +90,8 @@ func (s *TreeVirtualizedState[K]) setOpen(i int, open, recursive bool, children 
 // Left/Right close/open branches or select parents/children. Option on macOS,
 // Shift elsewhere, with Left/Right applies expansion recursively. Alt-clicking
 // an arrow does the same. All row styling is local; the frame theme is untouched.
-func TreeVirtualized[K comparable](c *ui.Context, state *TreeVirtualizedState[K], roots []K, children func(K) []K, row func(K)) ui.Element {
+func TreeVirtualized[K comparable](state *TreeVirtualizedState[K], roots []K, children func(K) []K, row func(K)) ui.Element {
+	c := ui.Current()
 	if state == nil {
 		panic("components.TreeVirtualized: nil state")
 	}
@@ -103,7 +106,7 @@ func TreeVirtualized[K comparable](c *ui.Context, state *TreeVirtualizedState[K]
 	toggle := func(i int) {
 		state.setOpen(i, !state.Open.Has(state.rows[i].item), false, children)
 	}
-	e := collection(c, &state.List, len(state.rows), ui.RoleTree, func(i int, item ui.Element) {
+	e := collection(&state.List, len(state.rows), ui.RoleTree, func(i int, item ui.Element) {
 		r := state.rows[i]
 		item.Role(ui.RoleTreeItem).Level(r.depth + 1)
 		if r.branch {
@@ -112,10 +115,11 @@ func TreeVirtualized[K comparable](c *ui.Context, state *TreeVirtualizedState[K]
 	}, toggle, func(i int) {
 		r := state.rows[i]
 		t := c.Theme()
-		ui.Row(c).FillWidth().MinWidth(0).AlignItems(ui.Center).Gap(t.Space(1)).
-			Padding(t.Space(1), t.Space(2), t.Space(1), t.Space(2+4*float32(r.depth))).Children(func() {
-			treeDisclosureArrow(c, r.branch, state.Open.Has(r.item), func() {
-				state.List.Focus(c)
+		// TODO(mygo 1.0): .Gap(t.Space(1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Padding(t.Space(1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Row().Style(style.Width(style.Fill), style.MinWidth(0), style.Align(style.Center), style.Gap(t.Space(1)), style.Padding(t.Space(1), t.Space(2), t.Space(1), t.Space(2+4*float32(r.depth)))).Children(func() {
+			treeDisclosureArrow(r.branch, state.Open.Has(r.item), func() {
+				state.List.Focus()
 				state.setOpen(i, !state.Open.Has(r.item), c.Modifiers()&ui.Alt != 0, children)
 			})
 			if row != nil {

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -58,9 +59,9 @@ type NumberInputOptions struct {
 	// numeric pad, or a decimal one when the bounds or the step allow
 	// fractions. Autocorrect turns the keyboard's corrections and
 	// suggestions on or off; nil leaves them to the keyboard.
-	Keyboard    ui.KeyboardType
-	ReturnKey   ui.ReturnKeyType
-	Capitalize  ui.Capitalization
+	Keyboard    ui.KeyboardKind
+	ReturnKey   ui.ReturnKeyKind
+	Capitalize  ui.CapitalizeKind
 	Autofill    ui.AutofillKind
 	Autocorrect *bool
 }
@@ -73,7 +74,7 @@ type NumberInputOptions struct {
 // Up/Down and the buttons add/subtract step and clamp to the bounds. Application
 // changes replace even a focused draft. Disable a parent to disable the control.
 // Key a parent for stable identity; construction resolves interaction state.
-func NumberInput(c *ui.Context, value *float64, lo, hi, step float64, options ...NumberInputOptions) *NumberInputControl {
+func NumberInput(value *float64, lo, hi, step float64, options ...NumberInputOptions) *NumberInputControl {
 	if len(options) > 1 {
 		panic("components.NumberInput: at most one options value required")
 	}
@@ -81,20 +82,23 @@ func NumberInput(c *ui.Context, value *float64, lo, hi, step float64, options ..
 	if len(options) == 1 {
 		opts = options[0]
 	}
-	return numberInput(c, value, lo, hi, step, opts, nil, step, step)
+	return numberInput(value, lo, hi, step, opts, nil, step, step)
 }
 
 // The custom editor preserves color-specific draft validation and percent
 // notation while sharing layout, accessibility, stepping and pointer scrubbing.
-func numberInput(c *ui.Context, value *float64, lo, hi, step float64, opts NumberInputOptions, editor func() ui.Element, dragScale, dragStep float64) *NumberInputControl {
+func numberInput(value *float64, lo, hi, step float64, opts NumberInputOptions, editor func() ui.Element, dragScale, dragStep float64) *NumberInputControl {
+	c := ui.Current()
 	finite := func(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
 	if value == nil || !finite(*value) || !finite(lo) || !finite(hi) || hi < lo || !finite(step) || step <= 0 {
 		panic("components.NumberInput: finite value and ordered bounds, and positive finite step required")
 	}
 	*value = max(lo, min(hi, *value))
 	t := c.Theme()
-	n := &NumberInputControl{words: localized(c), Element: ui.Row(c).AlignItems(ui.Stretch).Width(t.Space(32)).Role(ui.RoleGroup)}
+	// TODO(mygo 1.0): .Width(t.Space(32)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	n := &NumberInputControl{words: localized(), Element: ui.Row().Style(style.Align(style.Stretch), style.Width(t.Space(32))).Role(ui.RoleGroup)}
 	format := func() string { return strconv.FormatFloat(*value, 'f', -1, 64) }
+	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 	state := ui.Local(n.Element, "number-input", func() numberInputState {
 		return numberInputState{text: format(), value: *value}
 	})
@@ -128,22 +132,25 @@ func numberInput(c *ui.Context, value *float64, lo, hi, step float64, opts Numbe
 		state.text = format()
 	}
 	n.Element.Children(func() {
-		ui.Box(c).FillWidth().MinWidth(0).Children(func() {
+		ui.Box().Style(style.Width(style.Fill), style.MinWidth(0)).Children(func() {
 			if editor != nil {
 				n.input = editor()
 			} else {
-				n.input = TextBox(c, &state.text, TextBoxOptions{LeadingText: opts.LeadingText, LeadingIcon: opts.LeadingIcon}).FillWidth().MinWidth(0)
+				n.input = TextBox(&state.text, TextBoxOptions{LeadingText: opts.LeadingText, LeadingIcon: opts.LeadingIcon}).Style(style.Width(style.Fill), style.MinWidth(0))
+				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 				if n.input.Changed() {
 					if v, err := strconv.ParseFloat(strings.TrimSpace(state.text), 64); err == nil && finite(v) && v >= lo && v <= hi {
 						set(v)
 					}
 				}
+				// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
 				if n.input.Shortcut(0, ui.KeyUp) {
 					advance(step)
 				}
 				if n.input.Shortcut(0, ui.KeyDown) {
 					advance(-step)
 				}
+				// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
 				if !n.input.Focused() || n.input.Submitted() {
 					state.text = format()
 				}
@@ -157,6 +164,7 @@ func numberInput(c *ui.Context, value *float64, lo, hi, step float64, opts Numbe
 				Autofill:    opts.Autofill,
 				Autocorrect: opts.Autocorrect,
 			})
+			// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
 			width, _ := c.MeasureText(0, ui.Span{Text: opts.LeadingText})
 			width += t.Space(2.5)
 			if opts.LeadingText != "" {
@@ -166,13 +174,15 @@ func numberInput(c *ui.Context, value *float64, lo, hi, step float64, opts Numbe
 				width += t.Space(5.5)
 			}
 			if !opts.HideStepper {
+				// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 				n.input.Padding(t.Space(1.5), t.Space(6)+1, t.Space(1.5), width)
 			}
 			if opts.LeadingText != "" || opts.LeadingIcon != nil {
-				n.grip = ui.Box(c).Absolute().Left(1).Top(1).Bottom(1).Width(width).
-					Cursor(ui.CursorResizeEW).Focusable().Role(ui.RoleSlider)
+				// TODO(mygo 1.0): .Width(width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				n.grip = ui.Box().Style(style.Position(style.Absolute), style.Left(1), style.Top(1), style.Bottom(1), style.Width(width), style.Cursor(style.CursorResizeEW)).Focusable().Role(ui.RoleSlider)
 				// A touchscreen sends a finger drag as raw touches beside
 				// the scrolling it makes of it.
+				// TODO(mygo 1.0): IsDisabled is gone: a drawing reads p.Disabled(), true while the element or one it is inside is disabled
 				enabled := !n.grip.IsDisabled()
 				fingers := ui.Local(n.grip, "number-input-fingers", func() fingerTrack { return fingerTrack{} })
 				if !enabled {
@@ -197,10 +207,13 @@ func numberInput(c *ui.Context, value *float64, lo, hi, step float64, opts Numbe
 					set(v)
 					state.text = format()
 				})
+				// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 				n.grip.HandleInput(func(ev ui.InputEvent) bool { return enabled && fingers.takesScroll(ev) })
+				// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
 				dx, _, held := n.grip.Dragged()
 				if !n.grip.IsDisabled() {
 					if held {
+						// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
 						n.grip.Focus()
 						if !state.held {
 							state.scrub = *value
@@ -239,25 +252,32 @@ func numberInput(c *ui.Context, value *float64, lo, hi, step float64, opts Numbe
 		// Overlay the stepper inside the editor's border. The editor owns the
 		// shared surface, focus border and intrinsic height.
 		if !opts.HideStepper {
-			ui.Row(c).Absolute().Top(1).Bottom(1).Right(1).Width(t.Space(3.5) + 1).AlignItems(ui.Stretch).Children(func() {
-				ui.Box(c).Width(1).Shrink(0).Background(t.Border)
-				ui.Column(c).FillWidth().Children(func() {
+			// TODO(mygo 1.0): .Width(t.Space(3.5) + 1) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Row().Style(style.Position(style.Absolute), style.Top(1), style.Bottom(1), style.Right(1), style.Width(t.Space(3.5)+1), style.Align(style.Stretch)).Children(func() {
+				ui.Box().Style(style.Width(1), style.NoShrink(true), style.Background(style.Palette.Border))
+				ui.Column().Style(style.Width(style.Fill)).Children(func() {
 					button := func(up bool) ui.Element {
-						b := ui.ButtonBase(c).FillWidth().Height(0).Grow(1).Padding(0)
+						b := ui.ButtonBase().Style(style.Width(style.Fill), style.Height(0), style.Grow(1), style.Padding(0))
 						// Only the outer corners are rounded; interaction backgrounds
 						// meet the central separator with square corners.
 						radius := max(float32(0), t.Radius-1)
 						if up {
+							// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
 							b.Radius(0, radius, 0, 0)
 						} else {
+							// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
 							b.Radius(0, 0, radius, 0)
 						}
 						b.Disabled((up && *value >= hi) || (!up && *value <= lo))
 						if !b.IsDisabled() {
+							// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
+							// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 							if b.Pressed() {
-								b.Background(t.SurfacePressed)
+								// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+								b.Background(style.Palette.SurfacePressed)
 							} else if b.Hovered() {
-								b.Background(t.SurfaceHover)
+								// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+								b.Background(style.Palette.SurfaceHover)
 							}
 						}
 						b.DrawOver(func(p *ui.Painter, r ui.Rect) {
@@ -266,19 +286,19 @@ func numberInput(c *ui.Context, value *float64, lo, hi, step float64, opts Numbe
 								icon = lucide.ChevronUp()
 							}
 							size := t.Space(2.5)
-							p.Icon(icon, ui.Rect{X: r.X + (r.W-size)/2, Y: r.Y + (r.H-size)/2, W: size, H: size}, t.Text)
+							p.Icon(icon, ui.Rect{X: r.X + (r.W-size)/2, Y: r.Y + (r.H-size)/2, W: size, H: size}, style.Palette.Text)
 						})
 						return dimmed(b)
 					}
 					n.increase = button(true)
-					ui.Box(c).FillWidth().Height(1).Background(t.Border)
+					ui.Box().Style(style.Width(style.Fill), style.Height(1), style.Background(style.Palette.Border))
 					n.decrease = button(false)
-					if n.increase.Clicked() {
+					n.increase.OnClick(func() {
 						advance(step)
-					}
-					if n.decrease.Clicked() {
+					})
+					n.decrease.OnClick(func() {
 						advance(-step)
-					}
+					})
 				})
 			})
 		}
@@ -293,7 +313,7 @@ func numberInput(c *ui.Context, value *float64, lo, hi, step float64, opts Numbe
 // the options give, or a numeric pad, a decimal one when the bounds or the
 // step allow fractions. MyGo's kinds carry no signed variant, so bounds
 // below zero change nothing.
-func numberKeyboard(configured ui.KeyboardType, lo, hi, step float64) ui.KeyboardType {
+func numberKeyboard(configured ui.KeyboardKind, lo, hi, step float64) ui.KeyboardKind {
 	if configured != ui.KeyboardDefault {
 		return configured
 	}

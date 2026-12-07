@@ -3,6 +3,7 @@ package sidebar
 import (
 	"testing"
 
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -11,23 +12,23 @@ func TestShellFloatingHeader(t *testing.T) {
 		for _, replacement := range []bool{false, true} {
 			var surfaces, bodies []ui.Rect
 			var height float32
-			build := func(c *ui.Context) {
-				height = HeaderHeight(c)
+			build := func() {
+				height = HeaderHeight()
 				padding := float32(0)
 				if inset {
 					padding = height
 				}
-				surface := ui.Column(c).Fill().Background(ui.RGB(30, 90, 150)).Padding(padding, 0, 0, 0)
+				surface := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(30, 90, 150)), style.Padding(padding, 0, 0, 0))
 				surface.DrawOver(func(_ *ui.Painter, r ui.Rect) { surfaces = append(surfaces, r) })
 				surface.Children(func() {
-					ui.Box(c).Fill().DrawOver(func(_ *ui.Painter, r ui.Rect) { bodies = append(bodies, r) })
+					ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).DrawOver(func(_ *ui.Painter, r ui.Rect) { bodies = append(bodies, r) })
 				})
 			}
 			s := newShell(ShellOptions{Left: build, Content: build})
 			if replacement {
 				s.SetPage(build)
 			}
-			view := func(c *ui.Context) { surfaces = nil; bodies = nil; s.view(c) }
+			view := func() { surfaces = nil; bodies = nil; s.view() }
 			tt := ui.NewTester(view, 820, 600)
 			// The header grows with the desktop's text scale: 3 rem.
 			for _, config := range []struct{ native, scale, want float32 }{{0, 1, 48}, {80, 1, 80}, {48, 2, ui.LightTheme().FontSize * 6}} {

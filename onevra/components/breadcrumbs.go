@@ -3,6 +3,7 @@ package components
 import (
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/onevra/internal/l10n"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -23,34 +24,38 @@ func (b *BreadcrumbsControl) Changed() bool { return b.changed }
 // The path fills its parent's width. When it does not fit, the ancestors after
 // the first collapse, nearest last, into an ellipsis button whose menu lists
 // them in order; the first and final items stay and truncate if still too wide.
-func Breadcrumbs(c *ui.Context, items []string, chosen *int) *BreadcrumbsControl {
+func Breadcrumbs(items []string, chosen *int) *BreadcrumbsControl {
+	c := ui.Current()
 	if chosen == nil {
 		panic("components.Breadcrumbs: nil chosen")
 	}
 	t := c.Theme()
-	b := &BreadcrumbsControl{Element: ui.Row(c).FillWidth().MinWidth(0).AlignItems(ui.Center).Gap(t.Space(.5)).Role(ui.RoleGroup)}
+	// TODO(mygo 1.0): .Gap(t.Space(.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	b := &BreadcrumbsControl{Element: ui.Row().Style(s.Width(s.Fill), s.MinWidth(0), s.Align(s.Center), s.Gap(t.Space(.5))).Role(ui.RoleGroup)}
 	// The width is the last frame's layout, which the first frame lacks: a
 	// path that could collapse hides rather than show uncollapsed, and builds
 	// again once laid out.
 	hidden := 0
 	if len(items) > 2 {
 		if r := b.LayoutBounds(); r.W > 0 {
-			hidden = breadcrumbsHidden(c, items, r.W)
+			hidden = breadcrumbsHidden(items, r.W)
 		} else {
 			b.Invisible()
+			// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 			c.AnimationFrame()
 		}
 	}
 	activate := func(i int) { *chosen, b.changed = i, true }
 	separator := func() {
-		Icon(c, lucide.ChevronRight).Size(t.Space(3), t.Space(3)).Shrink(0).TextColor(t.TextMuted).Role(ui.RoleNone)
+		// TODO(mygo 1.0): .Size(t.Space(3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		Icon(lucide.ChevronRight).Style(s.Width(t.Space(3)), s.Height(t.Space(3)), s.NoShrink(true), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
 	}
 	b.Element.Children(func() {
 		for i, item := range items {
 			if hidden > 0 && i > 0 && i <= hidden {
 				if i == 1 {
 					separator()
-					breadcrumbsMore(c, items[1:hidden+1], func(j int) { activate(1 + j) })
+					breadcrumbsMore(items[1:hidden+1], func(j int) { activate(1 + j) })
 				}
 				continue
 			}
@@ -60,15 +65,16 @@ func Breadcrumbs(c *ui.Context, items []string, chosen *int) *BreadcrumbsControl
 			if i == len(items)-1 {
 				// Match the links' padding and border so the path keeps its
 				// height and text position as items become current.
-				Text(c, item).SingleLine().MinWidth(0).FontWeight(500).Padding(t.Space(.5)+1, t.Space(1.5)+1)
+				Text(item).SingleLine().MinWidth(0).FontWeight(500).Padding(t.Space(.5)+1, t.Space(1.5)+1)
 				continue
 			}
-			ui.Box(c).Key(i).MinWidth(0).Children(func() {
-				link := Button(c, item, ButtonGhost).Role(ui.RoleLink).MinWidth(0).
-					Padding(t.Space(.5), t.Space(1.5)).TextColor(t.TextMuted)
-				if link.Clicked() {
+			ui.Box().Key(i).Style(s.MinWidth(0)).Children(func() {
+				// TODO(mygo 1.0): .Padding(t.Space(.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				link := Button(item, ButtonGhost).Role(ui.RoleLink).Style(s.MinWidth(0), s.Padding(t.Space(.5), t.Space(1.5)), s.TextColor(s.Palette.
+					TextMuted))
+				link.OnClick(func() {
 					activate(i)
-				}
+				})
 			})
 		}
 	})
@@ -77,17 +83,22 @@ func Breadcrumbs(c *ui.Context, items []string, chosen *int) *BreadcrumbsControl
 
 // breadcrumbsMore is the ellipsis menu button standing in for the collapsed
 // ancestors, reporting the chosen one's index among them.
-func breadcrumbsMore(c *ui.Context, items []string, choose func(int)) {
+func breadcrumbsMore(items []string, choose func(int)) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Box(c).Key(breadcrumbsMoreKey{}).Shrink(0).Children(func() {
-		more := Button(c, "", ButtonGhost).Label(l10n.In(c.Locale()).Text("breadcrumbsMore")).
-			Padding(t.Space(.5), t.Space(1.5)).TextColor(t.TextMuted)
-		more.Children(func() { Icon(c, lucide.Ellipsis).Size(t.Space(4), t.Space(4)) })
+	ui.Box().Key(breadcrumbsMoreKey{}).Style(s.NoShrink(true)).Children(func() {
+		// TODO(mygo 1.0): .Padding(t.Space(.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		more := Button("", ButtonGhost).Label(l10n.In(c.Locale()).Text("breadcrumbsMore")).
+			Style(s.Padding(t.Space(.5), t.Space(1.5)), s.TextColor(s.Palette.TextMuted))
+		more.Children(func() {
+			// TODO(mygo 1.0): .Size(t.Space(4)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			Icon(lucide.Ellipsis).Style(s.Width(t.Space(4)), s.Height(t.Space(4)))
+		})
 		more.Menu(func(m *ui.Menu) {
 			for j, item := range items {
-				if m.Item(item).Chosen() {
+				m.Item(item).OnClick(func() {
 					choose(j)
-				}
+				})
 			}
 		})
 	})
@@ -99,7 +110,8 @@ type breadcrumbsMoreKey struct{}
 // breadcrumbsHidden returns how many ancestors after the first collapse so the
 // path fits width: none when it all fits, otherwise the fewest that do, up to
 // every ancestor between the first and final items.
-func breadcrumbsHidden(c *ui.Context, items []string, width float32) int {
+func breadcrumbsHidden(items []string, width float32) int {
+	c := ui.Current()
 	t := c.Theme()
 	// Each item's text plus its padding and border, and each separator with
 	// its gaps.
@@ -112,6 +124,7 @@ func breadcrumbsHidden(c *ui.Context, items []string, width float32) int {
 		if i == len(items)-1 {
 			span.Weight = 500
 		}
+		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
 		w, _ := c.MeasureText(0, span)
 		widths[i] = w + inset
 		total += widths[i]

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -13,22 +14,24 @@ func TestTextMatchesPrimitive(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		for _, width := range []int{140, 480} {
 			t.Run(fmt.Sprintf("%v/%d", dark, width), func(t *testing.T) {
-				build := func(text func(*ui.Context, string) ui.Element) *ui.Tester {
-					return ui.NewTester(func(c *ui.Context) {
+				build := func(text func(string) ui.Element) *ui.Tester {
+					return ui.NewTester(func() {
+						c := ui.Current()
 						c.SetTheme(theme.Palette(dark))
-						ui.Column(c).Fill().TextColor(c.Theme().TextMuted).FontSize(c.Theme().Rem(1.2)).Children(func() {
-							text(c, "Hello, world. 你好，世界。こんにちは 🌍").Label("wrapped")
-							text(c, "A long single-line label with inherited styles").SingleLine().Label("single")
-							text(c, "Heading").Bold().FontSize(c.Theme().Rem(1.5)).TextColor(c.Theme().Text)
-							text(c, "")
-							RichText(c).Children(func() {
-								text(c, "Inline ")
-								text(c, "bold").Bold()
+						// TODO(mygo 1.0): .FontSize(c.Theme().Rem(1.2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.TextColor(s.Palette.TextMuted), s.FontSize(c.Theme().Rem(1.2))).Children(func() {
+							text("Hello, world. 你好，世界。こんにちは 🌍").Label("wrapped")
+							text("A long single-line label with inherited styles").SingleLine().Label("single")
+							text("Heading").Bold().FontSize(c.Theme().Rem(1.5)).TextColor(s.Palette.Text)
+							text("")
+							RichText().Children(func() {
+								text("Inline ")
+								text("bold").Bold()
 							})
 						})
 					}, width, 400)
 				}
-				got, want := build(func(c *ui.Context, value string) ui.Element { return Text(c, value).Element }), build(ui.Text)
+				got, want := build(func(value string) ui.Element { return Text(value).Element }), build(ui.Text)
 				if !bytes.Equal(got.Image().Pix, want.Image().Pix) {
 					t.Fatal("Text changed primitive rendering or style inheritance")
 				}
@@ -53,14 +56,15 @@ func TestEditableTextAppearance(t *testing.T) {
 			t.Run(fmt.Sprintf("%v/%v", dark, size), func(t *testing.T) {
 				value := "Hello 世界"
 				build := func(editable bool) *ui.Tester {
-					return ui.NewTester(func(c *ui.Context) {
+					return ui.NewTester(func() {
+						c := ui.Current()
 						c.SetTheme(theme.Palette(dark))
-						ui.Column(c).Padding(12).AlignItems(ui.Start).Children(func() {
+						ui.Column().Style(s.Padding(12), s.Align(s.Start)).Children(func() {
 							o := TextOptions{}
 							if editable {
 								o.Editable = &value
 							}
-							Text(c, value, o).Label("text").FontSize(size).Bold().TextColor(c.Theme().TextMuted).SingleLine()
+							Text(value, o).Label("text").FontSize(size).Bold().TextColor(s.Palette.TextMuted).SingleLine()
 						})
 					}, 300, 100)
 				}
@@ -79,6 +83,7 @@ func TestEditableTextAppearance(t *testing.T) {
 				changes := 0
 				for y := 0; y < img.Bounds().Dy(); y++ {
 					for x := 0; x < img.Bounds().Dx(); x++ {
+						// TODO(mygo 1.0): .PixOffset is not in 1.0: see docs/ui/migration.md
 						i := img.PixOffset(x, y)
 						if !bytes.Equal(img.Pix[i:i+4], want.Pix[i:i+4]) {
 							changes++
@@ -100,12 +105,12 @@ func TestTextEditing(t *testing.T) {
 	value := "Hello"
 	editable := true
 	changed, submitted := false, false
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
 		o := TextOptions{}
 		if editable {
 			o.Editable = &value
 		}
-		text := Text(c, value, o).Label("Name")
+		text := Text(value, o).Label("Name")
 		changed = changed || text.Changed()
 		submitted = submitted || text.Submitted()
 	}, 300, 100)
@@ -139,9 +144,9 @@ func TestTextEditing(t *testing.T) {
 func TestTextEmptyAndDisabled(t *testing.T) {
 	for _, disabled := range []bool{false, true} {
 		value := ""
-		tt := ui.NewTester(func(c *ui.Context) {
-			ui.Column(c).Disabled(disabled).Children(func() {
-				Text(c, value, TextOptions{Editable: &value}).Label("Empty").AutoFocus()
+		tt := ui.NewTester(func() {
+			ui.Column().Disabled(disabled).Children(func() {
+				Text(value, TextOptions{Editable: &value}).Label("Empty").AutoFocus()
 			})
 		}, 300, 100)
 		tt.Type("你好")

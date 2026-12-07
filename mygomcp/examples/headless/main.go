@@ -11,7 +11,6 @@ import (
 
 	mygomcp "github.com/auron-labs/mygo/mygomcp"
 	"github.com/auron-labs/mygo/mygomcp/internal/demo"
-	"github.com/auron-labs/mygo/ui"
 )
 
 func main() {
@@ -20,7 +19,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	fixture := mygomcp.Fixture{
 		Name: "Example editor", Width: 321, Height: 201, Scale: 1.25,
-		Factory: func() (func(*ui.Context), func(), error) {
+		Factory: func() (func(), func(), error) {
 			state := demo.New()
 			return state.View, nil, nil
 		},

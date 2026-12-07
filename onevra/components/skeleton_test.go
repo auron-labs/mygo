@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -32,11 +33,12 @@ func TestSkeletonOpacity(t *testing.T) {
 func TestSkeletonLayout(t *testing.T) {
 	var space func(float32) float32
 	height := func(options SkeletonOptions) float32 {
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.LightPalette())
 			space = c.Theme().Space
-			ui.Column(c).Fill().AlignItems(ui.Start).Children(func() {
-				ui.Column(c).Width(240).Children(func() { Skeleton(c, options) })
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Start)).Children(func() {
+				ui.Column().Style(s.Width(240)).Children(func() { Skeleton(options) })
 			})
 		}, 300, 300)
 		tt.SetPreferences(ui.Preferences{ReduceMotion: true})
@@ -68,9 +70,10 @@ func TestSkeletonLayout(t *testing.T) {
 
 func TestSkeletonLabel(t *testing.T) {
 	label := ""
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
-		Skeleton(c, SkeletonOptions{Label: label})
+		Skeleton(SkeletonOptions{Label: label})
 	}, 200, 100)
 	tt.SetLocale("zh-Hans")
 	if _, ok := tt.Find("正在加载内容"); !ok {
@@ -86,9 +89,10 @@ func TestSkeletonLabel(t *testing.T) {
 func TestSkeletonPulse(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		t.Run(fmt.Sprint(dark), func(t *testing.T) {
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetTheme(theme.Palette(dark))
-				Skeleton(c, SkeletonOptions{Avatar: true})
+				Skeleton(SkeletonOptions{Avatar: true})
 			}, 160, 80)
 			frame := func(reduce bool) []byte {
 				tt.SetPreferences(ui.Preferences{ReduceMotion: reduce})
@@ -108,12 +112,13 @@ func TestSkeletonPulse(t *testing.T) {
 func TestSkeletonContent(t *testing.T) {
 	loading := true
 	var space func(float32) float32
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
 		space = c.Theme().Space
-		ui.Column(c).Fill().Children(func() {
-			SkeletonContent(c, loading, SkeletonOptions{Lines: 1}, func() {
-				ui.Box(c).Height(120).FillWidth().Label("profile")
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			SkeletonContent(loading, SkeletonOptions{Lines: 1}, func() {
+				ui.Box().Style(s.Height(120), s.Width(s.Fill)).Label("profile")
 			}).Label("frame")
 		})
 	}, 200, 200)

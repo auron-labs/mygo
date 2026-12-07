@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -14,21 +15,22 @@ func TestPickerGlassSurfaces(t *testing.T) {
 	for _, mode := range []bool{false, true} {
 		for _, kind := range []string{"Color", "Calendar", "Time"} {
 			t.Run(fmt.Sprintf("%v/%s", mode, kind), func(t *testing.T) {
-				backdrop := ui.RGB(0, 0, 0)
-				value := ui.RGB(110, 90, 230)
+				backdrop := s.RGB(0, 0, 0)
+				value := s.RGB(110, 90, 230)
 				day := time.Date(2026, 6, 15, 12, 30, 0, 0, time.UTC)
-				var tint ui.Color
-				tt := ui.NewTester(func(c *ui.Context) {
+				var tint s.Color
+				tt := ui.NewTester(func() {
+					c := ui.Current()
 					c.SetTheme(theme.Palette(mode))
-					tint = c.Theme().Background
-					ui.Column(c).Fill().Padding(40).Background(backdrop).Children(func() {
+					tint = s.Palette.Background
+					ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(40), s.Background(backdrop)).Children(func() {
 						switch kind {
 						case "Color":
-							ColorPicker(c, &value).Label("Picker")
+							ColorPicker(&value).Label("Picker")
 						case "Calendar":
-							CalendarPicker(c, &day).Label("Picker")
+							CalendarPicker(&day).Label("Picker")
 						case "Time":
-							TimePicker(c, &day).Label("Picker")
+							TimePicker(&day).Label("Picker")
 						}
 					})
 				}, 600, 700)
@@ -52,10 +54,11 @@ func TestPickerGlassSurfaces(t *testing.T) {
 					if kind == "Time" {
 						x, y = r.X+r.W/2, r.Y+3
 					}
+					// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 					return tt.Image().RGBAAt(int(x), int(y))
 				}
 				dark := sample()
-				backdrop = ui.RGB(255, 255, 255)
+				backdrop = s.RGB(255, 255, 255)
 				light := sample()
 				if int(light.R)-int(dark.R) < 15 {
 					t.Fatalf("picker glass obscures its backdrop: dark=%v light=%v", dark, light)
@@ -76,7 +79,7 @@ func TestPickerGlassSurfaces(t *testing.T) {
 					if !tt.HasText("Lightness percent") || !tt.HasText("Saturation and brightness") {
 						t.Fatal("native format selection closed the picker or failed to apply")
 					}
-					if value != ui.RGB(110, 90, 230) {
+					if value != s.RGB(110, 90, 230) {
 						t.Fatal("format selection changed color")
 					}
 				}

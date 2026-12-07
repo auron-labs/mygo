@@ -1,8 +1,11 @@
 package components
 
-import "github.com/auron-labs/mygo/ui"
+import (
+	s "github.com/auron-labs/mygo/style"
+	"github.com/auron-labs/mygo/ui"
+	// TextOptions selects editing behavior without adding input decoration.
+)
 
-// TextOptions selects editing behavior without adding input decoration.
 type TextOptions struct {
 	// Editable binds single-line editing to application-owned text. Nil keeps
 	// display text; otherwise *Editable supplies the text instead of value.
@@ -20,11 +23,13 @@ type TextControl struct {
 
 // Changed reports a user edit to the bound value.
 func (t *TextControl) Changed() bool {
+	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 	return t.editable && t.input.Changed()
 }
 
 // Submitted reports Enter in editable text.
 func (t *TextControl) Submitted() bool {
+	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
 	return t.editable && t.input.Submitted()
 }
 
@@ -60,7 +65,7 @@ func (t *TextControl) AutoFocus() *TextControl {
 // Apply layout and typography to the returned Element as usual. When editing,
 // call Label and AutoFocus on TextControl before Element styling methods. Key a
 // parent container for stable identity across reordering, not this element.
-func Text(c *ui.Context, value string, options ...TextOptions) *TextControl {
+func Text(value string, options ...TextOptions) *TextControl {
 	if len(options) > 1 {
 		panic("components.Text: at most one options value")
 	}
@@ -69,16 +74,16 @@ func Text(c *ui.Context, value string, options ...TextOptions) *TextControl {
 		binding = options[0].Editable
 	}
 	if binding == nil {
-		return &TextControl{Element: ui.Text(c, value)}
+		return &TextControl{Element: ui.Text(value)}
 	}
-	t := &TextControl{Element: ui.Box(c).MinWidth(0), editable: true}
+	t := &TextControl{Element: ui.Box().Style(s.MinWidth(0)), editable: true}
 	t.Element.Children(func() {
 		// The text primitive owns intrinsic sizing, including inherited styles.
 		// The unstyled editor follows that rectangle instead of using its fixed
 		// intrinsic width. One extra DIP holds the caret without shifting text;
 		// it takes no layout space. Empty text still has a hit area.
-		ui.Text(c, *binding).SingleLine().MinWidth(1).Opacity(0).Unselectable().Role(ui.RoleNone)
-		t.input = ui.TextInputBase(c, binding).Absolute().Top(0).Bottom(0).Left(0).Right(-1).MinWidth(0).FocusRing(false)
+		ui.Text(*binding).Style(s.SingleLine(true), s.MinWidth(1), s.Opacity(0)).Unselectable().Role(ui.RoleNone)
+		t.input = ui.TextInputBase(binding).Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(-1), s.MinWidth(0)).FocusRing(false)
 	})
 	return t
 }

@@ -13,8 +13,8 @@ func TestCalendarViewNavigation(t *testing.T) {
 		original := value
 		changes := 0
 		var bounds ui.Rect
-		tt := ui.NewTester(func(c *ui.Context) {
-			view := Calendar(c, &value)
+		tt := ui.NewTester(func() {
+			view := Calendar(&value)
 			view.DrawOver(func(_ *ui.Painter, r ui.Rect) { bounds = r })
 			if view.Changed() {
 				changes++
@@ -85,7 +85,7 @@ func TestCalendarViewNavigation(t *testing.T) {
 
 func TestCalendarPickerViewNavigation(t *testing.T) {
 	value := time.Date(2024, 1, 31, 0, 0, 0, 0, time.UTC)
-	tt := ui.NewTester(func(c *ui.Context) { CalendarPicker(c, &value).Label("Date") }, 400, 400)
+	tt := ui.NewTester(func() { CalendarPicker(&value).Label("Date") }, 400, 400)
 	click := func(label string) {
 		t.Helper()
 		if err := tt.Click(label); err != nil {
@@ -116,8 +116,8 @@ func TestCalendarPickerViewNavigation(t *testing.T) {
 
 func TestCalendarDisabledNavigation(t *testing.T) {
 	value := time.Date(2024, 1, 31, 0, 0, 0, 0, time.UTC)
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Disabled(true).Children(func() { Calendar(c, &value) })
+	tt := ui.NewTester(func() {
+		ui.Column().Disabled(true).Children(func() { Calendar(&value) })
 	}, 400, 400)
 	for _, label := range []string{"Choose month", "Today", "Next month"} {
 		if err := tt.Click(label); err != nil {

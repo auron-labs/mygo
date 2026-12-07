@@ -3,6 +3,7 @@ package components
 import (
 	"math"
 
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -23,8 +24,7 @@ type PixelGridOptions struct {
 // the grid and are clipped to its bounds. Background can override the canvas
 // color; grid lines use the frame theme and are one DIP wide. Lines coinciding
 // with the top or left edge are omitted so the grid has no leading border.
-func PixelGrid(c *ui.Context, options PixelGridOptions) ui.Element {
-	t := c.Theme()
+func PixelGrid(options PixelGridOptions) ui.Element {
 	spacing := options.Spacing
 	if !finiteGridValue(spacing) || spacing <= 0 {
 		spacing = 16
@@ -34,9 +34,9 @@ func PixelGrid(c *ui.Context, options PixelGridOptions) ui.Element {
 	if major == 0 {
 		major = 8
 	}
-	return ui.Box(c).Background(t.Background).Clip().Draw(func(p *ui.Painter, r ui.Rect) {
+	return ui.Box().Style(s.Background(s.Palette.Background), s.Overflow(s.Clip)).Draw(func(p *ui.Painter, r ui.Rect) {
 		p.Clip(r, 0, func() {
-			paint := func(step float64, color ui.Color) {
+			paint := func(step float64, color s.Color) {
 				gridPositions(r.W, step, func(x float32) {
 					p.Fill(ui.Rect{X: r.X + x, Y: r.Y, W: min(1, r.W-x), H: r.H}, color, 0)
 				})
@@ -44,9 +44,9 @@ func PixelGrid(c *ui.Context, options PixelGridOptions) ui.Element {
 					p.Fill(ui.Rect{X: r.X, Y: r.Y + y, W: r.W, H: min(1, r.H-y)}, color, 0)
 				})
 			}
-			paint(float64(spacing), t.Text.Alpha(0.07))
+			paint(float64(spacing), s.Palette.Text.Alpha(0.07))
 			if major > 0 {
-				paint(float64(spacing)*float64(major), t.Text.Alpha(0.14))
+				paint(float64(spacing)*float64(major), s.Palette.Text.Alpha(0.14))
 			}
 		})
 	})

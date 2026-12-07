@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -22,8 +23,8 @@ type Item struct {
 	// Leading replaces Icon with non-interactive content of the given size,
 	// such as an image. Trailing adds non-interactive content before Shortcut.
 	// Neither slot takes part in filtering.
-	Leading  func(c *ui.Context, size float32)
-	Trailing func(c *ui.Context)
+	Leading  func(size float32)
+	Trailing func()
 	Disabled bool
 }
 
@@ -166,7 +167,7 @@ func (s *State) sync(items []Item) int {
 	}
 	switch {
 	case top && index >= 0:
-		s.scroll.ScrollTo(0, ui.Start)
+		s.scroll.ScrollTo(0, style.Start)
 	case changed || s.ActiveID != s.lastActive || index != s.lastIndex:
 		if index >= 0 {
 			s.scroll.ScrollIntoView(index)

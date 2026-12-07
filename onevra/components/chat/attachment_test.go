@@ -10,13 +10,13 @@ import (
 func TestAttachmentPreview(t *testing.T) {
 	img := ui.NewBitmap(image.NewRGBA(image.Rect(0, 0, 20, 30)))
 	removed := 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Children(func() {
-			if AttachmentPreview(c, AttachmentPreviewOptions{Label: "image.png", Image: img, RemoveLabel: "Remove image"}).Remove {
+	tt := ui.NewTester(func() {
+		ui.Row().Children(func() {
+			if AttachmentPreview(AttachmentPreviewOptions{Label: "image.png", Image: img, RemoveLabel: "Remove image"}).Remove {
 				removed++
 			}
-			AttachmentPreview(c, AttachmentPreviewOptions{Label: "read-only", Image: img})
-			AttachmentPreview(c, AttachmentPreviewOptions{Label: "unavailable"})
+			AttachmentPreview(AttachmentPreviewOptions{Label: "read-only", Image: img})
+			AttachmentPreview(AttachmentPreviewOptions{Label: "unavailable"})
 		})
 	}, 500, 200)
 	if r, ok := tt.Find("image.png"); !ok || r.W != 62 || r.H != 62 {
@@ -32,12 +32,12 @@ func TestAttachmentPreview(t *testing.T) {
 
 func TestAttachmentChip(t *testing.T) {
 	removed := 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Children(func() {
-			if Attachment(c, AttachmentOptions{Label: "notes.md", Detail: "2 KB", RemoveLabel: "Remove notes.md"}).Remove {
+	tt := ui.NewTester(func() {
+		ui.Row().Children(func() {
+			if Attachment(AttachmentOptions{Label: "notes.md", Detail: "2 KB", RemoveLabel: "Remove notes.md"}).Remove {
 				removed++
 			}
-			Attachment(c, AttachmentOptions{Label: "sent.txt"})
+			Attachment(AttachmentOptions{Label: "sent.txt"})
 		})
 	}, 500, 200)
 	if !tt.HasText("notes.md") || !tt.HasText("2 KB") || !tt.HasText("sent.txt") {
@@ -53,19 +53,19 @@ func TestComposerPasteAndDisabledSend(t *testing.T) {
 		draft := "keep"
 		disabled, take, attachments := true, true, false
 		pastes, sends := 0, 0
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
 			options := ComposerOptions{
 				Label: "Message", SendLabel: "Send", SendDisabled: disabled,
 				OnPaste: func(string) bool { pastes++; return take },
 			}
 			if attachments {
-				options.Attachments = func(c *ui.Context) { AttachmentPreview(c, AttachmentPreviewOptions{Label: "Image"}) }
+				options.Attachments = func() { AttachmentPreview(AttachmentPreviewOptions{Label: "Image"}) }
 			}
 			var r ComposerResult
 			if glass {
-				r = GlassComposer(c, nil, &draft, options)
+				r = GlassComposer(nil, &draft, options)
 			} else {
-				r = Composer(c, &draft, options)
+				r = Composer(&draft, options)
 			}
 			if r.Send {
 				sends++

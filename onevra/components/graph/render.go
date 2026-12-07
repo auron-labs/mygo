@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/components/gesture"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -52,7 +53,7 @@ type graphView struct {
 	nodes       []renderNode
 	edges       []renderEdge
 	adjacency   [][]int
-	muted       ui.Color
+	muted       style.Color
 	ids         []string
 	sim         *simulation
 	layoutKey   uint64
@@ -375,8 +376,8 @@ func (g *graphView) paint(p *ui.Painter, r ui.Rect) {
 			}
 			// A soft light falls from the top left onto a deeper rim.
 			p.FillGradient(box, ui.LinearGradient{
-				From:  fill.Mix(ui.RGB(255, 255, 255), .34).Alpha(alpha),
-				To:    fill.Mix(ui.RGB(0, 0, 0), .2).Alpha(alpha),
+				From:  fill.Mix(style.RGB(255, 255, 255), .34).Alpha(alpha),
+				To:    fill.Mix(style.RGB(0, 0, 0), .2).Alpha(alpha),
 				Angle: 135,
 			}, float32(radius))
 		}
@@ -404,9 +405,11 @@ func (g *graphView) paint(p *ui.Painter, r ui.Rect) {
 
 // measureLabels fits labels that changed while building: measuring text
 // while painting is not supported.
-func (g *graphView) measureLabels(c *ui.Context) {
+func (g *graphView) measureLabels() {
+	c := ui.Current()
 	measure := func(s string) float32 {
-		width, _ := c.MeasureText(0, labelSpan(s, ui.Color{}))
+		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
+		width, _ := c.MeasureText(0, labelSpan(s, style.Color{}))
 		return width
 	}
 	for i := range g.nodes {
@@ -420,21 +423,21 @@ func (g *graphView) measureLabels(c *ui.Context) {
 
 // segment draws a line with round caps as a rotated, fully rounded box,
 // which the GPU draws directly where a path would need a rasterized mask.
-func segment(p *ui.Painter, x0, y0, x1, y1 float64, width float32, c ui.Color) {
+func segment(p *ui.Painter, x0, y0, x1, y1 float64, width float32, c style.Color) {
 	length := math.Hypot(x1-x0, y1-y0)
 	if length == 0 {
 		return
 	}
 	mx, my := float32((x0+x1)/2), float32((y0+y1)/2)
 	angle := float32(math.Atan2(y1-y0, x1-x0) * 180 / math.Pi)
-	p.Transform(ui.Rotation(angle), mx, my, func() {
+	p.Transform(ui.Rotation(angle).Around(mx, my), func() {
 		half := float32(length)/2 + width/2
 		p.Fill(ui.Rect{X: mx - half, Y: my - width/2, W: 2 * half, H: width}, c, width/2)
 	})
 }
 
-func labelSpan(s string, c ui.Color) ui.Span {
-	return ui.Span{Text: s, Size: labelSize, Weight: 500, Color: c}
+func labelSpan(s string, c style.Color) ui.Span {
+	return ui.Span{Text: s, Style: style.Of(style.FontSize(labelSize), style.FontWeight(500), style.TextColor(c))}
 }
 
 // fitLabel shortens a label with an ellipsis to fit width.
@@ -575,14 +578,14 @@ func (g *graphView) refreshHover() {
 	g.previousHoverDepth = hoverDepths(g.adjacency, g.previousHovered, g.hoverDepth)
 }
 
-func (g *graphView) cursor() ui.Cursor {
+func (g *graphView) cursor() style.CursorShape {
 	switch {
 	case g.gesture == gesturePan || g.gesture == gestureNode:
-		return ui.CursorGrabbing
+		return style.CursorGrabbing
 	case g.hovered >= 0 && g.hovered < len(g.nodes) && g.nodes[g.hovered].openable:
-		return ui.CursorPointer
+		return style.CursorPointer
 	default:
-		return ui.CursorGrab
+		return style.CursorGrab
 	}
 }
 
@@ -590,6 +593,7 @@ func (g *graphView) cursor() ui.Cursor {
 // pointer moves past the click tolerance, and pressing empty space pans.
 func (g *graphView) input(ev ui.InputEvent, open func(string)) bool {
 	x, y := float64(ev.X), float64(ev.Y)
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	switch ev.Kind {
 	case ui.InputPointerDown:
 		if !g.ready {

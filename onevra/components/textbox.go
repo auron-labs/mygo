@@ -1,8 +1,11 @@
 package components
 
-import "github.com/auron-labs/mygo/ui"
+import (
+	s "github.com/auron-labs/mygo/style"
+	"github.com/auron-labs/mygo/ui"
+	// TextBoxOptions configures TextBox and TextBoxBuffer editing behavior and appearance.
+)
 
-// TextBoxOptions configures TextBox and TextBoxBuffer editing behavior and appearance.
 type TextBoxOptions struct {
 	// Multiline accepts line breaks; the default is a single-line input.
 	Multiline bool
@@ -23,9 +26,9 @@ type TextBoxOptions struct {
 	// methods do; zero values keep the keyboard's defaults. Autocorrect turns
 	// the keyboard's corrections and suggestions on or off; nil leaves them to
 	// the keyboard.
-	Keyboard    ui.KeyboardType
-	ReturnKey   ui.ReturnKeyType
-	Capitalize  ui.Capitalization
+	Keyboard    ui.KeyboardKind
+	ReturnKey   ui.ReturnKeyKind
+	Capitalize  ui.CapitalizeKind
 	Autofill    ui.AutofillKind
 	Autocorrect *bool
 }
@@ -36,33 +39,35 @@ type TextBoxOptions struct {
 // Label, Placeholder, Password (single-line only) and Lines (multiline only).
 // For stable identity, key a parent container rather than this element:
 // interaction styling is resolved during construction.
-func TextBox(c *ui.Context, value *string, options TextBoxOptions) ui.Element {
+func TextBox(value *string, options TextBoxOptions) ui.Element {
 	var e ui.Element
 	if options.Multiline {
-		e = ui.TextAreaBase(c, value)
+		e = ui.TextAreaBase(value)
 	} else {
-		e = ui.TextInputBase(c, value)
+		e = ui.TextInputBase(value)
 	}
-	return styleTextBox(c, e, options)
+	return styleTextBox(e, options)
 }
 
 // TextBoxBuffer creates a text input editing an application-owned buffer.
 // Keep the non-nil buffer across builds; ordinary editing does not materialize
 // the whole document as a string. Options and chained input properties follow
 // TextBox, including its parent-key requirement for stable identity.
-func TextBoxBuffer(c *ui.Context, value *ui.TextBuffer, options TextBoxOptions) ui.Element {
+func TextBoxBuffer(value *ui.TextBuffer, options TextBoxOptions) ui.Element {
 	var e ui.Element
 	if options.Multiline {
-		e = ui.TextAreaBufferBase(c, value)
+		e = ui.TextAreaBufferBase(value)
 	} else {
-		e = ui.TextInputBufferBase(c, value)
+		e = ui.TextInputBufferBase(value)
 	}
-	return styleTextBox(c, e, options)
+	return styleTextBox(e, options)
 }
 
-func styleTextBox(c *ui.Context, e ui.Element, options TextBoxOptions) ui.Element {
+func styleTextBox(e ui.Element, options TextBoxOptions) ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	if options.Multiline {
+		// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
 		e.MinHeight(t.Space(20))
 	}
 	e.ReadOnly(options.ReadOnly)
@@ -73,23 +78,30 @@ func styleTextBox(c *ui.Context, e ui.Element, options TextBoxOptions) ui.Elemen
 		Autofill:    options.Autofill,
 		Autocorrect: options.Autocorrect,
 	})
-	background, border := t.Surface, t.Border
+	background, border := s.Palette.Surface, s.Palette.Border
 	if options.ReadOnly {
 		background = background.Mix(t.Text, 0.04)
 	}
 	// Let host surfaces and native sidebar materials show through the field.
 	background = background.Alpha(0.5)
+	// TODO(mygo 1.0): IsDisabled is gone: a drawing reads p.Disabled(), true while the element or one it is inside is disabled
 	if !e.IsDisabled() {
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		switch {
 		case e.Focused() && !options.ReadOnly:
-			border = t.Accent
+			border = s.Palette.Accent
 		case e.Focused() || e.Hovered():
 			border = t.Border.Mix(t.Text, 0.25)
 		}
 	}
+	// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 	e.Padding(t.Space(1.5), t.Space(2.5)).Radius(t.Radius).Background(background).Border(1, border)
 	if options.LeadingIcon != nil || options.LeadingText != "" {
-		span := ui.Span{Text: options.LeadingText, Color: t.TextMuted}
+		span := ui.Span{Text: options.LeadingText, Style: s.TextColor(s.Palette.TextMuted)}
+		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
 		width, height := c.MeasureText(0, span)
 		left := t.Space(2.5)
 		if options.LeadingIcon != nil {
@@ -99,6 +111,7 @@ func styleTextBox(c *ui.Context, e ui.Element, options TextBoxOptions) ui.Elemen
 		if options.LeadingText != "" {
 			inset += width + t.Space(2)
 		}
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		e.Padding(t.Space(1.5), t.Space(2.5), t.Space(1.5), inset)
 		e.DrawOver(func(p *ui.Painter, r ui.Rect) {
 			if icon := options.LeadingIcon; icon != nil {
@@ -107,14 +120,17 @@ func styleTextBox(c *ui.Context, e ui.Element, options TextBoxOptions) ui.Elemen
 				if options.Multiline {
 					y = r.Y + 1 + t.Space(1.5)
 				}
-				p.Icon(icon, ui.Rect{X: r.X + t.Space(2.5), Y: y, W: size, H: size}, t.TextMuted)
+				p.Icon(icon, ui.Rect{X: r.X + t.Space(2.5), Y: y, W: size, H: size}, s.Palette.TextMuted)
 			}
 			if options.LeadingText != "" {
 				y := r.Y + (r.H-height)/2
 				if options.Multiline {
 					y = r.Y + 1 + t.Space(1.5)
 				}
-				p.Clip(r, t.Radius, func() { p.RichText(r.X+1+left, y, 0, span) })
+				p.Clip(r, t.Radius, func() {
+					// TODO(mygo 1.0): RichText reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+					p.RichText(y, 0, span)
+				})
 			}
 		})
 	}
@@ -126,9 +142,9 @@ func styleTextBox(c *ui.Context, e ui.Element, options TextBoxOptions) ui.Elemen
 // values keep the keyboard's defaults; a nil Autocorrect leaves the
 // keyboard's own corrections and suggestions.
 type keyboardOptions struct {
-	Keyboard    ui.KeyboardType
-	ReturnKey   ui.ReturnKeyType
-	Capitalize  ui.Capitalization
+	Keyboard    ui.KeyboardKind
+	ReturnKey   ui.ReturnKeyKind
+	Capitalize  ui.CapitalizeKind
 	Autofill    ui.AutofillKind
 	Autocorrect *bool
 }

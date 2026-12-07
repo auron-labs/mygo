@@ -8,6 +8,7 @@ import (
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -17,21 +18,22 @@ func TestIconSources(t *testing.T) {
 		for _, dark := range []bool{false, true} {
 			for _, scale := range []float32{1, 2} {
 				t.Run(fmt.Sprintf("%p/%v/%g", svg, dark, scale), func(t *testing.T) {
-					build := func(icon func(*ui.Context) ui.Element) *ui.Tester {
-						tt := ui.NewTester(func(c *ui.Context) {
+					build := func(icon func() ui.Element) *ui.Tester {
+						tt := ui.NewTester(func() {
+							c := ui.Current()
 							c.SetTheme(theme.Palette(dark))
-							ui.Row(c).FontSize(24).TextColor(c.Theme().Accent).Children(func() {
-								icon(c).Label("inherited")
-								icon(c).Size(32, 32).TextColor(c.Theme().TextMuted).Label("explicit")
+							ui.Row().Style(s.FontSize(24), s.TextColor(s.Palette.Accent)).Children(func() {
+								icon().Label("inherited")
+								icon().Size(32, 32).TextColor(s.Palette.TextMuted).Label("explicit")
 							})
 						}, 160, 80)
 						tt.SetScale(scale)
 						return tt
 					}
-					want := build(func(c *ui.Context) ui.Element { return ui.Icon(c, svg) })
-					for _, create := range []func(*ui.Context) ui.Element{
-						func(c *ui.Context) ui.Element { return components.Icon(c, svg) },
-						func(c *ui.Context) ui.Element { return components.Icon(c, func() *ui.SVG { return svg }) },
+					want := build(func() ui.Element { return ui.Icon(svg) })
+					for _, create := range []func() ui.Element{
+						func() ui.Element { return components.Icon(svg) },
+						func() ui.Element { return components.Icon(func() *ui.SVG { return svg }) },
 					} {
 						got := build(create)
 						if !bytes.Equal(got.Image().Pix, want.Image().Pix) {
@@ -54,12 +56,12 @@ func TestIconSources(t *testing.T) {
 func TestIconAccessor(t *testing.T) {
 	calls, builds := 0, 0
 	var empty func() *ui.SVG
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
 		builds++
-		ui.Row(c).Children(func() {
-			components.Icon(c, func() *ui.SVG { calls++; return lucide.Search() }).Label("search")
-			components.Icon(c, empty).Size(20, 20).Label("empty")
-			components.Icon(c, lucide.Settings).Size(20, 20)
+		ui.Row().Children(func() {
+			components.Icon(func() *ui.SVG { calls++; return lucide.Search() }).Label("search")
+			components.Icon(empty).Size(20, 20).Label("empty")
+			components.Icon(lucide.Settings).Size(20, 20)
 		})
 	}, 100, 50)
 	if calls != builds || calls == 0 {

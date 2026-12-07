@@ -209,7 +209,8 @@ func TestShellOptionsRestoreWindowStateWithSaneSizes(t *testing.T) {
 func TestPhoneTabsFollowRoutes(t *testing.T) {
 	s := newScreen(t, preferences{Profile: "Default"})
 	s.kept.page = pageImport
-	tabs := s.tabs(nil)
+	// TODO(mygo 1.0): tabs reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	tabs := s.tabs()
 	if len(tabs) != 2 {
 		t.Fatalf("tabs = %d, want the two navigation routes", len(tabs))
 	}
@@ -328,7 +329,7 @@ func TestPhoneKeptPageFollowsTheRouter(t *testing.T) {
 
 // Every control on the phone's screens has an accessible name and a role.
 func TestPhoneControlsHaveNamesAndRoles(t *testing.T) {
-	named := []ui.Role{
+	named := []ui.AccessRole{
 		ui.RoleButton, ui.RoleLink, ui.RoleCheckBox, ui.RoleRadio, ui.RoleSwitch, ui.RoleTab,
 		ui.RoleTextField, ui.RoleComboBox, ui.RolePopUpButton, ui.RoleToggleButton, ui.RoleSlider,
 	}

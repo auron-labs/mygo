@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -11,6 +12,7 @@ import (
 // outside macOS.
 func TestClassify(t *testing.T) {
 	scroll := func(dx, dy float32, mods ui.Modifiers, precise bool) Event {
+		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 		e, ok := Classify(ui.InputEvent{Kind: ui.InputScroll, X: 10, Y: 20, DX: dx, DY: dy, Mods: mods, Precise: precise})
 		if !ok {
 			t.Fatal("scroll was not classified")
@@ -44,8 +46,8 @@ func TestHandleRoutesInput(t *testing.T) {
 	var nav Navigation
 	var got []Event
 	others := 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		nav.Handle(c, ui.Box(c).Size(200, 200).Label("Canvas"), func(e Event) { got = append(got, e) },
+	tt := ui.NewTester(func() {
+		nav.Handle(ui.Box().Style(s.Width(200), s.Height(200)).Label("Canvas"), func(e Event) { got = append(got, e) },
 			func(ev ui.InputEvent) bool { others++; return ev.Kind == ui.InputPointerDown })
 	}, 200, 200)
 	tt.Frame()

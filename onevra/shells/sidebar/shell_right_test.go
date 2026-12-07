@@ -3,6 +3,7 @@ package sidebar
 import (
 	"testing"
 
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -13,12 +14,16 @@ func TestShellRightSidebar(t *testing.T) {
 	var content, right ui.Rect
 	s := newShell(ShellOptions{
 		RightWidth: 300,
-		Content:    func(c *ui.Context) { ui.Box(c).Fill().DrawOver(func(_ *ui.Painter, r ui.Rect) { content = r }) },
-		Right:      func(c *ui.Context) { ui.Box(c).Fill().DrawOver(func(_ *ui.Painter, r ui.Rect) { right = r }) },
-		RightHeader: func(c *ui.Context) {
-			ui.Text(c, "Right title")
+		Content: func() {
+			ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).DrawOver(func(_ *ui.Painter, r ui.Rect) { content = r })
 		},
-		ContentTitle: func(c *ui.Context) { ui.Text(c, "Content title") },
+		Right: func() {
+			ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).DrawOver(func(_ *ui.Painter, r ui.Rect) { right = r })
+		},
+		RightHeader: func() {
+			ui.Text("Right title")
+		},
+		ContentTitle: func() { ui.Text("Content title") },
 	})
 	tt := ui.NewTester(s.view, 1000, 600)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})

@@ -31,7 +31,7 @@ type Fixture struct {
 	Name          string
 	Width, Height int
 	Scale         float32 // Zero defaults to 1.
-	Factory       func() (view func(*ui.Context), cleanup func(), err error)
+	Factory       func() (view func(), cleanup func(), err error)
 }
 
 type screenshot struct {

@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/auron-labs/mygo/ui"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -116,7 +115,7 @@ func TestRunLifecycle(t *testing.T) {
 	var cleaned atomic.Int32
 	f := demoFixture("real harness", 1)
 	original := f.Factory
-	f.Factory = func() (func(*ui.Context), func(), error) {
+	f.Factory = func() (func(), func(), error) {
 		view, _, err := original()
 		close(started)
 		return view, func() { cleaned.Add(1) }, err

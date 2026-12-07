@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -15,12 +16,13 @@ func TestSpinnerRendering(t *testing.T) {
 			for _, scale := range []float32{1, 1.5} {
 				t.Run(fmt.Sprint(variant, "/", dark, "/", scale), func(t *testing.T) {
 					var diameter float32
-					tt := ui.NewTester(func(c *ui.Context) {
+					tt := ui.NewTester(func() {
+						c := ui.Current()
 						c.SetTheme(theme.Palette(dark))
 						diameter = c.Theme().Space(8)
-						ui.Column(c).Fill().Children(func() {
-							Spinner(c, variant).Label("default")
-							Spinner(c, variant).Size(80, 40).Label("wide")
+						ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+							Spinner(variant).Label("default")
+							Spinner(variant).Style(s.Width(80), s.Height(40)).Label("wide")
 						})
 					}, 200, 150)
 					tt.SetPreferences(ui.Preferences{TextScale: scale, ReduceMotion: true})
@@ -44,13 +46,15 @@ func TestSpinnerRendering(t *testing.T) {
 func TestSpinnerSpokesTextColor(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		t.Run(fmt.Sprint(dark), func(t *testing.T) {
-			var tint *ui.Color
-			var muted ui.Color
-			tt := ui.NewTester(func(c *ui.Context) {
+			var tint *s.Color
+			var muted s.Color
+			tt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetTheme(theme.Palette(dark))
-				muted = c.Theme().TextMuted
-				e := Spinner(c, SpinnerSpokes).Size(80, 40).Label("loading")
+				muted = s.Palette.TextMuted
+				e := Spinner(SpinnerSpokes).Style(s.Width(80), s.Height(40)).Label("loading")
 				if tint != nil {
+					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 					e.TextColor(*tint)
 				}
 			}, 100, 60)
@@ -61,7 +65,7 @@ func TestSpinnerSpokesTextColor(t *testing.T) {
 			if !bytes.Equal(before, tt.Image().Pix) {
 				t.Fatal("default spokes do not use the theme's muted text color")
 			}
-			for _, color := range []ui.Color{ui.RGB(255, 0, 0), ui.RGB(0, 255, 0)} {
+			for _, color := range []s.Color{s.RGB(255, 0, 0), s.RGB(0, 255, 0)} {
 				tint = &color
 				tt.Frame()
 				r, ok := tt.Find("loading")
@@ -72,6 +76,7 @@ func TestSpinnerSpokesTextColor(t *testing.T) {
 				img := tt.Image()
 				for y := int(r.Y); y < int(r.Y+r.H); y++ {
 					for x := int(r.X); x < int(r.X+r.W); x++ {
+						// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 						px := img.RGBAAt(x, y)
 						delta := int(px.R) - int(px.G)
 						if color.G > color.R {
@@ -95,9 +100,10 @@ func TestSpinnerSpokesTextColor(t *testing.T) {
 
 func TestSpinnerSpokesCentered(t *testing.T) {
 	render := func(width, height float32) *ui.Tester {
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.LightPalette())
-			Spinner(c, SpinnerSpokes).Size(width, height)
+			Spinner(SpinnerSpokes).Style(s.Width(width), s.Height(height))
 		}, 100, 100)
 		tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 		return tt
@@ -123,12 +129,13 @@ func TestSpinnerSpokesCentered(t *testing.T) {
 
 func TestSpinnerRingMatchesProgressRing(t *testing.T) {
 	render := func(spinner bool) []byte {
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.LightPalette())
 			if spinner {
-				Spinner(c, SpinnerRing).Size(80, 40)
+				Spinner(SpinnerRing).Style(s.Width(80), s.Height(40))
 			} else {
-				ProgressRing(c, -1).Size(80, 40)
+				ProgressRing(-1).Style(s.Width(80), s.Height(40))
 			}
 		}, 100, 60)
 		tt.SetPreferences(ui.Preferences{ReduceMotion: true})

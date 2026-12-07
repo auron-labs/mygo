@@ -1,27 +1,32 @@
 package components
 
-import "github.com/auron-labs/mygo/ui"
+import (
+	"github.com/auron-labs/mygo/style"
+	"github.com/auron-labs/mygo/ui"
+	// toolbarFace returns the raised face of a chosen segment or toolbar control,
+	// with its hover and pressed shades and its cast shadow: a lighter surface in
+	// either appearance.
+)
 
-// toolbarFace returns the raised face of a chosen segment or toolbar control,
-// with its hover and pressed shades and its cast shadow: a lighter surface in
-// either appearance.
-func toolbarFace(t *ui.Theme) (face, hover, pressed, shadow ui.Color) {
+func toolbarFace(t *ui.Theme) (face, hover, pressed, shadow style.Color) {
 	if t.Dark {
-		return t.SurfaceHover, t.SurfaceHover.Mix(t.Text, 0.08), t.SurfacePressed, ui.RGBA(0, 0, 0, 0.4)
+		return t.SurfaceHover, t.SurfaceHover.Mix(t.Text, 0.08), t.SurfacePressed, style.RGBA(0, 0, 0, 0.4)
 	}
-	return t.Surface, t.SurfaceHover, t.SurfacePressed, ui.RGBA(0, 0, 0, 0.14)
+	return t.Surface, t.SurfaceHover, t.SurfacePressed, style.RGBA(0, 0, 0, 0.14)
 }
 
 // toolbarTrack returns the recessed track behind a segmented tab list: the
 // foreground color at low opacity, so it recesses whatever surface it sits on.
-func toolbarTrack(t *ui.Theme) ui.Color { return t.Text.Alpha(0.06) }
+func toolbarTrack(t *ui.Theme) style.Color { return t.Text.Alpha(0.06) }
 
 // dimmed applies the design style's disabled treatment. The bases own the
 // disabled semantics; without their styleFn hook, opacity is the faithful
 // visual equivalent.
 func dimmed(e ui.Element) ui.Element {
+	// TODO(mygo 1.0): IsDisabled is gone: a drawing reads p.Disabled(), true while the element or one it is inside is disabled
 	if e.IsDisabled() {
-		e.Opacity(0.45)
+		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+		e.Style(ui.LiveOpacity(0.45))
 	}
 	return e
 }
@@ -33,7 +38,8 @@ func dimmed(e ui.Element) ui.Element {
 // where controls keep the compact sizes their desktop layouts are built
 // around. Interactive parts that cannot take the minimum without breaking
 // the rows they sit in are compact use, documented in the README.
-func TouchMin(c *ui.Context) float32 {
+func TouchMin() float32 {
+	c := ui.Current()
 	if c.Preferences().Pointer == ui.PointerCoarse {
 		return 44
 	}
@@ -44,7 +50,8 @@ func TouchMin(c *ui.Context) float32 {
 // the theme's FontSize does: n at the usual scale, so a text-scale-1 layout
 // keeps its sizes, and n times the scale otherwise, as phones report iOS
 // Dynamic Type and Android's font scale.
-func fontDIPs(c *ui.Context, n float32) float32 {
+func fontDIPs(n float32) float32 {
+	c := ui.Current()
 	if s := c.Preferences().TextScale; s > 0 && s != 1 {
 		return n * s
 	}
@@ -82,6 +89,7 @@ type fingerTrack struct {
 // mostly across a single axis is left to pan what scrolls.
 func (f *fingerTrack) follow(e ui.Element, axis fingerAxis, moved func(dx, dy float32)) {
 	f.axis = axis
+	// TODO(mygo 1.0): Touches is gone: .OnTouch(func(t ui.Touch) { … })
 	touches := e.Touches()
 	if len(touches) == 0 {
 		*f = fingerTrack{axis: axis}
@@ -134,6 +142,7 @@ func (f *fingerTrack) follow(e ui.Element, axis fingerAxis, moved func(dx, dy fl
 // leaves the gesture to the page. A touchpad reports no touches, so its
 // scrolling is left alone.
 func (f *fingerTrack) takesScroll(ev ui.InputEvent) bool {
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	if f.id == 0 || ev.Kind != ui.InputScroll {
 		return false
 	}

@@ -8,6 +8,7 @@ import (
 	"github.com/auron-labs/mygo/i18n"
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/internal/l10n"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -28,8 +29,9 @@ import (
 // uses MyGo's smooth spring, negative disables motion), and figures roll as
 // they change. The total's name and refusal message come from the onevra
 // catalog.
-func SplitBar(c *ui.Context, state *State, data []Slice, opts Options) ui.Element {
-	e, state := frame(c, state)
+func SplitBar(state *State, data []Slice, opts Options) ui.Element {
+	c := ui.Current()
+	e, state := frame(state)
 	words := l10n.In(c.Locale())
 	locale := c.Locale()
 	if locale == "" {
@@ -39,6 +41,7 @@ func SplitBar(c *ui.Context, state *State, data []Slice, opts Options) ui.Elemen
 	if j := slices.Index(s.indices, state.Index); j < 0 || !s.visible[j] {
 		state.Index = -1
 	}
+	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 	st := ui.Local(e, "onevra.chart.split", func() splitMotion { return splitMotion{} })
 	formatValue := func(v float64) string {
 		if !finite(v) {
@@ -63,6 +66,7 @@ func SplitBar(c *ui.Context, state *State, data []Slice, opts Options) ui.Elemen
 		if s.visible[j] && s.count == 1 {
 			st.shake = id
 			c.Announce(words.Text("chartKeepOneSegment"))
+			// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 			c.Invalidate()
 			return
 		}
@@ -82,23 +86,23 @@ func SplitBar(c *ui.Context, state *State, data []Slice, opts Options) ui.Elemen
 	}
 	e.Children(func() {
 		if len(s.indices) == 0 {
-			splitHeader(c, opts, func() {})
+			splitHeader(opts, func() {})
 			o := opts
 			o.PlotHeight = splitThickness(opts) * 2
-			empty(c, o)
+			empty(o)
 			return
 		}
 		// The header shows the highlight the previous input left; the frame is
 		// rebuilt below when the bar or legend changes it.
 		shown := state.Index
-		splitHeader(c, opts, func() {
+		splitHeader(opts, func() {
 			if opts.Detail != nil {
 				selection := Selection{Index: -1}
 				if i := shown; i >= 0 {
 					sl := data[i]
-					selection = Selection{Index: i, Label: sl.Label, Values: []Value{{sl.ID, sl.Label, sl.Value, color(c, i, sl.Color)}}}
+					selection = Selection{Index: i, Label: sl.Label, Values: []Value{{sl.ID, sl.Label, sl.Value, color(i, sl.Color)}}}
 				}
-				opts.Detail(c, selection)
+				opts.Detail(selection)
 				return
 			}
 			label, value, share, shareValue := words.Text("chartTotal"), s.total, "", 0.0
@@ -106,19 +110,20 @@ func SplitBar(c *ui.Context, state *State, data []Slice, opts Options) ui.Elemen
 				shareValue = s.shares[slices.Index(s.indices, i)]
 				label, value, share = data[i].Label, data[i].Value, percent(shareValue)
 			}
-			splitReadout(c, st, label, value, formatValue(value), share, shareValue)
+			splitReadout(st, label, value, formatValue(value), share, shareValue)
 		})
-		plot := ui.Box(c).FillWidth().MinWidth(0).Label(opts.Label).Description(s.summary(data, percent))
+		plot := ui.Box().Style(style.Width(style.Fill), style.MinWidth(0)).Label(opts.Label).Description(s.summary(data, percent))
+		// TODO(mygo 1.0): IsDisabled is gone: a drawing reads p.Disabled(), true while the element or one it is inside is disabled
 		if !plot.IsDisabled() {
-			splitSelection(c, plot, state, st, s, splitThickness(opts), func(i int) {
+			splitSelection(plot, state, st, s, splitThickness(opts), func(i int) {
 				if i >= 0 {
 					toggle(i)
 				}
 			}, describeSlice)
 		}
-		splitPlot(c, plot, st, s, data, state.Index, opts, percent)
+		splitPlot(plot, st, s, data, state.Index, opts, percent)
 		if !opts.HideLegend {
-			splitLegend(c, st, s, data, state, percent, words.Text("chartOff"), toggle)
+			splitLegend(st, s, data, state, percent, words.Text("chartOff"), toggle)
 		}
 		if state.Index != shown {
 			c.Invalidate()
@@ -223,15 +228,18 @@ func splitAnimation(opts Options) (ui.Animation, bool) {
 	return ui.Smooth, true
 }
 
-func splitHeader(c *ui.Context, opts Options, readout func()) {
+func splitHeader(opts Options, readout func()) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Row(c).FillWidth().MinWidth(0).Wrap().AlignItems(ui.End).Justify(ui.SpaceBetween).Gap(t.Space(3)).Children(func() {
-		ui.Column(c).MinWidth(0).Shrink(1).Gap(t.Space(.5)).Children(func() {
+	// TODO(mygo 1.0): .Gap(t.Space(3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Style(style.Width(style.Fill), style.MinWidth(0), style.Wrap(true), style.Align(style.End), style.Justify(style.SpaceBetween), style.Gap(t.Space(3))).Children(func() {
+		// TODO(mygo 1.0): .Gap(t.Space(.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Style(style.MinWidth(0), style.Shrink(1), style.Gap(t.Space(.5))).Children(func() {
 			if opts.Label != "" {
-				components.Text(c, opts.Label).Bold()
+				components.Text(opts.Label).Bold()
 			}
 			if opts.Description != "" {
-				components.Text(c, opts.Description).FontSize(t.FontSize - 1).TextColor(t.TextMuted)
+				components.Text(opts.Description).FontSize(t.FontSize - 1).TextColor(style.Palette.TextMuted)
 			}
 		})
 		readout()
@@ -239,16 +247,19 @@ func splitHeader(c *ui.Context, opts Options, readout func()) {
 }
 
 // splitReadout crossfades between the total and the highlighted slice.
-func splitReadout(c *ui.Context, st *splitMotion, label string, value float64, text, share string, shareValue float64) {
+func splitReadout(st *splitMotion, label string, value float64, text, share string, shareValue float64) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Column(c).MinWidth(0).AlignItems(ui.End).Gap(t.Space(.5)).Children(func() {
-		components.Text(c, label).FontSize(t.FontSize - 1).TextColor(t.TextMuted).NoWrap().
+	// TODO(mygo 1.0): .Gap(t.Space(.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Style(style.MinWidth(0), style.Align(style.End), style.Gap(t.Space(.5))).Children(func() {
+		components.Text(label).FontSize(t.FontSize - 1).TextColor(style.Palette.TextMuted).NoWrap().
 			ContentTransition(ui.ContentTransition{})
-		ui.Row(c).AlignItems(ui.End).Gap(t.Space(1.5)).Children(func() {
-			components.Text(c, text).FontSize(t.FontSize * 1.5).Bold().NoWrap().FontFeatures("tnum").
+		// TODO(mygo 1.0): .Gap(t.Space(1.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Row().Style(style.Align(style.End), style.Gap(t.Space(1.5))).Children(func() {
+			components.Text(text).FontSize(t.FontSize * 1.5).Bold().NoWrap().FontFeatures("tnum").
 				ContentTransition(ui.ContentTransition{Numeric: true, Down: st.roll("readout", text, value)})
 			if share != "" {
-				components.Text(c, share).TextColor(t.TextMuted).NoWrap().FontFeatures("tnum").
+				components.Text(share).TextColor(style.Palette.TextMuted).NoWrap().FontFeatures("tnum").
 					ContentTransition(ui.ContentTransition{Numeric: true, Down: st.roll("readout.share", share, shareValue)})
 			}
 		})
@@ -257,7 +268,8 @@ func splitReadout(c *ui.Context, st *splitMotion, label string, value float64, t
 
 // splitSelection highlights segments by pointer and keyboard and switches the
 // highlighted one off with Enter or Space.
-func splitSelection(c *ui.Context, plot ui.Element, state *State, st *splitMotion, s split, thickness float32, toggle func(int), describe func(int) string) {
+func splitSelection(plot ui.Element, state *State, st *splitMotion, s split, thickness float32, toggle func(int), describe func(int) string) {
+	c := ui.Current()
 	plot.Focusable()
 	var order []int
 	for j, i := range s.indices {
@@ -267,6 +279,7 @@ func splitSelection(c *ui.Context, plot ui.Element, state *State, st *splitMotio
 	}
 	position := slices.Index(order, state.Index)
 	keyboard := true
+	// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
 	switch {
 	case plot.Shortcut(0, ui.KeyRight), plot.Shortcut(0, ui.KeyDown):
 		state.Index = order[min(position+1, len(order)-1)]
@@ -288,6 +301,7 @@ func splitSelection(c *ui.Context, plot ui.Element, state *State, st *splitMotio
 		keyboard = false
 	}
 	hover := &st.hover
+	// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
 	x, y, over := plot.PointerPosition()
 	over = over && y <= thickness
 	if keyboard || !over {
@@ -347,14 +361,17 @@ func splitTargets(shares []float64, active int, need float64) []float64 {
 	return targets
 }
 
-func splitPlot(c *ui.Context, plot ui.Element, st *splitMotion, s split, data []Slice, highlighted int, opts Options, percent func(float64) string) {
+func splitPlot(plot ui.Element, st *splitMotion, s split, data []Slice, highlighted int, opts Options, percent func(float64) string) {
+	c := ui.Current()
 	t := c.Theme()
 	thickness := splitThickness(opts)
 	anim, animated := splitAnimation(opts)
 	animate := func(key splitKey, target float32) float32 {
 		if !animated {
+			// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 			return plot.Jump(key, target)
 		}
+		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 		return plot.AnimateTo(key, target, anim)
 	}
 	width := plot.LayoutBounds().W
@@ -362,6 +379,7 @@ func splitPlot(c *ui.Context, plot ui.Element, st *splitMotion, s split, data []
 		known := st.width > 0
 		st.width = width
 		if width > 0 && known {
+			// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 			c.Invalidate() // Refit labels at the new width.
 		}
 	}
@@ -375,8 +393,9 @@ func splitPlot(c *ui.Context, plot ui.Element, st *splitMotion, s split, data []
 	need := 0.0
 	for j, i := range s.indices {
 		names[j], shares[j] = data[i].Label, percent(s.shares[j])
-		nameW[j], _ = c.MeasureText(0, ui.Span{Text: names[j], Size: size, Weight: 600})
-		shareW[j], _ = c.MeasureText(0, ui.Span{Text: shares[j], Size: size, Features: "tnum"})
+		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
+		nameW[j], _ = c.MeasureText(0, ui.Span{Text: names[j], Style: style.Of(style.FontSize(size), style.FontWeight(600))})
+		shareW[j], _ = c.MeasureText(0, ui.Span{Text: shares[j], Style: style.Of(style.FontSize(size), style.FontFeatures("tnum"))})
 		if j == active && width > 0 {
 			need = float64((nameW[j] + gapW + shareW[j] + 2*pad + 1) / width)
 		}
@@ -397,7 +416,7 @@ func splitPlot(c *ui.Context, plot ui.Element, st *splitMotion, s split, data []
 			outside = true
 		}
 	}
-	_, lineH := c.MeasureText(0, ui.Span{Text: "0", Size: size})
+	_, lineH := c.MeasureText(0, ui.Span{Text: "0", Style: style.FontSize(size)})
 	leader, spacing, rowGap := t.Space(4), t.Space(3), t.Space(1)
 	// Outside labels share as few rows as hold them, alternating between rows.
 	outW := make([]float32, n)
@@ -428,6 +447,7 @@ func splitPlot(c *ui.Context, plot ui.Element, st *splitMotion, s split, data []
 		plot.Jump(splitKey{"lane", ""}, laneTarget)
 	}
 	lane := animate(splitKey{"lane", ""}, laneTarget)
+	// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 	plot.Height(thickness + max(0, lane))
 
 	edges := make([]float64, n)
@@ -461,10 +481,10 @@ func splitPlot(c *ui.Context, plot ui.Element, st *splitMotion, s split, data []
 		edges[n-1] = 1
 	}
 	st.edges = edges
-	colors := make([]ui.Color, n)
+	colors := make([]style.Color, n)
 	rowOf := make([]int, n)
 	for j, i := range s.indices {
-		colors[j] = color(c, i, data[i].Color)
+		colors[j] = color(i, data[i].Color)
 		rowOf[j] = st.rows[data[i].ID]
 	}
 	focused := plot.FocusVisible()
@@ -499,17 +519,18 @@ func splitPlot(c *ui.Context, plot ui.Element, st *splitMotion, s split, data []
 					x, y := seg.X+pad, seg.Y+(seg.H-lineH)/2
 					if k := nameK[j]; k > 0 {
 						if col, ok := faded(fg, dims[j]*k); ok {
-							p.RichText(x, y, 0, ui.Span{Text: names[j], Size: size, Weight: 600, Color: col})
+							p.RichText(x, y, 0, ui.Span{Text: names[j], Style: style.Of(style.FontSize(size), style.FontWeight(600), style.TextColor(col))})
 						}
 						x += (nameW[j] + gapW) * k
 					}
 					if col, ok := faded(fg, dims[j]*.85); ok {
-						p.RichText(x, y, 0, ui.Span{Text: shares[j], Size: size, Features: "tnum", Color: col})
+						p.RichText(x, y, 0, ui.Span{Text: shares[j], Style: style.Of(style.FontSize(size), style.FontFeatures("tnum"), style.TextColor(col))})
 					}
 				})
 			}
 		})
 		if focused {
+			// TODO(mygo 1.0): p.FocusRing takes one radius in 1.0, not four: p.FocusRing(r, radius) (was [4]float32{radius, radius, radius, radius})
 			p.FocusRing(bar, [4]float32{radius, radius, radius, radius})
 		}
 		splitOutside(p, t, bar, edges, outW, rowOf, fades, dims, names, shares, size, leader, spacing, lineH+rowGap)
@@ -562,32 +583,34 @@ func splitOutside(p *ui.Painter, t *ui.Theme, bar ui.Rect, edges []float64, widt
 
 func outsideSpans(t *ui.Theme, name, share string, size, alpha float32) []ui.Span {
 	return []ui.Span{
-		{Text: name + " ", Size: size, Color: t.TextMuted.Alpha(alpha)},
-		{Text: share, Size: size, Weight: 600, Features: "tnum", Color: t.Text.Alpha(alpha)},
+		{Text: name + " ", Style: style.Of(style.FontSize(size), style.TextColor(t.TextMuted.Alpha(alpha)))},
+		{Text: share, Style: style.Of(style.FontSize(size), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(t.Text.Alpha(alpha)))},
 	}
 }
 
 // faded returns c with its alpha multiplied by k, and whether it paints
 // anything: a span whose alpha rounds to zero takes the theme's text color
 // instead, which would flash a fading label in that color.
-func faded(c ui.Color, k float32) (ui.Color, bool) {
+func faded(c style.Color, k float32) (style.Color, bool) {
 	c = c.Alpha(k)
 	return c, c.A > 0
 }
 
 // contrastText picks dark or light text for a segment color.
-func contrastText(c ui.Color) ui.Color {
+func contrastText(c style.Color) style.Color {
 	lum := (.2126*float64(c.R) + .7152*float64(c.G) + .0722*float64(c.B)) / 255
 	if lum > .6 {
-		return ui.Hex("#141414")
+		return style.Hex("#141414")
 	}
-	return ui.Hex("#ffffff")
+	return style.Hex("#ffffff")
 }
 
-func splitLegend(c *ui.Context, st *splitMotion, s split, data []Slice, state *State, percent func(float64) string, off string, toggle func(int)) {
+func splitLegend(st *splitMotion, s split, data []Slice, state *State, percent func(float64) string, off string, toggle func(int)) {
+	c := ui.Current()
 	t := c.Theme()
 	hovered := ""
-	ui.Row(c).FillWidth().MinWidth(0).Wrap().Gap(t.Space(1)).Children(func() {
+	// TODO(mygo 1.0): .Gap(t.Space(1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Style(style.Width(style.Fill), style.MinWidth(0), style.Wrap(true), style.Gap(t.Space(1))).Children(func() {
 		for j, i := range s.indices {
 			sl := data[i]
 			visible := s.visible[j]
@@ -596,22 +619,25 @@ func splitLegend(c *ui.Context, st *splitMotion, s split, data []Slice, state *S
 			if !visible {
 				label = sl.Label + " " + off
 			}
-			item := ui.Box(c).Key(sl.ID).MaxWidthPercent(100)
+			item := ui.Box().Key(sl.ID).Style(style.MaxWidth(style.Percent(100)))
 			key := splitKey{"shake", sl.ID}
 			if st.shake == sl.ID {
+				// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 				item.Jump(key, t.Space(1.5))
 				st.shake = ""
 			}
+			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 			item.Translate(item.AnimateTo(key, 0, ui.Animation{Spring: ui.SpringOptions{Duration: 450 * time.Millisecond, Bounce: .7}}), 0)
 			item.Children(func() {
-				b := legendButton(c, label, visible)
+				b := legendButton(label, visible)
 				b.Children(func() {
 					if visible {
-						swatch(c, color(c, i, sl.Color))
+						swatch(color(i, sl.Color))
 					} else {
-						ui.Box(c).Size(8, 8).Shrink(0).Radius(3).Border(1, t.TextMuted)
+						ui.Box().Style(style.Width(8), style.Height(8), style.NoShrink(true), style.Radius(3), style.BorderWidth(1), style.BorderColor(style.Palette.TextMuted))
 					}
-					name := components.Text(c, sl.Label).FontSize(t.FontSize - 1)
+					name := components.Text(sl.Label).FontSize(t.FontSize - 1)
 					if !visible {
 						name.Strikethrough()
 					}
@@ -619,18 +645,19 @@ func splitLegend(c *ui.Context, st *splitMotion, s split, data []Slice, state *S
 					if !visible {
 						figure = off
 					}
-					components.Text(c, figure).FontSize(t.FontSize - 1).TextColor(t.TextMuted).NoWrap().FontFeatures("tnum").
+					components.Text(figure).FontSize(t.FontSize - 1).TextColor(style.Palette.TextMuted).NoWrap().FontFeatures("tnum").
 						ContentTransition(ui.ContentTransition{Numeric: visible, Down: st.roll("legend."+sl.ID, figure, s.shares[j])})
 				})
+				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				if b.Hovered() && visible {
 					hovered = sl.ID
 					if st.legend != sl.ID {
 						state.Index = i
 					}
 				}
-				if b.Clicked() {
+				b.OnClick(func() {
 					toggle(i)
-				}
+				})
 			})
 		}
 	})

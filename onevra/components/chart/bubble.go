@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -29,8 +30,9 @@ const (
 // a bubble; Escape clears it.
 // State.Hidden is unused. Invalid and non-positive slices are omitted while
 // State.Index refers to input order.
-func Bubble(c *ui.Context, state *State, data []Slice, opts Options) ui.Element {
-	e, state := frame(c, state)
+func Bubble(state *State, data []Slice, opts Options) ui.Element {
+	c := ui.Current()
+	e, state := frame(state)
 	t := c.Theme()
 	indices, values, _ := positive(data)
 	if !slices.Contains(indices, state.Index) {
@@ -43,10 +45,12 @@ func Bubble(c *ui.Context, state *State, data []Slice, opts Options) ui.Element 
 	measured := width > 0
 	if !measured {
 		width = 240
+		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 		c.Invalidate()
 	}
 	aspect := bubbleAspect(width, height)
 	e.Children(func() {
+		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 		motion := ui.Local(e, "onevra.chart.bubbles", func() bubbleMotion { return bubbleMotion{} })
 		ids := make([]string, len(indices))
 		for j, i := range indices {
@@ -58,16 +62,18 @@ func Bubble(c *ui.Context, state *State, data []Slice, opts Options) ui.Element 
 		} else {
 			circles = make([]bubbleCircle, len(circles))
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(indices) == 0 {
-			empty(c, opts)
+			empty(opts)
 		} else {
-			area := ui.Box(c).FillWidth().MinWidth(0).Height(height).Label(opts.Label).Description(opts.Description)
+			area := ui.Box().Style(style.Width(style.Fill), style.MinWidth(0), style.Height(height)).Label(opts.Label).Description(opts.Description)
+			// TODO(mygo 1.0): IsDisabled is gone: a drawing reads p.Disabled(), true while the element or one it is inside is disabled
 			if !area.IsDisabled() {
 				shape := make([]float64, 0, 3*len(circles))
 				for _, b := range circles {
 					shape = append(shape, b.x, b.y, b.r)
 				}
-				shapeSelection(c, area, state, indices, shape, func(x, y float32) int {
+				shapeSelection(area, state, indices, shape, func(x, y float32) int {
 					r := area.LayoutBounds()
 					for j, b := range viewBubbles(circles, ui.Rect{W: r.W, H: r.H}, aspect) {
 						if dx, dy := x-b.x, y-b.y; dx*dx+dy*dy <= b.r*b.r {
@@ -75,7 +81,7 @@ func Bubble(c *ui.Context, state *State, data []Slice, opts Options) ui.Element 
 						}
 					}
 					return -1
-				}, func(i int) string { return describe(opts, sliceSelection(c, data, i)) })
+				}, func(i int) string { return describe(opts, sliceSelection(data, i)) })
 			}
 			selected := state.Index
 			lift := make([]float32, len(indices))
@@ -98,7 +104,7 @@ func Bubble(c *ui.Context, state *State, data []Slice, opts Options) ui.Element 
 					if b.r <= 0 {
 						continue
 					}
-					shade := color(c, i, data[i].Color)
+					shade := color(i, data[i].Color)
 					fill, ring, width := shade.Alpha(.26), shade.Alpha(.55), float32(1)
 					if i == selected {
 						fill, ring, width = shade.Alpha(.42), shade, 2
@@ -109,14 +115,17 @@ func Bubble(c *ui.Context, state *State, data []Slice, opts Options) ui.Element 
 				}
 			})
 			area.Children(func() {
-				tip(c, area, opts, sliceSelection(c, data, selected), func() ui.Element {
+				tip(area, opts, sliceSelection(data, selected), func() ui.Element {
 					r := area.LayoutBounds()
 					b := viewBubbles(circles, ui.Rect{W: r.W, H: r.H}, aspect)[slices.Index(indices, selected)]
-					return ui.Box(c).Absolute().Left(b.x-b.r).Top(b.y-b.r).Size(2*b.r, 2*b.r)
+					// TODO(mygo 1.0): .Left(b.x - b.r) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Top(b.y - b.r) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Size(2 * b.r) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					return ui.Box().Style(style.Position(style.Absolute), style.Left(b.x-b.r), style.Top(b.y-b.r), style.Width(2*b.r), style.Height(2*b.r))
 				})
 			})
 		}
-		sliceLegend(c, state, data, indices, opts)
+		sliceLegend(state, data, indices, opts)
 	})
 	return e
 }
@@ -125,8 +134,9 @@ func Bubble(c *ui.Context, state *State, data []Slice, opts Options) ui.Element 
 // or the label alone, or nothing.
 func bubbleText(p *ui.Painter, t *ui.Theme, b bubblePoint, label, value string) {
 	inner := b.r * 1.6
-	name := ui.Span{Text: label, Size: t.FontSize - 1, Color: t.Text}
-	amount := ui.Span{Text: value, Size: t.FontSize, Weight: 600, Color: t.Text}
+	name := ui.Span{Text: label, Style: style.Of(style.FontSize(t.FontSize-1), style.TextColor(t.Text))}
+	amount := ui.Span{Text: value, Style: style.Of(style.FontSize(t.FontSize), style.FontWeight(600), style.TextColor(t.Text))}
+	// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 	nw, nh := p.MeasureText(0, name)
 	vw, vh := p.MeasureText(0, amount)
 	switch {
@@ -223,12 +233,14 @@ func (m *bubbleMotion) spring(e ui.Element, data []Slice, indices []int, target 
 			key := bubbleKey{id, uint8(part)}
 			switch {
 			case jump:
+				// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 				e.Jump(key, float32(v))
 			case !m.shown[id] && uint8(part) == bubbleR:
 				e.Jump(key, 0) // A new bubble grows from nothing in its place.
 			case !m.shown[id]:
 				e.Jump(key, float32(v))
 			}
+			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.Spring) or animate the element's style with ui.Animate(…)
 			values[part] = float64(e.Spring(key, float32(v), spring))
 		}
 		circles[j] = bubbleCircle{values[0], values[1], values[2]}

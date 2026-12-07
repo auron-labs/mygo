@@ -3,6 +3,7 @@ package theme
 import (
 	"testing"
 
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -21,8 +22,9 @@ func TestPalettes(t *testing.T) {
 
 func TestApplyFollowsAppearance(t *testing.T) {
 	var got *ui.Theme
-	tt := ui.NewTester(func(c *ui.Context) {
-		Apply(c)
+	tt := ui.NewTester(func() {
+		c := ui.Current()
+		Apply()
 		got = c.Theme()
 	}, 200, 100)
 	if got.Background != LightPalette().Background {
@@ -40,12 +42,12 @@ func TestApplyFollowsAppearance(t *testing.T) {
 
 func TestOnevraFollowsPreferences(t *testing.T) {
 	var got *ui.Theme
-	tt := ui.NewTester(func(c *ui.Context) { got = Onevra(c) }, 200, 100)
+	tt := ui.NewTester(func() { got = Onevra() }, 200, 100)
 	base := LightPalette()
 	if *got != *base {
 		t.Fatalf("usual preferences changed the palette: %+v", got)
 	}
-	accent := ui.Hex("#2563eb")
+	accent := s.Hex("#2563eb")
 	tt.SetPreferences(ui.Preferences{Accent: accent, HighContrast: true, TextScale: 1.5})
 	if got.FontSize != base.FontSize*1.5 {
 		t.Errorf("font size = %v, want %v", got.FontSize, base.FontSize*1.5)

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/components"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -17,17 +18,19 @@ const shimmerPeriod = 1800 * time.Millisecond
 // with Shrink(1).MinWidth(0); text that then does not fit ends in an
 // ellipsis. Only drawing animates; the text is shaped once per build.
 // Reduced Motion shows plain text.
-func Shimmer(c *ui.Context, text string, size float32, color, highlight ui.Color) ui.Element {
+func Shimmer(text string, size float32, color, highlight s.Color) ui.Element {
+	c := ui.Current()
 	if c.Preferences().ReduceMotion {
-		return components.Text(c, text).Shrink(0).SingleLine().Ellipsis("…").FontSize(size).TextColor(color)
+		return components.Text(text).Shrink(0).SingleLine().Ellipsis("…").FontSize(size).TextColor(color)
 	}
 	font := ui.Font{Size: size}
 	glyphs := ui.Shape(text, font)
 	width := advance(glyphs)
 	ellipsis := ui.Shape("…", font)
 	m := font.Metrics()
-	return ui.Box(c).Label(text).Size(width, m.Ascent+m.Descent).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) {
-		p.After(33 * time.Millisecond)
+	// TODO(mygo 1.0): .Size(width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	return ui.Box().Label(text).Style(s.Width(width), s.Height(m.Ascent+m.Descent), s.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
+		p.RepaintAfter(33 * time.Millisecond)
 		shown, w := glyphs, width
 		// Narrower than the text, the glyphs that fit before an ellipsis show.
 		if r.W+.5 < width {

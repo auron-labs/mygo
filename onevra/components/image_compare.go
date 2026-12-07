@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -68,7 +69,8 @@ func (s *ImageCompareControl) AutoFocus() *ImageCompareControl {
 // axis arrows move it by 1, or 10 with Shift, PageUp/PageDown by 10, and
 // Home/End to 0 and 100. Captions fade as the divider nears them. Reduced
 // Motion moves the divider at once. Label defaults to "Divider".
-func ImageCompare(c *ui.Context, position *float32, before, after func(), options ...ImageCompareOptions) *ImageCompareControl {
+func ImageCompare(position *float32, before, after func(), options ...ImageCompareOptions) *ImageCompareControl {
+	c := ui.Current()
 	if len(options) > 1 {
 		panic("components.ImageCompare: at most one options value")
 	}
@@ -96,21 +98,31 @@ func ImageCompare(c *ui.Context, position *float32, before, after func(), option
 	if vertical {
 		axis = fingerVertical
 	}
-	frame := ui.Box(c).Clip().Radius(t.Radius).Background(t.Surface).MinWidth(t.Space(20)).MinHeight(t.Space(20))
+	// TODO(mygo 1.0): .MinWidth(t.Space(20)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MinWidth(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .MinHeight(t.Space(20)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MinHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	frame := ui.Box().Style(style.Overflow(style.Clip), style.Radius(t.Radius), style.Background(style.Palette.Surface), style.MinWidth(t.Space(20)), style.MinHeight(t.Space(20)))
 	if o.AspectRatio > 0 {
+		// TODO(mygo 1.0): .AspectRatio is an attribute now: put s.AspectRatio(…) in the element's Style, given a signal or a function of the state
 		frame.AspectRatio(o.AspectRatio)
 	}
 	s := &ImageCompareControl{Element: frame}
 	frame.Children(func() {
-		fill := func(e ui.Element) ui.Element { return e.Absolute().Left(0).Top(0).Right(0).Bottom(0) }
-		layer := fill(ui.Box(c).Key("after"))
+		fill := func(e ui.Element) ui.Element {
+			// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
+			return e.Absolute().Left(0).Top(0).Right(0).Bottom(0)
+		}
+		layer := fill(ui.Box().Key("after"))
 		if after != nil {
 			layer.Children(after)
 		}
-		reveal := ui.Box(c).Key("before").Absolute().Left(0).Top(0).Clip()
+		reveal := ui.Box().Key("before").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Overflow(style.Clip))
 		var content ui.Element
 		reveal.Children(func() {
-			content = ui.Box(c).Key("content").Absolute().Left(0).Top(0)
+			content = ui.Box().Key("content").Style(style.Position(style.Absolute), style.Left(0), style.Top(0))
 			if before != nil {
 				content.Children(before)
 			}
@@ -119,8 +131,8 @@ func ImageCompare(c *ui.Context, position *float32, before, after func(), option
 			if text == "" {
 				return ui.Element{}
 			}
-			return Badge(c, text).Key(key).Absolute().Role(ui.RoleNone).
-				Background(ui.RGBA(0, 0, 0, .5)).TextColor(ui.RGB(255, 255, 255)).Border(0, ui.Color{})
+			return Badge(text).Key(key).Style(style.Position(style.Absolute), style.Background(style.RGBA(0, 0, 0, .5)), style.TextColor(style.RGB(255, 255, 255)), style.BorderWidth(0), style.BorderColor(style.Transparent)).Role(ui.RoleNone)
+
 		}
 		inset := t.Space(3)
 		beforeCaption := caption("before-caption", o.BeforeLabel).Top(inset).Left(inset)
@@ -131,8 +143,8 @@ func ImageCompare(c *ui.Context, position *float32, before, after func(), option
 			afterCaption.Top(inset).Right(inset)
 		}
 
-		handle := fill(ui.Box(c).Key("handle")).Focusable().FocusRing(false).
-			Role(ui.RoleSlider).Label(localized(c).Divider)
+		handle := fill(ui.Box().Key("handle")).Focusable().FocusRing(false).
+			Role(ui.RoleSlider).Label(localized().Divider)
 		s.handle = handle
 		bounds := handle.LayoutBounds()
 		extent := bounds.W
@@ -162,6 +174,7 @@ func ImageCompare(c *ui.Context, position *float32, before, after func(), option
 			moved, recentered bool
 			shown             float32
 		}
+		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 		g := ui.Local(handle, "image-compare-gesture", func() gesture { return gesture{} })
 		// A touchscreen sends a finger drag as raw touches beside the
 		// scrolling it makes of it, where phones raise pointer drags.
@@ -239,10 +252,18 @@ func ImageCompare(c *ui.Context, position *float32, before, after func(), option
 		// share keeps the scale finite while before is fully hidden.
 		share := max(shown, 0.01)
 		if vertical {
+			// TODO(mygo 1.0): .HeightPercent is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 			reveal.Right(0).HeightPercent(share)
+			// TODO(mygo 1.0): .HeightPercent is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
 			content.Right(0).HeightPercent(100 * 100 / share)
 		} else {
+			// TODO(mygo 1.0): .WidthPercent is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
 			reveal.Bottom(0).WidthPercent(share)
+			// TODO(mygo 1.0): .WidthPercent is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
 			content.Bottom(0).WidthPercent(100 * 100 / share)
 		}
 		line := shown / 100 * extent
@@ -260,7 +281,8 @@ func ImageCompare(c *ui.Context, position *float32, before, after func(), option
 			if !beforeSide {
 				d = lo - line - t.Space(2)
 			}
-			e.Opacity(max(0, min(1, d/t.Space(4))))
+			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			e.Style(ui.LiveOpacity(max(0, min(1, d/t.Space(4)))))
 		}
 		fade(beforeCaption, true)
 		fade(afterCaption, false)
@@ -271,10 +293,10 @@ func ImageCompare(c *ui.Context, position *float32, before, after func(), option
 		}
 		stretch := handle.Animate("stretch", target, 150*time.Millisecond)
 		focus := handle.FocusVisible()
-		cursor := ui.CursorResizeEW
+		cursor := style.CursorResizeEW
 		icon := lucide.ChevronsLeftRight()
 		if vertical {
-			cursor, icon = ui.CursorResizeNS, lucide.ChevronsUpDown()
+			cursor, icon = style.CursorResizeNS, lucide.ChevronsUpDown()
 		}
 		if enabled {
 			handle.Cursor(cursor)
@@ -283,6 +305,7 @@ func ImageCompare(c *ui.Context, position *float32, before, after func(), option
 		// frame when the frame changes size, as Split does.
 		handle.Draw(func(p *ui.Painter, r ui.Rect) {
 			if r != bounds {
+				// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 				c.Invalidate()
 			}
 			pos := shown / 100
@@ -294,12 +317,12 @@ func ImageCompare(c *ui.Context, position *float32, before, after func(), option
 				cx, cy = r.X+r.W/2, r.Y+r.H*pos
 				w, h = h, w
 			}
-			p.Shadow(bar, 0, 0, 0, 6, 0, ui.RGBA(0, 0, 0, .25))
-			p.Fill(bar, ui.RGB(255, 255, 255), 0)
+			p.Shadow(bar, 0, 0, 0, 6, 0, style.RGBA(0, 0, 0, .25))
+			p.Fill(bar, style.RGB(255, 255, 255), 0)
 			knob := ui.Rect{X: cx - w/2, Y: cy - h/2, W: w, H: h}
 			paintSliderKnob(p, t, knob, stretch, focus)
 			size := t.Space(4)
-			color := ui.RGB(38, 38, 38).Mix(ui.RGB(255, 255, 255), stretch)
+			color := style.RGB(38, 38, 38).Mix(style.RGB(255, 255, 255), stretch)
 			p.Icon(icon, ui.Rect{X: cx - size/2, Y: cy - size/2, W: size, H: size}, color)
 		})
 	})

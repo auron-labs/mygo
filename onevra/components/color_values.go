@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/auron-labs/mygo/ui"
+	"github.com/auron-labs/mygo/style"
 )
 
 type colorFormat int
@@ -42,7 +42,7 @@ func colorDecimal(v float64) string {
 	return strconv.FormatFloat(math.Round(v*10)/10, 'f', -1, 64)
 }
 
-func colorCopyText(c ui.Color, format string) string {
+func colorCopyText(c style.Color, format string) string {
 	c = c.SRGB()
 	alpha := strconv.FormatFloat(math.Round(float64(c.A)*1000/255)/1000, 'f', -1, 64)
 	switch format {
@@ -64,7 +64,7 @@ func colorCopyText(c ui.Color, format string) string {
 
 // refreshModels keeps unquantized channel values and latent hue/saturation at
 // achromatic endpoints. Opacity and format changes must not round these away.
-func (s *colorViewState) refreshModels(c ui.Color, source colorFormat) {
+func (s *colorViewState) refreshModels(c style.Color, source colorFormat) {
 	switch source {
 	case colorAlpha:
 		return
@@ -88,7 +88,7 @@ func (s *colorViewState) refreshModels(c ui.Color, source colorFormat) {
 	s.hsl = x
 }
 
-func (s *colorViewState) channel(i int, c ui.Color) (value, maximum float64) {
+func (s *colorViewState) channel(i int, c style.Color) (value, maximum float64) {
 	if i == 4 {
 		return float64(c.A) * 100 / 255, 100
 	}
@@ -101,7 +101,7 @@ func (s *colorViewState) channel(i int, c ui.Color) (value, maximum float64) {
 	return float64([3]uint8{c.R, c.G, c.B}[i]), 255
 }
 
-func (s *colorViewState) setChannel(i int, v float64, c ui.Color) (ui.Color, colorFormat) {
+func (s *colorViewState) setChannel(i int, v float64, c style.Color) (style.Color, colorFormat) {
 	if i == 4 {
 		c.A = uint8(math.Round(v * 255 / 100))
 		return c, colorAlpha
@@ -143,7 +143,7 @@ func (s *colorViewState) setChannel(i int, v float64, c ui.Color) (ui.Color, col
 
 // acceptDraft validates the entire candidate, including paste/undo, while
 // allowing empty, decimal-point and incomplete hex drafts during editing.
-func (s *colorViewState) acceptDraft(i int, draft string, c ui.Color) bool {
+func (s *colorViewState) acceptDraft(i int, draft string, c style.Color) bool {
 	if i == 3 {
 		text := strings.TrimPrefix(draft, "#")
 		if len(text) > 8 {

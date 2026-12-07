@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -13,13 +14,14 @@ func TestTooltipKeyboard(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		visible, disabled := false, false
 		text := "Saves the document"
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(dark))
-			ui.Column(c).Padding(60).Gap(20).Children(func() {
-				anchor := Button(c, "Save", ButtonSecondary).Disabled(disabled)
-				visible = Tooltip(c, anchor, text).Valid()
-				other := Button(c, "Open", ButtonSecondary)
-				Tooltip(c, other, "Opens a document")
+			ui.Column().Style(s.Padding(60), s.Gap(20)).Children(func() {
+				anchor := Button("Save", ButtonSecondary).Disabled(disabled)
+				visible = Tooltip(anchor, text).Valid()
+				other := Button("Open", ButtonSecondary)
+				Tooltip(other, "Opens a document")
 			})
 		}, 400, 300)
 		if visible {
@@ -56,9 +58,9 @@ func TestTooltipKeyboard(t *testing.T) {
 }
 
 func TestTooltipHover(t *testing.T) {
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Padding(60).Children(func() {
-			Tooltip(c, Button(c, "Save", ButtonSecondary), "Save changes")
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Padding(60)).Children(func() {
+			Tooltip(Button("Save", ButtonSecondary), "Save changes")
 		})
 	}, 300, 200)
 	r, _ := tt.Find("Save")
@@ -87,9 +89,10 @@ func TestTooltipHover(t *testing.T) {
 func TestTooltipPlacement(t *testing.T) {
 	for _, top := range []float32{2, 180} {
 		var tipBounds ui.Rect
-		tt := ui.NewTester(func(c *ui.Context) {
-			anchor := Button(c, "Anchor", ButtonSecondary).Absolute().Left(40).Top(top)
-			Tooltip(c, anchor, strings.Repeat("Helpful text ", 8)).DrawOver(func(_ *ui.Painter, r ui.Rect) { tipBounds = r })
+		tt := ui.NewTester(func() {
+			// TODO(mygo 1.0): .Top(top) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			anchor := Button("Anchor", ButtonSecondary).Style(s.Position(s.Absolute), s.Left(40), s.Top(top))
+			Tooltip(anchor, strings.Repeat("Helpful text ", 8)).DrawOver(func(_ *ui.Painter, r ui.Rect) { tipBounds = r })
 		}, 360, 260)
 		tt.Key(0, ui.KeyTab)
 		tt.Frame()
@@ -104,8 +107,8 @@ func TestTooltipPlacement(t *testing.T) {
 }
 
 func TestTooltipAbsentAnchor(t *testing.T) {
-	ui.NewTester(func(c *ui.Context) {
-		if Tooltip(c, ui.Element{}, "Hint").Valid() {
+	ui.NewTester(func() {
+		if Tooltip(ui.Element{}, "Hint").Valid() {
 			t.Fatal("absent anchor produced tooltip")
 		}
 	}, 200, 100)

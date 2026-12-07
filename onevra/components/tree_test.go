@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -18,12 +19,13 @@ func TestTreeDisclosureAndAppearance(t *testing.T) {
 					open, selected := false, ""
 					var state TreeVirtualizedState[string]
 					state.cursor = -1
-					tt := ui.NewTester(func(c *ui.Context) {
+					tt := ui.NewTester(func() {
+						c := ui.Current()
 						c.SetTheme(theme.Palette(dark))
 						original := c.Theme()
-						ui.Column(c).Disabled(disabled).Children(func() {
+						ui.Column().Disabled(disabled).Children(func() {
 							if virtual {
-								TreeVirtualized(c, &state, []string{"Folder", "Leaf"}, func(name string) []string {
+								TreeVirtualized(&state, []string{"Folder", "Leaf"}, func(name string) []string {
 									if name == "Folder" {
 										return []string{"Child"}
 									}
@@ -32,20 +34,21 @@ func TestTreeDisclosureAndAppearance(t *testing.T) {
 									if c.Theme() != original {
 										t.Error("row theme leaked")
 									}
-									Text(c, name)
-								}).Size(240, 160)
+									Text(name)
+								}).Style(s.Width(240), s.Height(160))
 							} else {
-								Tree(c, func() {
-									if TreeItem(c, "Folder", &open, selected == "Folder", func() {
+								Tree(func() {
+									// TODO(mygo 1.0): this handler changes selected, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+									TreeItem("Folder", &open, selected == "Folder", func() {
 										if c.Theme() != original {
 											t.Error("child theme leaked")
 										}
-										TreeItem(c, "Child", nil, selected == "Child", nil)
-									}).Clicked() {
+										TreeItem("Child", nil, selected == "Child", nil)
+									}).OnClick(func() {
 										selected = "Folder"
-									}
-									TreeItem(c, "Leaf", nil, false, nil)
-								}).Width(240)
+									})
+									TreeItem("Leaf", nil, false, nil)
+								}).Style(s.Width(240))
 							}
 						})
 						if c.Theme() != original {
@@ -103,6 +106,7 @@ func TestTreeDisclosureAndAppearance(t *testing.T) {
 					if dark {
 						palette = theme.DarkPalette()
 					}
+					// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 					pixel := tt.Image().RGBAAt(220, int(r.Y+r.H/2))
 					want := palette.Text.Alpha(.1).Over(palette.Background)
 					delta := func(a, b uint8) int { return max(int(a)-int(b), int(b)-int(a)) }
@@ -146,14 +150,15 @@ func TestTreeDisclosureAndAppearance(t *testing.T) {
 
 func TestTreeItemWithLeading(t *testing.T) {
 	open, arrow := true, float32(0)
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
 		arrow = c.Theme().Space(4)
-		Tree(c, func() {
-			TreeItemWithLeading(c, "Folder", &open, false, func(c *ui.Context, size float32) {
-				ui.Box(c).Size(size, size).Label("mark")
-			}, func() { TreeItem(c, "Child", nil, false, nil) })
-		}).Width(240)
+		Tree(func() {
+			TreeItemWithLeading("Folder", &open, false, func(size float32) {
+				ui.Box().Style(s.Width(size), s.Height(size)).Label("mark")
+			}, func() { TreeItem("Child", nil, false, nil) })
+		}).Style(s.Width(240))
 	}, 260, 200)
 	folder, _ := tt.Find("Folder")
 	mark, ok := tt.Find("mark")
@@ -175,16 +180,16 @@ func TestTreeVirtualizedBuildsOnlyVisibleRows(t *testing.T) {
 	for i := range items {
 		items[i] = i
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
-		TreeVirtualized(c, &state, []int{-1}, func(item int) []int {
+	tt := ui.NewTester(func() {
+		TreeVirtualized(&state, []int{-1}, func(item int) []int {
 			if item == -1 {
 				return items
 			}
 			return nil
 		}, func(item int) {
 			built++
-			ui.Textf(c, "Item %d", item)
-		}).Size(240, 160)
+			ui.Textf("Item %d", item)
+		}).Style(s.Width(240), s.Height(160))
 	}, 260, 200)
 	if built >= 1000 {
 		t.Fatalf("built %d rows", built)

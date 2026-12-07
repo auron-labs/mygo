@@ -7,6 +7,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/components/gesture"
 	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -16,7 +17,7 @@ var sample = Data{
 		{ID: "a", Label: "Alpha", Group: "projects", Openable: true},
 		{ID: "b", Label: "Beta", Group: "projects", Openable: true},
 		{ID: "c", Label: "Gamma", Group: "areas", Openable: true},
-		{ID: "file", Label: "diagram.png", Group: "projects", Size: 8, Color: ui.Hex("#e0b35a")},
+		{ID: "file", Label: "diagram.png", Group: "projects", Size: 8, Color: style.Hex("#e0b35a")},
 		{ID: "lonely", Label: "Lonely", Openable: true},
 	},
 	Edges: []Edge{
@@ -41,9 +42,9 @@ type harness struct {
 func newHarness(t *testing.T) *harness {
 	h := &harness{t: t, state: &State{}, data: sample}
 	h.opts = Options{Label: "Graph", Height: 400, Open: func(id string) { h.opened = append(h.opened, id) }}
-	h.tt = ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		View(c, h.state, h.data, h.opts)
+	h.tt = ui.NewTester(func() {
+		theme.Apply()
+		View(h.state, h.data, h.opts)
 	}, 600, 400)
 	// Reduced Motion settles the layout and camera synchronously.
 	h.tt.SetPreferences(ui.Preferences{ReduceMotion: true})
@@ -100,7 +101,7 @@ func TestViewFitsAndFiltersData(t *testing.T) {
 		}
 	}
 	file := h.state.nodes[h.state.indexOf("file")]
-	if file.diameter != 8 || file.fill != ui.Hex("#e0b35a") {
+	if file.diameter != 8 || file.fill != style.Hex("#e0b35a") {
 		t.Fatalf("node overrides ignored: %+v", file)
 	}
 	lonely := h.state.nodes[h.state.indexOf("lonely")]
@@ -123,7 +124,7 @@ func TestHoverOpenAndCursor(t *testing.T) {
 	if h.state.Hovered() != "a" {
 		t.Fatalf("hovered = %q", h.state.Hovered())
 	}
-	if h.tt.Cursor() != ui.CursorPointer {
+	if h.tt.Cursor() != style.CursorPointer {
 		t.Fatalf("cursor over openable node = %v", h.tt.Cursor())
 	}
 	depths := h.state.hoverDepths
@@ -145,7 +146,7 @@ func TestHoverOpenAndCursor(t *testing.T) {
 	}
 	r := h.canvas()
 	h.tt.Move(r.X+2, r.Y+2)
-	if h.state.Hovered() != "" || h.tt.Cursor() != ui.CursorGrab {
+	if h.state.Hovered() != "" || h.tt.Cursor() != style.CursorGrab {
 		t.Fatalf("empty space: hovered %q, cursor %v", h.state.Hovered(), h.tt.Cursor())
 	}
 }
@@ -165,6 +166,7 @@ func TestZoomAndPan(t *testing.T) {
 	}
 	// Tester scrolls carry no modifiers; platforms report them.
 	scroll := func(dx, dy float32, mods ui.Modifiers, precise bool) {
+		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 		e, _ := gesture.Classify(ui.InputEvent{Kind: ui.InputScroll, X: px - r.X, Y: py - r.Y, DX: dx, DY: dy, Mods: mods, Precise: precise})
 		h.state.navigate(e)
 	}
@@ -276,21 +278,21 @@ func TestDataUpdatesKeepLayout(t *testing.T) {
 
 func TestSlotsAndCustomColors(t *testing.T) {
 	palette := DefaultPalette(false)
-	palette.Background = ui.Hex("#102030")
+	palette.Background = style.Hex("#102030")
 	opts := Options{
 		Label: "Graph", Height: 300, EmptyText: "Nothing yet", Palette: &palette,
-		GroupColor: func(group string, index, count int, dark bool) (ui.Color, ui.Color) {
-			return ui.RGB(uint8((index*80)&0xff), 0, 0), ui.RGB(0, 0, 0)
+		GroupColor: func(group string, index, count int, dark bool) (style.Color, style.Color) {
+			return style.RGB(uint8((index*80)&0xff), 0, 0), style.RGB(0, 0, 0)
 		},
-		Overlay: func(c *ui.Context) { ui.Text(c, "Settings") },
+		Overlay: func() { ui.Text("Settings") },
 	}
 	var data Data
 	state := &State{}
-	tt := ui.NewTester(func(c *ui.Context) { View(c, state, data, opts) }, 400, 300)
+	tt := ui.NewTester(func() { View(state, data, opts) }, 400, 300)
 	if !tt.HasText("Nothing yet") || tt.HasText("Settings") {
 		t.Fatal("empty graph should show only its empty text")
 	}
-	opts.Empty = func(c *ui.Context) { ui.Text(c, "Custom empty") }
+	opts.Empty = func() { ui.Text("Custom empty") }
 	tt.Frame()
 	if !tt.HasText("Custom empty") {
 		t.Fatal("empty slot missing")
@@ -301,10 +303,10 @@ func TestSlotsAndCustomColors(t *testing.T) {
 	if !tt.HasText("Settings") {
 		t.Fatal("overlay slot missing")
 	}
-	if got := state.nodes[state.indexOf("c")].fill; got != ui.RGB(0, 0, 0) {
+	if got := state.nodes[state.indexOf("c")].fill; got != style.RGB(0, 0, 0) {
 		t.Fatalf("group color for areas (index 0) = %v", got)
 	}
-	if got := state.nodes[state.indexOf("a")].fill; got != ui.RGB(80, 0, 0) {
+	if got := state.nodes[state.indexOf("a")].fill; got != style.RGB(80, 0, 0) {
 		t.Fatalf("group color for projects (index 1) = %v", got)
 	}
 	img := tt.Image()
@@ -319,7 +321,7 @@ func TestDefaultGroupColorsSpreadHues(t *testing.T) {
 	if a == b {
 		t.Fatal("two groups share a color")
 	}
-	if got := hsl(208, 100, 50); got != ui.RGB(0, 136, 255) {
+	if got := hsl(208, 100, 50); got != style.RGB(0, 136, 255) {
 		t.Fatalf("hsl(208,100%%,50%%) = %v", got)
 	}
 }

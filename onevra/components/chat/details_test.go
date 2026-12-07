@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/components"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -14,10 +15,10 @@ func TestIndependentLazyActivityDetails(t *testing.T) {
 	var turn TurnState
 	g := &GroupState{}
 	opts := TurnOptions{ID: "turn", Status: Running, Steps: []Step{{ID: "g", Title: "Ran 2 tools", Group: g, Activities: []Activity{
-		{ID: "a", Action: "Read", Detail: "a.go", State: &a, Content: func(c *ui.Context) { builds[0]++; components.Text(c, "Read output") }},
-		{ID: "b", Action: "Run", Detail: "ls", State: &b, MaxHeight: 100, Content: func(c *ui.Context) { builds[1]++; ui.Box(c).Height(900).Shrink(0) }},
+		{ID: "a", Action: "Read", Detail: "a.go", State: &a, Content: func() { builds[0]++; components.Text("Read output") }},
+		{ID: "b", Action: "Run", Detail: "ls", State: &b, MaxHeight: 100, Content: func() { builds[1]++; ui.Box().Style(s.Height(900), s.NoShrink(true)) }},
 	}}}}
-	tt := ui.NewTester(func(c *ui.Context) { Turn(c, &turn, opts) }, 400, 400)
+	tt := ui.NewTester(func() { Turn(&turn, opts) }, 400, 400)
 	if builds != [2]int{} {
 		t.Fatal("closed activity content built")
 	}
@@ -50,8 +51,8 @@ func TestResultSummaryLimitsAndActions(t *testing.T) {
 	}
 	reviews := 0
 	selected := ""
-	tt := ui.NewTester(func(c *ui.Context) {
-		p := ResultSummary(c, &state, SummaryOptions{Title: "Results", ActionLabel: "Review", MoreLabel: "Show first 100", LessLabel: "Less", Items: items})
+	tt := ui.NewTester(func() {
+		p := ResultSummary(&state, SummaryOptions{Title: "Results", ActionLabel: "Review", MoreLabel: "Show first 100", LessLabel: "Less", Items: items})
 		if p.Action {
 			reviews++
 		}
@@ -76,12 +77,12 @@ func TestResultSummaryLimitsAndActions(t *testing.T) {
 func TestTurnFooterSurvivesFoldWithoutAnswer(t *testing.T) {
 	var state TurnState
 	state.SetExpanded(false)
-	tt := ui.NewTester(func(c *ui.Context) {
-		Turn(c, &state, TurnOptions{
+	tt := ui.NewTester(func() {
+		Turn(&state, TurnOptions{
 			ID: "turn", Summary: "Stopped", Status: Cancelled,
-			Steps:   []Step{{ID: "tool", Message: func(*ui.Context) { t.Fatal("hidden tool built") }}},
-			Footer:  func(c *ui.Context) { components.Text(c, "Artifacts") },
-			Actions: func(c *ui.Context) { components.Button(c, "Retry", components.ButtonGhost) },
+			Steps:   []Step{{ID: "tool", Message: func() { t.Fatal("hidden tool built") }}},
+			Footer:  func() { components.Text("Artifacts") },
+			Actions: func() { components.Button("Retry", components.ButtonGhost) },
 		})
 	}, 400, 300)
 	if !tt.HasText("Artifacts") || !tt.HasText("Retry") {

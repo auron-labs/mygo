@@ -74,6 +74,7 @@ const (
 // macOS, which pans across. Call it while handling the event; ok is false
 // for other input.
 func Classify(ev ui.InputEvent) (Event, bool) {
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	if ev.Kind == ui.InputZoom {
 		if ev.Scale <= 0 {
 			return Event{}, false
@@ -111,8 +112,9 @@ type Navigation struct {
 // sending scrolling and pinches to navigate. Navigation events reach
 // navigate and are taken; other input goes to other, which may be nil.
 // Call it on each build.
-func (n *Navigation) Handle(c *ui.Context, el ui.Element, navigate func(Event), other func(ui.InputEvent) bool) ui.Element {
+func (n *Navigation) Handle(el ui.Element, navigate func(Event), other func(ui.InputEvent) bool) ui.Element {
 	n.fn = navigate
+	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 	return el.HandleInput(func(ev ui.InputEvent) bool {
 		if g, ok := Classify(ev); ok && n.fn != nil {
 			n.fn(g)

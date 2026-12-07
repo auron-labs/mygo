@@ -8,6 +8,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -24,14 +25,14 @@ func tableTester(rows int, built *int) (*ui.Tester, *components.TableVirtualized
 	state := &components.TableVirtualizedState{}
 	sel := 0
 	state.List.Selected = &sel
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Fill().Children(func() {
-			components.TableVirtualized(c, state, columns, rows, func(row, col int) {
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			components.TableVirtualized(state, columns, rows, func(row, col int) {
 				if built != nil && col == 0 {
 					*built++
 				}
-				components.Text(c, fmt.Sprintf("r%d c%d", row, col))
+				components.Text(fmt.Sprintf("r%d c%d", row, col))
 			}).Grow(1)
 		})
 	}, 640, 480)
@@ -43,14 +44,14 @@ func listTester(rows int, built *int) (*ui.Tester, *components.ListState) {
 	state := &components.ListState{}
 	sel := 0
 	state.Selected = &sel
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Fill().Children(func() {
-			components.List(c, state, rows, func(row int) {
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			components.List(state, rows, func(row int) {
 				if built != nil {
 					*built++
 				}
-				components.Text(c, fmt.Sprintf("event %d", row))
+				components.Text(fmt.Sprintf("event %d", row))
 			}).Grow(1)
 		})
 	}, 640, 480)
@@ -88,7 +89,7 @@ func BenchmarkTable(b *testing.B) {
 			tt, state := tableTester(n, nil)
 			b.ReportAllocs()
 			for i := 0; b.Loop(); i++ {
-				state.List.ScrollTo(n/2+i%50, ui.Start)
+				state.List.ScrollTo(n/2+i%50, s.Start)
 				tt.Frame()
 			}
 		})
@@ -123,7 +124,7 @@ func BenchmarkList(b *testing.B) {
 			tt, state := listTester(n, nil)
 			b.ReportAllocs()
 			for i := 0; b.Loop(); i++ {
-				state.ScrollTo(n/2+i%50, ui.Start)
+				state.ScrollTo(n/2+i%50, s.Start)
 				tt.Frame()
 			}
 		})

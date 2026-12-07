@@ -4,13 +4,12 @@ import (
 	"mygo-framework/locales"
 
 	"github.com/auron-labs/mygo/onevra/components"
-	"github.com/auron-labs/mygo/ui"
 )
 
 // homePage greets the user. It reads the shared state and nothing else.
-func homePage(c *ui.Context, s *screen) {
+func homePage(s *screen) {
 	p := s.prefs.Get()
-	components.Text(c, locales.HomeWelcome(appName)).FontSize(22).Bold().Wrap()
-	components.Text(c, locales.HomeHint()).Wrap()
-	components.Text(c, locales.HomeProfile(p.Profile)).Wrap()
+	components.Text(locales.HomeWelcome(appName)).FontSize(22).Bold().Wrap()
+	components.Text(locales.HomeHint()).Wrap()
+	components.Text(locales.HomeProfile(p.Profile)).Wrap()
 }

@@ -18,7 +18,7 @@ func BenchmarkFrame(b *testing.B) {
 	rec := synthesize(time.Date(2026, 3, 1, 22, 30, 0, 0, time.UTC))
 	s := newScreen(rec)
 	defer s.close()
-	tt := ui.NewTester(func(c *ui.Context) { theme.Apply(c); s.view(c) }, 1000, 760)
+	tt := ui.NewTester(func() { theme.Apply(); s.view() }, 1000, 760)
 	rng := s.charts[0].Range
 	settle := func() {
 		b.Helper()

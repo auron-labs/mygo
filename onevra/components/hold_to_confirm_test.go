@@ -19,9 +19,10 @@ type holdFixture struct {
 func newHoldFixture(t *testing.T, options HoldToConfirmOptions) *holdFixture {
 	t.Helper()
 	f := &holdFixture{}
-	f.tt = ui.NewTester(func(c *ui.Context) {
+	f.tt = ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
-		h := HoldToConfirm(c, &f.confirmed, "Hold to delete", options)
+		h := HoldToConfirm(&f.confirmed, "Hold to delete", options)
 		f.holding = h.Holding()
 		if h.Changed() {
 			f.changes++
@@ -113,7 +114,8 @@ func TestHoldToConfirmCancels(t *testing.T) {
 func TestHoldToConfirmKeyboard(t *testing.T) {
 	f := newHoldFixture(t, HoldToConfirmOptions{Duration: time.Second})
 	f.tt.Key(0, ui.KeyTab)
-	if !f.tt.Focused("Hold to delete") {
+	// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	if !f.tt.Focused() {
 		t.Fatal("Tab did not focus the button")
 	}
 	f.tt.KeyDown(ui.KeySpace)

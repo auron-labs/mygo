@@ -6,6 +6,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -14,9 +15,10 @@ func TestMyGoIconIntegration(t *testing.T) {
 		for _, scale := range []float32{1, 2} {
 			for _, size := range []float32{16, 24, 32} {
 				t.Run(fmt.Sprintf("dark=%t/scale=%g/size=%g", dark, scale, size), func(t *testing.T) {
-					tt := ui.NewTester(func(c *ui.Context) {
-						ui.Row(c).TextColor(ui.RGB(240, 20, 80)).FontSize(size).Children(func() {
-							components.Icon(c, lucide.Search).Label("Search")
+					tt := ui.NewTester(func() {
+						// TODO(mygo 1.0): .FontSize(size) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Row().Style(s.TextColor(s.RGB(240, 20, 80)), s.FontSize(size)).Children(func() {
+							components.Icon(lucide.Search).Label("Search")
 						})
 					}, 100, 100)
 					tt.SetDark(dark)

@@ -3,6 +3,7 @@ package components
 import (
 	"testing"
 
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -12,23 +13,25 @@ func TestPopoverInteraction(t *testing.T) {
 		enabled := false
 		outside := 0
 		builds := 0
-		tt := ui.NewTester(func(c *ui.Context) {
-			ui.Column(c).Fill().Padding(20).Gap(180).Children(func() {
-				anchor := Button(c, "Open", ButtonOutline)
-				if anchor.Clicked() {
+		tt := ui.NewTester(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(20), s.Gap(180)).Children(func() {
+				anchor := Button("Open", ButtonOutline)
+				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				anchor.OnClick(func() {
 					open = !open
-				}
-				Popover(c, anchor, &open, func(panel ui.Element) {
+				})
+				Popover(anchor, &open, func(panel ui.Element) {
 					builds++
 					panel.Label("Settings")
-					Checkbox(c, &enabled, "Enabled")
-					if Button(c, "Close", ButtonSecondary).Clicked() {
+					Checkbox(&enabled, "Enabled")
+					Button("Close", ButtonSecondary).OnClick(func() {
 						open = false
-					}
+					})
 				})
-				if Button(c, "Outside", ButtonSecondary).Clicked() {
+				// TODO(mygo 1.0): this handler changes outside, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				Button("Outside", ButtonSecondary).OnClick(func() {
 					outside++
-				}
+				})
 			})
 		}, 400, 500)
 		tt.SetDark(dark)
@@ -76,12 +79,15 @@ func TestPopoverPlacement(t *testing.T) {
 	for _, top := range []float32{20, 240} {
 		open := true
 		var bounds, anchorBounds ui.Rect
-		tt := ui.NewTester(func(c *ui.Context) {
-			anchor := Button(c, "Anchor", ButtonOutline).Absolute().Left(20).Top(top)
+		tt := ui.NewTester(func() {
+			// TODO(mygo 1.0): .Top(top) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			anchor := Button("Anchor", ButtonOutline).Style(s.Position(s.Absolute), s.Left(20), s.Top(top))
 			anchor.DrawOver(func(_ *ui.Painter, r ui.Rect) { anchorBounds = r })
-			Popover(c, anchor, &open, func(panel ui.Element) {
+			Popover(anchor, &open, func(panel ui.Element) {
+				// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 				panel.Width(160).Height(100).DrawOver(func(_ *ui.Painter, r ui.Rect) { bounds = r })
-				Text(c, "Content")
+				Text("Content")
 			})
 		}, 280, 300)
 		tt.Frame()
@@ -97,13 +103,13 @@ func TestPopoverPlacement(t *testing.T) {
 func TestPopoverReportsDismissal(t *testing.T) {
 	open := true
 	var dismissed []bool
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Padding(20).Gap(180).Children(func() {
-			anchor := Button(c, "Open", ButtonOutline)
-			dismissed = append(dismissed, Popover(c, anchor, &open, func(panel ui.Element) {
-				Text(c, "Panel")
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(20), s.Gap(180)).Children(func() {
+			anchor := Button("Open", ButtonOutline)
+			dismissed = append(dismissed, Popover(anchor, &open, func(panel ui.Element) {
+				Text("Panel")
 			}).Dismissed())
-			Button(c, "Outside", ButtonSecondary)
+			Button("Outside", ButtonSecondary)
 		})
 	}, 400, 500)
 	count := func() (n int) {

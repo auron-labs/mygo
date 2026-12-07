@@ -1,12 +1,15 @@
 // Table behavior is adapted from MyGo v0.4.1 (MIT); see LICENSE.mygo.
 package components
 
-import "github.com/auron-labs/mygo/ui"
+import (
+	s "github.com/auron-labs/mygo/style"
+	"github.com/auron-labs/mygo/ui"
+	// TableVirtualizedState keeps a virtualized table's column layout, sort order,
+	// row selection and scrolling. Use one state per table and do not copy it after
+	// first use. List follows ListState's selection and activation contract: a nil
+	// List.Selected and List.Selection disables selection.
+)
 
-// TableVirtualizedState keeps a virtualized table's column layout, sort order,
-// row selection and scrolling. Use one state per table and do not copy it after
-// first use. List follows ListState's selection and activation contract: a nil
-// List.Selected and List.Selection disables selection.
 type TableVirtualizedState struct {
 	TableState
 	List ListState
@@ -23,27 +26,29 @@ type TableVirtualizedState struct {
 // Clicks, Up/Down, Home/End and Page Up/Down choose rows; Enter and double
 // clicks report List.OnSubmit. Header dragging, resizing and sorting follow
 // Table. All row styling is local; the frame theme is untouched.
-func TableVirtualized(c *ui.Context, state *TableVirtualizedState, columns []ui.TableColumn, count int, cell func(row, col int)) ui.Element {
+func TableVirtualized(state *TableVirtualizedState, columns []ui.TableColumn, count int, cell func(row, col int)) ui.Element {
+	c := ui.Current()
 	if state == nil {
 		panic("components.TableVirtualized: nil state")
 	}
 	t := c.Theme()
-	layout := newTableColumns(c, &state.TableState, columns)
-	e := ui.Column(c).Role(ui.RoleTable).Clip()
+	layout := newTableColumns(&state.TableState, columns)
+	e := ui.Column().Role(ui.RoleTable).Style(s.Overflow(s.Clip))
 	e.Children(func() {
-		head := layout.header(c)
-		list := collection(c, &state.List, count, ui.RoleNone, func(i int, item ui.Element) {
+		head := layout.header()
+		list := collection(&state.List, count, ui.RoleNone, func(i int, item ui.Element) {
 			item.Role(ui.RoleRow)
-			tableRowBackground(c, item, i, state.List.chosen(i))
+			tableRowBackground(item, i, state.List.chosen(i))
 		}, nil, func(i int) {
-			ui.Row(c).FillWidth().MinWidth(0).MinHeight(t.Space(8)).AlignItems(ui.Stretch).Children(func() {
-				layout.cells(c, ui.RoleCell, func(j int) {
+			// TODO(mygo 1.0): .MinHeight(t.Space(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MinHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Row().Style(s.Width(s.Fill), s.MinWidth(0), s.MinHeight(t.Space(8)), s.Align(s.Stretch)).Children(func() {
+				layout.cells(ui.RoleCell, func(j int) {
 					if cell != nil {
 						cell(i, j)
 					}
 				})
 			})
-		}).Grow(1).MinHeight(0).RowWidth(layout.least)
+		}).Style(s.Grow(1), s.MinHeight(0)).RowWidth(layout.least)
 		head.ScrollWith(list)
 	})
 	return e

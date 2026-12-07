@@ -6,9 +6,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
+// TODO(mygo 1.0): ui.Selection is gone: a multiple selection is a *ui.Set[K] (ui.NewSet[K]()) given to the collection's .SelectMany, one row a *ui.Signal[K] given to .Select
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // ListState owns a Onevra list's selection and MyGo's virtual scroll state.
 // Keep one state per list and do not copy it after first use. Keys must be
 // comparable and unique. Without Key, selection identifies rows by index.
@@ -48,7 +51,7 @@ type ListState struct {
 	typedAt   time.Time
 }
 
-func (s *ListState) ScrollTo(row int, align ui.Align) { s.scroll.ScrollTo(row, align) }
+func (s *ListState) ScrollTo(row int, align style.Alignment) { s.scroll.ScrollTo(row, align) }
 func (s *ListState) ScrollIntoView(row int) {
 	if s.reveal != nil {
 		s.reveal(row)
@@ -63,35 +66,37 @@ func (s *ListState) Visible() (first, last int) {
 	}
 	return s.scroll.Visible()
 }
-func (s *ListState) Focus(c *ui.Context) bool       { return s.scroll.Focus(c) }
-func (s *ListState) Focused(c *ui.Context) bool     { return s.scroll.Focused(c) }
-func (s *ListState) FocusWithin(c *ui.Context) bool { return s.scroll.FocusWithin(c) }
+func (s *ListState) Focus() bool       { return s.scroll.Focus() }
+func (s *ListState) Focused() bool     { return s.scroll.Focused() }
+func (s *ListState) FocusWithin() bool { return s.scroll.FocusWithin() }
 
 // List builds neutral, hover-free rows inside MyGo's non-selecting virtual list.
 // Give it a height or fill a bounded parent. Applications own row content and
 // spacing; builders can run during layout and must not perform application work.
 // A nil state uses MyGo's local scrolling state, without selection.
-func List(c *ui.Context, state *ListState, count int, row func(int)) ui.Element {
-	return collection(c, state, count, ui.RoleList, nil, nil, row)
+func List(state *ListState, count int, row func(int)) ui.Element {
+	return collection(state, count, ui.RoleList, nil, nil, row)
 }
 
 // collection uses the upstream list only for layout and scrolling. Its private
 // ListState never enables upstream selection, so no styled row face is created,
 // including when the layout engine builds additional rows after construction.
-func collection(c *ui.Context, s *ListState, count int, role ui.Role, decorate func(int, ui.Element), activate func(int), row func(int)) ui.Element {
+func collection(s *ListState, count int, role ui.AccessRole, decorate func(int, ui.Element), activate func(int), row func(int)) ui.Element {
 	count = max(0, count)
+	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 	var scroll *ui.ListState
 	if s != nil {
 		s.sync(count)
 		s.scroll.Key, s.scroll.KeepOffset, s.scroll.FollowEnd = s.Key, s.KeepOffset, s.FollowEnd
 		scroll = &s.scroll
 	}
-	e := ui.List(c, scroll, count).Role(role)
+	e := ui.List(scroll, count).Role(role)
 	interactive := s != nil && (s.Selected != nil || s.Selection != nil)
 	if interactive {
 		e.Focusable()
 		listKeys(e, s, count, activate)
 		if s.Label != nil {
+			// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 			e.HandleInput(func(event ui.InputEvent) bool {
 				if event.Kind != ui.InputText || event.Text == "" || event.Mods&(ui.Ctrl|ui.Cmd|ui.Alt) != 0 {
 					return false
@@ -101,28 +106,37 @@ func collection(c *ui.Context, s *ListState, count int, role ui.Role, decorate f
 			})
 		}
 	}
+	// TODO(mygo 1.0): .Rows is not in 1.0: see docs/ui/migration.md
 	return e.Rows(func(r ui.ListRow) {
 		c := r.Context
 		i := r.Index
 		t := c.Theme()
-		item := ui.Box(c).FillWidth().MinWidth(0).Radius(t.Radius).TextColor(t.Text).Role(ui.RoleListItem)
+		// TODO(mygo 1.0): .Radius(t.Radius) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .TextColor(t.Text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		item := ui.Box(c).Style(style.Width(style.Fill), style.MinWidth(0), style.Radius(t.Radius), style.TextColor(t.Text)).Role(ui.RoleListItem)
 		if interactive {
 			selected := s.chosen(i)
 			if i == s.position() {
 				e.ActiveDescendant(item)
 			}
-			item.Selected(selected).Background(ui.Transparent).TextColor(t.Text)
+			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+			item.Selected(selected).Background(style.Transparent).TextColor(t.Text)
 			if selected {
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				item.Background(t.Text.Alpha(.1))
 			}
 			// MyGo reports double-click on the second press, before the
 			// release that produces Clicked; it is not an OnClick sub-event.
+			// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
 			if item.DoubleClicked() {
 				s.setPosition(i, count)
 				s.submit(i, activate)
 			}
 			item.OnClick(func() {
-				s.Focus(c)
+				// TODO(mygo 1.0): Focus reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+				s.Focus()
+				// TODO(mygo 1.0): ClickModifiers is gone: in the element's .OnClick, ui.Current().Modifiers() returns the keys its click was made with
 				s.choose(i, count, item.ClickModifiers())
 			})
 		}

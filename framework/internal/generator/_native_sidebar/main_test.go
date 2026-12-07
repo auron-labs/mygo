@@ -37,7 +37,7 @@ func newScreen(t *testing.T, initial preferences) *screen {
 func newTester(s *screen, page string) *ui.Tester {
 	s.kept.page = page
 	s.version = "0.1.0"
-	return ui.NewTester(func(c *ui.Context) { theme.Apply(c); s.view(c) }, 1000, 640)
+	return ui.NewTester(func() { theme.Apply(); s.view() }, 1000, 640)
 }
 
 func TestImportJobProgressAndCancel(t *testing.T) {

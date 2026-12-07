@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -17,7 +18,7 @@ var sample = Data{Labels: []string{"Mon", "Tue", "Wed", "Thu"}, Series: []Series
 	{ID: "b", Label: "Beta", Values: []float64{20, 10, -10, 40}},
 }}
 
-var cartesianViews = map[string]func(*ui.Context, *State, Data, Options) ui.Element{
+var cartesianViews = map[string]func(*State, Data, Options) ui.Element{
 	"Bar": Bar, "Line": Line, "Area": Area, "StackedBar": StackedBar,
 }
 
@@ -27,10 +28,12 @@ func TestCartesianInteraction(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/%g", name, scale), func(t *testing.T) {
 				state := State{Index: -1}
 				var selected Selection
-				opts := Options{Label: "Plot", Description: "Arrow keys", EmptyText: "Empty", Detail: func(_ *ui.Context, s Selection) { selected = s }}
-				tt := ui.NewTester(func(c *ui.Context) {
-					theme.Apply(c)
-					ui.Column(c).Width(280).Scale(scale, scale).TransformOrigin(0, 0).Children(func() { view(c, &state, sample, opts) })
+				opts := Options{Label: "Plot", Description: "Arrow keys", EmptyText: "Empty", Detail: func(s Selection) { selected = s }}
+				tt := ui.NewTester(func() {
+					theme.Apply()
+					// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
+					// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+					ui.Column().Style(style.Width(280)).Scale(scale, scale).TransformOrigin(0, 0).Children(func() { view(&state, sample, opts) })
 				}, 500, 600)
 				for _, dark := range []bool{false, true} {
 					tt.SetDark(dark)
@@ -64,8 +67,8 @@ func TestCartesianInteraction(t *testing.T) {
 
 func TestSelectionTooltip(t *testing.T) {
 	state := State{Index: -1}
-	tt := ui.NewTester(func(c *ui.Context) {
-		Bar(c, &state, sample, Options{Label: "Plot", Detail: func(c *ui.Context, s Selection) { ui.Text(c, "Tip "+s.Label) }})
+	tt := ui.NewTester(func() {
+		Bar(&state, sample, Options{Label: "Plot", Detail: func(s Selection) { ui.Text("Tip " + s.Label) }})
 	}, 400, 500)
 	r, _ := tt.Find("Plot")
 	tt.Move(r.X+r.W*.92, r.Y+r.H*.3)
@@ -99,8 +102,8 @@ func TestLegendEmptyAndDataChanges(t *testing.T) {
 			data := sample
 			state := State{Index: 3}
 			var selected Selection
-			tt := ui.NewTester(func(c *ui.Context) {
-				view(c, &state, data, Options{Label: "Plot", EmptyText: "Empty", Detail: func(_ *ui.Context, s Selection) { selected = s }})
+			tt := ui.NewTester(func() {
+				view(&state, data, Options{Label: "Plot", EmptyText: "Empty", Detail: func(s Selection) { selected = s }})
 			}, 280, 500)
 			if err := tt.Click("Beta"); err != nil {
 				t.Fatal(err)
@@ -139,22 +142,22 @@ func TestLegendEmptyAndDataChanges(t *testing.T) {
 }
 
 func TestDisabledCharts(t *testing.T) {
-	views := map[string]func(*ui.Context, *State){
-		"Donut": func(c *ui.Context, state *State) {
-			Donut(c, state, []Slice{{ID: "a", Label: "Alpha", Value: 2}, {ID: "b", Label: "Beta", Value: 3}}, Options{Label: "Plot"})
+	views := map[string]func(*State){
+		"Donut": func(state *State) {
+			Donut(state, []Slice{{ID: "a", Label: "Alpha", Value: 2}, {ID: "b", Label: "Beta", Value: 3}}, Options{Label: "Plot"})
 		},
-		"Bubble": func(c *ui.Context, state *State) {
-			Bubble(c, state, []Slice{{ID: "a", Label: "Alpha", Value: 2}, {ID: "b", Label: "Beta", Value: 3}}, Options{Label: "Plot"})
+		"Bubble": func(state *State) {
+			Bubble(state, []Slice{{ID: "a", Label: "Alpha", Value: 2}, {ID: "b", Label: "Beta", Value: 3}}, Options{Label: "Plot"})
 		},
 	}
 	for name, view := range cartesianViews {
-		views[name] = func(c *ui.Context, state *State) { view(c, state, sample, Options{Label: "Plot"}) }
+		views[name] = func(state *State) { view(state, sample, Options{Label: "Plot"}) }
 	}
 	for name, view := range views {
 		t.Run(name, func(t *testing.T) {
 			state := State{Index: -1}
-			tt := ui.NewTester(func(c *ui.Context) {
-				ui.Column(c).Fill().Disabled(true).Children(func() { view(c, &state) })
+			tt := ui.NewTester(func() {
+				ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Disabled(true).Children(func() { view(&state) })
 			}, 280, 500)
 			if err := tt.Click("Plot"); err != nil {
 				t.Fatal(err)
@@ -200,9 +203,9 @@ func TestDomainAndMissingValues(t *testing.T) {
 func TestDonutSelectionAndFiltering(t *testing.T) {
 	data := []Slice{{ID: "a", Label: "Alpha", Value: 3}, {ID: "zero", Label: "Zero"}, {ID: "b", Label: "Beta", Value: 1}, {ID: "bad", Label: "Invalid", Value: math.Inf(1)}}
 	state := State{Index: -1}
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		Donut(c, &state, data, Options{Label: "Plot", EmptyText: "Empty", FormatValue: func(v float64) string { return fmt.Sprintf("%.0f h", v) }})
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		Donut(&state, data, Options{Label: "Plot", EmptyText: "Empty", FormatValue: func(v float64) string { return fmt.Sprintf("%.0f h", v) }})
 	}, 280, 500)
 	if tt.HasText("Zero") || tt.HasText("Invalid") || !tt.HasText("4 h") {
 		t.Fatal("donut did not filter invalid values or format the total")
@@ -284,10 +287,11 @@ func TestBubblePacking(t *testing.T) {
 func TestBubbleSprings(t *testing.T) {
 	data := []Slice{{ID: "a", Label: "Alpha", Value: 9}, {ID: "b", Label: "Beta", Value: 4}}
 	rest := map[bubbleKey]bool{}
-	tt := ui.NewTester(func(c *ui.Context) {
-		e := Bubble(c, nil, data, Options{Label: "Plot"})
+	tt := ui.NewTester(func() {
+		e := Bubble(nil, data, Options{Label: "Plot"})
 		for _, s := range data {
 			for part := range bubbleLifted {
+				// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 				rest[bubbleKey{s.ID, part}] = e.Settled(bubbleKey{s.ID, part})
 			}
 		}
@@ -314,9 +318,9 @@ func TestBubbleSprings(t *testing.T) {
 func TestBubbleSelectionAndFiltering(t *testing.T) {
 	data := []Slice{{ID: "a", Label: "Alpha", Value: 9}, {ID: "zero", Label: "Zero"}, {ID: "b", Label: "Beta", Value: 1}, {ID: "bad", Label: "Invalid", Value: math.NaN()}}
 	state := State{Index: -1}
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		Bubble(c, &state, data, Options{Label: "Plot", EmptyText: "Empty", FormatValue: func(v float64) string { return fmt.Sprintf("%.0f h", v) }})
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		Bubble(&state, data, Options{Label: "Plot", EmptyText: "Empty", FormatValue: func(v float64) string { return fmt.Sprintf("%.0f h", v) }})
 	}, 320, 500)
 	if tt.HasText("Zero") || tt.HasText("Invalid") {
 		t.Fatal("bubbles did not filter invalid values")
@@ -364,17 +368,17 @@ func TestBubbleSelectionAndFiltering(t *testing.T) {
 
 func TestLocalStateAndSlots(t *testing.T) {
 	selected := [2]Selection{{Index: -1}, {Index: -1}}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() {
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 			for i := range 2 {
-				ui.Box(c).Key(i).FillWidth().Children(func() {
-					Line(c, nil, sample, Options{
+				ui.Box().Key(i).Style(style.Width(style.Fill)).Children(func() {
+					Line(nil, sample, Options{
 						Label: fmt.Sprint(i), PlotHeight: 100, HideLegend: true,
-						Detail: func(_ *ui.Context, s Selection) { selected[i] = s },
+						Detail: func(s Selection) { selected[i] = s },
 					})
 				})
 			}
-			Bar(c, nil, Data{}, Options{PlotHeight: 60, Empty: func(c *ui.Context) { ui.Text(c, "Custom empty") }})
+			Bar(nil, Data{}, Options{PlotHeight: 60, Empty: func() { ui.Text("Custom empty") }})
 		})
 	}, 280, 450)
 	if err := tt.Click("0"); err != nil {
@@ -389,9 +393,9 @@ func TestLocalStateAndSlots(t *testing.T) {
 func TestSplitBarHighlightAndToggle(t *testing.T) {
 	data := []Slice{{ID: "a", Label: "Alpha", Value: 3}, {ID: "zero", Label: "Zero"}, {ID: "b", Label: "Beta", Value: 1}}
 	state := State{Index: -1}
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		SplitBar(c, &state, data, Options{Label: "Plot", FormatValue: func(v float64) string { return fmt.Sprintf("%.0f h", v) }})
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		SplitBar(&state, data, Options{Label: "Plot", FormatValue: func(v float64) string { return fmt.Sprintf("%.0f h", v) }})
 	}, 360, 300)
 	for _, text := range []string{"Total", "4 h", "75.0%", "25.0%"} {
 		if !tt.HasText(text) {
@@ -453,8 +457,9 @@ func TestSplitBarEdgesReflow(t *testing.T) {
 	state := State{Index: -1}
 	data := []Slice{{ID: "a", Label: "A", Value: 1}, {ID: "b", Label: "B", Value: 1}}
 	var edges []float64
-	tt := ui.NewTester(func(c *ui.Context) {
-		e := SplitBar(c, &state, data, Options{Label: "Plot", AnimationDuration: time.Second})
+	tt := ui.NewTester(func() {
+		e := SplitBar(&state, data, Options{Label: "Plot", AnimationDuration: time.Second})
+		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 		edges = ui.Local(e, "onevra.chart.split", func() splitMotion { return splitMotion{} }).edges
 	}, 360, 300)
 	edge := func() float64 { return edges[0] }
@@ -479,28 +484,28 @@ func TestSplitBarEdgesReflow(t *testing.T) {
 
 func TestSplitBarFadingLabelStaysInvisible(t *testing.T) {
 	slices := []Slice{
-		{ID: "a", Label: "Alpha", Value: 3, Color: ui.Hex("#8a2c00")},
-		{ID: "b", Label: "Beta", Value: 1, Color: ui.Hex("#cbbfae")},
+		{ID: "a", Label: "Alpha", Value: 3, Color: style.Hex("#8a2c00")},
+		{ID: "b", Label: "Beta", Value: 1, Color: style.Hex("#cbbfae")},
 	}
 	state := State{Index: -1}
-	var text ui.Color
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		text = c.Theme().Text
-		SplitBar(c, &state, slices, Options{Label: "Plot"})
+	var text style.Color
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		text = style.Palette.Text
+		SplitBar(&state, slices, Options{Label: "Plot"})
 	}, 360, 300)
 	// The bar's width is known only after a frame, then labels fade in.
 	for range 2 {
 		tt.Advance(time.Second)
 		tt.Frame()
 	}
-	near := func(got stdcolor.RGBA, want ui.Color) bool {
+	near := func(got stdcolor.RGBA, want style.Color) bool {
 		diff := func(a, b uint8) bool { return int(a)-int(b) <= 2 && int(b)-int(a) <= 2 }
 		return got.A == 255 && diff(got.R, want.R) && diff(got.G, want.G) && diff(got.B, want.B)
 	}
 	// paint counts the segment's white and theme-text glyph pixels.
 	paint := func(img *image.RGBA) (white, dark int, found bool) {
-		fill := ui.Hex("#8a2c00")
+		fill := style.Hex("#8a2c00")
 		var rows []int
 		for y := img.Bounds().Min.Y; y < img.Bounds().Max.Y; y++ {
 			n := 0

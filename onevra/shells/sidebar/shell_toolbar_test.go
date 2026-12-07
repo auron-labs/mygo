@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -12,12 +13,15 @@ func TestShellToolbarPlacement(t *testing.T) {
 	s, _ := fixture()
 	var body ui.Rect
 	clicks := 0
-	s.options.Left = func(c *ui.Context) { ui.Box(c).Fill().DrawOver(func(_ *ui.Painter, r ui.Rect) { body = r }) }
-	s.options.LeftToolbar = func(c *ui.Context) {
-		ui.Spacer(c)
-		if IconButton(c, lucide.Settings(), "Settings").Clicked() {
+	s.options.Left = func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).DrawOver(func(_ *ui.Painter, r ui.Rect) { body = r })
+	}
+	s.options.LeftToolbar = func() {
+		ui.Spacer()
+		// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		IconButton(lucide.Settings(), "Settings").OnClick(func() {
 			clicks++
-		}
+		})
 	}
 	tt := ui.NewTester(s.view, 820, 600)
 	tt.SetTitleBar(ui.TitleBar{Height: 48, Left: 80})
@@ -40,7 +44,7 @@ func TestShellToolbarPlacement(t *testing.T) {
 	}
 	s.SetLeftExpanded(true)
 	tt.Frame()
-	s.SetPage(func(*ui.Context) {})
+	s.SetPage(func() {})
 	tt.Frame()
 	if _, ok := tt.Find("Settings"); ok {
 		t.Fatal("replacement page retains sidebar toolbar")

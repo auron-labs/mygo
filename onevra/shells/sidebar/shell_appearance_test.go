@@ -4,27 +4,28 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
 func TestShellTheme(t *testing.T) {
 	custom := ui.LightTheme()
-	custom.Background = ui.Hex("#123456")
+	custom.Background = style.Hex("#123456")
 	for _, tc := range []struct {
 		name  string
-		theme func(*ui.Context) *ui.Theme
+		theme func() *ui.Theme
 		dark  bool
-		want  ui.Color
+		want  style.Color
 	}{
 		{"MyGo default", nil, false, ui.LightTheme().Background},
 		{"MyGo default dark", nil, true, ui.DarkTheme().Background},
 		{"Onevra", theme.Onevra, false, theme.LightPalette().Background},
 		{"Onevra dark", theme.Onevra, true, theme.DarkPalette().Background},
-		{"custom", func(*ui.Context) *ui.Theme { return custom }, false, custom.Background},
+		{"custom", func() *ui.Theme { return custom }, false, custom.Background},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var content ui.Color
-			s := newShell(ShellOptions{Theme: tc.theme, Content: func(c *ui.Context) { content = c.Theme().Background }})
+			var content style.Color
+			s := newShell(ShellOptions{Theme: tc.theme, Content: func() { content = style.Palette.Background }})
 			tt := ui.NewTester(s.view, 400, 300)
 			tt.SetDark(tc.dark)
 			if content != tc.want {

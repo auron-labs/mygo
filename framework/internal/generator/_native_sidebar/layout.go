@@ -38,7 +38,9 @@ func (h *staticLeft) SetLeftWidth(w float32) { h.width = w }
 // user chose when the rail takes over and restores it when the window widens
 // again. It only calls SetLeftWidth when the width must change, since each call
 // requests another frame.
-func (s *screen) syncRail(c *ui.Context) (rail bool) {
+func (s *screen) syncRail() (rail bool) {
+	c := ui.Current()
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	width, _ := c.Size()
 	rail = width < railBreakpoint
 	if s.host == nil {

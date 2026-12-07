@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/theme"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -15,16 +16,18 @@ func TestTagInput(t *testing.T) {
 		changes := 0
 		var control *TagInputControl
 		var st *tagInputState
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme.Palette(dark))
-			ui.Column(c).Gap(8).Padding(8).Children(func() {
-				control = TagInput(c, &tags).Label("Topics").Placeholder("Add a topic")
+			ui.Column().Style(s.Gap(8), s.Padding(8)).Children(func() {
+				control = TagInput(&tags).Label("Topics").Placeholder("Add a topic")
 				control.Width(300)
+				// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 				st = *ui.Local(control.Element, "tag-input", func() *tagInputState { return nil })
 				if control.Changed() {
 					changes++
 				}
-				Button(c, "Outside", ButtonOutline)
+				Button("Outside", ButtonOutline)
 			})
 		}, 400, 200)
 		state := func() *tagInputState { return st }
@@ -118,7 +121,8 @@ func TestTagInput(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Frame()
-		if state().picked != "tokens" || !tt.Focused("Topics") {
+		// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+		if state().picked != "tokens" || !tt.Focused() {
 			t.Fatalf("click picked %q", state().picked)
 		}
 		if err := tt.Click("tokens"); err != nil {
@@ -134,7 +138,8 @@ func TestTagInput(t *testing.T) {
 			t.Fatal(err)
 		}
 		want("design", "tokens", "b", "x")
-		if !tt.Focused("Topics") {
+		// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+		if !tt.Focused() {
 			t.Fatal("remove did not focus the field")
 		}
 		announced := tt.Announcements()
@@ -149,12 +154,13 @@ func TestTagInput(t *testing.T) {
 func TestTagInputHeight(t *testing.T) {
 	tags := []string{"one"}
 	var box, field ui.Rect
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(theme.Palette(false))
-		ui.Column(c).Gap(8).Padding(8).Children(func() {
+		ui.Column().Style(s.Gap(8), s.Padding(8)).Children(func() {
 			draft := ""
-			box = TextBox(c, &draft, TextBoxOptions{}).Width(240).LayoutBounds()
-			field = TagInput(c, &tags).Label("Tags").Width(240).LayoutBounds()
+			box = TextBox(&draft, TextBoxOptions{}).Style(s.Width(240)).LayoutBounds()
+			field = TagInput(&tags).Label("Tags").Width(240).LayoutBounds()
 		})
 	}, 300, 300)
 	tt.Frame()
@@ -173,11 +179,12 @@ func TestTagInputHeight(t *testing.T) {
 
 // accentSpan returns the outermost columns on row y drawn close to accent,
 // where the pick ring's border crosses it.
-func accentSpan(tt *ui.Tester, accent ui.Color, y float32, start, end int) (left, right float32) {
+func accentSpan(tt *ui.Tester, accent s.Color, y float32, start, end int) (left, right float32) {
 	img := tt.Image()
 	left, right = -1, -1
 	r, g, b := accent.R, accent.G, accent.B
 	for x := start; x < end; x++ {
+		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		p := img.RGBAAt(x, int(y))
 		d := func(a, b uint8) int { return max(int(a)-int(b), int(b)-int(a)) }
 		if d(p.R, r)+d(p.G, g)+d(p.B, b) < 60 {

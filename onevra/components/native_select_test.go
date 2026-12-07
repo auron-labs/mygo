@@ -13,10 +13,11 @@ func TestNativeSelect(t *testing.T) {
 		for _, disabled := range []bool{false, true} {
 			choice, changes := 1, 0
 			options := []NativeSelectOption[int]{{1, "Small", false}, {2, "Large", false}, {3, "Unavailable", true}}
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetTheme(theme.Palette(dark))
-				ui.Column(c).Disabled(disabled).Children(func() {
-					s := NativeSelect(c, &choice, options)
+				ui.Column().Disabled(disabled).Children(func() {
+					s := NativeSelect(&choice, options)
 					s.Trigger.Label("Size")
 					if s.Changed() {
 						changes++
@@ -65,8 +66,8 @@ func TestNativeSelect(t *testing.T) {
 
 func TestNativeSelectEmpty(t *testing.T) {
 	choice := "unknown"
-	tt := ui.NewTester(func(c *ui.Context) {
-		NativeSelect(c, &choice, []NativeSelectOption[string]{}).Trigger.Label("Empty")
+	tt := ui.NewTester(func() {
+		NativeSelect(&choice, []NativeSelectOption[string]{}).Trigger.Label("Empty")
 	}, 200, 100)
 	if err := tt.Click("Empty"); err != nil {
 		t.Fatal(err)

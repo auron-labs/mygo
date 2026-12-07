@@ -1,23 +1,25 @@
 package mygomcp
 
 import (
-	"fmt"
 	"slices"
 	"testing"
 
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
 func TestZoomedFixtureCoordinates(t *testing.T) {
-	s := testService(t, Fixture{Name: "zoom", Width: 321, Height: 201, Scale: 1.25, Factory: func() (func(*ui.Context), func(), error) {
+	s := testService(t, Fixture{Name: "zoom", Width: 321, Height: 201, Scale: 1.25, Factory: func() (func(), func(), error) {
 		clicks := 0
-		return func(c *ui.Context) {
+		return func() {
+			c := ui.Current()
 			c.SetZoom(1.5)
-			ui.Column(c).Padding(10).Children(func() {
-				if ui.Button(c, "Increment").Label("Counter button").Size(100, 40).Clicked() {
+			ui.Column().Style(style.Padding(10)).Children(func() {
+				// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				ui.Button("Increment").Label("Counter button").Style(style.Width(100), style.Height(40)).OnClick(func() {
 					clicks++
-				}
-				ui.Text(c, fmt.Sprintf("Clicks: %d", clicks))
+				})
+				ui.Textf("Clicks: %d", clicks)
 			})
 		}, nil, nil
 	}})
@@ -44,12 +46,13 @@ func TestZoomedFixtureCoordinates(t *testing.T) {
 }
 
 func TestDecimalInputThroughMCP(t *testing.T) {
-	s := testService(t, Fixture{Name: "decimal", Width: 400, Height: 150, Factory: func() (func(*ui.Context), func(), error) {
+	s := testService(t, Fixture{Name: "decimal", Width: 400, Height: 150, Factory: func() (func(), func(), error) {
 		amount := "0.00"
-		return func(c *ui.Context) {
-			ui.Column(c).AlignItems(ui.Start).Children(func() {
-				ui.DecimalInput(c, &amount, "0", "", "0.01").Label("Amount")
-				ui.Text(c, "Value: "+amount)
+		return func() {
+			ui.Column().Style(style.Align(style.Start)).Children(func() {
+				// TODO(mygo 1.0): ui.DecimalInput takes a signal in 1.0, not a pointer: keep amount in a *ui.Signal and pass it
+				ui.DecimalInput(&amount, "0", "", "0.01").Label("Amount")
+				ui.Text("Value: " + amount)
 			})
 		}, nil, nil
 	}})

@@ -47,6 +47,7 @@ type accessInfo struct {
 	Elements  []accessElement `json:"elements"`
 }
 
+// TODO(mygo 1.0): ui.RoleAuto is gone: set no role, and the element's own is used
 // roleNames names every ui.Role, indexed by its value; ui.Role has no String.
 var roleNames = [...]string{
 	ui.RoleAuto: "auto", ui.RoleNone: "none", ui.RoleGroup: "group", ui.RoleText: "text",
@@ -68,15 +69,15 @@ var roleNames = [...]string{
 	ui.RoleContentInfo: "content_info", ui.RoleComplementary: "complementary", ui.RoleForm: "form",
 }
 
-var roleByName = func() map[string]ui.Role {
-	m := make(map[string]ui.Role, len(roleNames))
+var roleByName = func() map[string]ui.AccessRole {
+	m := make(map[string]ui.AccessRole, len(roleNames))
 	for r, n := range roleNames {
-		m[n] = ui.Role(r)
+		m[n] = ui.AccessRole(r)
 	}
 	return m
 }()
 
-func roleName(r ui.Role) string {
+func roleName(r ui.AccessRole) string {
 	if int(r) < len(roleNames) && roleNames[r] != "" {
 		return roleNames[r]
 	}

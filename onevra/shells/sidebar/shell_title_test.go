@@ -3,14 +3,15 @@ package sidebar
 import (
 	"testing"
 
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
 func TestShellContentTitle(t *testing.T) {
 	s, _ := fixture()
 	var title ui.Rect
-	s.options.ContentTitle = func(c *ui.Context) {
-		ui.Text(c, "Current document").SingleLine().Grow(1).MinWidth(0).DrawOver(func(_ *ui.Painter, r ui.Rect) { title = r })
+	s.options.ContentTitle = func() {
+		ui.Text("Current document").Style(style.SingleLine(true), style.Grow(1), style.MinWidth(0)).DrawOver(func(_ *ui.Painter, r ui.Rect) { title = r })
 	}
 	tt := ui.NewTester(s.view, 820, 600)
 	tt.SetTitleBar(ui.TitleBar{Height: 48, Left: 80})
@@ -32,7 +33,7 @@ func TestShellContentTitle(t *testing.T) {
 			}
 		}
 	}
-	s.SetPage(func(*ui.Context) {})
+	s.SetPage(func() {})
 	tt.Frame()
 	if tt.HasText("Current document") {
 		t.Fatal("replacement page retained content title")

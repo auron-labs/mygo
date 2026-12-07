@@ -8,6 +8,7 @@ import (
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/onevra/internal/phone"
 	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -42,14 +43,14 @@ func TestPhoneShellTabsSwitchContent(t *testing.T) {
 	onPhone(t)
 	route := "home"
 	s := newShell(ShellOptions{
-		Content: func(c *ui.Context) { ui.Text(c, "Body "+route) },
-		Tabs: func(*ui.Context) []Tab {
+		Content: func() { ui.Text("Body " + route) },
+		Tabs: func() []Tab {
 			return []Tab{
 				{Icon: lucide.House(), Label: "Home", Selected: route == "home", OnSelect: func() { route = "home" }},
 				{Icon: lucide.FolderInput(), Label: "Import", Badge: 2, Selected: route == "import", OnSelect: func() { route = "import" }},
 			}
 		},
-		Theme: func(*ui.Context) *ui.Theme { return theme.LightPalette() },
+		Theme: func() *ui.Theme { return theme.LightPalette() },
 	})
 	s.host = &fakeWindow{}
 	tt := ui.NewTester(s.view, 390, 844)
@@ -91,18 +92,19 @@ func TestPhoneShellPushesFooterRoutes(t *testing.T) {
 	route := "home"
 	backs := 0
 	s := newShell(ShellOptions{
-		Content:      func(c *ui.Context) { ui.Text(c, "Body "+route) },
-		ContentTitle: func(c *ui.Context) { components.Text(c, "Now "+route).Bold().SingleLine() },
-		Tabs: func(*ui.Context) []Tab {
+		Content:      func() { ui.Text("Body " + route) },
+		ContentTitle: func() { components.Text("Now " + route).Bold().SingleLine() },
+		Tabs: func() []Tab {
 			return []Tab{{Label: "Home", Selected: route == "home", OnSelect: func() { route = "home" }}}
 		},
-		TopActions: func(c *ui.Context) {
-			if IconButton(c, lucide.Settings(), "Open settings").Clicked() {
+		TopActions: func() {
+			// TODO(mygo 1.0): this handler changes route, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			IconButton(lucide.Settings(), "Open settings").OnClick(func() {
 				route = "settings"
-			}
+			})
 		},
 		OnBack: func() { route, backs = "home", backs+1 },
-		Theme:  func(*ui.Context) *ui.Theme { return theme.LightPalette() },
+		Theme:  func() *ui.Theme { return theme.LightPalette() },
 	})
 	s.host = &fakeWindow{}
 	tt := ui.NewTester(s.view, 390, 844)
@@ -139,13 +141,13 @@ func TestPhoneShellPushesFooterRoutes(t *testing.T) {
 func TestPhoneShellOmitsDesktopChrome(t *testing.T) {
 	onPhone(t)
 	s := newShell(ShellOptions{
-		Left:         func(c *ui.Context) { ui.Text(c, "Navigation") },
-		LeftToolbar:  func(c *ui.Context) { ui.Text(c, "Footer") },
-		LeftHeader:   func(c *ui.Context) { ui.Text(c, "Left head") },
-		Right:        func(c *ui.Context) { ui.Text(c, "Inspector") },
-		RightHeader:  func(c *ui.Context) { ui.Text(c, "Right head") },
-		ContentTitle: func(c *ui.Context) { components.Text(c, "Title").Bold() },
-		Content:      func(c *ui.Context) { ui.Box(c).Fill().Label("Body") },
+		Left:         func() { ui.Text("Navigation") },
+		LeftToolbar:  func() { ui.Text("Footer") },
+		LeftHeader:   func() { ui.Text("Left head") },
+		Right:        func() { ui.Text("Inspector") },
+		RightHeader:  func() { ui.Text("Right head") },
+		ContentTitle: func() { components.Text("Title").Bold() },
+		Content:      func() { ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Label("Body") },
 	})
 	tt := ui.NewTester(s.view, 390, 844)
 	tt.SetInsets(phoneTopInset, 12, phoneBottomInset, 9)
@@ -171,7 +173,7 @@ func TestPhoneShellOmitsDesktopChrome(t *testing.T) {
 		t.Fatalf("the top bar's title sits in the status bar's room: %+v ok=%v", r, ok)
 	}
 	// A replacement page takes the whole window: no top bar, no tabs.
-	s.SetPage(func(c *ui.Context) { ui.Text(c, "Takeover") })
+	s.SetPage(func() { ui.Text("Takeover") })
 	tt.Frame()
 	if !tt.HasText("Takeover") || tt.HasText("Title") || tt.HasText("Body") {
 		t.Fatalf("a replacement page did not take the window: %q", tt.Texts())
@@ -189,8 +191,9 @@ func TestPhoneToastsClearTheSafeArea(t *testing.T) {
 	onPhone(t)
 	const w, h = 390.0, 844.0
 	for _, placement := range []components.ToastPlacement{components.ToastTop, components.ToastBottom} {
-		s := newShell(ShellOptions{Toasts: components.ToastOptions{Placement: placement}, Content: func(c *ui.Context) {
-			if components.Button(c, "Save", components.ButtonPrimary).Clicked() {
+		s := newShell(ShellOptions{Toasts: components.ToastOptions{Placement: placement}, Content: func() {
+			c := ui.Current()
+			if components.Button("Save", components.ButtonPrimary).Clicked() {
 				c.AddToast(ui.Toast{Title: "Saved", Timeout: -1})
 			}
 		}})

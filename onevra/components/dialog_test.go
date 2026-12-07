@@ -7,17 +7,18 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
 func TestDialogLayers(t *testing.T) {
 	for _, protected := range []bool{false, true} {
 		outer, inner := true, true
-		tt := ui.NewTester(func(c *ui.Context) {
-			Dialog(c, &outer, DialogOptions{Label: "Outer"}, func(p ui.Element) {
-				Button(c, "Outer action", ButtonPrimary)
-				Dialog(c, &inner, DialogOptions{Label: "Inner", DisableBackdropClose: protected}, func(p ui.Element) {
-					Button(c, "Inner action", ButtonPrimary)
+		tt := ui.NewTester(func() {
+			Dialog(&outer, DialogOptions{Label: "Outer"}, func(p ui.Element) {
+				Button("Outer action", ButtonPrimary)
+				Dialog(&inner, DialogOptions{Label: "Inner", DisableBackdropClose: protected}, func(p ui.Element) {
+					Button("Inner action", ButtonPrimary)
 				})
 			})
 		}, 600, 500)
@@ -44,8 +45,8 @@ func TestAlertDialogResults(t *testing.T) {
 	for _, action := range []string{"OK", "Cancel", "backdrop", "escape"} {
 		open := true
 		var results []DialogResult
-		tt := ui.NewTester(func(c *ui.Context) {
-			r := AlertDialog(c, &open, AlertDialogOptions{Title: "Question", Message: "Continue?", ConfirmLabel: "OK", CancelLabel: "Cancel"})
+		tt := ui.NewTester(func() {
+			r := AlertDialog(&open, AlertDialogOptions{Title: "Question", Message: "Continue?", ConfirmLabel: "OK", CancelLabel: "Cancel"})
 			if r != DialogNone {
 				results = append(results, r)
 			}
@@ -78,10 +79,12 @@ func TestDialogViewportClearance(t *testing.T) {
 			t.Run(fmt.Sprintf("%dx%d/panel-%g", size[0], size[1], height), func(t *testing.T) {
 				open := true
 				var bounds ui.Rect
-				tt := ui.NewTester(func(c *ui.Context) {
-					Dialog(c, &open, DialogOptions{Label: "Geometry"}, func(p ui.Element) {
+				tt := ui.NewTester(func() {
+					Dialog(&open, DialogOptions{Label: "Geometry"}, func(p ui.Element) {
+						// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
+						// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 						p.Width(1000).Height(height).DrawOver(func(_ *ui.Painter, r ui.Rect) { bounds = r })
-						Text(c, "Content")
+						Text("Content")
 					})
 				}, size[0], size[1])
 				tt.SetPreferences(ui.Preferences{ReduceMotion: true})
@@ -105,10 +108,10 @@ func TestDialogViewportClearance(t *testing.T) {
 func TestDialogGeometryAndNotice(t *testing.T) {
 	open := true
 	var bounds ui.Rect
-	tt := ui.NewTester(func(c *ui.Context) {
-		Dialog(c, &open, DialogOptions{DisableEscapeClose: true, DisableBackdropClose: true}, func(p ui.Element) {
+	tt := ui.NewTester(func() {
+		Dialog(&open, DialogOptions{DisableEscapeClose: true, DisableBackdropClose: true}, func(p ui.Element) {
 			p.DrawOver(func(_ *ui.Painter, r ui.Rect) { bounds = r })
-			Text(c, "Body")
+			Text("Body")
 		})
 	}, 280, 480)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
@@ -121,8 +124,8 @@ func TestDialogGeometryAndNotice(t *testing.T) {
 	if !open {
 		t.Fatal("protected dialog closed")
 	}
-	notice := ui.NewTester(func(c *ui.Context) {
-		AlertDialog(c, &open, AlertDialogOptions{Title: "Notice", ConfirmLabel: "OK", CancelLabel: "Cancel", HideCancel: true})
+	notice := ui.NewTester(func() {
+		AlertDialog(&open, AlertDialogOptions{Title: "Notice", ConfirmLabel: "OK", CancelLabel: "Cancel", HideCancel: true})
 	}, 400, 400)
 	if notice.HasText("Cancel") || !notice.HasText("OK") {
 		t.Fatal("notice actions")
@@ -136,25 +139,28 @@ func TestDialogTransitions(t *testing.T) {
 		if !nested {
 			outer = false
 		}
-		tt := ui.NewTester(func(c *ui.Context) {
-			ui.Box(c).Fill().Background(ui.RGB(255, 255, 255))
+		tt := ui.NewTester(func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(255, 255, 255)))
 			inner := func() {
-				Dialog(c, &open, DialogOptions{Label: "Inner"}, func(ui.Element) {
-					Text(c, "Inner")
+				Dialog(&open, DialogOptions{Label: "Inner"}, func(ui.Element) {
+					Text("Inner")
 					// Their paint callbacks must survive the exiting copy's later passes.
-					IconButton(c, lucide.Settings(), "Settings", IconButtonPlain)
-					Checkbox(c, &checked, "Check")
-					Radio(c, &choice, 1, "Choice")
-					FloatingButtonGroup(c, "Actions", FloatingButtonGroupMuted, ui.Horizontal, []FloatingButtonGroupItem{{ID: "share", Label: "Share", Toggle: true, On: true}})
+					IconButton(lucide.Settings(), "Settings", IconButtonPlain)
+					Checkbox(&checked, "Check")
+					Radio(&choice, 1, "Choice")
+					FloatingButtonGroup("Actions", FloatingButtonGroupMuted, ui.Horizontal, []FloatingButtonGroupItem{{ID: "share", Label: "Share", Toggle: true, On: true}})
 				})
 			}
 			if nested {
-				Dialog(c, &outer, DialogOptions{Label: "Outer"}, func(ui.Element) { inner() })
+				Dialog(&outer, DialogOptions{Label: "Outer"}, func(ui.Element) { inner() })
 			} else {
 				inner()
 			}
 		}, 400, 300)
-		dim := func() uint8 { return 255 - tt.Image().RGBAAt(2, 2).R }
+		dim := func() uint8 {
+			// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
+			return 255 - tt.Image().RGBAAt(2, 2).R
+		}
 		tt.Frame()
 		base := dim()
 		open = true

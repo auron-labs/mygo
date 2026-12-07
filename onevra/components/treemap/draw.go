@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	mygostyle "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -99,15 +100,16 @@ func (v *view) draw(p *ui.Painter, r ui.Rect, t *ui.Theme, active int, focused b
 		// the way.
 		v.labels(p, t, tl, b, radius, 1, e < 1 && tl.from != tl.rect)
 	}
-	outline := func(i int, width float32, c ui.Color) {
+	outline := func(i int, width float32, c mygostyle.Color) {
 		tl := v.tiles[i]
 		b := offset(inset(lerp(tl.from, tl.rect, e), -.5, -.5), r)
 		radius := v.radius(b, tl.depth)
-		if c == (ui.Color{}) {
+		if c == (mygostyle.Color{}) {
+			// TODO(mygo 1.0): p.FocusRing takes one radius in 1.0, not four: p.FocusRing(r, radius) (was [4]float32{radius, radius, radius, radius})
 			p.FocusRing(b, [4]float32{radius, radius, radius, radius})
 			return
 		}
-		p.Stroke(b, c, radius, width)
+		p.Border(b, c, width, radius)
 	}
 	// The shown level's tile under the pointer is what a click drills into;
 	// as in charts, a ring in its own color marks it.
@@ -120,7 +122,7 @@ func (v *view) draw(p *ui.Painter, r ui.Rect, t *ui.Theme, active int, focused b
 	}
 	if active >= 0 && active < len(v.tiles) {
 		if focused {
-			outline(active, 0, ui.Color{})
+			outline(active, 0, mygostyle.Color{})
 		} else {
 			outline(active, 2, v.tiles[active].color.Mix(t.Text, .2))
 		}
@@ -137,10 +139,10 @@ func (v *view) fill(p *ui.Painter, t *ui.Theme, tl tile, b ui.Rect, amount, radi
 	// A soft diagonal gradient, lighter at the top left, with a faint edge in
 	// the same hue, unless the tile's style replaces them.
 	from, to := t.Background.Mix(tl.color, amount*.6), t.Background.Mix(tl.color, min(amount*1.3, .7))
-	if bg := tl.style.Background; bg != (ui.Color{}) {
+	if bg := tl.style.Background; bg != (mygostyle.Color{}) {
 		from, to = bg.Mix(tl.color, .08*h), bg.Mix(tl.color, .08*h)
 	}
-	if bg := tl.hover.Background; bg != (ui.Color{}) {
+	if bg := tl.hover.Background; bg != (mygostyle.Color{}) {
 		from, to = from.Mix(bg, h), to.Mix(bg, h)
 	}
 	p.FillGradient(b, ui.LinearGradient{From: from.Alpha(opacity), To: to.Alpha(opacity), Angle: 135}, radius)
@@ -150,20 +152,20 @@ func (v *view) fill(p *ui.Painter, t *ui.Theme, tl tile, b ui.Rect, amount, radi
 		if k == 1 {
 			w = h
 		}
-		if s.Border != (ui.Color{}) {
+		if s.Border != (mygostyle.Color{}) {
 			edge = edge.Mix(s.Border, w)
 		}
 		if s.BorderWidth > 0 {
 			width += (s.BorderWidth - width) * w
 		}
-		if s.BorderStyle == ui.BorderDashed && w >= .5 {
+		if s.BorderStyle == mygostyle.Dashed && w >= .5 {
 			dashed = true
 		}
 	}
 	if dashed {
 		p.StrokeDashed(b, edge.Alpha(opacity), radius, width)
 	} else {
-		p.Stroke(b, edge.Alpha(opacity), radius, width)
+		p.Border(b, edge.Alpha(opacity), width, radius)
 	}
 }
 
@@ -178,16 +180,16 @@ func (v *view) labels(p *ui.Painter, t *ui.Theme, tl tile, b ui.Rect, radius, op
 	draw := func() {
 		x, y := b.X+m.padX, b.Y+m.padY
 		if tl.label != "" {
-			p.RichText(x, y, 0, ui.Span{Text: tl.label, Size: m.small, Weight: labelWeight, Color: text})
+			p.RichText(x, y, 0, ui.Span{Text: tl.label, Style: mygostyle.Of(mygostyle.FontSize(m.small), mygostyle.FontWeight(mygostyle.Weight(labelWeight)), mygostyle.TextColor(text))})
 		}
 		if tl.value != "" {
-			p.RichText(b.X+b.W-m.padX-tl.valueWidth, y, 0, ui.Span{Text: tl.value, Size: m.small, Weight: labelWeight, Color: muted})
+			p.RichText(b.X+b.W-m.padX-tl.valueWidth, y, 0, ui.Span{Text: tl.value, Style: mygostyle.Of(mygostyle.FontSize(m.small), mygostyle.FontWeight(mygostyle.Weight(labelWeight)), mygostyle.TextColor(muted))})
 		}
 		if tl.big != "" {
 			y += m.line + m.padY
-			p.RichText(x, y, 0, ui.Span{Text: tl.big, Size: m.big, Weight: bigWeight, Color: text})
+			p.RichText(x, y, 0, ui.Span{Text: tl.big, Style: mygostyle.Of(mygostyle.FontSize(m.big), mygostyle.FontWeight(mygostyle.Weight(bigWeight)), mygostyle.TextColor(text))})
 			if tl.caption != "" {
-				p.RichText(x, y+m.bigLine, 0, ui.Span{Text: tl.caption, Size: m.small, Weight: labelWeight, Color: muted})
+				p.RichText(x, y+m.bigLine, 0, ui.Span{Text: tl.caption, Style: mygostyle.Of(mygostyle.FontSize(m.small), mygostyle.FontWeight(mygostyle.Weight(labelWeight)), mygostyle.TextColor(muted))})
 			}
 		}
 	}
@@ -252,7 +254,7 @@ func (v *view) zoomFrame(e float32) []zoomed {
 
 // bordered reports whether s replaces a border.
 func (s Style) bordered() bool {
-	return s.Border != (ui.Color{}) || s.BorderWidth > 0 || s.BorderStyle != ui.BorderSolid
+	return s.Border != (mygostyle.Color{}) || s.BorderWidth > 0 || s.BorderStyle != mygostyle.Solid
 }
 
 // radius rounds a tile, less with depth so nested corners stay concentric

@@ -8,6 +8,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -16,16 +17,16 @@ func TestFloatingConversationClearanceAndJump(t *testing.T) {
 	var state ConversationState
 	var latest, composer, viewport ui.Rect
 	draft := "Reply"
-	tt := ui.NewTester(func(c *ui.Context) {
-		view := FloatingConversation(c, &layout, &state, "Latest", func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		view := FloatingConversation(&layout, &state, "Latest", func() {
 			for i := range 20 {
-				row := components.Text(c, fmt.Sprintf("Message %d", i)).Height(40).Shrink(0)
+				row := components.Text(fmt.Sprintf("Message %d", i)).Height(40).Shrink(0)
 				if i == 19 {
 					latest = row.Bounds()
 				}
 			}
-		}, func(c *ui.Context) {
-			result := GlassComposer(c, &layout, &draft, ComposerOptions{Label: "Reply", SendLabel: "Send"})
+		}, func() {
+			result := GlassComposer(&layout, &draft, ComposerOptions{Label: "Reply", SendLabel: "Send"})
 			composer = result.Root.Bounds()
 		})
 		viewport = view.Bounds()
@@ -65,10 +66,11 @@ func TestFloatingConversationThemedGlassJump(t *testing.T) {
 		t.Run(fmt.Sprintf("dark=%v", palette.Dark), func(t *testing.T) {
 			var layout FloatingConversationState
 			var state ConversationState
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetTheme(palette)
-				FloatingConversation(c, &layout, &state, "Latest", func(c *ui.Context) {
-					ui.Box(c).Height(2000).FillWidth().Shrink(0).Background(ui.RGB(0, 0, 0))
+				FloatingConversation(&layout, &state, "Latest", func() {
+					ui.Box().Style(style.Height(2000), style.Width(style.Fill), style.NoShrink(true), style.Background(style.RGB(0, 0, 0)))
 				}, nil)
 			}, 900, 600)
 			tt.Frame()
@@ -108,22 +110,23 @@ func TestFloatingConversationBlursBottomEdge(t *testing.T) {
 	var state ConversationState
 	var card ui.Rect
 	draft := "Reply"
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(ui.LightTheme())
-		FloatingConversation(c, &layout, &state, "Latest", func(c *ui.Context) {
+		FloatingConversation(&layout, &state, "Latest", func() {
 			// Fine stripes beside the card, which a blur mixes to gray.
-			ui.Row(c).Width(900).Height(2000).Margin(0, -90, 0, -90).Shrink(0).Children(func() {
+			ui.Row().Style(style.Width(900), style.Height(2000), style.Margin(0, -90, 0, -90), style.NoShrink(true)).Children(func() {
 				for i := range 450 {
-					color := ui.RGB(0, 0, 0)
+					color := style.RGB(0, 0, 0)
 					if i%2 == 1 {
-						color = ui.RGB(255, 255, 255)
+						color = style.RGB(255, 255, 255)
 					}
-					ui.Box(c).Width(2).FillHeight().Shrink(0).Background(color)
+					ui.Box().Style(style.Width(2), style.Height(style.Fill), style.NoShrink(true), style.Background(color))
 				}
 			})
-		}, func(c *ui.Context) {
-			result := GlassComposer(c, &layout, &draft, ComposerOptions{
-				Label: "Reply", Footer: func(c *ui.Context) { components.Text(c, "Project / branch") },
+		}, func() {
+			result := GlassComposer(&layout, &draft, ComposerOptions{
+				Label: "Reply", Footer: func() { components.Text("Project / branch") },
 			})
 			card = result.Card.Bounds()
 		})
@@ -167,22 +170,24 @@ func TestFloatingConversationBlursBottomEdge(t *testing.T) {
 func TestGlassComposerPreservesThemeAndRootBackground(t *testing.T) {
 	for _, theme := range []*ui.Theme{ui.LightTheme(), ui.DarkTheme()} {
 		draft := ""
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetTheme(theme)
-			c.Root().Background(ui.Transparent)
-			GlassComposer(c, nil, &draft, ComposerOptions{
-				Attachments: func(c *ui.Context) {
+			c.Root().Style(style.Background(style.Transparent))
+			GlassComposer(nil, &draft, ComposerOptions{
+				Attachments: func() {
+					c := ui.Current()
 					if c.Theme() != theme {
 						t.Error("attachments theme changed")
 					}
 				},
-				Accessory: func(c *ui.Context) {
-					if c.Theme().Surface != theme.Surface {
+				Accessory: func() {
+					if style.Palette.Surface != theme.Surface {
 						t.Error("accessory theme changed")
 					}
 				},
-				Footer: func(c *ui.Context) {
-					if c.Theme().Surface != theme.Surface {
+				Footer: func() {
+					if style.Palette.Surface != theme.Surface {
 						t.Error("footer theme changed")
 					}
 				},

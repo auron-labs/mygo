@@ -4,7 +4,9 @@ import "github.com/auron-labs/mygo/ui"
 
 type dialogWindowDragKey struct{}
 
-func dialogWindowDrag(c *ui.Context) *float32 {
+func dialogWindowDrag() *float32 {
+	c := ui.Current()
+	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 	return ui.Local(c.Root(), dialogWindowDragKey{}, func() float32 { return 0 })
 }
 
@@ -12,7 +14,9 @@ type dialogDepthKey struct{}
 
 // dialogDepth counts the Dialog builders running, so nested layers know
 // they are nested.
-func dialogDepth(c *ui.Context) *int {
+func dialogDepth() *int {
+	c := ui.Current()
+	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
 	return ui.Local(c.Root(), dialogDepthKey{}, func() int { return 0 })
 }
 
@@ -22,8 +26,8 @@ func dialogDepth(c *ui.Context) *int {
 // Non-positive heights disable the default. Nested scopes replace the height
 // and restore it on return. This does not add layout or forward pointer events.
 // Call during the UI build; do not retain c or launch asynchronous builders.
-func WithDialogWindowDrag(c *ui.Context, height float32, build func()) {
-	current := dialogWindowDrag(c)
+func WithDialogWindowDrag(height float32, build func()) {
+	current := dialogWindowDrag()
 	previous := *current
 	*current = max(0, height)
 	defer func() { *current = previous }()
