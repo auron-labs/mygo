@@ -8,7 +8,6 @@ import (
 	"os"
 
 	"github.com/auron-labs/mygo/internal/accelerator"
-	"github.com/ebitengine/purego"
 )
 
 // On X11, global shortcuts grab their keys on the root window, and the key

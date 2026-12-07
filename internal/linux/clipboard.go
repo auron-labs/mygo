@@ -10,7 +10,6 @@ import (
 
 	"github.com/auron-labs/mygo/internal/platform"
 	"github.com/auron-labs/mygo/transfer"
-	"github.com/ebitengine/purego"
 )
 
 // The clipboard is the display's GdkClipboard. GTK 4 reads it only

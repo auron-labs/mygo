@@ -9,9 +9,9 @@ import (
 	"sync"
 	"unsafe"
 
+	"github.com/ebitengine/purego"
 	"github.com/auron-labs/mygo/internal/platform"
 	"github.com/auron-labs/mygo/transfer"
-	"github.com/ebitengine/purego"
 )
 
 // Drops on a surface come through a GtkDropTargetAsync, which hands over
