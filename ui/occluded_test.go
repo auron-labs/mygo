@@ -1,12 +1,14 @@
 package ui
 
 import (
+	"bytes"
 	"slices"
 	"testing"
 
 	"github.com/auron-labs/mygo/internal/platform"
 	"github.com/auron-labs/mygo/internal/scene"
 	"github.com/auron-labs/mygo/internal/surface"
+	"github.com/auron-labs/mygo/style"
 )
 
 // occludedGPU is a GPU renderer that hears whether its window shows, as
@@ -126,5 +128,32 @@ func TestDeferredFrameDrawsAgain(t *testing.T) {
 	h.event(platform.SurfaceEvent{Kind: platform.SurfaceFrame})
 	if len(g.rendered) != 2 {
 		t.Errorf("%d scenes rendered with nothing deferred", len(g.rendered))
+	}
+}
+
+// Capturing a window whose last frame drew masks for the first time shows
+// them, though another window's frame drew its own masks over them in the
+// atlas both share.
+func TestCaptureAfterAnotherWindowsMasks(t *testing.T) {
+	shape := func(points ...float32) func() {
+		return func() {
+			Box().Style(style.Width(200), style.Height(100), style.Background(style.RGB(255, 255, 255))).Draw(func(p *Painter, r Rect) {
+				var path Path
+				path.MoveTo(r.X+points[0], r.Y+points[1])
+				for i := 2; i < len(points); i += 2 {
+					path.LineTo(r.X+points[i], r.Y+points[i+1])
+				}
+				p.FillPath(path.Close(), style.RGB(0, 0, 0))
+			})
+		}
+	}
+	a := newHeldHost(t, false, func(*heldHost) { shape(17, 5, 61, 33, 11, 47)() })
+	b := newHeldHost(t, false, func(*heldHost) { shape(4, 4, 83, 6, 79, 91, 7, 71)() })
+	a.frame()
+	_, _, want := a.capture()
+	want = bytes.Clone(want)
+	b.frame()
+	if _, _, got := a.capture(); !bytes.Equal(got, want) {
+		t.Error("the capture shows the other window's shape where the window drew its own")
 	}
 }
