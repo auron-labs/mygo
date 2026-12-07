@@ -14,7 +14,7 @@ func ExampleSidebarItemWithLeading() {
 	mark := func(size float32) {
 		ui.Box().Style(s.Width(size), s.Height(size), s.NoShrink(true), s.Radius(size*.2), s.Align(s.Center), s.Justify(s.Center), s.Background(s.Palette.
 			Accent)).Children(func() {
-			components.Text("A").FontSize(size * .6).TextColor(s.Palette.AccentText)
+			components.Text("A").Style(s.FontSize(size*.6), s.TextColor(s.Palette.AccentText))
 		})
 	}
 	state := components.SettingsState{}

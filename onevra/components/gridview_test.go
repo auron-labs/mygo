@@ -3,6 +3,7 @@ package components
 import (
 	"bytes"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/theme"
@@ -13,8 +14,8 @@ import (
 func TestGridViewSelectionAndVirtualization(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		for _, disabled := range []bool{false, true} {
-			selected, built, changes, submitted := 0, 0, 0, -1
-			state := GridState{Selected: &selected, OnChange: func() { changes++ }, OnSubmit: func(i int) { submitted = i }}
+			selected, built, changes, submitted := ui.NewSignal(0), 0, 0, -1
+			state := GridState{Selected: selected, OnChange: func() { changes++ }, OnSubmit: func(i int) { submitted = i }}
 			tt := ui.NewTester(func() {
 				c := ui.Current()
 				c.SetTheme(theme.Palette(dark))
@@ -44,7 +45,6 @@ func TestGridViewSelectionAndVirtualization(t *testing.T) {
 			img := tt.Image()
 			for y := int(selectedRect.Y); y < int(selectedRect.Y+selectedRect.H); y++ {
 				for x := int(selectedRect.X); x < int(selectedRect.X+selectedRect.W); x++ {
-					// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 					p := img.RGBAAt(x, y)
 					if p.R == palette.Text.R && p.G == palette.Text.G && p.B == palette.Text.B {
 						textPixels++
@@ -64,9 +64,9 @@ func TestGridViewSelectionAndVirtualization(t *testing.T) {
 			if !ok {
 				t.Fatal("missing cell")
 			}
-			tt.Move(290, 170)
+			tt.MoveTo(ui.Point{X: 290, Y: 170})
 			before := bytes.Clone(tt.Image().Pix)
-			tt.Move(r.X+4, r.Y+4)
+			tt.MoveTo(ui.Point{X: r.X + 4, Y: r.Y + 4})
 			if !bytes.Equal(before, tt.Image().Pix) {
 				t.Fatal("hover changed appearance")
 			}
@@ -75,36 +75,36 @@ func TestGridViewSelectionAndVirtualization(t *testing.T) {
 			}
 			if disabled {
 				tt.Key(0, ui.KeyRight)
-				if selected != 0 || changes != 0 {
+				if selected.Peek() != 0 || changes != 0 {
 					t.Fatal("disabled grid accepted input")
 				}
 				continue
 			}
-			if selected != 1 || changes != 1 {
-				t.Fatalf("click: selected=%d changes=%d", selected, changes)
+			if selected.Peek() != 1 || changes != 1 {
+				t.Fatalf("click: selected=%d changes=%d", selected.Peek(), changes)
 			}
 			tt.Key(0, ui.KeyDown)
-			if selected != 4 {
-				t.Fatalf("Down selected %d, want 4", selected)
+			if selected.Peek() != 4 {
+				t.Fatalf("Down selected %d, want 4", selected.Peek())
 			}
 			tt.Key(0, ui.KeyUp)
 			tt.Key(0, ui.KeyRight)
-			if selected != 2 {
-				t.Fatalf("Right selected %d", selected)
+			if selected.Peek() != 2 {
+				t.Fatalf("Right selected %d", selected.Peek())
 			}
 			tt.Key(0, ui.KeyEnter)
 			if submitted != 2 {
 				t.Fatal("Enter did not submit")
 			}
 			tt.Key(0, ui.KeyEnd)
-			if selected != 9999 || !tt.HasText("Item 9999") {
+			if selected.Peek() != 9999 || !tt.HasText("Item 9999") {
 				t.Fatal("End did not reveal final cell")
 			}
 			if built > 2000 {
 				t.Fatalf("scroll built too many cells: %d", built)
 			}
 			tt.Key(0, ui.KeyHome)
-			if selected != 0 || !tt.HasText("Item 0") {
+			if selected.Peek() != 0 || !tt.HasText("Item 0") {
 				t.Fatal("Home did not reveal first cell")
 			}
 		}
@@ -112,46 +112,47 @@ func TestGridViewSelectionAndVirtualization(t *testing.T) {
 }
 
 func TestGridViewKeysSelectionAndResize(t *testing.T) {
-	selected := -1
-	// TODO(mygo 1.0): ui.Selection is gone: a multiple selection is a *ui.Set[K] (ui.NewSet[K]()) given to the collection's .SelectMany, one row a *ui.Signal[K] given to .Select
-	var selection ui.Selection[any]
-	names := []string{"Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India"}
-	state := GridState{Selected: &selected, Selection: &selection, Key: func(i int) any { return names[i] }, Label: func(i int) string { return names[i] }}
-	width := float32(300)
+	selected := ui.NewSignal(-1)
+	selection := ui.NewSet[any]()
+	names := ui.NewSignalFunc([]string{"Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India"}, nil)
+	state := GridState{Selected: selected, Selection: selection, Key: func(i int) any { return names.Peek()[i] }, Label: func(i int) string { return names.Peek()[i] }}
+	width := ui.NewSignal(float32(300))
 	tt := ui.NewTester(func() {
-		GridView(&state, len(names), 80, 40, func(i int) { Text(names[i]).Padding(8) }).Style(s.Width(width), s.Height(200))
+		GridView(&state, func() int { return len(names.Get()) }, 80, 40, func(i int) { Text(names.Peek()[i]).Style(s.Padding(8)) }).Style(s.Width(width.Get), s.Height(200))
 	}, 340, 240)
 	if err := tt.Click("Bravo"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Key(ui.Shift, ui.KeyDown)
-	if selected != 4 || selection.Len() != 4 {
-		t.Fatalf("range: cursor=%d length=%d", selected, selection.Len())
+	if selected.Peek() != 4 || selection.Len() != 4 {
+		t.Fatalf("range: cursor=%d length=%d", selected.Peek(), selection.Len())
 	}
 	tt.Key(selectionModifier(), ui.KeyA)
-	if selection.Len() != len(names) {
+	if selection.Len() != len(names.Peek()) {
 		t.Fatal("select all failed")
 	}
-	tt.Type("g")
-	if selected != 6 || selection.Len() != 1 || !selection.Has("Golf") {
+	tt.Key(0, ui.KeyG)
+	if selected.Peek() != 6 || selection.Len() != 1 || !selection.Has("Golf") {
 		t.Fatal("typeahead failed")
 	}
-	names[5], names[6] = names[6], names[5]
+	swapped := slices.Clone(names.Peek())
+	swapped[5], swapped[6] = swapped[6], swapped[5]
+	names.Set(swapped)
 	tt.Frame()
-	if selected != 5 {
-		t.Fatalf("keyed cursor lost: %d", selected)
+	if selected.Peek() != 5 {
+		t.Fatalf("keyed cursor lost: %d", selected.Peek())
 	}
-	width = 190
+	width.Set(200)
 	tt.Frame()
 	tt.Key(0, ui.KeyUp)
-	if selected != 3 {
-		t.Fatalf("resize navigation selected %d, want 3", selected)
+	if selected.Peek() != 3 {
+		t.Fatalf("resize navigation selected %d, want 3", selected.Peek())
 	}
-	width = 90
+	width.Set(90)
 	tt.Frame()
 	tt.Key(0, ui.KeyUp)
-	if selected != 2 {
-		t.Fatalf("single column navigation selected %d", selected)
+	if selected.Peek() != 2 {
+		t.Fatalf("single column navigation selected %d", selected.Peek())
 	}
 }
 
@@ -170,37 +171,36 @@ func TestGridViewContentSizeAndEmpty(t *testing.T) {
 			t.Fatal("not a responsive grid")
 		}
 	}
-	selected := 5
-	state := GridState{Selected: &selected}
+	selected := ui.NewSignal(5)
+	state := GridState{Selected: selected}
 	tt := ui.NewTester(func() { GridView(&state, -1, 0, 0, nil).Style(s.Width(100), s.Height(100)) }, 120, 120)
-	if selected != -1 {
+	if selected.Peek() != -1 {
 		t.Fatal("empty grid retained invalid selection")
 	}
 	tt.Key(0, ui.KeyTab)
 	tt.Key(0, ui.KeyEnd)
 	tt.Key(0, ui.KeyEnter)
-	if selected != -1 {
+	if selected.Peek() != -1 {
 		t.Fatal("empty grid accepted selection")
 	}
 }
 
 func TestGridViewRotatedKeyboardRows(t *testing.T) {
-	selected := 1
-	state := GridState{Selected: &selected}
+	selected := ui.NewSignal(1)
+	state := GridState{Selected: selected}
 	tt := ui.NewTester(func() {
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		ui.Column().Style(s.Padding(40)).Rotate(12).Scale(.9, .9).Children(func() {
+		ui.Column().Style(s.Padding(40), s.Rotate(12), s.Scale(.9)).Children(func() {
 			GridView(&state, 20, 80, 40, func(i int) {
 				Text(fmt.Sprintf("Item %d", i))
 			}).Style(s.Width(300), s.Height(180)).AutoFocus()
 		})
 	}, 450, 350)
 	tt.Key(0, ui.KeyDown)
-	if selected != 4 {
+	if selected.Peek() != 4 {
 		t.Fatalf("Down in rotated grid selected %d, want 4", selected)
 	}
 	tt.Key(0, ui.KeyUp)
-	if selected != 1 {
+	if selected.Peek() != 1 {
 		t.Fatalf("Up in rotated grid selected %d, want 1", selected)
 	}
 }

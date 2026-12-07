@@ -12,19 +12,14 @@ import (
 	"github.com/auron-labs/mygo/ui"
 )
 
-func sidebarFixture(dark bool, selected *int, disabled bool) func() {
+func sidebarFixture(dark bool, selected *ui.Signal[int], disabled bool) func() {
 	return func() {
 		c := ui.Current()
 		c.SetTheme(theme.Palette(dark))
 		Sidebar().Disabled(disabled).Children(func() {
 			SidebarSection("Locations", func() {
-				// TODO(mygo 1.0): this handler changes *selected, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-				SidebarItem("Home", lucide.House(), *selected == 0).OnClick(func() {
-					*selected = 0
-				})
-				SidebarItem("Files", nil, *selected == 1).OnClick(func() {
-					*selected = 1
-				})
+				SidebarItem("Home", lucide.House(), func() bool { return selected.Get() == 0 }).OnClick(func() { selected.Set(0) })
+				SidebarItem("Files", nil, func() bool { return selected.Get() == 1 }).OnClick(func() { selected.Set(1) })
 			})
 			SidebarSection("Account", nil)
 		})
@@ -33,8 +28,8 @@ func sidebarFixture(dark bool, selected *int, disabled bool) func() {
 
 func TestSidebarAppearance(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		selected := 0
-		tt := ui.NewTester(sidebarFixture(dark, &selected, false), 220, 300)
+		selected := ui.NewSignal(0)
+		tt := ui.NewTester(sidebarFixture(dark, selected, false), 220, 300)
 		home, _ := tt.Find("Home")
 		files, _ := tt.Find("Files")
 		heading, _ := tt.Find("Locations")
@@ -43,14 +38,13 @@ func TestSidebarAppearance(t *testing.T) {
 			t.Fatalf("unexpected sidebar spacing: %v %v %v %v", heading, home, files, account)
 		}
 		blank := ui.NewTester(func() { c := ui.Current(); c.SetTheme(theme.Palette(dark)) }, 220, 300)
-		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		if tt.Image().RGBAAt(20, 299) != blank.Image().RGBAAt(20, 299) {
 			t.Fatal("sidebar must preserve its host background")
 		}
 		for _, r := range []ui.Rect{home, files} {
-			tt.Move(219, 299)
+			tt.MoveTo(ui.Point{X: 219, Y: 299})
 			before := bytes.Clone(tt.Image().Pix)
-			tt.Move(r.X+r.W/2, r.Y+r.H/2)
+			tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 			if !bytes.Equal(before, tt.Image().Pix) {
 				t.Fatal("hover changed sidebar appearance")
 			}
@@ -58,7 +52,7 @@ func TestSidebarAppearance(t *testing.T) {
 		if err := tt.Click("Files"); err != nil {
 			t.Fatal(err)
 		}
-		if selected != 1 {
+		if selected.Peek() != 1 {
 			t.Fatal("click did not select Files")
 		}
 		pixel := tt.Image().RGBAAt(int(files.X+files.W-12), int(files.Y+files.H/2))
@@ -76,22 +70,22 @@ func TestSidebarAppearance(t *testing.T) {
 
 func TestSidebarKeyboardAndDisabled(t *testing.T) {
 	for _, disabled := range []bool{false, true} {
-		selected := -1
-		tt := ui.NewTester(sidebarFixture(false, &selected, disabled), 220, 300)
+		selected := ui.NewSignal(-1)
+		tt := ui.NewTester(sidebarFixture(false, selected, disabled), 220, 300)
 		tt.Key(0, ui.KeyTab)
 		tt.Key(0, ui.KeyEnter)
-		if !disabled && selected != 0 {
+		if !disabled && selected.Peek() != 0 {
 			t.Fatal("Enter did not activate first item")
 		}
 		tt.Key(0, ui.KeyTab)
 		tt.Key(0, ui.KeySpace)
-		if !disabled && selected != 1 {
+		if !disabled && selected.Peek() != 1 {
 			t.Fatal("Space did not activate second item")
 		}
 		if err := tt.Click("Files"); err != nil {
 			t.Fatal(err)
 		}
-		if disabled && selected != -1 {
+		if disabled && selected.Peek() != -1 {
 			t.Fatal("disabled sidebar accepted input")
 		}
 	}
@@ -128,7 +122,6 @@ func TestSidebarImageItem(t *testing.T) {
 	}
 	x, y := item.X+inset, item.Y+item.H/2
 	isRed := func(x, y float32) bool {
-		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		return tt.Image().RGBAAt(int(x), int(y)) == red
 	}
 	if !isRed(x+size*.25, y) || !isRed(x+size*.75, y) {
@@ -199,10 +192,7 @@ func TestSidebarSectionWithActions(t *testing.T) {
 				var add func()
 				if actions {
 					add = func() {
-						// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-						IconButton(lucide.Plus(), "Add", IconButtonCompact).OnClick(func() {
-							clicks++
-						})
+						IconButton(lucide.Plus(), "Add", IconButtonCompact).OnClick(func() { clicks++ })
 					}
 				}
 				SidebarSectionWithActions("Devices", add, func() { SidebarItem("Laptop", nil, false) })

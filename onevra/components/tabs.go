@@ -25,17 +25,17 @@ const (
 	TabsHighlight
 )
 
-// Tabs creates a row of tabs showing labels, of which *selected is the index
+// Tabs creates a row of tabs showing labels, of which selected is the index
 // of the one chosen. A click chooses a tab, as do the arrows, Home and End
 // while one has the keyboard focus, which follows the choice. Reduced Motion
-// skips transitions. List's Changed reports a new choice.
+// skips transitions. List's OnChange reports a new choice by the user.
 //
 // TabsUnderline animates a shared accent underline to the chosen tab and
 // keeps every label's weight, so selection never moves the labels.
 // TabsSegmented raises the chosen tab on a shadowed thumb over a capsule
 // track and shows its label in a heavier weight, like a macOS segmented
 // control. TabsHighlight slides a rounded block behind the chosen tab's label.
-func Tabs(selected *int, variant TabsVariant, labels ...string) ui.TabsParts {
+func Tabs(selected *ui.Signal[int], variant TabsVariant, labels ...string) *ui.TabsParts {
 	return TabsWithLeading(selected, variant, nil, labels...)
 }
 
@@ -44,7 +44,7 @@ func Tabs(selected *int, variant TabsVariant, labels ...string) ui.TabsParts {
 // the theme-scaled icon size as a suggestion, and inherits the tab's text
 // color; a nil builder leaves no leading space. Keep it non-interactive and
 // free of I/O or background work.
-func TabsWithLeading(selected *int, variant TabsVariant, leading func(i int, size float32), labels ...string) ui.TabsParts {
+func TabsWithLeading(selected *ui.Signal[int], variant TabsVariant, leading func(i int, size float32), labels ...string) *ui.TabsParts {
 	return TabsWith(selected, TabsOptions{Variant: variant, Leading: leading}, labels...)
 }
 
@@ -64,203 +64,145 @@ type TabsOptions struct {
 	Menu func(i int) func(m *ui.Menu)
 }
 
+// tabLook is what sets a variant's tabs apart: the tab's padding and the
+// corners of its face and focus ring.
+type tabLook struct {
+	padding s.Attr
+	radius  func(t *ui.Theme) float32
+}
+
 // TabsWith is Tabs configured by options.
-func TabsWith(selected *int, options TabsOptions, labels ...string) ui.TabsParts {
+func TabsWith(selected *ui.Signal[int], options TabsOptions, labels ...string) *ui.TabsParts {
 	tabs := ui.TabsBase(selected)
+	list := tabs.List
+	look := tabLook{padding: s.Padding(8, 12), radius: func(t *ui.Theme) float32 { return t.Radius }}
 	switch options.Variant {
 	case TabsSegmented:
-		return segmentedTabs(tabs, selected, labels, options)
+		// FitRadii clamps any radius above half the height, so this makes the
+		// track a capsule whatever its height and the theme's spacing.
+		look = tabLook{padding: s.Padding(6, 12), radius: func(t *ui.Theme) float32 { return t.Space(20) }}
+		// The track is recessed from the page and the thumb raised from it, with
+		// a cast shadow: the same raised face a toolbar button uses.
+		list.Style(s.Padding(2), s.Gap(2), s.AlignSelf(s.Start), themed(func(t *ui.Theme) s.Attr {
+			return s.Of(s.Radius(look.radius(t)), s.Background(toolbarTrack(t)))
+		}))
 	case TabsHighlight:
-		return highlightTabs(tabs, selected, labels, options)
+		look.padding = s.Padding(6, 12)
+		list.Style(s.Gap(2), s.AlignSelf(s.Start))
+	default:
+		list.Style(s.Gap(4))
 	}
-	return underlinedTabs(tabs, selected, labels, options)
+	var items []ui.Element
+	list.Children(func() {
+		for i, label := range labels {
+			tab := tabs.Tab().Style(s.NoShrink(true), look.padding, s.TextColor(s.Palette.Text.Alpha(0.6)), s.Checked(s.TextColor(s.Palette.Text)),
+				themed(func(t *ui.Theme) s.Attr { return s.Radius(look.radius(t)) }))
+			tab.BaseStyle(s.Direction(s.Horizontal), s.Align(s.Center), s.Cursor(s.CursorDefault))
+			if options.Variant == TabsSegmented {
+				// The chosen label is heavier, like a macOS segmented control.
+				tab.Style(s.Checked(s.FontWeight(s.Semibold)))
+			}
+			items = append(items, dimmed(tab))
+			tabContent(tab, i, label, options)
+		}
+	})
+	if len(items) == 0 {
+		return tabs
+	}
+	active := func() ui.Element { return items[min(max(selected.Peek(), 0), len(items)-1)] }
+	ui.Effect(func() {
+		selected.Get()
+		list.Repaint()
+	})
+	var slide slider
+	switch options.Variant {
+	case TabsSegmented:
+		// The thumb belongs behind the labels, so draw it with the track
+		// rather than over the tabs.
+		list.Draw(func(p *ui.Painter, r ui.Rect) {
+			thumb, _, _, shadow := toolbarFace(p.Theme())
+			box := slide.behind(p, active(), r)
+			radius := box.H / 2
+			p.Shadow(box, radius, 0, 1, 2, 0, shadow)
+			p.Fill(box, thumb, radius)
+		})
+	case TabsHighlight:
+		list.Draw(func(p *ui.Painter, r ui.Rect) {
+			p.Fill(slide.behind(p, active(), r), s.Palette.Text.Alpha(0.08), p.Theme().Radius)
+		})
+	default:
+		list.DrawOver(func(p *ui.Painter, r ui.Rect) {
+			// Read current layout during painting, and animate list-relative
+			// geometry so moving the entire control does not move its underline.
+			bounds := active().LayoutBounds()
+			in, h := p.Theme().Space(1.5), p.Theme().Space(0.5)
+			at := slide.at(p, [2]float32{bounds.X - r.X + in, max(0, bounds.W-2*in)})
+			p.Fill(ui.Rect{X: r.X + at[0], Y: bounds.Y + bounds.H - h, W: at[1], H: h}, s.Palette.Accent, h/2)
+		})
+	}
+	return tabs
 }
 
 // tabContent builds tab i's leading and trailing slots, when given, around
 // its label, and gives the tab its context menu.
-func tabContent(tab ui.Element, i int, label string, options TabsOptions) ui.Element {
-	c := ui.Current()
-	t := c.Theme()
+func tabContent(tab ui.Element, i int, label string, options TabsOptions) {
 	if options.Menu != nil {
 		if menu := options.Menu(i); menu != nil {
 			tab.ContextMenu(menu)
 		}
 	}
-	var text ui.Element
-	// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
-	tab.AlignItems(s.Center).Gap(t.Space(1.5)).Children(func() {
+	size := ui.Untrack(func() float32 { return ui.Current().Theme().Space(3.5) })
+	tab.Style(s.Gap(6)).Children(func() {
 		if options.Leading != nil {
-			options.Leading(i, t.Space(3.5))
+			options.Leading(i, size)
 		}
-		text = Text(label).SingleLine()
+		Text(label).Style(s.SingleLine(true))
 		if options.Trailing != nil {
-			options.Trailing(i, t.Space(3.5))
+			options.Trailing(i, size)
 		}
 	})
-	return text
 }
 
-// underlinedTabs puts the accent underline under the chosen tab.
-func underlinedTabs(tabs ui.TabsParts, selected *int, labels []string, options TabsOptions) ui.TabsParts {
-	c := ui.Current()
-	t := c.Theme()
-	// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-	tabs.List.Gap(t.Space(1))
-	var active ui.Element
-	tabs.List.Children(func() {
-		for i, label := range labels {
-			// TODO(mygo 1.0): .Tab() takes no index in 1.0: the first call makes tab 0, the next tab 1, so call it in their order (it was i)
-			tab := dimmed(tabs.Tab().Padding(t.Space(2), t.Space(3)).FocusRing(false))
-			on := i == *selected
-			fg := s.Palette.Text
-			if !on {
-				fg = fg.Alpha(0.6)
-			}
-			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-			tab.TextColor(fg)
-			if on {
-				active = tab
-			}
-			focus := tab.FocusVisible()
-			tab.DrawOver(func(p *ui.Painter, r ui.Rect) {
-				if focus {
-					// TODO(mygo 1.0): p.FocusRing takes one radius in 1.0, not four: p.FocusRing(r, radius) (was [4]float32{t.Radius, t.Radius, t.Radius, t.Radius})
-					p.FocusRing(r, [4]float32{t.Radius, t.Radius, t.Radius, t.Radius})
-				}
-			})
-			tabContent(tab, i, label, options)
-		}
-	})
-	if len(labels) > 0 {
-		tabs.List.DrawOver(func(p *ui.Painter, r ui.Rect) {
-			// Read current layout during painting, and animate list-relative
-			// geometry so moving the entire control does not move its underline.
-			bounds := active.LayoutBounds()
-			in, h := t.Space(1.5), t.Space(0.5)
-			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-			x := tabs.List.Animate("indicator-x", bounds.X-r.X+in, tabsIndicatorDuration)
-			w := tabs.List.Animate("indicator-width", max(0, bounds.W-2*in), tabsIndicatorDuration)
-			if c.Preferences().ReduceMotion {
-				x, w = bounds.X-r.X+in, max(0, bounds.W-2*in)
-			}
-			p.Fill(ui.Rect{X: r.X + x, Y: bounds.Y + bounds.H - h, W: w, H: h}, s.Palette.Accent, h/2)
-		})
+// slider eases a position and a width from where they show to where they go,
+// painted by a Draw function that asks for the frames it moves in.
+type slider struct {
+	from, to, shown [2]float32
+	start           time.Time
+	started, turned bool
+}
+
+// at returns the position and width in the frame p paints, going to to. The
+// first frame shows to at once, and Reduced Motion skips the slide.
+func (k *slider) at(p *ui.Painter, to [2]float32) [2]float32 {
+	switch {
+	case !k.started:
+		k.from, k.to, k.shown, k.started = to, to, to, true
+	case to != k.to:
+		k.from, k.to, k.turned = k.shown, to, true
 	}
-	return tabs
-}
-
-// segmentedTabs puts the chosen tab on a raised thumb inside a recessed track,
-// as macOS draws a segmented control.
-func segmentedTabs(tabs ui.TabsParts, selected *int, labels []string, options TabsOptions) ui.TabsParts {
-	c := ui.Current()
-	t := c.Theme()
-	// The track is recessed from the page and the thumb raised from it, with a
-	// cast shadow: the same raised face a toolbar button uses.
-	track := toolbarTrack(t)
-	thumb, _, _, shadow := toolbarFace(t)
-	// FitRadii clamps any radius above half the height, so this makes the track
-	// a capsule whatever its height and the theme's spacing.
-	pill := t.Space(20)
-	// TODO(mygo 1.0): .AlignSelf is an attribute now: put s.AlignSelf(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-	tabs.List.Padding(t.Space(0.5)).Gap(t.Space(0.5)).Radius(pill).Background(track).AlignSelf(s.Start)
-	var active ui.Element
-	tabs.List.Children(func() {
-		for i, label := range labels {
-			// TODO(mygo 1.0): .Tab() takes no index in 1.0: the first call makes tab 0, the next tab 1, so call it in their order (it was i)
-			tab := dimmed(tabs.Tab().Padding(t.Space(1.5), t.Space(3)).FocusRing(false))
-			on := i == *selected
-			fg := s.Palette.Text
-			if !on {
-				fg = fg.Alpha(0.6)
-			}
-			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-			tab.TextColor(fg)
-			if on {
-				active = tab
-			}
-			focus := tab.FocusVisible()
-			tab.DrawOver(func(p *ui.Painter, r ui.Rect) {
-				if focus {
-					// TODO(mygo 1.0): p.FocusRing takes one radius in 1.0, not four: p.FocusRing(r, radius) (was [4]float32{pill, pill, pill, pill})
-					p.FocusRing(r, [4]float32{pill, pill, pill, pill})
-				}
-			})
-			if text := tabContent(tab, i, label, options); on {
-				// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
-				text.FontWeight(600)
-			}
-		}
-	})
-	if len(labels) > 0 {
-		// The thumb belongs behind the labels, so draw it with the track rather
-		// than over the tabs.
-		tabs.List.Draw(func(p *ui.Painter, r ui.Rect) {
-			thumbRect := slideBehind(tabs.List, active, r)
-			radius := thumbRect.H / 2
-			p.Shadow(thumbRect, radius, 0, 1, 2, 0, shadow)
-			p.Fill(thumbRect, thumb, radius)
-		})
+	if k.turned {
+		// It starts moving in the first frame painted after it was set.
+		k.turned, k.start = false, p.Now()
 	}
-	return tabs
-}
-
-// highlightTabs sets the chosen tab on a filled block that slides behind the
-// labels, as Figma marks its chosen tab.
-func highlightTabs(tabs ui.TabsParts, selected *int, labels []string, options TabsOptions) ui.TabsParts {
-	c := ui.Current()
-	t := c.Theme()
-	radius := [4]float32{t.Radius, t.Radius, t.Radius, t.Radius}
-	// TODO(mygo 1.0): .AlignSelf is an attribute now: put s.AlignSelf(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-	tabs.List.Gap(t.Space(0.5)).AlignSelf(s.Start)
-	var active ui.Element
-	tabs.List.Children(func() {
-		for i, label := range labels {
-			// TODO(mygo 1.0): .Tab() takes no index in 1.0: the first call makes tab 0, the next tab 1, so call it in their order (it was i)
-			tab := dimmed(tabs.Tab().Padding(t.Space(1.5), t.Space(3)).FocusRing(false))
-			on := i == *selected
-			fg := s.Palette.Text
-			if !on {
-				fg = fg.Alpha(0.6)
-			}
-			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-			tab.TextColor(fg)
-			if on {
-				active = tab
-			}
-			focus := tab.FocusVisible()
-			tab.DrawOver(func(p *ui.Painter, r ui.Rect) {
-				if focus {
-					p.FocusRing(r, radius)
-				}
-			})
-			tabContent(tab, i, label, options)
-		}
-	})
-	if len(labels) > 0 {
-		tabs.List.Draw(func(p *ui.Painter, r ui.Rect) {
-			p.Fill(slideBehind(tabs.List, active, r), s.Palette.Text.Alpha(0.08), t.Radius)
-		})
+	elapsed := p.Now().Sub(k.start)
+	if k.from == k.to || elapsed >= tabsIndicatorDuration || p.ReduceMotion() {
+		k.from, k.shown = k.to, k.to
+		return k.to
 	}
-	return tabs
+	f := float32(elapsed) / float32(tabsIndicatorDuration)
+	f = 1 - (1-f)*(1-f)*(1-f)
+	p.AnimationFrame()
+	for i := range k.shown {
+		k.shown[i] = k.from[i] + (k.to[i]-k.from[i])*f
+	}
+	return k.shown
 }
 
-// slideBehind returns the rectangle of a block that slides to the chosen tab
+// behind returns the rectangle of a block that slides to the chosen tab
 // inside list's rectangle r. It animates list-relative geometry, so moving the
-// entire control does not move the block, and Reduced Motion skips the slide.
-func slideBehind(list, active ui.Element, r ui.Rect) ui.Rect {
-	c := ui.Current()
+// entire control does not move the block.
+func (k *slider) behind(p *ui.Painter, active ui.Element, r ui.Rect) ui.Rect {
 	bounds := active.LayoutBounds()
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	x := list.Animate("thumb-x", bounds.X-r.X, tabsIndicatorDuration)
-	w := list.Animate("thumb-width", bounds.W, tabsIndicatorDuration)
-	if c.Preferences().ReduceMotion {
-		x, w = bounds.X-r.X, bounds.W
-	}
-	return ui.Rect{X: r.X + x, Y: bounds.Y, W: w, H: bounds.H}
+	at := k.at(p, [2]float32{bounds.X - r.X, bounds.W})
+	return ui.Rect{X: r.X + at[0], Y: bounds.Y, W: at[1], H: bounds.H}
 }

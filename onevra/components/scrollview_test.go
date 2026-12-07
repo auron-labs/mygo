@@ -11,14 +11,12 @@ import (
 func TestScrollViewAxes(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		for _, axes := range []ScrollAxes{ScrollVertical, ScrollHorizontal, ScrollBoth, ScrollAxes(255)} {
-			// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-			var state ui.ScrollState
-			var content ui.Rect
+			state := ui.NewScrollState()
 			tt := ui.NewTester(func() {
 				c := ui.Current()
 				c.SetTheme(theme.Palette(dark))
-				ScrollView(ScrollViewOptions{Axes: axes}).Style(s.Width(s.Fill), s.Height(s.Fill)).TrackScroll(&state).Children(func() {
-					ui.Box().Style(s.Width(600), s.Height(800), s.NoShrink(true)).Label("content").DrawOver(func(_ *ui.Painter, r ui.Rect) { content = r })
+				ScrollView(ScrollViewOptions{Axes: axes}).Style(s.Width(s.Fill), s.Height(s.Fill)).TrackScroll(state).Children(func() {
+					ui.Box().Style(s.Width(600), s.Height(800), s.NoShrink(true)).Label("content")
 				})
 			}, 200, 200)
 			x, y := float32(0), float32(600)
@@ -28,20 +26,20 @@ func TestScrollViewAxes(t *testing.T) {
 			if axes == ScrollHorizontal {
 				y = 0
 			}
-			if state.MaxX != x || state.MaxY != y {
-				t.Fatalf("dark=%v axes=%v: bounds %+v, want %v,%v", dark, axes, state, x, y)
+			if state.MaxX() != x || state.MaxY() != y {
+				t.Fatalf("dark=%v axes=%v: bounds %v,%v, want %v,%v", dark, axes, state.MaxX(), state.MaxY(), x, y)
 			}
-			initial := content
-			tt.Scroll(100, 100, 50, 70)
-			if state.X != min(x, 50) || state.Y != min(y, 70) {
-				t.Fatalf("axes=%v: wheel %+v", axes, state)
+			initial, _ := tt.Find("content")
+			tt.Scroll(ui.Point{X: 100, Y: 100}, 50, 70)
+			if state.X() != min(x, 50) || state.Y() != min(y, 70) {
+				t.Fatalf("axes=%v: wheel %v,%v", axes, state.X(), state.Y())
 			}
-			state.X, state.Y = 1000, 1000
+			state.ScrollTo(1000, 1000)
 			tt.Frame()
-			if state.X != x || state.Y != y {
-				t.Fatalf("axes=%v: programmatic clamping %+v", axes, state)
+			if state.X() != x || state.Y() != y {
+				t.Fatalf("axes=%v: programmatic clamping %v,%v", axes, state.X(), state.Y())
 			}
-			r := content
+			r, _ := tt.Find("content")
 			if r.X != initial.X-x || r.Y != initial.Y-y {
 				t.Fatalf("axes=%v: content %+v", axes, r)
 			}
@@ -72,13 +70,12 @@ func TestScrollViewArrangement(t *testing.T) {
 func TestScrollViewInsets(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		for _, axes := range []ScrollAxes{ScrollVertical, ScrollHorizontal} {
-			// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-			var state ui.ScrollState
+			state := ui.NewScrollState()
 			tt := ui.NewTester(func() {
 				c := ui.Current()
 				c.SetTheme(theme.Palette(dark))
 				ScrollView(ScrollViewOptions{Axes: axes}).Style(s.Width(s.Fill), s.Height(s.Fill)).
-					ScrollbarInsets(s.Pad(40, 10, 20, 30)).TrackScroll(&state).Children(func() {
+					ScrollbarInsets(s.Pad(40, 10, 20, 30)).TrackScroll(state).Children(func() {
 					ui.Box().Style(s.Width(600), s.Height(800), s.NoShrink(true)).Label("content")
 				})
 			}, 200, 200)
@@ -90,21 +87,21 @@ func TestScrollViewInsets(t *testing.T) {
 				// The vertical thumb begins below the top inset, inset from the right.
 				// MyGo shows the bars while the view is hovered, and only a shown bar
 				// takes a press.
-				tt.Move(184, 48)
-				tt.Press(184, 48)
-				tt.Move(184, 178)
-				tt.Release(184, 178)
-				if state.Y != state.MaxY || state.Y == 0 {
-					t.Fatalf("vertical inset track drag: %+v", state)
+				tt.MoveTo(ui.Point{X: 184, Y: 48})
+				tt.Press(ui.Point{X: 184, Y: 48}, 0)
+				tt.MoveTo(ui.Point{X: 184, Y: 178})
+				tt.Release(ui.Point{X: 184, Y: 178})
+				if state.Y() != state.MaxY() || state.Y() == 0 {
+					t.Fatalf("vertical inset track drag: %v of %v", state.Y(), state.MaxY())
 				}
 			} else {
 				// The horizontal thumb begins after the left inset, above the bottom inset.
-				tt.Move(40, 174)
-				tt.Press(40, 174)
-				tt.Move(188, 174)
-				tt.Release(188, 174)
-				if state.X != state.MaxX || state.X == 0 {
-					t.Fatalf("horizontal inset track drag: %+v", state)
+				tt.MoveTo(ui.Point{X: 40, Y: 174})
+				tt.Press(ui.Point{X: 40, Y: 174}, 0)
+				tt.MoveTo(ui.Point{X: 188, Y: 174})
+				tt.Release(ui.Point{X: 188, Y: 174})
+				if state.X() != state.MaxX() || state.X() == 0 {
+					t.Fatalf("horizontal inset track drag: %v of %v", state.X(), state.MaxX())
 				}
 			}
 		}

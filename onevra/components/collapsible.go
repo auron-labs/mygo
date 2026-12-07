@@ -2,6 +2,7 @@ package components
 
 import (
 	"math"
+	"time"
 
 	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
@@ -25,45 +26,47 @@ type CollapsibleOptions struct {
 	Trailing      func()
 }
 
-// DisclosureParts exposes the container and disclosure button for this frame.
-// Changed reports activation of the trigger, not application-owned state edits.
+// DisclosureParts exposes the container and disclosure button. Use
+// Trigger.OnChange to follow the user's activation of the trigger; edits the
+// application makes to its open signal do not call it.
 type DisclosureParts struct {
 	Root    ui.Element
 	Trigger ui.Element
 }
 
-func (p DisclosureParts) Changed() bool {
-	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-	return p.Trigger.Changed()
+// panelMotion opens and closes a panel as ui's collapsibles do.
+var panelMotion = &ui.Transition{Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut}}
+
+// disclosurePanel gives a panel its padding and gap and the collapsing motion
+// it enters and exits with.
+func disclosurePanel(padding, gap s.Attr) func(panel ui.Element) {
+	return func(panel ui.Element) {
+		panel.Style(padding, gap, ui.Animate(panelMotion), s.Enter(s.Collapse(true)), s.Exit(s.Collapse(true)))
+	}
 }
 
 // Collapsible shows an animated disclosure with MyGo's spacing and appearance,
 // without hover styling. The caller owns open; Enter and Space toggle it.
-func Collapsible(label string, open *bool, options CollapsibleOptions, fn func()) DisclosureParts {
-	c := ui.Current()
-	t := c.Theme()
+func Collapsible(label string, open *ui.Signal[bool], options CollapsibleOptions, fn func()) DisclosureParts {
 	result := DisclosureParts{Root: ui.Column().Style(s.NoShrink(true))}
 	result.Root.Children(func() {
-		var p ui.CollapsibleParts
+		var p *ui.CollapsibleParts
 		trigger := func() {
 			p = ui.CollapsibleBase(open)
-			// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .AlignSelf is an attribute now: put s.AlignSelf(…) in the element's Style, given a signal or a function of the state
-			result.Trigger = p.Trigger.AlignSelf(s.Start).AlignItems(s.Center).Gap(t.Space(1)).
-				Padding(t.Space(1), t.Space(2), t.Space(1), t.Space(0.5)).Radius(t.Radius)
-			result.Trigger.Children(func() {
+			result.Trigger = p.Trigger
+			p.Trigger.BaseStyle(s.Direction(s.Horizontal), s.Align(s.Center), s.AlignSelf(s.Start), s.NoShrink(true), s.NoWrap(true),
+				s.Gap(4), s.Padding(4, 8, 4, 2))
+			p.Trigger.Style(themed(func(t *ui.Theme) s.Attr { return s.Radius(t.Radius) }))
+			p.Trigger.Children(func() {
 				if options.ArrowPosition == ArrowLeft {
-					disclosureArrow(90 * p.Progress())
+					disclosureArrow(open, 0, 90)
 				}
 				if options.Leading != nil {
 					options.Leading()
 				}
-				Text(label).SingleLine()
+				Text(label).Style(s.SingleLine(true))
 				if options.ArrowPosition != ArrowLeft {
-					disclosureArrow(90 * p.Progress())
+					disclosureArrow(open, 0, 90)
 				}
 			})
 		}
@@ -71,31 +74,37 @@ func Collapsible(label string, open *bool, options CollapsibleOptions, fn func()
 			trigger()
 		} else {
 			// The trailing content sits beside the trigger, so it never toggles.
-			// TODO(mygo 1.0): .Gap(t.Space(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
 				trigger()
-				// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .AlignSelf is an attribute now: put s.AlignSelf(…) in the element's Style, given a signal or a function of the state
-				result.Trigger.AlignSelf(s.Center).MinWidth(0)
+				result.Trigger.Style(s.AlignSelf(s.Center), s.MinWidth(0))
 				ui.Spacer()
 				ui.Row().Style(s.NoShrink(true), s.Align(s.Center)).Children(options.Trailing)
 			})
 		}
-		indent := t.Space(0.5)
+		indent := float32(2)
 		if options.ArrowPosition == ArrowLeft {
-			indent = t.Space(5.5)
+			indent = 22
 		}
-		p.Panel(fn).Padding(t.Space(1), 0, t.Space(1), indent).Gap(t.Space(2))
+		p.Panel(func(panel ui.Element) {
+			disclosurePanel(s.Padding(4, 0, 4, indent), s.Gap(8))(panel)
+			fn()
+		})
 	})
 	return result
 }
 
-func disclosureArrow(degrees float32) ui.Element {
-	c := ui.Current()
-	t := c.Theme()
-	// TODO(mygo 1.0): .Size(t.Space(4)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	return ui.Box().Style(s.Width(t.Space(4)), s.Height(t.Space(4)), s.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
-		sin, cos := math.Sincos(float64(degrees) * math.Pi / 180)
+// disclosureArrow draws a chevron that turns from closed to opened degrees,
+// clockwise from pointing right, as open changes.
+func disclosureArrow(open *ui.Signal[bool], closed, opened float32) ui.Element {
+	turn := ui.AnimateTo(func() float32 {
+		if open.Get() {
+			return opened
+		}
+		return closed
+	}, ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut})
+	arrow := ui.Box().Style(s.Width(16), s.Height(16), s.NoShrink(true))
+	arrow.Draw(func(p *ui.Painter, r ui.Rect) {
+		sin, cos := math.Sincos(float64(turn.Peek()) * math.Pi / 180)
 		at := func(x, y float32) (float32, float32) {
 			return r.X + r.W/2 + x*float32(cos) - y*float32(sin), r.Y + r.H/2 + x*float32(sin) + y*float32(cos)
 		}
@@ -104,4 +113,9 @@ func disclosureArrow(degrees float32) ui.Element {
 		path.MoveTo(at(-d, -2*d)).LineTo(at(d, 0)).LineTo(at(-d, 2*d))
 		p.StrokePath(&path, 1.5, s.Palette.TextMuted)
 	})
+	ui.Effect(func() {
+		turn.Get()
+		arrow.Repaint()
+	})
+	return arrow
 }

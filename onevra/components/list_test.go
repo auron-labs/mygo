@@ -12,8 +12,8 @@ import (
 
 func TestListAppearanceAndSelection(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		selected := 0
-		state := ListState{Selected: &selected}
+		selected := ui.NewSignal(0)
+		state := ListState{Selected: selected}
 		tt := ui.NewTester(func() {
 			c := ui.Current()
 			c.SetTheme(theme.Palette(dark))
@@ -33,9 +33,9 @@ func TestListAppearanceAndSelection(t *testing.T) {
 			if !ok {
 				t.Fatal("missing row")
 			}
-			tt.Move(219, 199)
+			tt.MoveTo(ui.Point{X: 219, Y: 199})
 			before := bytes.Clone(tt.Image().Pix)
-			tt.Move(r.X+20, r.Y+r.H/2)
+			tt.MoveTo(ui.Point{X: r.X + 20, Y: r.Y + r.H/2})
 			if !bytes.Equal(before, tt.Image().Pix) {
 				t.Fatal("hover changed list appearance")
 			}
@@ -43,11 +43,10 @@ func TestListAppearanceAndSelection(t *testing.T) {
 		if err := tt.Click("Item 2"); err != nil {
 			t.Fatal(err)
 		}
-		if selected != 1 {
+		if selected.Peek() != 1 {
 			t.Fatal("click did not select row")
 		}
 		r, _ := tt.Find("Item 2")
-		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		p := tt.Image().RGBAAt(180, int(r.Y+r.H/2))
 		palette := theme.LightPalette()
 		if dark {
@@ -59,7 +58,7 @@ func TestListAppearanceAndSelection(t *testing.T) {
 			t.Fatalf("selection = %v, want %v", p, want)
 		}
 		tt.Key(0, ui.KeyDown)
-		if selected != 2 {
+		if selected.Peek() != 2 {
 			t.Fatal("keyboard did not advance selection")
 		}
 	}
@@ -67,8 +66,8 @@ func TestListAppearanceAndSelection(t *testing.T) {
 
 func TestListVirtualizationAndDisabled(t *testing.T) {
 	for _, disabled := range []bool{false, true} {
-		selected, built := 0, 0
-		state := ListState{Selected: &selected}
+		selected, built := ui.NewSignal(0), 0
+		state := ListState{Selected: selected}
 		tt := ui.NewTester(func() {
 			c := ui.Current()
 			c.SetTheme(theme.LightPalette())
@@ -86,45 +85,42 @@ func TestListVirtualizationAndDisabled(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Key(0, ui.KeyDown)
-		if disabled && selected != 0 {
+		if disabled && selected.Peek() != 0 {
 			t.Fatal("disabled list accepted input")
 		}
 		if !disabled {
 			tt.Key(0, ui.KeyEnd)
-			if selected != 9999 || !tt.HasText("Item 10000") {
+			if selected.Peek() != 9999 || !tt.HasText("Item 10000") {
 				t.Fatal("End did not reveal final row")
 			}
 		}
 	}
 }
 
-func TestListKeepOffset(t *testing.T) {
-	for _, keep := range []bool{false, true} {
-		rows := make([]int, 100)
-		for i := range rows {
-			rows[i] = i
-		}
-		selected := 20
-		state := ListState{Selected: &selected, KeepOffset: keep, Key: func(i int) any { return rows[i] }}
-		tt := ui.NewTester(func() {
-			List(&state, len(rows), func(i int) {
-				ui.Textf("Item %d", rows[i]).Style(s.Padding(8))
-			}).Style(s.Width(200), s.Height(150))
-		}, 220, 200)
-		state.ScrollTo(20, s.Start)
-		tt.Frame()
-		before, _ := state.Visible()
-		slices.Reverse(rows)
-		tt.Frame()
-		first, _ := state.Visible()
-		if keep && first != before {
-			t.Fatalf("KeepOffset moved the first row from %d to %d", before, first)
-		}
-		if !keep && first == before {
-			t.Fatal("keyed list did not follow its top row")
-		}
-		if rows[selected] != 20 {
-			t.Fatalf("selection followed row %d, want 20", rows[selected])
-		}
+func TestListFollowsKeyedRows(t *testing.T) {
+	order := make([]int, 100)
+	for i := range order {
+		order[i] = i
+	}
+	rows := ui.NewSignalFunc(order, nil)
+	selected := ui.NewSignal(20)
+	state := ListState{Selected: selected, Key: func(i int) any { return rows.Peek()[i] }}
+	tt := ui.NewTester(func() {
+		List(&state, func() int { return len(rows.Get()) }, func(i int) {
+			ui.Textf("Item %d", rows.Peek()[i]).Style(s.Padding(8))
+		}).Style(s.Width(200), s.Height(150))
+	}, 220, 200)
+	state.ScrollTo(20, s.Start)
+	tt.Frame()
+	before, _ := state.Visible()
+	reversed := slices.Clone(order)
+	slices.Reverse(reversed)
+	rows.Set(reversed)
+	tt.Frame()
+	if first, _ := state.Visible(); first == before {
+		t.Fatal("keyed list did not follow its top row")
+	}
+	if reversed[selected.Peek()] != 20 {
+		t.Fatalf("selection followed row %d, want 20", reversed[selected.Peek()])
 	}
 }

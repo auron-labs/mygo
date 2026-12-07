@@ -3,17 +3,13 @@ package components
 import (
 	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
-	// Sidebar creates a transparent column of SidebarSections. Place it inside a
-	// ui.Scroll when scrolling is needed. Applications own its width, titlebar
-	// inset and selection; it can be used independently of Shell.
 )
 
+// Sidebar creates a transparent column of SidebarSections. Place it inside a
+// ui.Scroll when scrolling is needed. Applications own its width, titlebar
+// inset and selection; it can be used independently of Shell.
 func Sidebar() ui.Element {
-	c := ui.Current()
-	t := c.Theme()
-	// TODO(mygo 1.0): .Padding(t.Space(3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Gap(t.Space(3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	return ui.Column().Style(s.Width(s.Fill), s.MinWidth(0), s.Padding(0, t.Space(3), t.Space(3), t.Space(3)), s.Gap(t.Space(3)))
+	return ui.Column().BaseStyle(s.Width(s.Fill), s.MinWidth(0), s.Padding(0, 12, 12, 12), s.Gap(12))
 }
 
 // SidebarSection builds a muted heading followed by application-owned items.
@@ -28,22 +24,17 @@ func SidebarSection(label string, fn func()) ui.Element {
 // as SidebarSection's. Like the items, actions run on the UI thread and must
 // not start I/O or background work.
 func SidebarSectionWithActions(label string, actions func(), fn func()) ui.Element {
-	c := ui.Current()
-	t := c.Theme()
-	// TODO(mygo 1.0): .Gap(t.Space(1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	section := ui.Column().Style(s.Width(s.Fill), s.MinWidth(0), s.Gap(t.Space(1)))
+	section := ui.Column().BaseStyle(s.Width(s.Fill), s.MinWidth(0), s.Gap(4))
 	section.Children(func() {
 		heading := func() ui.Element {
-			return Text(label).FontSize(t.Rem(.8)).Bold().TextColor(s.Palette.TextMuted).
-				Padding(t.Space(1), t.Space(2), t.Space(1), t.Space(2))
+			return Text(label).Style(themed(func(t *ui.Theme) s.Attr { return s.FontSize(t.Rem(.8)) }),
+				s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.Padding(4, 8))
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if actions == nil {
 			heading()
 		} else {
-			// TODO(mygo 1.0): .Gap(t.Space(1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Row().Style(s.Width(s.Fill), s.MinWidth(0), s.Align(s.Center), s.Gap(t.Space(1))).Children(func() {
-				heading().Grow(1).Shrink(1).MinWidth(0).SingleLine().Ellipsis("…")
+			ui.Row().BaseStyle(s.Direction(s.Horizontal), s.Width(s.Fill), s.MinWidth(0), s.Align(s.Center), s.Gap(4)).Children(func() {
+				heading().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
 				actions()
 			})
 		}
@@ -59,7 +50,7 @@ func SidebarSectionWithActions(label string, actions func(), fn func()) ui.Eleme
 // supplies selection and handles Clicked; MyGo provides Tab focus and activation
 // with Enter or Space, not tree-style arrow navigation. Key can distinguish
 // items with identical labels. A nil icon leaves no icon space.
-func SidebarItem(label string, icon *ui.SVG, selected bool) ui.Element {
+func SidebarItem[V ui.BoolValue](label string, icon *ui.SVG, selected V) ui.Element {
 	return SidebarItemWithLeading(label, selected, func(size float32) {
 		if icon != nil {
 			Icon(icon).Style(s.Width(size), s.Height(size), s.TextColor(s.Palette.Accent))
@@ -71,10 +62,10 @@ func SidebarItem(label string, icon *ui.SVG, selected bool) ui.Element {
 // project logo, in place of the icon. The image keeps its own colors, fits
 // within the icon's square without cropping and has slightly rounded corners.
 // A nil image leaves no icon space.
-func SidebarImageItem(label string, image ui.ImageSource, selected bool) ui.Element {
+func SidebarImageItem[V ui.BoolValue](label string, image ui.ImageSource, selected V) ui.Element {
 	return SidebarItemWithLeading(label, selected, func(size float32) {
 		if image != nil {
-			ui.Image(image).Fit(ui.Contain).Style(s.Width(size), s.Height(size), s.Radius(size*.2), s.NoShrink(true))
+			ui.Image(func() ui.ImageSource { return image }).Fit(ui.Contain).Style(s.Width(size), s.Height(size), s.Radius(size*.2), s.NoShrink(true))
 		}
 	})
 }
@@ -85,7 +76,7 @@ func SidebarImageItem(label string, image ui.ImageSource, selected bool) ui.Elem
 // suggestion and owns its content's size and appearance. Keep it non-interactive
 // so the navigation button remains the only focus and activation target.
 // It runs synchronously on the UI thread and must not start I/O or background work.
-func SidebarItemWithLeading(label string, selected bool, leading func(size float32)) ui.Element {
+func SidebarItemWithLeading[V ui.BoolValue](label string, selected V, leading func(size float32)) ui.Element {
 	return SidebarItemWithSlots(label, selected, leading, nil)
 }
 
@@ -95,7 +86,7 @@ func SidebarItemWithLeading(label string, selected bool, leading func(size float
 // not fit. Nil builders leave no space. Both builders receive the standard
 // icon size and follow the leading slot's rules: keep them non-interactive
 // and free of I/O or background work.
-func SidebarItemWithSlots(label string, selected bool, leading, trailing func(size float32)) ui.Element {
+func SidebarItemWithSlots[V ui.BoolValue](label string, selected V, leading, trailing func(size float32)) ui.Element {
 	return SidebarItemWithContent(label, selected, leading, nil, trailing)
 }
 
@@ -105,40 +96,30 @@ func SidebarItemWithSlots(label string, selected bool, leading, trailing func(si
 // as plain text. With a trailing slot, the returned element takes the
 // remaining room and may shrink below its natural width. Content follows the
 // leading slot's rules.
-func SidebarItemWithContent(label string, selected bool, leading func(size float32), content func() ui.Element, trailing func(size float32)) ui.Element {
-	c := ui.Current()
-	t := c.Theme()
-	// TODO(mygo 1.0): .Padding(t.Space(1.75)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Gap(t.Space(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	b := ui.ButtonBase().Key(label).Label(label).Style(s.Width(s.Fill), s.Justify(s.Start), s.Padding(t.Space(1.75), t.Space(2)), s.Gap(t.Space(2)), s.Radius(t.Radius), s.Background(s.Transparent), s.TextColor(s.Palette.
-		Text)).Selected(selected)
-	// An item takes the coarse pointer's minimum square; under a fine one
-	// its height is the content's.
-	if h := TouchMin(); h > 0 {
-		// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
-		b.MinHeight(h)
-	}
-	if selected {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(s.Palette.Text.Alpha(.1))
-	}
+func SidebarItemWithContent[V ui.BoolValue](label string, selected V, leading func(size float32), content func() ui.Element, trailing func(size float32)) ui.Element {
+	const iconSize = 18
+	b := ui.ButtonBase().Key(label).Label(label).Checked(selected)
+	b.BaseStyle(s.Direction(s.Horizontal), s.Align(s.Center), s.NoShrink(true), s.Cursor(s.CursorDefault))
+	b.Style(s.Width(s.Fill), s.Justify(s.Start), s.Padding(7, 8), s.Gap(8), s.Background(s.Transparent), s.TextColor(s.Palette.Text),
+		themed(func(t *ui.Theme) s.Attr {
+			// An item takes the coarse pointer's minimum square; under a fine
+			// one its height is the content's.
+			return s.Of(s.Radius(t.Radius), s.MinHeight(TouchMin()))
+		}),
+		s.Checked(s.Background(s.Palette.Text.Alpha(.1))))
 	b.Children(func() {
 		if leading != nil {
-			leading(t.Space(4.5))
+			leading(iconSize)
 		}
 		var text ui.Element
 		if content != nil {
 			text = content()
 		} else {
-			text = Text(label).SingleLine()
+			text = Text(label).Style(s.SingleLine(true))
 		}
 		if trailing != nil {
-			// TODO(mygo 1.0): .Ellipsis is an attribute now: put s.Ellipsis(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
-			text.Grow(1).Shrink(1).MinWidth(0).Ellipsis("…")
-			trailing(t.Space(4.5))
+			text.Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Ellipsis("…"))
+			trailing(iconSize)
 		}
 	})
 	return dimmed(b)

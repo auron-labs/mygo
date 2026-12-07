@@ -26,18 +26,14 @@ func TestScrollEdgeBar(t *testing.T) {
 						ui.Box().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Background(mygostyle.RGB(0, 0, 0)))
 						under := Button("Under", ButtonSecondary).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(0), mygostyle.Width(4), mygostyle.Height(4))
 						if bottom {
-							// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
-							under.Bottom(0)
+							under.Style(mygostyle.Bottom(0))
 						} else {
-							// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-							under.Top(0)
+							under.Style(mygostyle.Top(0))
 						}
-						// TODO(mygo 1.0): this handler changes clicked, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 						under.OnClick(func() {
 							clicked++
 						})
 						ScrollEdgeBar(options, func() {
-							// TODO(mygo 1.0): this handler changes actions, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 							Button("Action", ButtonSecondary).OnClick(func() {
 								actions++
 							})
@@ -65,7 +61,6 @@ func TestScrollEdgeBar(t *testing.T) {
 					near, far = 293, 150
 				}
 				at := func(y int) uint8 {
-					// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 					return img.RGBAAt(int(150*s), int(float32(y)*s)).R
 				}
 				edge, middle := at(near), at(far)
@@ -101,7 +96,6 @@ func TestScrollEdge(t *testing.T) {
 		clicked := 0
 		tt := ui.NewTester(func() {
 			ui.Box().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Overflow(mygostyle.Clip)).Children(func() {
-				// TODO(mygo 1.0): this handler changes clicked, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				Button("Under", ButtonSecondary).Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill)).OnClick(func() {
 					clicked++
 				})
@@ -112,7 +106,7 @@ func TestScrollEdge(t *testing.T) {
 		if !ok || edge.H != tc.height || edge.W != 300 || (tc.bottom && edge.Y+edge.H != 300) || (!tc.bottom && edge.Y != 0) {
 			t.Fatalf("style %d: edge %v", tc.style, edge)
 		}
-		tt.ClickAt(150, edge.Y+edge.H/2)
+		tt.ClickAt(ui.Point{X: 150, Y: edge.Y + edge.H/2})
 		if clicked != 1 {
 			t.Fatalf("style %d: edge took input", tc.style)
 		}
@@ -139,7 +133,6 @@ func TestScrollEdgeBlurColor(t *testing.T) {
 		}, 300, 300)
 		img := tt.Image()
 		s := float32(img.Bounds().Dx()) / 300
-		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		if px := img.RGBAAt(int(150*s), int(294*s)); px.R < tc.r[0] || px.R > tc.r[1] {
 			t.Fatalf("%+v: edge %v", tc.options, px)
 		}
@@ -178,7 +171,6 @@ func TestScrollEdgeBarColor(t *testing.T) {
 		}, 300, 300)
 		img := tt.Image()
 		s := float32(img.Bounds().Dx()) / 300
-		// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 		px := img.RGBAAt(int(240*s), int(38*s))
 		if px.R < tc.r[0] || px.R > tc.r[1] || px.G < tc.g[0] || px.G > tc.g[1] {
 			t.Fatalf("%+v: bar %v", tc.options, px)

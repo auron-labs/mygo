@@ -16,9 +16,9 @@ func TestTreeDisclosureAndAppearance(t *testing.T) {
 		for _, dark := range []bool{false, true} {
 			for _, disabled := range []bool{false, true} {
 				t.Run(fmt.Sprintf("virtual=%v/dark=%v/disabled=%v", virtual, dark, disabled), func(t *testing.T) {
-					open, selected := false, ""
+					open, selected := ui.NewSignal(false), ui.NewSignal("")
 					var state TreeVirtualizedState[string]
-					state.cursor = -1
+					state.List.Selected = ui.NewSignal(-1)
 					tt := ui.NewTester(func() {
 						c := ui.Current()
 						c.SetTheme(theme.Palette(dark))
@@ -38,14 +38,13 @@ func TestTreeDisclosureAndAppearance(t *testing.T) {
 								}).Style(s.Width(240), s.Height(160))
 							} else {
 								Tree(func() {
-									// TODO(mygo 1.0): this handler changes selected, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-									TreeItem("Folder", &open, selected == "Folder", func() {
+									TreeItem("Folder", open, func() bool { return selected.Get() == "Folder" }, func() {
 										if c.Theme() != original {
 											t.Error("child theme leaked")
 										}
-										TreeItem("Child", nil, selected == "Child", nil)
+										TreeItem("Child", nil, func() bool { return selected.Get() == "Child" }, nil)
 									}).OnClick(func() {
-										selected = "Folder"
+										selected.Set("Folder")
 									})
 									TreeItem("Leaf", nil, false, nil)
 								}).Style(s.Width(240))
@@ -65,13 +64,23 @@ func TestTreeDisclosureAndAppearance(t *testing.T) {
 							t.Fatal(err)
 						}
 					}
+					double := func(label string) {
+						t.Helper()
+						r, ok := tt.Find(label)
+						if !ok {
+							t.Fatalf("missing %q", label)
+						}
+						p := ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}
+						tt.ClickAt(p)
+						tt.ClickCount(p, 2)
+					}
 					checkHover := func() {
 						t.Helper()
-						tt.Move(259, 199)
+						tt.MoveTo(ui.Point{X: 259, Y: 199})
 						pause()
 						before := bytes.Clone(tt.Image().Pix)
 						r, _ := tt.Find("Folder")
-						tt.Move(r.X+r.W/2, r.Y+r.H/2)
+						tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 						if !bytes.Equal(before, tt.Image().Pix) {
 							t.Fatal("hover changed tree appearance")
 						}
@@ -81,24 +90,24 @@ func TestTreeDisclosureAndAppearance(t *testing.T) {
 					if tt.HasText("Child") {
 						t.Fatal("single row click expanded branch")
 					}
-					click("Folder")
+					tt.ClickCount(ui.Point{X: 120, Y: 14}, 2)
 					if tt.HasText("Child") == disabled {
 						t.Fatal("double click expansion mismatch")
 					}
 					checkHover()
 					if disabled {
 						r, _ := tt.Find("Folder")
-						tt.ClickAt(12, r.Y+r.H/2)
+						tt.ClickAt(ui.Point{X: 12, Y: r.Y + r.H/2})
 						tt.Key(0, ui.KeyRight)
 						if tt.HasText("Child") {
 							t.Fatal("disabled arrow or keyboard expanded branch")
 						}
-						if selected != "" || state.cursor != -1 {
+						if selected.Peek() != "" || state.List.Selected.Peek() != -1 {
 							t.Fatal("disabled tree changed selection")
 						}
 						return
 					}
-					if virtual && *state.List.Selected != 0 || !virtual && selected != "Folder" {
+					if virtual && state.List.Selected.Peek() != 0 || !virtual && selected.Peek() != "Folder" {
 						t.Fatal("row click did not select")
 					}
 					r, _ := tt.Find("Folder")
@@ -106,7 +115,6 @@ func TestTreeDisclosureAndAppearance(t *testing.T) {
 					if dark {
 						palette = theme.DarkPalette()
 					}
-					// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 					pixel := tt.Image().RGBAAt(220, int(r.Y+r.H/2))
 					want := palette.Text.Alpha(.1).Over(palette.Background)
 					delta := func(a, b uint8) int { return max(int(a)-int(b), int(b)-int(a)) }
@@ -114,18 +122,17 @@ func TestTreeDisclosureAndAppearance(t *testing.T) {
 						t.Fatalf("selection = %v, want %v", pixel, want)
 					}
 					// The arrow is independently clickable and must not require a double click.
-					tt.ClickAt(12, r.Y+r.H/2)
+					tt.ClickAt(ui.Point{X: 12, Y: r.Y + r.H/2})
 					if tt.HasText("Child") {
 						t.Fatal("arrow did not collapse")
 					}
 					pause()
-					tt.ClickAt(12, r.Y+r.H/2)
+					tt.ClickAt(ui.Point{X: 12, Y: r.Y + r.H/2})
 					if !tt.HasText("Child") {
 						t.Fatal("arrow did not expand")
 					}
 					pause()
-					click("Folder")
-					click("Folder")
+					double("Folder")
 					if tt.HasText("Child") {
 						t.Fatal("double click did not collapse")
 					}
@@ -137,9 +144,8 @@ func TestTreeDisclosureAndAppearance(t *testing.T) {
 					if tt.HasText("Child") {
 						t.Fatal("Left did not collapse")
 					}
-					click("Leaf")
-					click("Leaf")
-					if tt.HasText("Child") || state.Open.Has("Leaf") {
+					double("Leaf")
+					if tt.HasText("Child") || state.Open != nil && state.Open.Has("Leaf") {
 						t.Fatal("leaf double click changed expansion")
 					}
 				})
@@ -149,13 +155,13 @@ func TestTreeDisclosureAndAppearance(t *testing.T) {
 }
 
 func TestTreeItemWithLeading(t *testing.T) {
-	open, arrow := true, float32(0)
+	open, arrow := ui.NewSignal(true), float32(0)
 	tt := ui.NewTester(func() {
 		c := ui.Current()
 		c.SetTheme(theme.LightPalette())
 		arrow = c.Theme().Space(4)
 		Tree(func() {
-			TreeItemWithLeading("Folder", &open, false, func(size float32) {
+			TreeItemWithLeading("Folder", open, false, func(size float32) {
 				ui.Box().Style(s.Width(size), s.Height(size)).Label("mark")
 			}, func() { TreeItem("Child", nil, false, nil) })
 		}).Style(s.Width(240))
@@ -173,8 +179,9 @@ func TestTreeItemWithLeading(t *testing.T) {
 
 func TestTreeVirtualizedBuildsOnlyVisibleRows(t *testing.T) {
 	var state TreeVirtualizedState[int]
-	selected, built := 0, 0
-	state.List.Selected = &selected
+	selected, built := ui.NewSignal(0), 0
+	state.List.Selected = selected
+	state.Open = ui.NewSet[int]()
 	state.Open.Add(-1)
 	items := make([]int, 10000)
 	for i := range items {
@@ -198,11 +205,11 @@ func TestTreeVirtualizedBuildsOnlyVisibleRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Key(0, ui.KeyEnd)
-	if selected != 10000 || !tt.HasText("Item 9999") {
+	if selected.Peek() != 10000 || !tt.HasText("Item 9999") {
 		t.Fatal("End did not reveal last row")
 	}
 	tt.Key(0, ui.KeyLeft)
-	if selected != 0 || !tt.HasText("Item -1") {
+	if selected.Peek() != 0 || !tt.HasText("Item -1") {
 		t.Fatal("Left did not select parent")
 	}
 	tt.Key(0, ui.KeyLeft)
