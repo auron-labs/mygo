@@ -10,9 +10,9 @@ import (
 	"sync"
 	"unsafe"
 
-	"github.com/ebitengine/purego"
 	"github.com/auron-labs/mygo/internal/platform"
 	"github.com/auron-labs/mygo/transfer"
+	"github.com/ebitengine/purego"
 )
 
 // What the clipboard and drag and drop share in GTK 4: data offered as a

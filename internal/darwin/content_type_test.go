@@ -6,8 +6,8 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/ebitengine/purego/objc"
 	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/ebitengine/purego/objc"
 )
 
 // TestContentType: the surface's view tells AppKit's AutoFill what the
