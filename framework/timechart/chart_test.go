@@ -81,7 +81,7 @@ func (r *rig) waitForData(t *testing.T) {
 }
 
 // x is the window x of fraction f along the plot.
-func (r *rig) x(f float64) float32 { return plotLeft + float32(f*float64(r.charts[0].width)) }
+func (r *rig) x(f float64) float32 { return plotLeft + float32(f*float64(r.charts[0].width.Peek())) }
 
 func TestWheelZoomsAroundTheCursor(t *testing.T) {
 	r := newRig(t)
@@ -90,7 +90,7 @@ func TestWheelZoomsAroundTheCursor(t *testing.T) {
 	lo, hi := r.rng.Visible()
 	cursor := .25
 	under := lo + cursor*(hi-lo)
-	r.tt.Wheel(r.x(cursor), plotY, 0, -100)
+	r.tt.Scroll(ui.Point{X: r.x(cursor), Y: plotY}, 0, -100)
 	r.tt.Frame()
 	nlo, nhi := r.rng.Visible()
 	if nhi-nlo >= hi-lo {
@@ -99,7 +99,7 @@ func TestWheelZoomsAroundTheCursor(t *testing.T) {
 	if got := nlo + cursor*(nhi-nlo); math.Abs(got-under) > 1e-6*(hi-lo) {
 		t.Fatalf("value under the cursor moved from %v to %v", under, got)
 	}
-	r.tt.Wheel(r.x(cursor), plotY, 0, 100)
+	r.tt.Scroll(ui.Point{X: r.x(cursor), Y: plotY}, 0, 100)
 	r.tt.Frame()
 	if zlo, zhi := r.rng.Visible(); zhi-zlo <= nhi-nlo {
 		t.Fatal("scrolling down did not zoom out")
@@ -108,7 +108,7 @@ func TestWheelZoomsAroundTheCursor(t *testing.T) {
 
 func TestPinchZooms(t *testing.T) {
 	r := newRig(t)
-	r.tt.Pinch(r.x(.5), plotY, 2)
+	r.tt.Pinch(ui.Point{X: r.x(.5), Y: plotY}, 2)
 	r.tt.Frame()
 	lo, hi := r.rng.Visible()
 	if math.Abs((hi-lo)-1800) > 1e-6 || math.Abs((lo+hi)/2-(origin+1800)) > 1e-6 {
@@ -121,18 +121,18 @@ func TestDragPansAndStopsAtTheData(t *testing.T) {
 	r.rng.Set(origin+1000, origin+1600)
 	r.tt.Frame()
 	lo, hi := r.rng.Visible()
-	width := float64(r.charts[0].width)
-	r.tt.Press(r.x(.5), plotY)
-	r.tt.Move(r.x(.5)-60, plotY)
-	r.tt.Release(r.x(.5)-60, plotY)
+	width := float64(r.charts[0].width.Peek())
+	r.tt.PressButton(ui.Point{X: r.x(.5), Y: plotY}, 0, 1)
+	r.tt.MoveTo(ui.Point{X: r.x(.5)-60, Y: plotY})
+	r.tt.ReleaseButton(ui.Point{X: r.x(.5)-60, Y: plotY}, 0)
 	nlo, nhi := r.rng.Visible()
 	want := 60 / width * (hi - lo)
 	if math.Abs((nlo-lo)-want) > 1e-6 || math.Abs((nhi-nlo)-(hi-lo)) > 1e-6 {
 		t.Fatalf("dragging left by 60 DIPs moved the view by %v, want %v", nlo-lo, want)
 	}
-	r.tt.Press(r.x(.1), plotY)
-	r.tt.Move(r.x(.1)+5000, plotY)
-	r.tt.Release(r.x(.1)+5000, plotY)
+	r.tt.PressButton(ui.Point{X: r.x(.1), Y: plotY}, 0, 1)
+	r.tt.MoveTo(ui.Point{X: r.x(.1)+5000, Y: plotY})
+	r.tt.ReleaseButton(ui.Point{X: r.x(.1)+5000, Y: plotY}, 0)
 	if nlo, _ := r.rng.Visible(); nlo != origin {
 		t.Fatalf("pan went past the start of the data: %v", nlo)
 	}
@@ -142,8 +142,7 @@ func TestDoubleClickResets(t *testing.T) {
 	r := newRig(t)
 	r.rng.Set(origin+1000, origin+1100)
 	r.tt.Frame()
-	r.tt.ClickAt(r.x(.5), plotY)
-	r.tt.ClickAt(r.x(.5), plotY)
+	r.tt.ClickCount(ui.Point{X: r.x(.5), Y: plotY}, 2)
 	if lo, hi := r.rng.Visible(); lo != origin || hi != origin+3600 {
 		t.Fatalf("got %v to %v", lo-origin, hi-origin)
 	}
@@ -155,7 +154,7 @@ func TestInteractionWithOneChartMovesTheOther(t *testing.T) {
 	if !r.tt.HasText("23:00") {
 		t.Fatalf("whole-hour axis missing: %v", r.tt.Texts())
 	}
-	r.tt.Wheel(r.x(.5), plotY, 0, -300)
+	r.tt.Scroll(ui.Point{X: r.x(.5), Y: plotY}, 0, -300)
 	r.waitForData(t)
 	lo, hi := r.rng.Visible()
 	if hi-lo > 3600*.4 {
@@ -168,7 +167,7 @@ func TestInteractionWithOneChartMovesTheOther(t *testing.T) {
 
 func TestCrosshairIsSharedAcrossCharts(t *testing.T) {
 	r := newRig(t)
-	r.tt.Move(r.x(.5), plotY) // over the first chart
+	r.tt.MoveTo(ui.Point{X: r.x(.5), Y: plotY}) // over the first chart
 	r.tt.Frame()
 	if x, ok := r.rng.Crosshair(); !ok || math.Abs(x-(origin+1800)) > 5 {
 		t.Fatalf("crosshair %v %v", x, ok)
@@ -178,7 +177,7 @@ func TestCrosshairIsSharedAcrossCharts(t *testing.T) {
 			t.Fatalf("readout lacks %q: %v", label, r.tt.Texts())
 		}
 	}
-	r.tt.Move(rigWidth-1, rigHeight-1) // off the charts
+	r.tt.MoveTo(ui.Point{X: rigWidth - 1, Y: rigHeight - 1}) // off the charts
 	r.tt.Frame()
 	if _, ok := r.rng.Crosshair(); ok {
 		t.Fatal("crosshair stayed after the pointer left")

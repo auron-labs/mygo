@@ -359,7 +359,7 @@ icons for native views without doing network, disk, or decode work in the view
 builder. It fetches through the framework's `httpclient`, stores response bytes
 in a bounded disk cache, decodes on worker goroutines, keeps decoded images in
 a bounded LRU, deduplicates concurrent requests for the same URL, and
-invalidates the view when an image arrives.
+updates the view when an image arrives.
 
 Create one cache for the application and shut it down with the rest of the
 runtime. Put it below MyGo's cache directory so the operating system can
@@ -389,12 +389,14 @@ credentials, do not use that client for third-party CDN, Gravatar, or user-suppl
 image origins. Create a dedicated `httpclient.Client` without those headers for
 the image cache, or limit it to trusted same-origin images.
 
-`Load` is for custom drawing, including avatars. It returns `nil` while the
-image is loading or after a failure; Onevra's avatar then keeps showing the
-person's initials. The view is rebuilt automatically when the image arrives:
+`Watch` is for custom drawing, including avatars. It returns a signal that is
+`nil` while the image is loading or after a failure; Onevra's avatar then keeps
+showing the person's initials. The signal is set when the image arrives, and a
+failure is asked again once its backoff ends. `Load` is the same lookup without
+the signal, for code outside a view:
 
 ```go
-photo, _ := images.Load(c, person.AvatarURL, imagecache.LoadOptions{
+photo, _ := images.Watch(person.AvatarURL, imagecache.LoadOptions{
 	MaxSide: 96, // pixels: about 2-3x a 36-40 DIP avatar
 })
 components.Avatar(c, person.Name, components.AvatarOptions{
@@ -407,10 +409,10 @@ components.Avatar(c, person.Name, components.AvatarOptions{
 loading and after a failure, then replaces it with the decoded image:
 
 ```go
-images.Image(c, card.IconURL, imagecache.ImageOptions{
+images.Image(card.IconURL, imagecache.ImageOptions{
 	MaxSide: 144, // pixels: 3x a 48 DIP display size
 	Fit:     ui.Cover,
-}).Size(48, 48).Radius(8)
+}).Style(s.Width(48), s.Height(48), s.Radius(8))
 ```
 
 The exact URL string is the cache key. Different `MaxSide` values have separate
@@ -445,9 +447,9 @@ flow := &timechart.Chart{
 	Events: []timechart.Event{{Start: t0, End: t1, Label: "Apnea"}, {Start: t2, Label: "Arousal"}},
 }
 spo2 := &timechart.Chart{Range: rng, Label: "Oxygen", YMin: 80, YMax: 100, Series: ...} // linked
-// In the view, every frame:
-flow.Build(c)
-spo2.Build(c)
+// In the view, once:
+flow.Build()
+spo2.Build()
 // When discarding the charts:
 flow.Close()
 ```
@@ -462,7 +464,7 @@ flow.Close()
   ascending `Points` decimated for that width. The chart calls it off the UI
   thread for a window 25% wider than the view on each side, keeps drawing the
   previous points while it runs, drops answers for a view it has since left,
-  and requests a frame when an answer arrives. It asks again only when the
+  and updates the chart when an answer arrives. It asks again only when the
   view leaves the fetched window or zooms in far enough to make it coarse.
   Providers should return when `ctx` is canceled and log their own errors: a
   failed window leaves the previous points on screen and is not retried until

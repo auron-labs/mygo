@@ -14,7 +14,7 @@
 //			return timechart.Decimate(xs, ys, from, to, w), nil
 //		},
 //	}}}
-//	chart.Build(c) // every frame
+//	chart.Build() // once, in the view
 package timechart
 
 import (
@@ -59,8 +59,8 @@ type Event struct {
 	Color      style.Color
 }
 
-// Chart is one plot row. Keep it between frames: it holds the fetched
-// points. Fill the exported fields before the first Build.
+// Chart is one plot row. Keep it with its view: it holds the fetched points.
+// Fill the exported fields before Build.
 type Chart struct {
 	// Range is the x-interval shared with the charts it is linked to.
 	Range *Range
@@ -85,7 +85,8 @@ type Chart struct {
 
 	fetchers map[string]*fetcher
 	scratch  map[string]*drawing
-	width    float32
+	// width is the plot's, in DIPs, as last drawn.
+	width    *ui.Signal[float32]
 	lastY    chart.Linear
 	hasLastY bool
 	drag     struct {
@@ -107,6 +108,15 @@ type frame struct {
 	points Points
 }
 
+// model is what the chart shows for the visible window and the points
+// fetched for it.
+type model struct {
+	lo, hi         float64
+	frames         []frame
+	y              chart.Linear
+	xticks, yticks []chart.Tick
+}
+
 const (
 	defaultHeight = 160
 	defaultWidth  = 640
@@ -116,71 +126,84 @@ const (
 	keyZoom       = .8
 )
 
-// Build lays out the chart: call it while building the view, once per frame.
+// Build lays out the chart: call it once, while building the view. What it
+// shows follows the Range, the points as they arrive and the plot's width.
 func (ch *Chart) Build() ui.Element {
 	c := ui.Current()
 	t := c.Theme()
-	lo, hi := ch.Range.Visible()
-	width := ch.width
-	if width <= 0 {
-		width = defaultWidth
-	}
-	frames := ch.frames(t, lo, hi, int(math.Ceil(float64(width))))
-	y := ch.yScale(frames, lo, hi)
-	y.Format = ch.FormatY
-	var xticks []chart.Tick
-	if ch.Numeric {
-		xticks = numericTicks(lo, hi, maxTicks(width))
-	} else {
-		xticks = timeTicks(lo, hi, ch.location(), maxTicks(width))
-	}
-	yticks := y.Ticks(4)
-	axes := chart.Axes{Left: yticks, Label: func(side chart.Side, tick chart.Tick) {
-		label := ui.Text(tick.Label).Style(style.NoWrap(true), style.FontSize(t.FontSize-2), style.TextColor(style.Palette.TextMuted))
+	ch.fetchers, ch.scratch = map[string]*fetcher{}, map[string]*drawing{}
+	ch.width = ui.NewSignal(float32(defaultWidth))
+	arrived := ui.NewSignal(0)
+	notify := func() { c.Post(func() { arrived.Update(func(n int) int { return n + 1 }) }) }
+	visible := ui.NewMemo(func() [2]float64 {
+		lo, hi := ch.Range.Visible()
+		return [2]float64{lo, hi}
+	})
+	// A new model every time: the points it holds change without the window.
+	shown := ui.NewMemoFunc(func() *model {
+		window := visible.Get()
+		arrived.Get()
+		return ch.model(t, window[0], window[1], ch.width.Get(), notify)
+	}, func(_, _ *model) bool { return false })
+
+	label := func(side chart.Side, tick chart.Tick) {
+		text := ui.Text(tick.Label).Style(style.NoWrap(true), style.FontSize(t.FontSize-2), style.TextColor(style.Palette.TextMuted))
 		if side == chart.Left {
-			// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-			label.Width(axisWidth).TextAlign(style.End)
+			text.Style(style.Width(axisWidth), style.TextAlign(style.End))
 		}
-	}}
-	if !ch.HideXAxis {
-		axes.Bottom = xticks
 	}
+	axes := chart.Axes{Gap: 6, Label: label, Ticks: func(side chart.Side) []chart.Tick {
+		switch {
+		case side == chart.Left:
+			return shown.Get().yticks
+		case side == chart.Bottom && !ch.HideXAxis:
+			return shown.Get().xticks
+		}
+		return nil
+	}}
 	height := ch.Height
 	if height <= 0 {
 		height = defaultHeight
 	}
 	return chart.Plot(axes, func(area ui.Element) {
-		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
-		area.Label(ch.Label).Value(ch.describeRange(lo, hi)).Focusable().Clip().Cursor(style.CursorCrosshair)
-		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-		area.HandleInput(ch.handleInput)
-		// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-		if _, _, over := area.PointerPosition(); !over && !ch.drag.active && ch.Range.crossOwner == ch {
-			ch.Range.ClearCrosshair()
-		}
+		area.Style(style.Overflow(style.Clip), style.Cursor(style.CursorCrosshair)).
+			Label(ch.Label).Focusable().
+			Value(func() string {
+				window := visible.Get()
+				return ch.describeRange(window[0], window[1])
+			})
+		ch.handleInput(area)
 		area.Draw(func(p *ui.Painter, r ui.Rect) {
-			ch.width = r.W
-			for _, tick := range yticks {
+			if r.W != ch.width.Peek() {
+				c.Post(func() { ch.width.Set(r.W) })
+			}
+			m := shown.Peek()
+			for _, tick := range m.yticks {
 				p.Line(r.X, chart.Y(r, tick.At), r.X+r.W, chart.Y(r, tick.At), 1, style.Palette.Border.Alpha(.45))
 			}
-			for _, tick := range xticks {
+			for _, tick := range m.xticks {
 				p.Line(chart.X(r, tick.At), r.Y, chart.X(r, tick.At), r.Y+r.H, 1, style.Palette.Border.Alpha(.25))
 			}
-			for _, f := range frames {
-				ch.drawSeries(p, r, f, y, lo, hi)
+			for _, f := range m.frames {
+				ch.drawSeries(p, r, f, m.y, m.lo, m.hi)
 			}
 		})
-		ch.events(t, lo, hi, width)
-		ch.crosshair(t, frames, lo, hi, width)
-	}).Height(height).Gap(6).Padding(4, 16, 0, 0).FillWidth()
+		ui.Effect(func() {
+			shown.Get()
+			area.Repaint()
+		})
+		ui.Dynamic(func() {
+			window := visible.Get()
+			ch.events(t, window[0], window[1], ch.width.Peek())
+		})
+		ui.Dynamic(func() { ch.crosshair(t, shown, ch.width.Peek()) })
+	}).Style(style.Height(height), style.Padding(4, 16, 0, 0), style.Width(style.Fill))
 }
 
 // Loaded reports whether every series has fetched the points for the
 // visible window, as after a pan or zoom settles.
 func (ch *Chart) Loaded() bool {
-	lo, hi := ch.Range.Visible()
+	lo, hi := ch.Range.now()
 	for _, s := range ch.Series {
 		if f := ch.fetchers[s.ID]; f == nil || !f.ready(lo, hi) {
 			return false
@@ -203,14 +226,11 @@ func (ch *Chart) location() *time.Location {
 	return time.Local
 }
 
-func (ch *Chart) frames(t *ui.Theme, lo, hi float64, pixels int) []frame {
-	c := ui.Current()
-	if ch.fetchers == nil {
-		ch.fetchers = map[string]*fetcher{}
-		ch.scratch = map[string]*drawing{}
-	}
-	palette := [...]style.Color{t.Accent, t.Success, t.Warning, t.Danger}
-	frames := make([]frame, len(ch.Series))
+// model fetches what the window lo to hi lacks and returns what to show of it.
+func (ch *Chart) model(t *ui.Theme, lo, hi float64, width float32, notify func()) *model {
+	m := &model{lo: lo, hi: hi, frames: make([]frame, len(ch.Series))}
+	pixels := int(math.Ceil(float64(width)))
+	palette := [...]style.Color{style.Palette.Accent, style.Palette.Success, style.Palette.Warning, style.Palette.Danger}
 	for i, s := range ch.Series {
 		f := ch.fetchers[s.ID]
 		if f == nil {
@@ -221,10 +241,18 @@ func (ch *Chart) frames(t *ui.Theme, lo, hi float64, pixels int) []frame {
 		if color == (style.Color{}) {
 			color = palette[i%len(palette)]
 		}
-		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-		frames[i] = frame{s, color, f.points(s.Provider, c.Invalidate, lo, hi, pixels)}
+		m.frames[i] = frame{s, color, f.points(s.Provider, notify, lo, hi, pixels)}
 	}
-	return frames
+	y := ch.yScale(m.frames, lo, hi)
+	y.Format = ch.FormatY
+	m.y = y
+	m.yticks = y.Ticks(4)
+	if ch.Numeric {
+		m.xticks = numericTicks(lo, hi, maxTicks(width))
+	} else {
+		m.xticks = timeTicks(lo, hi, ch.location(), maxTicks(width))
+	}
+	return m
 }
 
 // yScale fits the axis to the points in view, keeping the last fit while
@@ -337,23 +365,22 @@ func (d *drawing) envelope(width float32) {
 func (ch *Chart) events(t *ui.Theme, lo, hi float64, width float32) {
 	span := hi - lo
 	flagEnd := float32(-1) // right edge of the last flag, as a fraction of the plot
-	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	for _, e := range ch.Events {
 		if max(e.End, e.Start) < lo || e.Start > hi {
 			continue
 		}
 		color := e.Color
 		if color == (style.Color{}) {
-			color = t.Danger
+			color = style.Palette.Danger
 		}
 		start := float32((e.Start - lo) / span)
 		if e.End > e.Start {
 			end := float32((e.End - lo) / span)
 			chart.Rect(chart.Span{Lo: max(0, start), Hi: min(1, end)}, chart.Span{Lo: 0, Hi: 1}).
-				Background(color.Alpha(.12)).PassThrough()
+				Style(style.Background(color.Alpha(.12))).PassThrough(true)
 		}
 		if start >= 0 {
-			chart.RuleX(start, 1).Background(color.Alpha(.7)).PassThrough()
+			chart.RuleX(start, 1).Style(style.Background(color.Alpha(.7))).PassThrough(true)
 		}
 		at := max(0, start)
 		flagWidth := (float32(utf8.RuneCountInString(e.Label))*(t.FontSize-2)*.6 + 12) / width
@@ -362,43 +389,34 @@ func (ch *Chart) events(t *ui.Theme, lo, hi float64, width float32) {
 		}
 		flagEnd = at + flagWidth
 		chart.Anchor(at, 1, style.Start, style.Start, func() {
-			// TODO(mygo 1.0): .Background(t.Background.Alpha(.9)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Border(color.Alpha(.7)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Row().Style(style.Padding(1, 4), style.Radius(2), style.Background(t.Background.Alpha(.9)), style.BorderWidth(1), style.BorderColor(color.Alpha(.7))).PassThrough(true).
+			ui.Row().Style(style.Padding(1, 4), style.Radius(2), style.Background(style.Palette.Background.Alpha(.9)), style.BorderWidth(1), style.BorderColor(color.Alpha(.7))).PassThrough(true).
 				Children(func() {
-					// TODO(mygo 1.0): .FontSize(t.FontSize - 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .TextColor(t.Text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Text(e.Label).Style(style.NoWrap(true), style.FontSize(t.FontSize-2), style.TextColor(t.Text))
+					ui.Text(e.Label).Style(style.NoWrap(true), style.FontSize(t.FontSize-2), style.TextColor(style.Palette.Text))
 				})
-		}).PassThrough()
+		}).PassThrough(true)
 	}
 }
 
 // crosshair shows the shared hover position and what each series reads there.
-func (ch *Chart) crosshair(t *ui.Theme, frames []frame, lo, hi float64, width float32) {
+func (ch *Chart) crosshair(t *ui.Theme, shown *ui.Memo[*model], width float32) {
 	x, ok := ch.Range.Crosshair()
-	if !ok || x < lo || x > hi {
+	m := shown.Get()
+	if !ok || x < m.lo || x > m.hi {
 		return
 	}
+	lo, hi := m.lo, m.hi
 	at := float32((x - lo) / (hi - lo))
-	chart.RuleX(at, 1).Background(t.TextMuted.Alpha(.55)).PassThrough()
+	chart.RuleX(at, 1).Style(style.Background(style.Palette.TextMuted.Alpha(.55))).PassThrough(true)
 	tolerance := (hi - lo) / float64(width)
 	horizontal := style.Start
 	if at > .5 {
 		horizontal = style.End
 	}
 	chart.Anchor(at, 1, horizontal, style.Start, func() {
-		// TODO(mygo 1.0): .Padding(t.Space(1.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Gap(t.Space(.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Radius(t.Radius) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Background(t.Background.Alpha(.94)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Border(t.Border) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .TextColor(t.Text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .FontSize(t.FontSize - 1) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Column().Style(style.Margin(8), style.Padding(t.Space(1.5), t.Space(2)), style.Gap(t.Space(.5)), style.Radius(t.Radius), style.Background(t.Background.Alpha(.94)), style.BorderWidth(1), style.BorderColor(t.Border), style.TextColor(t.Text), style.FontSize(t.FontSize-1)).
+		ui.Column().Style(style.Margin(8), style.Padding(t.Space(1.5), t.Space(2)), style.Gap(t.Space(.5)), style.Radius(t.Radius), style.Background(style.Palette.Background.Alpha(.94)), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.TextColor(style.Palette.Text), style.FontSize(t.FontSize-1)).
 			PassThrough(true).Children(func() {
 			ui.Text(ch.formatX(x)).Style(style.FontWeight(style.Bold), style.NoWrap(true))
-			for _, f := range frames {
+			for _, f := range m.frames {
 				vlo, vhi, ok := readAt(f.series.Kind, f.points, x, tolerance)
 				if !ok {
 					continue
@@ -407,19 +425,15 @@ func (ch *Chart) crosshair(t *ui.Theme, frames []frame, lo, hi float64, width fl
 				if f.series.Kind == Band {
 					value += " – " + ch.formatY(vhi)
 				}
-				// TODO(mygo 1.0): .Gap(t.Space(1.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(1.5))).Children(func() {
-					// TODO(mygo 1.0): .Background(f.color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Style(style.Width(8), style.Height(8), style.Radius(4), style.Background(f.color))
-					// TODO(mygo 1.0): .TextColor(t.TextMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Text(f.series.Label).Style(style.NoWrap(true), style.TextColor(t.TextMuted))
-					// TODO(mygo 1.0): .MinWidth(t.Space(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MinWidth(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(f.series.Label).Style(style.NoWrap(true), style.TextColor(style.Palette.TextMuted))
 					ui.Box().Style(style.Grow(1), style.MinWidth(t.Space(2)))
 					ui.Text(value).Style(style.FontWeight(style.Bold), style.NoWrap(true))
 				})
 			}
 		})
-	}).PassThrough()
+	}).PassThrough(true)
 }
 
 func (ch *Chart) formatX(x float64) string {
@@ -438,63 +452,86 @@ func (ch *Chart) formatY(v float64) string {
 
 // handleInput zooms with the wheel and pinch, pans by dragging, resets on
 // double click, and moves the crosshair with the pointer.
-func (ch *Chart) handleInput(ev ui.InputEvent) bool {
-	width := float64(ch.width)
-	if width <= 0 {
-		return false
+func (ch *Chart) handleInput(area ui.Element) {
+	// at is the x under the pointer, x DIPs into the plot.
+	at := func(x float32) float64 {
+		lo, hi := ch.Range.now()
+		return lo + float64(x)/float64(ch.width.Peek())*(hi-lo)
 	}
 	r := ch.Range
-	lo, hi := r.Visible()
-	span := hi - lo
-	at := lo + float64(ev.X)/width*span
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	switch ev.Kind { //nolint:exhaustive // other input is left to the plot's ancestors
-	case ui.InputScroll:
+	area.OnScroll(func(ev ui.ScrollEvent) bool {
+		lo, hi := r.now()
 		if math.Abs(float64(ev.DX)) > math.Abs(float64(ev.DY)) {
-			r.Pan(float64(ev.DX) / width * span)
+			r.Pan(float64(ev.DX) / float64(ch.width.Peek()) * (hi - lo))
 		} else {
-			r.ZoomAt(at, math.Exp(float64(ev.DY)*wheelZoom))
+			r.ZoomAt(at(ev.X), math.Exp(float64(ev.DY)*wheelZoom))
 		}
-	case ui.InputZoom:
-		if ev.Scale <= 0 {
-			return false
+		return true
+	})
+	area.OnPinch(func(p ui.Pinch) {
+		if p.Scale > 0 {
+			r.ZoomAt(at(p.X), 1/float64(p.Scale))
 		}
-		r.ZoomAt(at, 1/float64(ev.Scale))
-	case ui.InputPointerDown:
-		if ev.Button != 0 {
-			return false
-		}
-		if ev.Clicks >= 2 {
-			r.Reset()
-			ch.drag.active = false
-			return true
-		}
-		ch.drag.active, ch.drag.x, ch.drag.lo, ch.drag.hi = true, ev.X, lo, hi
-	case ui.InputPointerUp:
-		ch.drag.active = false
-	case ui.InputPointerMove:
-		if ch.drag.active {
-			shift := float64(ev.X-ch.drag.x) / width * (ch.drag.hi - ch.drag.lo)
+	})
+	area.OnPointer(func(ev ui.PointerEvent) {
+		switch ev.Kind {
+		case ui.PointerPress:
+			if ev.Button != 0 {
+				return
+			}
+			if ev.Clicks >= 2 {
+				r.Reset()
+				ch.drag.active = false
+				return
+			}
+			lo, hi := r.now()
+			ch.drag.active, ch.drag.x, ch.drag.lo, ch.drag.hi = true, ev.X, lo, hi
+		case ui.PointerMove:
+			if !ch.drag.active {
+				return
+			}
+			shift := float64(ev.X-ch.drag.x) / float64(ch.width.Peek()) * (ch.drag.hi - ch.drag.lo)
 			r.Set(ch.drag.lo-shift, ch.drag.hi-shift)
-			lo, hi = r.Visible()
-			at = lo + float64(ev.X)/width*(hi-lo)
+			ch.pointAt(ev.X)
+		case ui.PointerRelease, ui.PointerCancel:
+			ch.drag.active = false
+			if b := area.Bounds(); ev.X < 0 || ev.X > b.W || ev.Y < 0 || ev.Y > b.H {
+				ch.clearCrosshair()
+			}
 		}
-		if ev.X >= 0 && float64(ev.X) <= width {
-			r.cross, r.hasCross, r.crossOwner = at, true, ch
+	})
+	area.OnPointerMove(func(x, _ float32) { ch.pointAt(x) })
+	area.OnHover(func(in bool) {
+		if !in && !ch.drag.active {
+			ch.clearCrosshair()
 		}
-	case ui.InputKeyDown:
-		return ch.handleKey(ev.Key, ev.Mods)
-	default:
-		return false
+	})
+	area.OnKey(func(k ui.KeyEvent) bool { return ch.handleKey(k.Key, k.Mods) })
+}
+
+// pointAt shows the shared crosshair under the pointer, x DIPs into the plot.
+func (ch *Chart) pointAt(x float32) {
+	width := ch.width.Peek()
+	if x < 0 || x > width {
+		return
 	}
-	return true
+	lo, hi := ch.Range.now()
+	ch.Range.cross.Set(crosshair{lo + float64(x)/float64(width)*(hi-lo), true})
+	ch.Range.crossOwner = ch
+}
+
+// clearCrosshair removes the crosshair unless another chart owns it.
+func (ch *Chart) clearCrosshair() {
+	if ch.Range.crossOwner == ch {
+		ch.Range.ClearCrosshair()
+	}
 }
 
 func (ch *Chart) handleKey(key ui.Key, mods ui.Modifiers) bool {
 	if mods != 0 {
 		return false
 	}
-	lo, hi := ch.Range.Visible()
+	lo, hi := ch.Range.now()
 	switch key { //nolint:exhaustive // other keys are left alone
 	case ui.KeyLeft:
 		ch.Range.Pan(-(hi - lo) * keyPan)

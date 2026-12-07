@@ -45,7 +45,7 @@ type entry struct {
 	loading   bool
 	queued    bool
 	forgotten bool
-	waiters   []*ui.Context
+	waiters   []*waiter
 	lru       *list.Element
 }
 
@@ -133,8 +133,7 @@ func newCacheState(parent context.Context, client *httpclient.Client, dir string
 	return cache
 }
 
-func (c *Cache) load(rawURL string, maxSide int) (ui.ImageSource, error) {
-	uiContext := ui.Current()
+func (c *Cache) load(rawURL string, maxSide int, w *waiter) (ui.ImageSource, error) {
 	if err := validateRemoteURL(rawURL); err != nil {
 		return nil, err
 	}
@@ -164,8 +163,8 @@ func (c *Cache) load(rawURL string, maxSide int) (ui.ImageSource, error) {
 		c.mu.Unlock()
 		return source, nil
 	}
-	if uiContext != nil && !slices.Contains(e.waiters) {
-		e.waiters = append(e.waiters)
+	if w != nil && !slices.Contains(e.waiters, w) {
+		e.waiters = append(e.waiters, w)
 	}
 	if e.err != nil && now.Sub(e.failed) < c.retryAfter {
 		err := e.err
@@ -243,7 +242,7 @@ func (c *Cache) abandon(e *entry, invalidate bool) {
 		delete(c.entries, e.key)
 	}
 	e.loading = false
-	var waiters []*ui.Context
+	var waiters []*waiter
 	if invalidate {
 		waiters = append(waiters, e.waiters...)
 	}
@@ -310,7 +309,7 @@ func (c *Cache) process(e *entry) {
 			c.evictLocked(e, now)
 		}
 	}
-	var waiters []*ui.Context
+	var waiters []*waiter
 	if current {
 		waiters = append(waiters, e.waiters...)
 	}
@@ -348,8 +347,8 @@ func (c *Cache) retryBackoffExpired() {
 		return
 	}
 	now := c.now()
-	var waiters []*ui.Context
-	seen := map[*ui.Context]bool{}
+	var waiters []*waiter
+	seen := map[*waiter]bool{}
 	var next time.Time
 	for _, e := range c.entries {
 		if e.err == nil || e.loading {
@@ -393,9 +392,13 @@ func (c *Cache) insertLRULocked(e *entry) {
 	e.lru = c.lruList.PushBack(e)
 }
 
-func invalidateAll(waiters []*ui.Context) {
-	for _, waiter := range waiters {
-		waiter.Invalidate()
+// waiter is a view waiting for an image; fn tells it, from any goroutine, that
+// a worker finished or a failure's backoff ended.
+type waiter struct{ fn func() }
+
+func invalidateAll(waiters []*waiter) {
+	for _, w := range waiters {
+		w.fn()
 	}
 }
 

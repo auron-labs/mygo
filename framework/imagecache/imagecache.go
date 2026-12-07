@@ -2,9 +2,9 @@
 // network, disk, or decode work in a view builder.
 //
 // A Cache owns a bounded on-disk byte cache, a bounded in-memory LRU of decoded
-// images, and a small worker pool. Load and Image are safe to call while
+// images, and a small worker pool. Watch and Image are safe to call while
 // building a view: they return immediately with nil or a placeholder and
-// invalidate the view when the image is ready.
+// update the view when the image is ready.
 package imagecache
 
 import (
@@ -131,36 +131,58 @@ func newCache(parent context.Context, options Options, workers int) (*Cache, err
 }
 
 // Load returns the decoded image at url, or nil while it is loading or after a
-// failure. It never blocks the caller: a miss is queued for a worker and the
-// supplied UI context is invalidated when the worker finishes. The error is
-// the most recent failure while it is negative-cached; keep rendering a
-// placeholder in that case. The exact URL string is the cache identity.
-//
-// uiContext may be nil, in which case no invalidation waiter is registered.
-// Only Context.Invalidate is ever called off the UI thread.
+// failure. It never blocks the caller: a miss is queued for a worker, and
+// nothing tells the caller when it finishes; use Watch from a view. The error
+// is the most recent failure while it is negative-cached. The exact URL string
+// is the cache identity.
 func (c *Cache) Load(rawURL string, options LoadOptions) (ui.ImageSource, error) {
-	return c.load(rawURL, effectiveMaxSide(options.MaxSide))
+	return c.load(rawURL, effectiveMaxSide(options.MaxSide), nil)
+}
+
+// Watch returns a signal of the decoded image at url, nil until it is ready, to
+// draw it in some other way, as a ui.Avatar. A failure is asked again once its
+// backoff ends, as long as the view lasts. Call it while building a view. The
+// error is ErrInvalidURL or ErrShutdown, as for Load.
+func (c *Cache) Watch(rawURL string, options LoadOptions) (ui.Reader[ui.ImageSource], error) {
+	uiContext := ui.Current()
+	maxSide := effectiveMaxSide(options.MaxSide)
+	var out *ui.Signal[ui.ImageSource]
+	alive := true
+	w := &waiter{}
+	// ask runs on the UI thread, as a handler does.
+	ask := func() {
+		if !alive {
+			return
+		}
+		if source, _ := c.load(rawURL, maxSide, w); source != nil {
+			out.Set(source)
+		}
+	}
+	w.fn = func() { uiContext.Post(ask) }
+	source, err := c.load(rawURL, maxSide, w)
+	out = ui.NewSignal(source)
+	ui.OnCleanup(func() { alive = false })
+	return out, err
 }
 
 // Image returns an element for the remote image at url: a theme-colored
-// placeholder while loading or after failure, and a ui.Image once decoded.
-// It is safe to call from a native view builder.
+// placeholder while loading or after failure, and the image once decoded.
+// Call it while building a view.
 func (c *Cache) Image(rawURL string, options ImageOptions) ui.Element {
-	uiContext := ui.Current()
-	source, _ := c.Load(rawURL, LoadOptions{MaxSide: options.MaxSide})
-	if uiContext == nil {
-		return ui.Element{}
+	source, _ := c.Watch(rawURL, LoadOptions{MaxSide: options.MaxSide})
+	fill := options.Placeholder
+	if fill == (s.Color{}) {
+		fill = s.Palette.Border
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if source == nil {
-		fill := options.Placeholder
-		if fill == (s.Color{}) {
-			fill = s.Palette.Border
-		}
-		// TODO(mygo 1.0): .Background(fill) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		return ui.Box().Style(s.Background(fill)).Role(ui.RoleImage)
-	}
-	return ui.Image(source).Fit(options.Fit).Role(ui.RoleImage)
+	root := ui.Box().BaseStyle(s.Overflow(s.Clip)).Role(ui.RoleImage)
+	root.Children(func() {
+		ui.Show(func() bool { return source == nil || source.Get() == nil }, func() {
+			ui.Box().Style(s.Position(s.Absolute), s.Width(s.Fill), s.Height(s.Fill), s.Background(fill))
+		}, func() {
+			ui.Image(func() ui.ImageSource { return source.Get() }).Fit(options.Fit).Style(s.Position(s.Absolute), s.Width(s.Fill), s.Height(s.Fill))
+		})
+	})
+	return root
 }
 
 // Shutdown cancels queued and in-flight work, then waits for workers. It is

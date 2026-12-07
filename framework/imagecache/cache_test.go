@@ -130,7 +130,7 @@ func TestLoadDeduplicatesConcurrentRequests(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			source, err := cache.Load(nil, rawURL, LoadOptions{MaxSide: 32})
+			source, err := cache.Load(rawURL, LoadOptions{MaxSide: 32})
 			if err != nil || source != nil {
 				t.Errorf("initial load = %v, %v", source, err)
 			}
@@ -139,12 +139,12 @@ func TestLoadDeduplicatesConcurrentRequests(t *testing.T) {
 	wg.Wait()
 	waitFor(t, "decoded image", func() bool { return hasDecoded(cache, rawURL, 32) })
 
-	first, err := cache.Load(nil, rawURL, LoadOptions{MaxSide: 32})
+	first, err := cache.Load(rawURL, LoadOptions{MaxSide: 32})
 	if err != nil || first == nil {
 		t.Fatalf("loaded source = %v, %v", first, err)
 	}
 	for range 4 {
-		source, err := cache.Load(nil, rawURL, LoadOptions{MaxSide: 32})
+		source, err := cache.Load(rawURL, LoadOptions{MaxSide: 32})
 		if err != nil || source != first {
 			t.Fatalf("repeated source = %v, %v; want cached %v", source, err, first)
 		}
@@ -181,8 +181,8 @@ func TestDifferentSizesShareOneByteFetch(t *testing.T) {
 	cache := newTestCacheWorkers(t, t.TempDir(), Options{}, 2)
 	rawURL := server.URL + "/shared.png"
 
-	_, _ = cache.Load(nil, rawURL, LoadOptions{MaxSide: 32})
-	_, _ = cache.Load(nil, rawURL, LoadOptions{MaxSide: 64})
+	_, _ = cache.Load(rawURL, LoadOptions{MaxSide: 32})
+	_, _ = cache.Load(rawURL, LoadOptions{MaxSide: 64})
 	select {
 	case <-started:
 	case <-time.After(time.Second):
@@ -216,7 +216,7 @@ func TestNewCacheInstanceUsesFreshDiskBytes(t *testing.T) {
 	rawURL := server.URL + "/fresh.png"
 
 	first := newTestCache(t, dir, Options{})
-	_, _ = first.Load(nil, rawURL, LoadOptions{MaxSide: 20})
+	_, _ = first.Load(rawURL, LoadOptions{MaxSide: 20})
 	waitFor(t, "first cache decode", func() bool { return hasDecoded(first, rawURL, 20) })
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	if err := first.Shutdown(ctx); err != nil {
@@ -225,7 +225,7 @@ func TestNewCacheInstanceUsesFreshDiskBytes(t *testing.T) {
 	cancel()
 
 	second := newTestCache(t, dir, Options{})
-	_, _ = second.Load(nil, rawURL, LoadOptions{MaxSide: 20})
+	_, _ = second.Load(rawURL, LoadOptions{MaxSide: 20})
 	waitFor(t, "second cache decode", func() bool { return hasDecoded(second, rawURL, 20) })
 	if got := requests.Load(); got != 1 {
 		t.Fatalf("network requests = %d, want fresh disk reuse without another request", got)
@@ -245,10 +245,10 @@ func TestFailureIsNegativeCachedUntilRetryAfter(t *testing.T) {
 	cache.retryAfter = time.Hour
 	rawURL := server.URL + "/broken.png"
 
-	_, _ = cache.Load(nil, rawURL, LoadOptions{MaxSide: 20})
+	_, _ = cache.Load(rawURL, LoadOptions{MaxSide: 20})
 	waitFor(t, "failure", func() bool { return cacheError(cache, rawURL, 20) != nil })
 	for range 5 {
-		if _, err := cache.Load(nil, rawURL, LoadOptions{MaxSide: 20}); err == nil {
+		if _, err := cache.Load(rawURL, LoadOptions{MaxSide: 20}); err == nil {
 			t.Fatal("negative-cached load returned no error")
 		}
 	}
@@ -261,7 +261,7 @@ func TestFailureIsNegativeCachedUntilRetryAfter(t *testing.T) {
 		e.failed = e.failed.Add(-cache.retryAfter)
 	}
 	cache.mu.Unlock()
-	_, _ = cache.Load(nil, rawURL, LoadOptions{MaxSide: 20})
+	_, _ = cache.Load(rawURL, LoadOptions{MaxSide: 20})
 	waitFor(t, "retry", func() bool { return requests.Load() == 2 })
 }
 
@@ -277,7 +277,7 @@ func TestInvalidHTMLIsRejectedAndNotCached(t *testing.T) {
 	cache := newTestCache(t, dir, Options{})
 	rawURL := server.URL + "/private/avatar?token=secret"
 
-	_, _ = cache.Load(nil, rawURL, LoadOptions{MaxSide: 20})
+	_, _ = cache.Load(rawURL, LoadOptions{MaxSide: 20})
 	waitFor(t, "decode failure", func() bool { return cacheError(cache, rawURL, 20) != nil })
 	if err := cacheError(cache, rawURL, 20); err == nil || err.Error() == "" || strings.Contains(err.Error(), rawURL) || strings.Contains(err.Error(), "token") || strings.Contains(err.Error(), "captive portal") {
 		t.Fatalf("error is missing or leaks private details: %v", err)
@@ -311,14 +311,14 @@ func TestNewestQueuedRequestRunsFirst(t *testing.T) {
 	t.Cleanup(server.Close)
 	cache := newTestCache(t, t.TempDir(), Options{})
 
-	_, _ = cache.Load(nil, server.URL+"/block.png", LoadOptions{MaxSide: 8})
+	_, _ = cache.Load(server.URL+"/block.png", LoadOptions{MaxSide: 8})
 	select {
 	case <-blocking:
 	case <-time.After(time.Second):
 		t.Fatal("blocking request did not start")
 	}
-	_, _ = cache.Load(nil, server.URL+"/old.png", LoadOptions{MaxSide: 8})
-	_, _ = cache.Load(nil, server.URL+"/new.png", LoadOptions{MaxSide: 8})
+	_, _ = cache.Load(server.URL+"/old.png", LoadOptions{MaxSide: 8})
+	_, _ = cache.Load(server.URL+"/new.png", LoadOptions{MaxSide: 8})
 	close(release)
 
 	waitFor(t, "queued images", func() bool {
@@ -355,14 +355,14 @@ func TestQueuedEntryNotRecentlyRequestedIsAbandoned(t *testing.T) {
 	cache := newTestCache(t, t.TempDir(), Options{})
 	cache.abandonAfter = 30 * time.Millisecond
 
-	_, _ = cache.Load(nil, server.URL+"/block.png", LoadOptions{MaxSide: 8})
+	_, _ = cache.Load(server.URL+"/block.png", LoadOptions{MaxSide: 8})
 	select {
 	case <-blocking:
 	case <-time.After(time.Second):
 		t.Fatal("blocking request did not start")
 	}
 	staleURL := server.URL + "/stale.png"
-	_, _ = cache.Load(nil, staleURL, LoadOptions{MaxSide: 8})
+	_, _ = cache.Load(staleURL, LoadOptions{MaxSide: 8})
 	time.Sleep(60 * time.Millisecond)
 	close(release)
 
@@ -410,11 +410,11 @@ func TestSlowArrivalDoesNotShieldLRUEviction(t *testing.T) {
 			t.Fatalf("%s request did not start", path)
 		}
 	}
-	_, _ = cache.Load(nil, slowURL, LoadOptions{MaxSide: 8})
+	_, _ = cache.Load(slowURL, LoadOptions{MaxSide: 8})
 	waitStarted("/slow.png")
-	_, _ = cache.Load(nil, firstURL, LoadOptions{MaxSide: 8})
+	_, _ = cache.Load(firstURL, LoadOptions{MaxSide: 8})
 	waitStarted("/first.png")
-	_, _ = cache.Load(nil, secondURL, LoadOptions{MaxSide: 8})
+	_, _ = cache.Load(secondURL, LoadOptions{MaxSide: 8})
 	waitStarted("/second.png")
 
 	close(release["/first.png"])
@@ -448,7 +448,7 @@ func TestForgetWhileFetchIsInFlightKeepsNothing(t *testing.T) {
 	cache := newTestCache(t, dir, Options{})
 	rawURL := server.URL + "/forget.png"
 
-	_, _ = cache.Load(nil, rawURL, LoadOptions{MaxSide: 8})
+	_, _ = cache.Load(rawURL, LoadOptions{MaxSide: 8})
 	select {
 	case <-started:
 	case <-time.After(time.Second):
@@ -483,7 +483,7 @@ func TestClearRemovesOnlyCacheOwnedFiles(t *testing.T) {
 	dir := t.TempDir()
 	cache := newTestCache(t, dir, Options{})
 	rawURL := server.URL + "/clear.png"
-	_, _ = cache.Load(nil, rawURL, LoadOptions{MaxSide: 8})
+	_, _ = cache.Load(rawURL, LoadOptions{MaxSide: 8})
 	waitFor(t, "decoded image", func() bool { return hasDecoded(cache, rawURL, 8) })
 
 	foreign := dir + string(os.PathSeparator) + "foreign.txt"
@@ -524,7 +524,7 @@ func TestShutdownCancelsInFlightWork(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	cache := newTestCache(t, t.TempDir(), Options{})
-	_, _ = cache.Load(nil, server.URL+"/slow.png", LoadOptions{MaxSide: 8})
+	_, _ = cache.Load(server.URL+"/slow.png", LoadOptions{MaxSide: 8})
 	select {
 	case <-started:
 	case <-time.After(time.Second):
@@ -536,7 +536,7 @@ func TestShutdownCancelsInFlightWork(t *testing.T) {
 	if err := cache.Shutdown(ctx); err != nil {
 		t.Fatalf("shutdown did not cancel in-flight work: %v", err)
 	}
-	if _, err := cache.Load(nil, server.URL+"/slow.png", LoadOptions{MaxSide: 8}); !errors.Is(err, ErrShutdown) {
+	if _, err := cache.Load(server.URL+"/slow.png", LoadOptions{MaxSide: 8}); !errors.Is(err, ErrShutdown) {
 		t.Fatalf("load after shutdown error = %v, want ErrShutdown", err)
 	}
 }

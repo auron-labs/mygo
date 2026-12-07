@@ -77,12 +77,12 @@ func TestStaleEntryRevalidatesWithValidatorsAndAccepts304(t *testing.T) {
 	rawURL := server.URL + "/revalidate.png"
 
 	first := newTestCache(t, dir, Options{})
-	_, _ = first.Load(nil, rawURL, LoadOptions{MaxSide: 16})
+	_, _ = first.Load(rawURL, LoadOptions{MaxSide: 16})
 	waitFor(t, "initial decode", func() bool { return hasDecoded(first, rawURL, 16) })
 	expireDiskMetadata(t, dir, rawURL)
 
 	second := newTestCache(t, dir, Options{})
-	_, _ = second.Load(nil, rawURL, LoadOptions{MaxSide: 16})
+	_, _ = second.Load(rawURL, LoadOptions{MaxSide: 16})
 	waitFor(t, "revalidated decode", func() bool { return hasDecoded(second, rawURL, 16) })
 	if got := requests.Load(); got != 2 {
 		t.Fatalf("network requests = %d, want initial + revalidation", got)
@@ -123,12 +123,12 @@ func TestStaleEntryIsReplacedOn200(t *testing.T) {
 	rawURL := server.URL + "/replace.png"
 
 	first := newTestCache(t, dir, Options{})
-	_, _ = first.Load(nil, rawURL, LoadOptions{MaxSide: 16})
+	_, _ = first.Load(rawURL, LoadOptions{MaxSide: 16})
 	waitFor(t, "initial decode", func() bool { return hasDecoded(first, rawURL, 16) })
 	expireDiskMetadata(t, dir, rawURL)
 
 	second := newTestCache(t, dir, Options{})
-	_, _ = second.Load(nil, rawURL, LoadOptions{MaxSide: 16})
+	_, _ = second.Load(rawURL, LoadOptions{MaxSide: 16})
 	waitFor(t, "replacement decode", func() bool { return hasDecoded(second, rawURL, 16) })
 	if got := requests.Load(); got != 2 {
 		t.Fatalf("network requests = %d, want 2", got)
@@ -156,12 +156,12 @@ func TestStaleEntryIsUsedOnServerFailure(t *testing.T) {
 	rawURL := server.URL + "/flaky.png"
 
 	first := newTestCache(t, dir, Options{})
-	_, _ = first.Load(nil, rawURL, LoadOptions{MaxSide: 16})
+	_, _ = first.Load(rawURL, LoadOptions{MaxSide: 16})
 	waitFor(t, "initial decode", func() bool { return hasDecoded(first, rawURL, 16) })
 	expireDiskMetadata(t, dir, rawURL)
 
 	second := newTestCache(t, dir, Options{})
-	_, _ = second.Load(nil, rawURL, LoadOptions{MaxSide: 16})
+	_, _ = second.Load(rawURL, LoadOptions{MaxSide: 16})
 	waitFor(t, "stale fallback decode", func() bool { return hasDecoded(second, rawURL, 16) })
 	if got := requests.Load(); got != 2 {
 		t.Fatalf("network requests = %d, want 2", got)
@@ -187,12 +187,12 @@ func TestCaptivePortalDoesNotReplaceUsableStaleDiskCopy(t *testing.T) {
 	rawURL := server.URL + "/portal.png"
 
 	first := newTestCache(t, dir, Options{})
-	_, _ = first.Load(nil, rawURL, LoadOptions{MaxSide: 16})
+	_, _ = first.Load(rawURL, LoadOptions{MaxSide: 16})
 	waitFor(t, "initial decode", func() bool { return hasDecoded(first, rawURL, 16) })
 	portal.Store(true)
 
 	second := newTestCache(t, dir, Options{})
-	_, _ = second.Load(nil, rawURL, LoadOptions{MaxSide: 16})
+	_, _ = second.Load(rawURL, LoadOptions{MaxSide: 16})
 	waitFor(t, "stale image survives portal", func() bool { return hasDecoded(second, rawURL, 16) })
 	if !bytes.Equal(readCachedBody(t, dir, rawURL), picture) {
 		t.Fatal("captive portal body replaced the usable disk image")
@@ -230,7 +230,7 @@ func TestTransportErrorAfterHeadersUsesStaleDiskCopy(t *testing.T) {
 	}
 	cache := newTestCache(t, dir, Options{Client: client})
 
-	_, _ = cache.Load(nil, rawURL, LoadOptions{MaxSide: 16})
+	_, _ = cache.Load(rawURL, LoadOptions{MaxSide: 16})
 	waitFor(t, "stale fallback after interrupted body", func() bool { return hasDecoded(cache, rawURL, 16) })
 	if !bytes.Equal(readCachedBody(t, dir, rawURL), picture) {
 		t.Fatal("interrupted response replaced the usable disk image")
@@ -255,12 +255,12 @@ func TestNoStoreResponseRemovesDiskCopy(t *testing.T) {
 	rawURL := server.URL + "/private.png"
 
 	first := newTestCache(t, dir, Options{})
-	_, _ = first.Load(nil, rawURL, LoadOptions{MaxSide: 16})
+	_, _ = first.Load(rawURL, LoadOptions{MaxSide: 16})
 	waitFor(t, "initial decode", func() bool { return hasDecoded(first, rawURL, 16) })
 	expireDiskMetadata(t, dir, rawURL)
 
 	second := newTestCache(t, dir, Options{})
-	_, _ = second.Load(nil, rawURL, LoadOptions{MaxSide: 16})
+	_, _ = second.Load(rawURL, LoadOptions{MaxSide: 16})
 	waitFor(t, "no-store decode", func() bool { return hasDecoded(second, rawURL, 16) })
 	body, meta := diskPaths(dir, rawURL)
 	if _, err := os.Stat(body); !os.IsNotExist(err) {
@@ -291,7 +291,7 @@ func TestCorruptFreshDiskBodyIsRefetched(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, _ = cache.Load(nil, rawURL, LoadOptions{MaxSide: 16})
+	_, _ = cache.Load(rawURL, LoadOptions{MaxSide: 16})
 	waitFor(t, "refetched decode", func() bool { return hasDecoded(cache, rawURL, 16) })
 	if got := requests.Load(); got != 1 {
 		t.Fatalf("network requests = %d, want 1", got)
@@ -428,7 +428,7 @@ func TestInvalidRemoteURLs(t *testing.T) {
 
 	cache := newTestCache(t, t.TempDir(), Options{})
 	for _, rawURL := range []string{"", "relative.png", "ftp://example.com/a.png", "https:///missing-host"} {
-		if _, err := cache.Load(nil, rawURL, LoadOptions{}); !errors.Is(err, ErrInvalidURL) {
+		if _, err := cache.Load(rawURL, LoadOptions{}); !errors.Is(err, ErrInvalidURL) {
 			t.Errorf("Load(%q) error = %v, want ErrInvalidURL", rawURL, err)
 		}
 		if err := cache.Forget(rawURL); !errors.Is(err, ErrInvalidURL) {
@@ -451,13 +451,13 @@ func TestStaleEntryIsUsedOffline(t *testing.T) {
 	rawURL := server.URL + "/offline.png"
 
 	first := newTestCache(t, dir, Options{})
-	_, _ = first.Load(nil, rawURL, LoadOptions{MaxSide: 16})
+	_, _ = first.Load(rawURL, LoadOptions{MaxSide: 16})
 	waitFor(t, "initial decode", func() bool { return hasDecoded(first, rawURL, 16) })
 	expireDiskMetadata(t, dir, rawURL)
 	server.Close()
 
 	second := newTestCache(t, dir, Options{})
-	_, _ = second.Load(nil, rawURL, LoadOptions{MaxSide: 16})
+	_, _ = second.Load(rawURL, LoadOptions{MaxSide: 16})
 	waitFor(t, "offline stale decode", func() bool { return hasDecoded(second, rawURL, 16) })
 	if got := requests.Load(); got != 1 {
 		t.Fatalf("network requests = %d, want only the initial request", got)
