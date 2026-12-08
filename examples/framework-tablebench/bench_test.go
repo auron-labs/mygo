@@ -23,8 +23,7 @@ var columns = []ui.TableColumn{
 
 func tableTester(rows int, built *int) (*ui.Tester, *components.TableVirtualizedState) {
 	state := &components.TableVirtualizedState{}
-	sel := 0
-	state.List.Selected = &sel
+	state.List.Selected = ui.NewSignal(0)
 	tt := ui.NewTester(func() {
 		theme.Apply()
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
@@ -33,7 +32,7 @@ func tableTester(rows int, built *int) (*ui.Tester, *components.TableVirtualized
 					*built++
 				}
 				components.Text(fmt.Sprintf("r%d c%d", row, col))
-			}).Grow(1)
+			}).Style(s.Grow(1))
 		})
 	}, 640, 480)
 	tt.Frame()
@@ -42,8 +41,7 @@ func tableTester(rows int, built *int) (*ui.Tester, *components.TableVirtualized
 
 func listTester(rows int, built *int) (*ui.Tester, *components.ListState) {
 	state := &components.ListState{}
-	sel := 0
-	state.Selected = &sel
+	state.Selected = ui.NewSignal(0)
 	tt := ui.NewTester(func() {
 		theme.Apply()
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
@@ -52,7 +50,7 @@ func listTester(rows int, built *int) (*ui.Tester, *components.ListState) {
 					*built++
 				}
 				components.Text(fmt.Sprintf("event %d", row))
-			}).Grow(1)
+			}).Style(s.Grow(1))
 		})
 	}, 640, 480)
 	tt.Frame()
@@ -81,7 +79,7 @@ func BenchmarkTable(b *testing.B) {
 			tt, _ := tableTester(n, nil)
 			b.ReportAllocs()
 			for i := 0; b.Loop(); i++ {
-				tt.Wheel(300, 240, 0, 40+float32(i%7))
+				tt.Scroll(ui.Point{X: 300, Y: 240}, 0, 40+float32(i%7))
 				tt.Frame()
 			}
 		})
@@ -116,7 +114,7 @@ func BenchmarkList(b *testing.B) {
 			tt, _ := listTester(n, nil)
 			b.ReportAllocs()
 			for i := 0; b.Loop(); i++ {
-				tt.Wheel(300, 240, 0, 40+float32(i%7))
+				tt.Scroll(ui.Point{X: 300, Y: 240}, 0, 40+float32(i%7))
 				tt.Frame()
 			}
 		})

@@ -56,13 +56,17 @@ type screen struct {
 	jobs *jobs.Manager
 	work func(folder string) jobs.Func
 	// win is set once the window exists; the folder picker reports through it.
-	win           *mygo.Window
-	importMessage string
+	win *mygo.Window
+	// importMessage is what the import view says beside the job's status, and
+	// update the newer version found at launch, if the build checks for updates.
+	importMessage *ui.Signal[string]
+	update        *ui.Signal[*mygo.Update]
+	// follows keeps the signals of what changes off the main thread; the view
+	// makes them as it first needs them.
+	follows follows
 	// dataDir holds the database; logDir holds the logs. The support bundle reads both.
 	dataDir string
 	logDir  string
-	// update is the newer version found at launch, if the build checks for updates.
-	update *mygo.Update
 	// db is checkpointed when the system suspends the app.
 	db *database.Database
 	// saveCopy is Dialog.SaveCopy; tests replace it to stand in for a phone's
@@ -84,6 +88,7 @@ type screen struct {
 	expandedWidth float32
 	railActive    bool
 	router        *ui.Router
+	pageSig       *ui.Signal[string]
 	phoneUI       func()
 }
 
@@ -118,9 +123,6 @@ func (s *screen) beforeClose(event *mygo.CloseEvent) {
 	defer cancel()
 	if err := s.saver.Flush(ctx); err != nil {
 		event.PreventDefault()
-		if s.win != nil {
-			s.win.Invalidate()
-		}
 	}
 }
 
@@ -131,9 +133,8 @@ func (s *screen) beforeClose(event *mygo.CloseEvent) {
 // so the app keeps working after a resume.
 func (s *screen) suspend() {
 	flushCtx, cancelFlush := context.WithTimeout(context.Background(), saveTimeout)
-	if err := s.saver.Flush(flushCtx); err != nil && s.win != nil {
-		s.win.Invalidate()
-	}
+	// A failed save reaches the view through the saver's error.
+	_ = s.saver.Flush(flushCtx)
 	cancelFlush()
 	if s.onPhone {
 		s.jobs.Cancel(importJobName)
@@ -257,10 +258,10 @@ func run(dataDir string) (err error) {
 	jobManager := jobs.New(ctx)
 	shutdown := newShutdownOwner(jobManager, saver, db)
 	defer func() { err = errors.Join(err, shutdown(context.Background())) }()
-	s := &screen{
+	s := (&screen{
 		prefs: cell, saver: saver, jobs: jobManager, work: sampleImport, dataDir: dataDir, logDir: logDir, version: mygo.App.Version(),
 		db: db, onPhone: runtime.GOOS == "ios" || runtime.GOOS == "android",
-	}
+	}).init()
 	lifecycleHelper, err := s.newLifecycleHelper(shutdown)
 	if err != nil {
 		return err
@@ -284,14 +285,12 @@ func run(dataDir string) (err error) {
 		s.host = shell
 		win := shell.Window()
 		s.win = win
-		// Update is safe from any goroutine; the view reads the job status and preferences itself.
+		// Update is safe from any goroutine; the view follows the job status and preferences itself.
 		jobManager.Subscribe(func(status jobs.Status) {
 			win.Update(func() { s.trackImport(status) })
 			s.notifyImportDone(status)
 		})
 		mygo.App.SetMenu(s.menu())
-		win.OnClosed(cell.Subscribe(func(preferences) { win.Invalidate() }))
-		win.OnClosed(saver.Err().Subscribe(func(error) { win.Invalidate() }))
 		// MyGo also calls OnClose during application quit, before destroying the window.
 		// The saver flush runs first; only a close it allows can become a hide.
 		win.OnClose(s.beforeClose)

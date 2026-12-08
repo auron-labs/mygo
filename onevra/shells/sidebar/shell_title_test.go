@@ -23,7 +23,7 @@ func TestShellContentTitle(t *testing.T) {
 		for _, scale := range []float32{1, 1.5, 2} {
 			for _, leftOpen := range []bool{true, false} {
 				s.SetLeftExpanded(leftOpen)
-				tt.SetSize(width, 600)
+				tt.Resize(float32(width), 600)
 				tt.SetPreferences(ui.Preferences{TextScale: scale, ReduceMotion: true})
 				left, _ := tt.Find("Toggle sidebar")
 				r := title

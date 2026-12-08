@@ -40,39 +40,47 @@ func (s *screen) view() {
 		return
 	}
 	if s.host == nil {
-		s.host = &staticLeft{width: defaultLeftWidth}
+		s.host = newStaticLeft(defaultLeftWidth)
 	}
 	ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
-		// TODO(mygo 1.0): .Width(s.host.LeftWidth()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Column().Style(style.Width(s.host.LeftWidth()), style.NoShrink(true), style.Height(style.Fill), style.Overflow(style.Clip)).Children(func() {
+		ui.Column().Style(style.Width(s.host.LeftWidth), style.NoShrink(true), style.Height(style.Fill), style.Overflow(style.Clip)).Children(func() {
 			ui.Column().Style(style.Width(style.Fill), style.Grow(1), style.MinHeight(0), style.Overflow(style.Clip)).Children(func() { s.left() })
 			ui.Column().Style(style.Width(style.Fill), style.NoShrink(true), style.Padding(8)).Children(func() { s.footer() })
 		})
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill)).Children(func() {
-			ui.Row().Style(style.Position(style.Absolute), style.Top(0), style.Left(16), style.Height(sidebar.HeaderHeight()), style.Align(style.Center)).Children(func() { s.contentTitle() })
+			ui.Row().Style(style.Position(style.Absolute), style.Top(0), style.Left(16), style.Height(sidebar.HeaderHeight), style.Align(style.Center)).Children(func() { s.contentTitle() })
 			s.content()
 		})
 	})
 }
 
+// themed is a style that reads the window's theme, so a theme change restyles
+// the element.
+func themed(attrs func(t *ui.Theme) style.Attr) style.Attr {
+	c := ui.Current()
+	return style.Dynamic(func() style.Attr { return attrs(c.Theme()) })
+}
+
 // left is the navigation. It runs on the shell's frame, so it also keeps the
-// sidebar's width in step with the window (see syncRail).
+// sidebar's width in step with the window (see followRail).
 func (s *screen) left() {
-	rail := s.syncRail()
-	ui.Column().Style(style.Width(style.Fill), style.Padding(sidebar.HeaderHeight(), 0, 0, 0)).Children(func() {
+	s.followRail()
+	ui.Column().Style(style.Width(style.Fill), style.PaddingTop(sidebar.HeaderHeight)).Children(func() {
 		components.Sidebar().Children(func() {
-			items := func() {
-				for _, r := range routes() {
-					if r.inNav {
-						s.navItem(r, rail)
+			ui.DynamicOn(s.compactWindow, func(rail bool) {
+				items := func() {
+					for _, r := range routes() {
+						if r.inNav {
+							s.navItem(r, rail)
+						}
 					}
 				}
-			}
-			if rail {
-				items()
-			} else {
-				components.SidebarSection(locales.NavigationLabel(), items)
-			}
+				if rail {
+					items()
+				} else {
+					components.SidebarSection(locales.NavigationLabel(), items)
+				}
+			})
 		})
 	})
 }
@@ -81,10 +89,12 @@ func (s *screen) left() {
 // only the icon, with the label as tooltip, in the rail.
 func (s *screen) navItem(r route, rail bool) {
 	label := r.title()
-	selected := s.current().id == r.id
-	count := 0
-	if r.count != nil {
-		count = r.count(s)
+	selected := func() bool { return s.current().id == r.id }
+	count := func() int {
+		if r.count == nil {
+			return 0
+		}
+		return r.count(s)
 	}
 	var item ui.Element
 	if rail {
@@ -92,7 +102,7 @@ func (s *screen) navItem(r route, rail bool) {
 	} else {
 		item = components.SidebarItemWithSlots(label, selected,
 			func(size float32) {
-				components.Icon(r.icon()).Size(size, size).TextColor(style.Palette.Accent)
+				components.Icon(r.icon()).Style(style.Width(size), style.Height(size), style.TextColor(style.Palette.Accent))
 			},
 			badge(count))
 	}
@@ -104,78 +114,77 @@ func (s *screen) navItem(r route, rail bool) {
 	})
 }
 
-// badge returns a trailing slot showing count, or nil for none.
-func badge(count int) func(float32) {
-	if count <= 0 {
-		return nil
-	}
+// badge returns a trailing slot showing count while it is above zero.
+func badge(count func() int) func(float32) {
 	return func(_ float32) {
-		components.Badge(strconv.Itoa(count), components.BadgeOptions{Tone: components.BadgeAccent})
+		ui.Show(func() bool { return count() > 0 }, func() {
+			components.Badge(func() string { return strconv.Itoa(count()) }, components.BadgeOptions{Tone: components.BadgeAccent})
+		})
 	}
 }
 
 // railItem is an icon-only button. It keeps its label for accessibility and
 // shows it as a tooltip.
-func railItem(label string, icon *ui.SVG, selected bool, count int) ui.Element {
-	c := ui.Current()
-	t := c.Theme()
-	// TODO(mygo 1.0): .Padding(t.Space(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Gap(t.Space(1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	b := ui.ButtonBase().Key(label).Style(style.Width(style.Fill), style.Justify(style.Center), style.Align(style.Center), style.Padding(t.Space(2)), style.Gap(t.Space(1)), style.Radius(t.Radius), style.Background(style.Transparent), style.TextColor(style.Palette.
-		Text)).Selected(selected)
-
-	if selected {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(style.Palette.Text.Alpha(.1))
-	}
+func railItem(label string, icon *ui.SVG, selected func() bool, count func() int) ui.Element {
+	b := ui.ButtonBase().Key(label).Checked(selected)
+	b.Style(style.Width(style.Fill), style.Justify(style.Center), style.Align(style.Center), style.Background(style.Transparent), style.TextColor(style.Palette.Text),
+		style.Checked(style.Background(style.Palette.Text.Alpha(.1))),
+		themed(func(t *ui.Theme) style.Attr {
+			return style.Of(style.Padding(t.Space(2)), style.Gap(t.Space(1)), style.Radius(t.Radius))
+		}))
 	b.Children(func() {
-		size := t.Space(4.5)
-		components.Icon(icon).Size(size, size).TextColor(style.Palette.Accent)
-		if count > 0 {
-			components.Badge(strconv.Itoa(count), components.BadgeOptions{Tone: components.BadgeAccent})
-		}
+		components.Icon(icon).Style(style.TextColor(style.Palette.Accent), themed(func(t *ui.Theme) style.Attr {
+			return style.Of(style.Width(t.Space(4.5)), style.Height(t.Space(4.5)))
+		}))
+		badge(count)(0)
 	})
 	components.Tooltip(b, label)
 	return b
 }
 
+// footerState is what the sidebar's footer is built from: whether it is the
+// rail's, and whose account it shows.
+type footerState struct {
+	rail    bool
+	profile string
+}
+
 // footer is the sidebar's bottom area: the update prompt, account card,
 // Settings and the version.
 func (s *screen) footer() {
-	c := ui.Current()
-	rail := s.compactWindow()
-	p := s.prefs.Get()
-	t := c.Theme()
-	// TODO(mygo 1.0): .Gap(t.Space(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
-		if rail {
-			s.railFooter(p.Profile)
-			return
-		}
-		s.updateView()
-		// TODO(mygo 1.0): .Gap(t.Space(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Padding(t.Space(1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2)), style.Padding(t.Space(1), t.Space(2))).Children(func() {
-			components.Avatar(p.Profile, components.AvatarOptions{})
-			ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
-				components.Text(locales.AccountName(p.Profile)).Bold().SingleLine().Ellipsis("…")
-				components.Text(locales.AccountCaption()).TextColor(style.Palette.TextMuted).SingleLine().Ellipsis("…")
+	prefs := s.prefsSignal()
+	ui.Column().Style(style.Width(style.Fill), themed(func(t *ui.Theme) style.Attr { return style.Gap(t.Space(2)) })).Children(func() {
+		ui.DynamicOn(func() footerState { return footerState{s.compactWindow(), prefs.Get().Profile} }, func(f footerState) {
+			if f.rail {
+				s.railFooter(f.profile)
+				return
+			}
+			s.updateView()
+			ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), themed(func(t *ui.Theme) style.Attr {
+				return style.Of(style.Gap(t.Space(2)), style.Padding(t.Space(1), t.Space(2)))
+			})).Children(func() {
+				components.Avatar(f.profile, components.AvatarOptions{})
+				ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+					components.Text(locales.AccountName(f.profile)).Style(style.FontWeight(style.Bold), style.SingleLine(true), style.Ellipsis("…"))
+					components.Text(locales.AccountCaption()).Style(style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"))
+				})
 			})
+			s.settingsItem(false)
+			components.Text(locales.VersionLabel(s.version)).Style(style.TextColor(style.Palette.TextMuted),
+				themed(func(t *ui.Theme) style.Attr { return style.Padding(t.Space(1), t.Space(2)) }))
 		})
-		s.settingsItem(false)
-		components.Text(locales.VersionLabel(s.version)).TextColor(style.Palette.TextMuted).Padding(t.Space(1), t.Space(2))
 	})
 }
 
 func (s *screen) railFooter(profile string) {
-	if s.update != nil {
-		b := sidebar.IconButton(lucide.Download(), locales.RailUpdateAvailable())
-		if b.Clicked() {
-			if status, started := s.jobs.Status(updateInstallJob); !started || status.State == jobs.Failed {
+	install := s.jobSignal(updateInstallJob)
+	ui.Show(func() bool { return s.update.Get() != nil }, func() {
+		sidebar.IconButton(lucide.Download(), locales.RailUpdateAvailable()).OnClick(func() {
+			if status := install.Peek(); !status.started || status.State == jobs.Failed {
 				s.installUpdate()
 			}
-		}
-	}
+		})
+	})
 	ui.Row().Style(style.Width(style.Fill), style.Justify(style.Center)).Children(func() {
 		components.Tooltip(components.Avatar(profile, components.AvatarOptions{}), locales.AccountName(profile))
 	})
@@ -193,7 +202,8 @@ func (s *screen) settingsItem(rail bool) {
 
 // tabs lists the phone's tab bar: the sidebar's navigation routes, whose
 // selection follows the current page. A footer route leaves none chosen, which
-// the shell shows as a pushed screen with back.
+// the shell shows as a pushed screen with back. The shell builds the bar again
+// when the signals this reads change.
 func (s *screen) tabs() []sidebar.Tab {
 	current := s.current().id
 	var tabs []sidebar.Tab
@@ -220,9 +230,7 @@ func (s *screen) topActions() {
 		if r.inNav {
 			continue
 		}
-		if sidebar.IconButton(r.icon(), locales.NavGoTo(r.title())).Clicked() {
-			s.navigate(r.id)
-		}
+		sidebar.IconButton(r.icon(), locales.NavGoTo(r.title())).OnClick(func() { s.navigate(r.id) })
 	}
 }
 
@@ -237,24 +245,22 @@ func (s *screen) back() {
 	s.navigate(routes()[0].id)
 }
 
-// compactWindow reports whether the window is narrower than the breakpoint.
+// compactWindow reports whether the window is narrower than the breakpoint. It
+// reads the window's size as a signal.
 func (s *screen) compactWindow() bool {
-	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	width, _ := c.Size()
-	return width < railBreakpoint
+	return ui.Current().Size().Get().Width < railBreakpoint
 }
 
 // contentTitle is the top bar slot: the selected page's title.
 func (s *screen) contentTitle() {
-	components.Text(s.current().title()).Bold().SingleLine()
+	ui.Text(func() string { return s.current().title() }).Style(style.FontWeight(style.Bold), style.SingleLine(true))
 }
 
 // content builds the selected page below the top bar. On a phone the router
 // moves between pages, so a slide shows two of them at once.
 func (s *screen) content() {
 	if !s.onPhone {
-		s.page(s.current())
+		ui.DynamicOn(func() string { return s.current().id }, func(id string) { s.page(routeByID(id)) })
 		return
 	}
 	s.syncPhoneRouter()
@@ -272,11 +278,14 @@ func (s *screen) content() {
 
 // page builds the page r in a scrolling column.
 func (s *screen) page(r route) {
-	gap := float32(24)
-	if s.prefs.Get().Compact {
-		gap = 8
+	prefs := s.prefsSignal()
+	gap := func() float32 {
+		if prefs.Get().Compact {
+			return 8
+		}
+		return 24
 	}
 	ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
-		ui.Column().Style(style.Width(style.Fill), style.Padding(sidebar.HeaderHeight()+16, 24, 24, 24), style.Gap(gap)).Children(func() { r.view(s) })
+		ui.Column().Style(style.Width(style.Fill), style.Padding(func() style.Edges { return style.Pad(sidebar.HeaderHeight()+16, 24, 24, 24) }), style.Gap(gap)).Children(func() { r.view(s) })
 	})
 }

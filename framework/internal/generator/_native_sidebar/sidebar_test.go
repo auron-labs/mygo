@@ -10,6 +10,7 @@ import (
 	"github.com/auron-labs/mygo/framework/jobs"
 
 	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/onevra/shells/sidebar"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -116,7 +117,7 @@ func TestFooterShowsAccountSettingsAndVersion(t *testing.T) {
 
 func TestUpdatePromptIsInTheFooterOnEveryPage(t *testing.T) {
 	s := newScreen(t, preferences{Profile: "Default"})
-	s.update = &mygo.Update{Version: "2.0.0"}
+	s.update.Set(&mygo.Update{Version: "2.0.0"})
 	for _, page := range []string{pageHome, pageImport, pageSettings} {
 		tt := newTester(s, page)
 		tt.Frame()
@@ -131,16 +132,16 @@ func TestSidebarBecomesARailBelowTheBreakpointAndKeepsTheDraggedWidth(t *testing
 	tt := newTester(s, pageHome)
 	tt.Frame()
 	host := s.host.(*staticLeft)
-	if !slices.Contains(tt.Texts(), "Home") || !slices.Contains(tt.Texts(), "Import") || !tt.HasText(locales.VersionLabel("0.1.0")) || host.width != defaultLeftWidth {
-		t.Fatalf("wide view = %q, width %v", tt.Texts(), host.width)
+	if !slices.Contains(tt.Texts(), "Home") || !slices.Contains(tt.Texts(), "Import") || !tt.HasText(locales.VersionLabel("0.1.0")) || host.LeftWidth() != defaultLeftWidth {
+		t.Fatalf("wide view = %q, width %v", tt.Texts(), host.LeftWidth())
 	}
 	// The user drags the separator, then the window narrows.
 	host.SetLeftWidth(320)
 	tt.Frame()
-	tt.SetSize(railBreakpoint-100, 640)
+	tt.Resize(railBreakpoint-100, 640)
 	tt.Frame()
-	if host.width != railWidth {
-		t.Fatalf("rail width = %v, want %v", host.width, float32(railWidth))
+	if host.LeftWidth() != railWidth {
+		t.Fatalf("rail width = %v, want %v", host.LeftWidth(), float32(railWidth))
 	}
 	if slices.Contains(tt.Texts(), "Import") || tt.HasText(locales.VersionLabel("0.1.0")) || tt.HasText(locales.NavigationLabel()) {
 		t.Fatalf("rail shows labels: %q", tt.Texts())
@@ -155,22 +156,22 @@ func TestSidebarBecomesARailBelowTheBreakpointAndKeepsTheDraggedWidth(t *testing
 	// A drag in the rail does not widen it.
 	host.SetLeftWidth(200)
 	tt.Frame()
-	if host.width != railWidth {
-		t.Fatalf("dragged rail width = %v", host.width)
+	if host.LeftWidth() != railWidth {
+		t.Fatalf("dragged rail width = %v", host.LeftWidth())
 	}
-	tt.SetSize(1000, 640)
+	tt.Resize(1000, 640)
 	tt.Frame()
-	if host.width != 320 || !tt.HasText(locales.VersionLabel("0.1.0")) {
-		t.Fatalf("expanded width = %v, view = %q", host.width, tt.Texts())
+	if host.LeftWidth() != 320 || !tt.HasText(locales.VersionLabel("0.1.0")) {
+		t.Fatalf("expanded width = %v, view = %q", host.LeftWidth(), tt.Texts())
 	}
 }
 
 func TestRailOnlyResizesWhenTheWidthChanges(t *testing.T) {
 	s := newScreen(t, preferences{Profile: "Default"})
-	counted := &countingHost{staticLeft: staticLeft{width: defaultLeftWidth}}
+	counted := &countingHost{staticLeft: *newStaticLeft(defaultLeftWidth)}
 	s.host = counted
 	tt := newTester(s, pageHome)
-	tt.SetSize(500, 640)
+	tt.Resize(500, 640)
 	for range 4 {
 		tt.Frame()
 	}
@@ -208,9 +209,11 @@ func TestShellOptionsRestoreWindowStateWithSaneSizes(t *testing.T) {
 // off the bar.
 func TestPhoneTabsFollowRoutes(t *testing.T) {
 	s := newScreen(t, preferences{Profile: "Default"})
+	s.onPhone = true
 	s.kept.page = pageImport
-	// TODO(mygo 1.0): tabs reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-	tabs := s.tabs()
+	var tabs []sidebar.Tab
+	tt := ui.NewTester(func() { tabs = s.tabs() }, 390, 844)
+	tt.Frame()
 	if len(tabs) != 2 {
 		t.Fatalf("tabs = %d, want the two navigation routes", len(tabs))
 	}
@@ -224,8 +227,8 @@ func TestPhoneTabsFollowRoutes(t *testing.T) {
 		t.Fatalf("selection or badge = %+v", tabs)
 	}
 	tabs[0].OnSelect()
-	if s.kept.page != pageHome {
-		t.Fatalf("a tab tap selected %q", s.kept.page)
+	if page := s.syncPhoneRouter(); page != pageHome {
+		t.Fatalf("a tab tap selected %q", page)
 	}
 }
 
@@ -234,6 +237,7 @@ func TestPhoneTabsFollowRoutes(t *testing.T) {
 func phoneTester(s *screen, page string) *ui.Tester {
 	s.onPhone = true
 	s.kept.page = page
+	s.router = nil
 	s.version = "0.1.0"
 	tt := ui.NewTester(s.view, 390, 844)
 	tt.SetInsets(47, 12, 34, 9)
@@ -248,9 +252,9 @@ func tap(t *testing.T, tt *ui.Tester, label string) {
 	if !ok {
 		t.Fatalf("missing %q to tap: %q", label, tt.Texts())
 	}
-	x, y := r.X+r.W/2, r.Y+r.H/2
-	tt.FingerDown(x, y)
-	tt.FingerUp(x, y)
+	at := ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}
+	tt.FingerDown(at)
+	tt.FingerUp(at)
 	tt.Frame()
 }
 
@@ -334,7 +338,7 @@ func TestPhoneControlsHaveNamesAndRoles(t *testing.T) {
 		ui.RoleTextField, ui.RoleComboBox, ui.RolePopUpButton, ui.RoleToggleButton, ui.RoleSlider,
 	}
 	s := newScreen(t, preferences{Profile: "Default"})
-	s.update = &mygo.Update{Version: "2.0.0"}
+	s.update.Set(&mygo.Update{Version: "2.0.0"})
 	for _, page := range []string{pageHome, pageImport, pageSettings} {
 		tt := phoneTester(s, page)
 		controls := 0

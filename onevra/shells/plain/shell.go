@@ -11,6 +11,7 @@ import (
 
 	"github.com/auron-labs/mygo/onevra/internal/l10n"
 	"github.com/auron-labs/mygo/onevra/internal/phone"
+	"github.com/auron-labs/mygo/onevra/internal/shelltheme"
 
 	"github.com/auron-labs/mygo"
 	"github.com/auron-labs/mygo/onevra/components"
@@ -65,11 +66,13 @@ type ShellOptions struct {
 	Content func()
 	// ContentBehindHeader extends Content to the top of the window, behind
 	// the unpainted header, such as for content that scrolls under it. Use
-	// HeaderHeight(c) as top padding to keep controls below the header.
+	// HeaderHeight as a function-valued top padding to keep controls below
+	// the header.
 	ContentBehindHeader bool
 	// Theme, when set, returns the frame's theme; Shell installs it before
 	// building anything, so its own surfaces and all content use it. It runs
-	// on every frame, so it can follow application state; pass theme.Onevra
+	// again when the signals it reads change, so it can follow application
+	// state; pass theme.Onevra
 	// for Onevra's palettes. Nil keeps MyGo's frame theme. Light or dark
 	// belongs to mygo.Theme.SetSource, which also covers native chrome.
 	Theme func() *ui.Theme
@@ -83,10 +86,14 @@ type Shell struct {
 	window  *mygo.Window
 	host    windowHost
 	options ShellOptions
+	// title, maximized and toasts are what the header, the caption buttons
+	// and the toasts show of the window and of SetToasts.
+	title     *ui.Signal[string]
+	maximized *ui.Signal[bool]
+	toasts    *ui.Signal[components.ToastOptions]
 }
 
 type windowHost interface {
-	Invalidate()
 	Minimize()
 	ToggleMaximize()
 	IsMaximized() bool
@@ -124,7 +131,7 @@ func newShell(o ShellOptions) *Shell {
 		o.MinHeight = 300
 	}
 	o.Width, o.Height = max(o.Width, o.MinWidth), max(o.Height, o.MinHeight)
-	return &Shell{options: o}
+	return &Shell{options: o, title: ui.NewSignal(o.Title), maximized: ui.NewSignal(false), toasts: ui.NewSignal(o.Toasts)}
 }
 
 func (s *Shell) nativeOptions() mygo.WindowOptions {
@@ -150,82 +157,90 @@ func (s *Shell) nativeOptions() mygo.WindowOptions {
 func (s *Shell) Window() *mygo.Window { return s.window }
 
 // SetToasts changes toast placement without recreating the window or toasts.
-func (s *Shell) SetToasts(options components.ToastOptions) { s.options.Toasts = options; s.refresh() }
+func (s *Shell) SetToasts(options components.ToastOptions) {
+	s.update(func() { s.toasts.Set(options) })
+}
 
+// refresh takes the window's title and maximized state into what the shell
+// shows. The window has no event for a title set with SetTitle, so the header
+// follows it at the next refresh. TODO(mygo 1.0): needs a title signal or an
+// event on mygo.Window.
 func (s *Shell) refresh() {
 	if s.host != nil {
-		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
-		s.host.Invalidate()
+		s.update(func() {
+			s.title.Set(s.host.Title())
+			s.maximized.Set(s.host.IsMaximized())
+		})
 	}
 }
 
-// currentTitle returns the window's current title so the header follows
-// SetTitle; before the host exists it falls back to the construction value.
-func (s *Shell) currentTitle() string {
-	if s.host != nil {
-		return s.host.Title()
+// update changes the signals the view reads, on the thread and in the context
+// the window's content runs in.
+func (s *Shell) update(fn func()) {
+	if s.window != nil {
+		s.window.Update(fn)
+		return
 	}
-	return s.options.Title
+	fn()
 }
 
 func (s *Shell) headerTitle() {
-	title := s.currentTitle()
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if title == "" {
-		ui.Spacer()
-		return
-	}
-	ui.Row().Key("header-title").Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Align(style.Center), style.Overflow(style.Clip)).Children(func() {
-		components.Text(title).Bold().SingleLine().Ellipsis("…")
-	})
+	ui.Show(func() bool { return s.title.Get() != "" }, func() {
+		ui.Row().Key("header-title").Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Align(style.Center), style.Overflow(style.Clip)).Children(func() {
+			ui.Text(s.title).Style(style.FontWeight(style.Bold), style.SingleLine(true), style.Ellipsis("…"))
+		})
+	}, func() { ui.Spacer() })
+}
+
+// headerHeight is the frame's native-control clearance in the window c.
+func headerHeight(c *ui.Context) float32 {
+	return max(48, c.TitleBar().Get().Height, c.Theme().Rem(3))
 }
 
 // HeaderHeight is the frame's native-control clearance and modal drag height.
 // Shell insets content by this amount on desktops unless
 // ContentBehindHeader is set; on phones it insets by Context.SafeArea instead.
-func HeaderHeight() float32 { c := ui.Current(); return max(48, c.TitleBar().Height, c.Theme().Rem(3)) }
+// It follows the window's title bar and text scale where it is read in a
+// binding: pass it as a function-valued property, as
+// style.PaddingTop(HeaderHeight).
+func HeaderHeight() float32 { return headerHeight(ui.Current()) }
 
 func (s *Shell) view() {
 	c := ui.Current()
-	if s.options.Theme != nil {
-		c.SetTheme(s.options.Theme())
-	}
+	shelltheme.Install(s.options.Theme)
 	if phone.On() {
 		s.phoneView()
 		return
 	}
-	height := HeaderHeight()
-	inset := height
+	height := func() float32 { return headerHeight(c) }
+	contentTop := height
 	if s.options.ContentBehindHeader {
-		inset = 0
+		contentTop = func() float32 { return 0 }
 	}
-	components.WithDialogWindowDrag(height, func() {
+	components.WithDialogWindowDrag(ui.Untrack(height), func() {
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Palette.Background), style.Overflow(style.Clip)).Children(func() {
-			// TODO(mygo 1.0): .Padding(inset) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Column().Key("content").Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(inset, 0, 0, 0)).Children(func() {
+			ui.Column().Key("content").Style(style.Width(style.Fill), style.Height(style.Fill), style.PaddingTop(contentTop)).Children(func() {
 				if s.options.Content != nil {
 					s.options.Content()
 				}
 			})
-			// TODO(mygo 1.0): c.TitleBar() returns a ui.Reader[ui.TitleBar] in 1.0: read it with Get in a binding to follow it
 			bar := c.TitleBar()
-			// Leave a gap beyond the macOS window controls so the title does not
-			// sit against the traffic lights.
-			leftInset := max(8, bar.Left)
-			if runtime.GOOS == "darwin" && bar.Left > 0 {
-				leftInset += 16
-			}
-			// TODO(mygo 1.0): .Height(height) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Padding(max(8, bar.Right)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			header := ui.Row().Key("header").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(height), style.Padding(6, max(8, bar.Right), 6, leftInset), style.Align(style.Center)).DragWindow()
+			header := ui.Row().Key("header").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Align(style.Center), style.Dynamic(func() style.Attr {
+				b := bar.Get()
+				// Leave a gap beyond the macOS window controls so the title does not
+				// sit against the traffic lights.
+				left := max(8, b.Left)
+				if runtime.GOOS == "darwin" && b.Left > 0 {
+					left += 16
+				}
+				return style.Of(style.Height(height()), style.Padding(6, max(8, b.Right), 6, left))
+			})).DragWindow()
 			if s.options.Panel {
 				// Panels cannot maximize, so their header keeps the double click from
 				// reaching the title-bar behavior of DragWindow.
-				// TODO(mygo 1.0): WindowDoubleClicked() is gone: use .OnWindowDoubleClick(func() { … })
-				header.WindowDoubleClicked()
+				header.OnWindowDoubleClick(func() {})
 			}
 			header.Children(func() {
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if s.options.HeaderLeading != nil {
 					ui.Row().Key("header-leading").Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Align(style.Center), style.Overflow(style.Clip)).Children(func() {
 						s.options.HeaderLeading()
@@ -233,7 +248,6 @@ func (s *Shell) view() {
 				} else {
 					s.headerTitle()
 				}
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if s.options.HeaderActions != nil {
 					ui.Row().Key("header-actions").Style(style.NoShrink(true), style.Gap(4)).Children(func() { s.options.HeaderActions() })
 				}
@@ -243,11 +257,19 @@ func (s *Shell) view() {
 			})
 		})
 	})
-	toasts := s.options.Toasts
-	if toasts.Placement.Top() {
-		toasts.Inset += height
-	}
-	components.Toasts(toasts)
+	s.toastViewport(func(o components.ToastOptions) components.ToastOptions {
+		if o.Placement.Top() {
+			o.Inset += height()
+		}
+		return o
+	})
+}
+
+// toastViewport makes the window's toasts again when SetToasts changes their
+// placement or what place adds to their options, the shell's own clearance,
+// changes.
+func (s *Shell) toastViewport(place func(components.ToastOptions) components.ToastOptions) {
+	ui.DynamicOn(func() components.ToastOptions { return place(s.toasts.Get()) }, func(o components.ToastOptions) { components.Toasts(o) })
 }
 
 // phoneView builds the phone's window: the system owns its chrome, so
@@ -262,14 +284,19 @@ func (s *Shell) phoneView() {
 			s.options.Content()
 		}
 	})
-	components.Toasts(phone.ToastOptions(s.options.Toasts))
+	s.toastViewport(phone.ToastOptions)
 }
 
 func captionButton(icon *ui.SVG, name string) ui.Element {
 	c := ui.Current()
-	size := max(32, c.Theme().Rem(2))
-	return components.Button("", components.ButtonGhost).Label(name).Size(size, size).Padding(0).Children(func() {
-		components.Icon(icon).Size(c.Theme().Rem(.875), c.Theme().Rem(.875))
+	return components.Button("", components.ButtonGhost).Label(name).Style(style.Dynamic(func() style.Attr {
+		size := max(32, c.Theme().Rem(2))
+		return style.Of(style.Width(size), style.Height(size), style.Padding(0))
+	})).Children(func() {
+		components.Icon(icon).Style(style.Dynamic(func() style.Attr {
+			size := c.Theme().Rem(.875)
+			return style.Of(style.Width(size), style.Height(size))
+		}))
 	})
 }
 
@@ -278,22 +305,27 @@ func (s *Shell) captionButtons() {
 	w, m := s.host, l10n.In(c.Locale())
 	ui.Row().Key("window-controls").Style(style.NoShrink(true), style.Gap(4)).Children(func() {
 		if !s.options.Panel {
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if captionButton(lucide.Minus(), m.Text("minimizeWindow")).Clicked() && w != nil {
-				w.Minimize()
-			}
-			icon, name := lucide.Square(), m.Text("maximizeWindow")
-			if w != nil && w.IsMaximized() {
-				icon, name = lucide.Copy(), m.Text("restoreWindow")
-			}
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if captionButton(icon, name).MaximizeButton().Clicked() && w != nil {
-				w.ToggleMaximize()
-			}
+			captionButton(lucide.Minus(), m.Text("minimizeWindow")).OnClick(func() {
+				if w != nil {
+					w.Minimize()
+				}
+			})
+			ui.DynamicOn(s.maximized.Get, func(maximized bool) {
+				icon, name := lucide.Square(), m.Text("maximizeWindow")
+				if maximized {
+					icon, name = lucide.Copy(), m.Text("restoreWindow")
+				}
+				captionButton(icon, name).MaximizeButton().OnClick(func() {
+					if w != nil {
+						w.ToggleMaximize()
+					}
+				})
+			})
 		}
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if captionButton(lucide.X(), m.Text("closeWindow")).Clicked() && w != nil {
-			w.Close()
-		}
+		captionButton(lucide.X(), m.Text("closeWindow")).OnClick(func() {
+			if w != nil {
+				w.Close()
+			}
+		})
 	})
 }

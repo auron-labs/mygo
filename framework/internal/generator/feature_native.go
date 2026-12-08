@@ -58,11 +58,13 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 	"time"
 
-	"github.com/auron-labs/mygo/ui"
 	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/style"
+	"github.com/auron-labs/mygo/ui"
 	"gorm.io/gorm"
 )
 
@@ -107,13 +109,22 @@ func (s *{{.Name}}Store) List(ctx context.Context) ([]{{.Name}}, error) {
 	return records, nil
 }
 
-// {{.Var}}View is the retained state of the {{.Name}} list. The view only reads
-// this state; the store is used from the actions that button callbacks run.
+// {{.Var}}View is the state of the {{.Name}} list, as signals the view binds to.
+// The store is used from the actions that button callbacks run.
 type {{.Var}}View struct {
 	store   *{{.Name}}Store
-	records []{{.Name}}
-	draft   string
-	err     string
+	records *ui.Signal[[]{{.Name}}]
+	draft   *ui.Signal[string]
+	err     *ui.Signal[string]
+}
+
+func new{{.Name}}View(store *{{.Name}}Store) *{{.Var}}View {
+	return &{{.Var}}View{
+		store:   store,
+		records: ui.NewSignalFunc([]{{.Name}}(nil), slices.Equal),
+		draft:   ui.NewSignal(""),
+		err:     ui.NewSignal(""),
+	}
 }
 
 // load replaces the records with the stored ones.
@@ -122,39 +133,36 @@ func (v *{{.Var}}View) load(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	v.records = records
+	v.records.Set(records)
 	return nil
 }
 
 func (v *{{.Var}}View) add() {
 	ctx := context.Background()
-	if _, err := v.store.Create(ctx, v.draft); err != nil {
+	if _, err := v.store.Create(ctx, v.draft.Peek()); err != nil {
 		log.Printf("add {{.Snake}}: %v", err)
-		v.err = "Could not add that. Enter a name and try again."
+		v.err.Set("Could not add that. Enter a name and try again.")
 		return
 	}
 	if err := v.load(ctx); err != nil {
 		log.Printf("reload {{.Snake}}: %v", err)
-		v.err = "Could not refresh the list."
+		v.err.Set("Could not refresh the list.")
 		return
 	}
-	v.draft, v.err = "", ""
+	v.draft.Set("")
+	v.err.Set("")
 }
 
-func (v *{{.Var}}View) view(c *ui.Context) {
-	ui.Column(c).Fill().Padding(24).Gap(12).Children(func() {
-		components.Text(c, "{{.Title}}").FontSize(22).Bold()
-		components.TextBox(c, &v.draft, components.TextBoxOptions{}).Label("New {{.Title}} name")
-		components.Button(c, "Add", components.ButtonPrimary).OnClick(v.add)
-		if v.err != "" {
-			components.Text(c, v.err).Wrap()
-		}
-		if len(v.records) == 0 {
-			components.Text(c, "Nothing here yet.").Wrap()
-		}
-		for _, record := range v.records {
-			components.Text(c.Key(record.ID), record.Name).Wrap()
-		}
+func (v *{{.Var}}View) view() {
+	ui.Column().Style(style.Width(style.Fill), style.Padding(24), style.Gap(12)).Children(func() {
+		components.Text("{{.Title}}").Style(style.FontSize(22), style.FontWeight(style.Bold))
+		components.TextBox(v.draft, components.TextBoxOptions{}).Label("New {{.Title}} name")
+		components.Button("Add", components.ButtonPrimary).OnClick(v.add)
+		ui.Show(func() bool { return v.err.Get() != "" }, func() { ui.Text(v.err) })
+		ui.Show(func() bool { return len(v.records.Get()) == 0 }, func() { components.Text("Nothing here yet.") })
+		ui.For[{{.Name}}, uint](v.records, func(record {{.Name}}) uint { return record.ID }, func(record {{.Name}}) {
+			components.Text(record.Name)
+		})
 	})
 }
 `
@@ -168,8 +176,8 @@ import (
 
 	"{{.FrameworkModule}}/database"
 
-	"github.com/auron-labs/mygo/ui"
 	"github.com/auron-labs/mygo/onevra/theme"
+	"github.com/auron-labs/mygo/ui"
 )
 
 func open{{.Name}}TestStore(t *testing.T) *{{.Name}}Store {
@@ -203,15 +211,16 @@ func Test{{.Name}}StoreCreatesAndListsInOrder(t *testing.T) {
 }
 
 func Test{{.Name}}ViewAddsARecord(t *testing.T) {
-	v := &{{.Var}}View{store: open{{.Name}}TestStore(t), draft: "Example"}
-	tt := ui.NewTester(func(c *ui.Context) { theme.Apply(c); v.view(c) }, 640, 480)
+	v := new{{.Name}}View(open{{.Name}}TestStore(t))
+	v.draft.Set("Example")
+	tt := ui.NewTester(func() { theme.Apply(); v.view() }, 640, 480)
 	tt.Frame()
 	if err := tt.Click("Add"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !tt.HasText("Example") || v.draft != "" {
-		t.Fatalf("view = %q, draft = %q", tt.Texts(), v.draft)
+	if !tt.HasText("Example") || v.draft.Peek() != "" {
+		t.Fatalf("view = %q, draft = %q", tt.Texts(), v.draft.Peek())
 	}
 }
 `

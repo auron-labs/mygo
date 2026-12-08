@@ -28,7 +28,7 @@ selects a page view by navigation id; each page is its own file that takes the
 shared app state and does not reference the others (`pages.go` is the route
 table). The window size and position are restored from the `main` state key,
 opening at 960x640 with a minimum of 520x480. Below 720 DIPs wide the sidebar
-becomes an icon-only rail, implemented with `c.Size()` and `SetLeftWidth` because
+becomes an icon-only rail, implemented with the window size and `SetLeftWidth` because
 Onevra's shell has no breakpoint; the width the user dragged to returns when the
 window widens. When `framework dev` restarts the app after a code change, it
 returns to the page that was showing (`mygo.KeepState` in `main.go`); MyGo
@@ -223,9 +223,9 @@ err := manager.Start("update", func(ctx context.Context, report jobs.Report) err
   block and can run on any goroutine that publishes events. A job's first
   event is `Queued` if its lane is full and `Running` otherwise. Its function
   starts after the `Running` event is delivered, and its last event is its
-  terminal state. The native starter calls `Window.Update` from the callback
-  to sync kept state on the main thread and redraw, then reads `Status` while
-  building the view. A web app can forward the callback's status to the page
+  terminal state. The native starter's callback posts to the window with
+  `ui.Context.Post`, which sets a signal to the job's `Status` on the main
+  thread; the view reads that signal. A web app can forward the callback's status to the page
   through a `mygo.Event` or a bound method's `*mygo.Channel`.
 - `Shutdown` rejects new jobs, cancels queued and running jobs, and waits
   within its context for the jobs to finish and their events to be delivered.
@@ -276,16 +276,19 @@ A native window accepts a folder dragged from Finder, Explorer or a Linux file
 manager. MyGo reports the dropped paths to the element that asks for them:
 
 ```go
-zone := ui.Column(c).FillWidth().Padding(16).Border(1, t.Border)
-if zone.FileDragOver() {
-	zone.Border(2, t.Accent) // files are over the zone and it would take them
-}
-if files := zone.DroppedFiles(); len(files) > 0 { // absolute paths, since the last frame
-	startImport(files)
-}
+over := ui.NewSignal(false)
+zone := ui.Column().Style(style.Width(style.Fill), style.Padding(16),
+	style.Dynamic(func() style.Attr {
+		if over.Get() { // files are over the zone and it would take them
+			return style.Of(style.BorderWidth(2), style.BorderColor(style.Palette.Accent))
+		}
+		return style.Of(style.BorderWidth(1), style.BorderColor(style.Palette.Border))
+	}))
+zone.OnFileDragOver(func(in bool) { over.Set(in) })
+zone.OnFileDrop(func(files []string) { startImport(files) }) // absolute paths
 ```
 
-`Element.DroppedFiles` and `Element.FileDragOver` work on Linux, Windows and
+`Element.OnFileDrop` and `Element.OnFileDragOver` work on Linux, Windows and
 macOS. A window can also take files anywhere with `Window.OnFileDrop`, which
 gets the files no element took. A drop is a list of files and folders, so
 check `os.Stat(path)` before treating one as a folder.
@@ -389,17 +392,18 @@ credentials, do not use that client for third-party CDN, Gravatar, or user-suppl
 image origins. Create a dedicated `httpclient.Client` without those headers for
 the image cache, or limit it to trusted same-origin images.
 
-`Watch` is for custom drawing, including avatars. It returns a signal that is
-`nil` while the image is loading or after a failure; Onevra's avatar then keeps
-showing the person's initials. The signal is set when the image arrives, and a
+`Watch` is for custom drawing, including avatars. Call it while building the
+view. It returns a reader that is `nil` while the image is loading or after a
+failure; Onevra's avatar then keeps
+showing the person's initials. The reader changes when the image arrives, and a
 failure is asked again once its backoff ends. `Load` is the same lookup without
-the signal, for code outside a view:
+the reader, for code outside a view:
 
 ```go
 photo, _ := images.Watch(person.AvatarURL, imagecache.LoadOptions{
 	MaxSide: 96, // pixels: about 2-3x a 36-40 DIP avatar
 })
-components.Avatar(c, person.Name, components.AvatarOptions{
+components.Avatar(person.Name, components.AvatarOptions{
 	Image: photo,
 	Size:  36,
 })
@@ -504,50 +508,46 @@ Finding agents, running turns and keeping conversations are the application's
 work.
 
 ```go
-// In the sidebar shell's Right builder:
-r := chat.Sidebar(c, &a.sidebar, chat.SidebarOptions{
-	TopInset:      sidebar.HeaderHeight(c),
-	Conversation:  a.current.ID,
-	Title:         a.current.Title,
-	Turns:         a.current.Turns(), // []chat.TurnOptions
-	Running:       a.cancel != nil,
-	Permissions:   a.pending,
-	Conversations: a.history(), // []chat.Option; nil hides History
-	Agents:        a.agents, Agent: a.prefs.Agent,
-	Models:        a.models, Model: a.prefs.Model,
-	EmptyTitle:    "Ask about this project",
-	Suggestions:   []chat.Suggestion{{Label: "Summarize the open file"}},
+// In the sidebar shell's Right builder. The options function runs again when
+// a signal it reads changes, so keep the conversation in signals.
+r := chat.Sidebar(a.sidebar, func() chat.SidebarOptions { // a.sidebar is a *chat.SidebarState
+	return chat.SidebarOptions{
+		TopInset:      sidebar.HeaderHeight(),
+		Conversation:  a.current.Get().ID,
+		Title:         a.current.Get().Title,
+		Turns:         a.current.Get().Turns(), // []chat.TurnOptions
+		Running:       a.running.Get(),
+		Permissions:   a.pending.Get(),
+		OnAnswer:      a.answer,
+		Conversations: a.history(), // []chat.Option; nil hides History
+		OnNew:         a.newConversation,
+		OnOpen:        a.open,
+		Agents:        a.agents, Agent: a.prefs.Get().Agent,
+		OnAgent:       a.setAgent,
+		Models:        a.models, Model: a.prefs.Get().Model,
+		EmptyTitle:    "Ask about this project",
+		Suggestions:   []chat.Suggestion{{Label: "Summarize the open file"}},
+		Composer: chat.ComposerOptions{
+			OnSend: a.send, // reads a.sidebar.Draft and starts the turn off the UI thread
+			OnStop: a.cancel,
+		},
+	}
 })
-switch {
-case r.Composer.Send:
-	a.send(strings.TrimSpace(a.sidebar.Draft)) // starts the turn off the UI thread
-	a.sidebar.Draft = ""
-case r.Composer.Stop:
-	a.cancel()
-case r.New:
-	a.newConversation()
-case r.Open != "":
-	a.open(r.Open)
-case r.Answer.Permission != "":
-	a.answer(r.Answer)
-case r.Agent != "":
-	a.prefs.Agent = r.Agent
-}
 ```
 
-- **State.** Keep one `chat.SidebarState` per sidebar. It holds the draft and
-  the presentation: scroll, open pickers, whether History shows, and each
+- **State.** Make one `chat.NewSidebarState()` per sidebar. It holds the draft
+  as a signal and the presentation: scroll, open pickers, whether History shows, and each
   turn's folding. Changing `Conversation` resets the scroll and folding.
 - **Turns.** Give each request one `chat.TurnOptions` with a stable `ID`.
   `Prompt` and `Final` are views, so render text with
   `github.com/auron-labs/mygo/ui/markdown` or anything else. The sidebar keeps
   step groups and expanded activities open across frames, keyed by their IDs,
-  so turns can be rebuilt from application data every frame.
+  so turns can be rebuilt from application data whenever it changes.
 - **Running.** Run the agent off the UI thread and apply its events with
   `win.Update(func() { ... })`. While `Running` is set the composer shows
   Stop, and New, History and the pickers are disabled. A permission the turn
   waits on goes in `Permissions`; its card scrolls into view when it arrives,
-  and `r.Answer` names the chosen option. Remove the permission once it is
+  and `OnAnswer` gets the chosen option. Remove the permission once it is
   answered.
 - **Customizing.** `Composer` passes options to the composer: add an attach
   button in `Accessory`, attachment chips in `Attachments`, file drops with
@@ -575,12 +575,12 @@ generate`, and `framework dev` and `framework build` refresh it; commit it so
 `go build` and `go test` work without the CLI.
 
 ```go
-components.Checkbox(c, &s.prefs.Compact, locales.CompactSpacing())
-components.Text(c, locales.ImportFailed(status.Err))
+components.Checkbox(compact, locales.CompactSpacing())
+ui.Text(func() string { return locales.ImportFailed(job.Get().Err) })
 ```
 
-Views call the typed function per message, so text follows the language as it
-changes. To add a language, copy `en.json` to `<tag>.json` (for example
+Views call the typed function per message, inside a function-valued text so it
+follows the language as it changes. To add a language, copy `en.json` to `<tag>.json` (for example
 `de.json`), translate the values, and run `go tool mygo generate`; the app
 shows the catalog language that best matches the user's system languages. The
 starter has no language picker. The application name and other product names
@@ -766,24 +766,23 @@ changing it in place. `Update` runs its function while holding the cell's
 lock, so the function must not call the same cell; if it panics, nothing is
 committed.
 
-Read the cell once per build. Bind controls to local copies and commit in
-`OnChange`:
+A view runs once, so it cannot read the cell directly: it reads signals. Make
+a signal of the cell when the view first needs it, and set it from the cell's
+subscriber through `ui.Context.Post`, which runs the function on the main
+thread. Bind controls to signals of single values and commit in `OnChange`:
 
 ```go
-p := s.prefs.Get()
-compact := p.Compact
-components.Checkbox(c, &compact, "Compact spacing").OnChange(func() {
-	s.prefs.Update(func(p *preferences) { p.Compact = compact })
+c := ui.Current()
+prefs := ui.NewSignal(s.prefs.Get())
+stop := s.prefs.Subscribe(func(p preferences) { c.Post(func() { prefs.Set(p) }) })
+compact := ui.NewSignal(prefs.Peek().Compact)
+components.Checkbox(compact, "Compact spacing").OnChange(func() {
+	s.prefs.Update(func(p *preferences) { p.Compact = compact.Peek() })
 })
 ```
 
-To redraw the window after any change, subscribe once the window exists and
-stop when it closes. `Invalidate` is safe from any goroutine, and calls before
-the next frame make one frame.
-
-```go
-win.OnClosed(s.prefs.Subscribe(func(preferences) { win.Invalidate() }))
-```
+Stop the subscription when the window closes (`win.OnClosed(stop)`). Bindings
+that read `prefs` redraw on their own; nothing asks the window to redraw.
 
 **Threading.** Any goroutine may read or write a cell. Subscribers run on the
 goroutine that wrote, outside the cell's lock, and must not block. The

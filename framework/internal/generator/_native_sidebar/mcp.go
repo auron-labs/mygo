@@ -18,7 +18,7 @@ func nativeFixture() mygomcp.Fixture {
 			// The harness never persists preferences.
 			cell := state.NewCell(preferences{Units: unitsMetric, Theme: themeSystem, Profile: "Default"})
 			saver := state.Autosave(cell, saveDelay, func(context.Context, preferences) error { return nil })
-			s := &screen{prefs: cell, saver: saver, jobs: manager, work: sampleImport, version: "dev"}
+			s := (&screen{prefs: cell, saver: saver, jobs: manager, work: sampleImport, version: "dev"}).init()
 			cleanup := func() {
 				_ = saver.Close(context.Background())
 				_ = manager.Shutdown(context.Background())

@@ -4,12 +4,13 @@ import (
 	"context"
 	"errors"
 	"log"
-	"mygo-framework/locales"
 
 	"github.com/auron-labs/mygo/framework/jobs"
+	"mygo-framework/locales"
 
 	"github.com/auron-labs/mygo"
 	"github.com/auron-labs/mygo/onevra/components"
+	"github.com/auron-labs/mygo/ui"
 )
 
 const (
@@ -33,7 +34,7 @@ func (s *screen) checkForUpdates() {
 			return nil
 		}
 		if found != nil {
-			s.win.Update(func() { s.update = found })
+			s.win.Update(func() { s.update.Set(found) })
 		}
 		return nil
 	})
@@ -43,7 +44,7 @@ func (s *screen) checkForUpdates() {
 }
 
 func (s *screen) installUpdate() {
-	found := s.update
+	found := s.update.Peek()
 	err := s.jobs.Start(updateInstallJob, func(ctx context.Context, report jobs.Report) error {
 		return found.Install(ctx, func(downloaded, total int64) { report(int(downloaded>>10), int(total>>10), "") })
 	})
@@ -54,26 +55,26 @@ func (s *screen) installUpdate() {
 
 // updateView renders nothing until an update has been found.
 func (s *screen) updateView() {
-	if s.update == nil {
-		return
-	}
-	status, started := s.jobs.Status(updateInstallJob)
-	switch {
-	case started && status.State == jobs.Running:
-		components.Text(locales.UpdateInstalling(s.update.Version)).Wrap()
-		components.Progress(status.Fraction()).Label(locales.UpdateProgressLabel())
-	case started && status.State == jobs.Done:
-		components.Text(locales.UpdateInstalled(s.update.Version)).Wrap()
-		if components.Button(locales.UpdateRestart(), components.ButtonPrimary).Clicked() {
-			mygo.App.Relaunch()
+	install := s.jobSignal(updateInstallJob)
+	ui.Dynamic(func() {
+		found := s.update.Get()
+		if found == nil {
+			return
 		}
-	default:
-		if started && status.State == jobs.Failed {
-			components.Text(locales.UpdateFailed()).Wrap()
+		status := install.Get()
+		switch {
+		case status.started && status.State == jobs.Running:
+			components.Text(locales.UpdateInstalling(found.Version))
+			components.Progress(status.Fraction()).Label(locales.UpdateProgressLabel())
+		case status.started && status.State == jobs.Done:
+			components.Text(locales.UpdateInstalled(found.Version))
+			components.Button(locales.UpdateRestart(), components.ButtonPrimary).OnClick(func() { mygo.App.Relaunch() })
+		default:
+			if status.started && status.State == jobs.Failed {
+				components.Text(locales.UpdateFailed())
+			}
+			components.Text(locales.UpdateAvailable(found.Version))
+			components.Button(locales.UpdateInstall(), components.ButtonPrimary).OnClick(s.installUpdate)
 		}
-		components.Text(locales.UpdateAvailable(s.update.Version)).Wrap()
-		if components.Button(locales.UpdateInstall(), components.ButtonPrimary).Clicked() {
-			s.installUpdate()
-		}
-	}
+	})
 }

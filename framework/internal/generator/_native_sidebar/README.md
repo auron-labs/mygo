@@ -108,7 +108,7 @@ Phones have no environment, so compile the DSN into phone builds with
 title (`contentTitle`) and the page area (`content`). `pages.go` holds the route
 table. A route is a navigation id, a title, an icon, an optional count badge
 and a page view. `page_home.go`, `page_import.go` and `page_settings.go` are
-the pages; each is `func(*ui.Context, *screen)`, reads the shared state and does
+the pages; each is `func(*screen)`, reads the shared state and does
 not call another page. The selected id is `screen.kept.page`, kept with
 `mygo.KeepState`, so a `go tool framework dev` restart or a phone's relaunch returns to
 it. An unknown id shows Home.
@@ -118,7 +118,7 @@ view, and its strings in `locales/en.json`. Set `inNav` to list it in the
 navigation; otherwise link to it with `screen.navigate`.
 
 Onevra's sidebar shell has no breakpoint, so `layout.go` adds one. Below
-`railBreakpoint` (720) `syncRail` shrinks the sidebar to `railWidth` with
+`railBreakpoint` (720) `followRail` shrinks the sidebar to `railWidth` with
 `SetLeftWidth` and the navigation shows icons with tooltips. It remembers the
 width the user dragged the sidebar to and restores it when the window widens.
 The window minimum is narrower than the breakpoint so the rail is reachable.

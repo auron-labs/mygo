@@ -10,26 +10,28 @@ import (
 func TestShellFloatingHeader(t *testing.T) {
 	for _, inset := range []bool{false, true} {
 		for _, replacement := range []bool{false, true} {
-			var surfaces, bodies []ui.Rect
+			var surfaces, bodies [2]ui.Rect
+			regions := 0
 			var height float32
 			build := func() {
-				height = HeaderHeight()
-				padding := float32(0)
+				region := regions % 2
+				regions++
+				ui.Watch(HeaderHeight, func(h, _ float32) { height = h })
+				padding := func() float32 { return 0 }
 				if inset {
-					padding = height
+					padding = HeaderHeight
 				}
-				surface := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(30, 90, 150)), style.Padding(padding, 0, 0, 0))
-				surface.DrawOver(func(_ *ui.Painter, r ui.Rect) { surfaces = append(surfaces, r) })
+				surface := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(30, 90, 150)), style.PaddingTop(padding))
+				surface.DrawOver(func(_ *ui.Painter, r ui.Rect) { surfaces[region] = r })
 				surface.Children(func() {
-					ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).DrawOver(func(_ *ui.Painter, r ui.Rect) { bodies = append(bodies, r) })
+					ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).DrawOver(func(_ *ui.Painter, r ui.Rect) { bodies[region] = r })
 				})
 			}
 			s := newShell(ShellOptions{Left: build, Content: build})
 			if replacement {
 				s.SetPage(build)
 			}
-			view := func() { surfaces = nil; bodies = nil; s.view() }
-			tt := ui.NewTester(view, 820, 600)
+			tt := ui.NewTester(s.view, 820, 600)
 			// The header grows with the desktop's text scale: 3 rem.
 			for _, config := range []struct{ native, scale, want float32 }{{0, 1, 48}, {80, 1, 80}, {48, 2, ui.LightTheme().FontSize * 6}} {
 				tt.SetTitleBar(ui.TitleBar{Height: config.native})
@@ -37,7 +39,7 @@ func TestShellFloatingHeader(t *testing.T) {
 				if height != config.want {
 					t.Fatalf("header height = %v, want %v", height, config.want)
 				}
-				for i, surface := range surfaces {
+				for i, surface := range surfaces[:min(regions, 2)] {
 					if r := surface; r.Y != 0 || r.H != 600 {
 						t.Fatalf("surface not full height: %+v", r)
 					}

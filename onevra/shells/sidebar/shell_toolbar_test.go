@@ -18,7 +18,6 @@ func TestShellToolbarPlacement(t *testing.T) {
 	}
 	s.options.LeftToolbar = func() {
 		ui.Spacer()
-		// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		IconButton(lucide.Settings(), "Settings").OnClick(func() {
 			clicks++
 		})

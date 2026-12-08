@@ -13,12 +13,11 @@ import (
 )
 
 type testWindow struct {
-	minimized, closed, frames int
-	maximized                 bool
-	title                     string
+	minimized, closed int
+	maximized         bool
+	title             string
 }
 
-func (w *testWindow) Invalidate()       { w.frames++ }
 func (w *testWindow) Minimize()         { w.minimized++ }
 func (w *testWindow) Close()            { w.closed++ }
 func (w *testWindow) ToggleMaximize()   { w.maximized = !w.maximized }
@@ -33,6 +32,7 @@ func TestHeaderShowsWindowTitle(t *testing.T) {
 	}
 	w := &testWindow{title: "Saved"}
 	s.host = w
+	s.refresh()
 	tt.Frame()
 	if !tt.HasText("Saved") {
 		t.Fatalf("header did not follow the window title: %v", tt.Texts())
@@ -77,15 +77,13 @@ func TestNativeConfiguration(t *testing.T) {
 
 func TestContentAndDialogClearance(t *testing.T) {
 	for _, scale := range []float32{1, 1.5, 2} {
-		open := false
+		open := ui.NewSignal(false)
 		var height float32
 		s := newShell(ShellOptions{Content: func() {
 			height = HeaderHeight()
 			components.Button("Body action", components.ButtonPrimary)
-			components.Dialog(&open, components.DialogOptions{Label: "Settings"}, func(p ui.Element) {
-				// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-				p.Width(1000).Height(1000)
+			components.Dialog(open, components.DialogOptions{Label: "Settings"}, func(p ui.Element) {
+				p.Style(style.Width(1000), style.Height(1000))
 			})
 		}})
 		tt := ui.NewTester(s.view, 760, 560)
@@ -94,14 +92,14 @@ func TestContentAndDialogClearance(t *testing.T) {
 		if !ok || r.Y < height {
 			t.Fatalf("content overlaps header: %+v / %v", r, height)
 		}
-		open = true
-		tt.Move(0, 0)
+		open.Set(true)
+		tt.Frame()
 		r, ok = tt.Find("Settings")
 		if !ok || r.Y < height {
 			t.Fatalf("dialog overlaps header: %+v / %v", r, height)
 		}
-		tt.ClickAt(120, height/2)
-		if !open {
+		tt.ClickAt(ui.Point{X: 120, Y: height / 2})
+		if !open.Peek() {
 			t.Fatal("dragging strip dismissed modal")
 		}
 	}
@@ -126,6 +124,9 @@ func TestCaptionActionsAndTheme(t *testing.T) {
 		if err := tt.Click(name); err != nil {
 			t.Fatal(err)
 		}
+		// The window reports a maximize or restore as an event.
+		s.refresh()
+		tt.Frame()
 	}
 	if w.minimized != 1 || w.closed != 1 || w.maximized {
 		t.Fatalf("caption actions: %+v", w)
@@ -202,9 +203,9 @@ func TestShellBuildsLocalizedToasts(t *testing.T) {
 	closed := 0
 	s := newShell(ShellOptions{Content: func() {
 		c := ui.Current()
-		if components.Button("Save", components.ButtonPrimary).Clicked() {
+		components.Button("Save", components.ButtonPrimary).OnClick(func() {
 			c.AddToast(ui.Toast{Title: "Saved", Timeout: -1, OnClose: func() { closed++ }})
-		}
+		})
 	}})
 	tt := ui.NewTester(s.view, 760, 560)
 	tt.SetLocale("zh-Hans")
@@ -263,9 +264,9 @@ func TestPhoneToastsClearTheSafeArea(t *testing.T) {
 	for _, placement := range []components.ToastPlacement{components.ToastTop, components.ToastBottom} {
 		s := newShell(ShellOptions{Toasts: components.ToastOptions{Placement: placement}, Content: func() {
 			c := ui.Current()
-			if components.Button("Save", components.ButtonPrimary).Clicked() {
+			components.Button("Save", components.ButtonPrimary).OnClick(func() {
 				c.AddToast(ui.Toast{Title: "Saved", Timeout: -1})
-			}
+			})
 		}})
 		tt := ui.NewTester(s.view, 390, 844)
 		tt.SetPreferences(ui.Preferences{ReduceMotion: true})

@@ -45,9 +45,9 @@ func TestShellRightSidebar(t *testing.T) {
 		t.Fatal("missing resize handle")
 	}
 	x, y := handle.X+handle.W/2, handle.Y+30
-	tt.Press(x, y)
-	tt.Move(x-100, y)
-	tt.Release(x-100, y)
+	tt.Press(ui.Point{X: x, Y: y}, 0)
+	tt.MoveTo(ui.Point{X: x - 100, Y: y})
+	tt.Release(ui.Point{X: x - 100, Y: y})
 	if s.RightWidth() != 400 || right.W != 400 {
 		t.Fatalf("drag: width %v, right %+v", s.RightWidth(), right)
 	}

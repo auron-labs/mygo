@@ -66,13 +66,17 @@ type screen struct {
 	jobs *jobs.Manager
 	work func(folder string) jobs.Func
 	// win is set once the window exists; the folder picker reports through it.
-	win           *mygo.Window
-	importMessage string
+	win *mygo.Window
+	// importMessage is what the import view says beside the job's status, and
+	// update the newer version found at launch, if the build checks for updates.
+	importMessage *ui.Signal[string]
+	update        *ui.Signal[*mygo.Update]
+	// follows keeps the signals of what changes off the main thread; the view
+	// makes them as it first needs them.
+	follows follows
 	// dataDir holds the database; logDir holds the logs. The support bundle reads both.
 	dataDir string
 	logDir  string
-	// update is the newer version found at launch, if the build checks for updates.
-	update *mygo.Update
 	// db is checkpointed when the system suspends the app.
 	db *database.Database
 	// saveCopy is Dialog.SaveCopy; tests replace it to stand in for a phone's
@@ -96,62 +100,61 @@ type keptState struct {
 }
 
 func (s *screen) view() {
-	p := s.prefs.Get()
-	gap := float32(24)
-	if p.Compact {
-		gap = 8
+	prefs := s.prefsSignal()
+	gap := func() float32 {
+		if prefs.Get().Compact {
+			return 8
+		}
+		return 24
 	}
 	// The page scrolls: a phone's window is short, and larger text makes it
 	// shorter still.
 	ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
-		ui.Column().Style(style.Width(style.Fill), style.Padding(24), style.Gap(gap)).Children(func() { s.controls(p) })
+		ui.Column().Style(style.Width(style.Fill), style.Padding(24), style.Gap(gap)).Children(func() { s.controls(prefs) })
 	})
 }
 
 // controls lists the preferences, the import and the support bundle.
-func (s *screen) controls(p preferences) {
-	components.Text(appName).FontSize(22).Bold()
+func (s *screen) controls(prefs *ui.Signal[preferences]) {
+	components.Text(appName).Style(style.FontSize(22), style.FontWeight(style.Bold))
 	s.updateView()
-	compact := p.Compact
-	components.Checkbox(&compact, locales.CompactSpacing()).Label(locales.CompactSpacingLabel()).OnChange(func() {
-		s.prefs.Update(func(p *preferences) { p.Compact = compact })
+	compact := pref(prefs, func(p preferences) bool { return p.Compact })
+	components.Checkbox(compact, locales.CompactSpacing()).Label(locales.CompactSpacingLabel()).OnChange(func() {
+		s.prefs.Update(func(p *preferences) { p.Compact = compact.Peek() })
 	})
 	if !s.onPhone {
-		closeToTray := p.CloseToTray
-		components.Checkbox(&closeToTray, locales.CloseToTray()).Label(locales.CloseToTrayLabel()).OnChange(func() {
-			s.prefs.Update(func(p *preferences) { p.CloseToTray = closeToTray })
+		closeToTray := pref(prefs, func(p preferences) bool { return p.CloseToTray })
+		components.Checkbox(closeToTray, locales.CloseToTray()).Label(locales.CloseToTrayLabel()).OnChange(func() {
+			s.prefs.Update(func(p *preferences) { p.CloseToTray = closeToTray.Peek() })
 		})
 	}
-	units := p.Units
+	units := pref(prefs, func(p preferences) string { return p.Units })
 	ui.RadioGroup(func() {
 		for _, option := range []struct{ value, label string }{{unitsMetric, locales.UnitsMetric()}, {unitsImperial, locales.UnitsImperial()}} {
-			components.Radio(&units, option.value, option.label).OnChange(func() {
-				s.prefs.Update(func(p *preferences) { p.Units = units })
+			components.Radio(units, option.value, option.label).OnChange(func() {
+				s.prefs.Update(func(p *preferences) { p.Units = units.Peek() })
 			})
 		}
 	}).Label(locales.UnitsLabel())
-	appearance := p.Theme
+	appearance := pref(prefs, func(p preferences) string { return p.Theme })
 	ui.RadioGroup(func() {
 		for _, option := range []struct{ value, label string }{{themeSystem, locales.ThemeSystem()}, {themeLight, locales.ThemeLight()}, {themeDark, locales.ThemeDark()}} {
-			components.Radio(&appearance, option.value, option.label).OnChange(func() {
-				s.prefs.Update(func(p *preferences) { p.Theme = appearance })
+			components.Radio(appearance, option.value, option.label).OnChange(func() {
+				s.prefs.Update(func(p *preferences) { p.Theme = appearance.Peek() })
 			})
 		}
 	}).Label(locales.ThemeLabel())
 	if errorreport.Configured() {
-		reports := p.ErrorReports
-		components.Checkbox(&reports, locales.ErrorReports()).Label(locales.ErrorReportsLabel()).OnChange(func() {
-			s.prefs.Update(func(p *preferences) { p.ErrorReports = reports })
+		reports := pref(prefs, func(p preferences) bool { return p.ErrorReports })
+		components.Checkbox(reports, locales.ErrorReports()).Label(locales.ErrorReportsLabel()).OnChange(func() {
+			s.prefs.Update(func(p *preferences) { p.ErrorReports = reports.Peek() })
 		})
 	}
-	components.Text(locales.PreferencesSavedAutomatically()).Wrap()
-	if s.saver.Err().Get() != nil {
-		components.Text(locales.PreferencesSaveFailed()).Wrap()
-	}
-	s.importView()
-	if components.Button(locales.SaveSupportBundle(), components.ButtonSecondary).Clicked() {
-		s.saveSupportBundle()
-	}
+	components.Text(locales.PreferencesSavedAutomatically())
+	saveErr := s.saveErrSignal()
+	ui.Show(func() bool { return saveErr.Get() != nil }, func() { components.Text(locales.PreferencesSaveFailed()) })
+	s.importView(prefs)
+	components.Button(locales.SaveSupportBundle(), components.ButtonSecondary).OnClick(s.saveSupportBundle)
 }
 
 // savePreferences returns the autosave function for values. It reports each
@@ -176,10 +179,6 @@ func (s *screen) beforeClose(event *mygo.CloseEvent) {
 	defer cancel()
 	if err := s.saver.Flush(ctx); err != nil {
 		event.PreventDefault()
-		if s.win != nil {
-			// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
-			s.win.Invalidate()
-		}
 	}
 }
 
@@ -190,10 +189,8 @@ func (s *screen) beforeClose(event *mygo.CloseEvent) {
 // so the app keeps working after a resume.
 func (s *screen) suspend() {
 	flushCtx, cancelFlush := context.WithTimeout(context.Background(), saveTimeout)
-	if err := s.saver.Flush(flushCtx); err != nil && s.win != nil {
-		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
-		s.win.Invalidate()
-	}
+	// A failed save reaches the view through the saver's error.
+	_ = s.saver.Flush(flushCtx)
 	cancelFlush()
 	if s.onPhone {
 		s.jobs.Cancel(importJobName)
@@ -317,10 +314,10 @@ func run(dataDir string) (err error) {
 	jobManager := jobs.New(ctx)
 	shutdown := newShutdownOwner(jobManager, saver, db)
 	defer func() { err = errors.Join(err, shutdown(context.Background())) }()
-	s := &screen{
+	s := (&screen{
 		prefs: cell, saver: saver, jobs: jobManager, work: sampleImport, dataDir: dataDir, logDir: logDir,
 		db: db, onPhone: runtime.GOOS == "ios" || runtime.GOOS == "android",
-	}
+	}).init()
 	lifecycleHelper, err := s.newLifecycleHelper(shutdown)
 	if err != nil {
 		return err
@@ -346,18 +343,13 @@ func run(dataDir string) (err error) {
 		})
 		win := shell.Window()
 		s.win = win
-		if s.restoreImportNotice() {
-			// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
-			win.Invalidate()
-		}
-		// Update is safe from any goroutine; the view reads the job status and preferences itself.
+		s.restoreImportNotice()
+		// Update is safe from any goroutine; the view follows the job status and preferences itself.
 		jobManager.Subscribe(func(status jobs.Status) {
 			win.Update(func() { s.trackImport(status) })
 			s.notifyImportDone(status)
 		})
 		mygo.App.SetMenu(s.menu())
-		win.OnClosed(cell.Subscribe(func(preferences) { win.Invalidate() }))
-		win.OnClosed(saver.Err().Subscribe(func(error) { win.Invalidate() }))
 		// MyGo also calls OnClose during application quit, before destroying the window.
 		// The saver flush runs first; only a close it allows can become a hide.
 		win.OnClose(s.beforeClose)

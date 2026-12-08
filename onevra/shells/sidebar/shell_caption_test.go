@@ -29,6 +29,9 @@ func TestCaptionActions(t *testing.T) {
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
+		// The window reports a maximize or restore as an event.
+		s.refresh()
+		tt.Frame()
 	}
 	if w.minimized != 1 || w.closed != 1 || w.maximized {
 		t.Fatalf("unexpected caption actions: %+v", w)
@@ -47,13 +50,13 @@ func TestCaptionGlyphSize(t *testing.T) {
 					ui.Row().Children(func() {
 						IconButton(lucide.X(), "Toolbar close")
 						IconButton(lucide.Square(), "Toolbar maximize")
-						iconButton(lucide.Minus(), "Reference minus", c.Theme().Rem(0.875))
+						iconButton(lucide.Minus(), "Reference minus", func(t *ui.Theme) float32 { return t.Rem(0.875) })
 					})
 				})
 			}, 400, 200)
 			tt.SetDark(dark)
 			tt.SetPreferences(ui.Preferences{TextScale: scale})
-			tt.Move(399, 199)
+			tt.MoveTo(ui.Point{X: 399, Y: 199})
 			caption, ok := tt.Find("Close window")
 			toolbar, toolbarOK := tt.Find("Toolbar close")
 			if !ok || !toolbarOK || caption.W != toolbar.W || caption.H != toolbar.H || caption.W < 32 {
@@ -100,7 +103,7 @@ func TestCaptionFeedback(t *testing.T) {
 			}, 400, 100)
 			tt.SetDark(dark)
 			tt.SetPreferences(ui.Preferences{TextScale: scale})
-			tt.Move(399, 99)
+			tt.MoveTo(ui.Point{X: 399, Y: 99})
 			minus, _ := tt.Find("Minimize window")
 			closeRect, _ := tt.Find("Close window")
 			img := tt.Image()
@@ -122,9 +125,9 @@ func TestCaptionFeedback(t *testing.T) {
 				t.Fatal("close button should rest transparent")
 			}
 			for _, pressed := range []bool{false, true} {
-				tt.Move(x, y)
+				tt.MoveTo(ui.Point{X: x, Y: y})
 				if pressed {
-					tt.Press(x, y)
+					tt.Press(ui.Point{X: x, Y: y}, 0)
 				}
 				img = tt.Image()
 				face := img.RGBAAt(int(x), int(y))
@@ -146,8 +149,8 @@ func TestCaptionFeedback(t *testing.T) {
 					t.Fatal("close glyph should be white on red feedback")
 				}
 			}
-			tt.Release(399, 99)
-			tt.Move(399, 99)
+			tt.Release(ui.Point{X: 399, Y: 99})
+			tt.MoveTo(ui.Point{X: 399, Y: 99})
 			if tt.Image().RGBAAt(int(x), int(y)).A != 0 {
 				t.Fatal("close feedback remains after pointer leaves")
 			}

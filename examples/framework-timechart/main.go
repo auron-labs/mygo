@@ -56,7 +56,7 @@ func newScreen(r *recording) *screen {
 
 func (s *screen) view() {
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(16), style.Gap(8)).Children(func() {
-		components.Text("Overnight recording").FontSize(20).Bold()
+		components.Text("Overnight recording").Style(style.FontSize(20), style.FontWeight(style.Bold))
 		for _, chart := range s.charts {
 			chart.Build()
 		}

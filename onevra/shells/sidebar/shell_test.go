@@ -13,11 +13,8 @@ import (
 )
 
 type fakeWindow struct {
-	bounds        mygo.Rectangle
-	invalidations int
+	bounds mygo.Rectangle
 }
-
-func (w *fakeWindow) Invalidate() { w.invalidations++ }
 
 func fixture() (*Shell, *fakeWindow) {
 	s := newShell(ShellOptions{
@@ -25,9 +22,7 @@ func fixture() (*Shell, *fakeWindow) {
 		Content: func() { ui.Text("Document") },
 		Theme:   theme.Onevra,
 	})
-	w := &fakeWindow{bounds: mygo.Rectangle{X: 50, Y: 60, Width: 820, Height: 600}}
-	s.host = w
-	return s, w
+	return s, &fakeWindow{bounds: mygo.Rectangle{X: 50, Y: 60, Width: 820, Height: 600}}
 }
 
 func TestShellNativeOptions(t *testing.T) {
@@ -66,9 +61,6 @@ func TestShellWidthAndPages(t *testing.T) {
 			t.Fatal("page replacement changed window bounds or sidebar state")
 		}
 	}
-	if w.invalidations != 6 {
-		t.Fatal("state changes did not invalidate the window", w.invalidations)
-	}
 }
 
 func TestShellLayoutAndReplacement(t *testing.T) {
@@ -85,7 +77,7 @@ func TestShellLayoutAndReplacement(t *testing.T) {
 		t.Fatal("left sidebar did not collapse internally")
 	}
 	s.SetPage(func() {
-		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(HeaderHeight(), 0, 0, 0)).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.PaddingTop(HeaderHeight)).Children(func() {
 			ui.Text("Settings")
 			ui.Button("Back").OnClick(func() {
 				s.SetPage(nil)
@@ -219,29 +211,29 @@ func TestShellSidebarResize(t *testing.T) {
 	drag := func(dx float32) {
 		r := separator()
 		x, y := r.X+r.W/2, r.Y+30
-		tt.Move(x, y)
+		tt.MoveTo(ui.Point{X: x, Y: y})
 		if tt.Cursor() != style.CursorResizeEW {
 			t.Fatal("missing resize cursor")
 		}
-		tt.Press(x, y)
-		tt.Move(x+dx, y)
-		tt.Release(x+dx, y)
+		tt.Press(ui.Point{X: x, Y: y}, 0)
+		tt.MoveTo(ui.Point{X: x + dx, Y: y})
+		tt.Release(ui.Point{X: x + dx, Y: y})
 	}
 	drag(50)
-	if s.leftWidth != 270 || w.bounds.Width != 820 {
-		t.Fatal("drag did not resize interior sidebar", s.leftWidth, w.bounds)
+	if s.leftWidth.Peek() != 270 || w.bounds.Width != 820 {
+		t.Fatal("drag did not resize interior sidebar", s.leftWidth.Peek(), w.bounds)
 	}
 	tt.Key(0, ui.KeyRight)
-	if s.leftWidth != 280 {
-		t.Fatal("keyboard resize did not move separator", s.leftWidth)
+	if s.leftWidth.Peek() != 280 {
+		t.Fatal("keyboard resize did not move separator", s.leftWidth.Peek())
 	}
 	drag(1000)
-	if s.leftWidth != 817 {
-		t.Fatal("drag exceeded available width", s.leftWidth)
+	if s.leftWidth.Peek() != 817 {
+		t.Fatal("drag exceeded available width", s.leftWidth.Peek())
 	}
 	drag(-1000)
-	if s.leftWidth != 120 {
-		t.Fatal("drag exceeded minimum width", s.leftWidth)
+	if s.leftWidth.Peek() != 120 {
+		t.Fatal("drag exceeded minimum width", s.leftWidth.Peek())
 	}
 	drag(80)
 	s.SetLeftExpanded(false)
@@ -251,7 +243,7 @@ func TestShellSidebarResize(t *testing.T) {
 	}
 	s.SetLeftExpanded(true)
 	tt.Frame()
-	if s.leftWidth != 200 {
+	if s.leftWidth.Peek() != 200 {
 		t.Fatal("toggle lost resized width")
 	}
 	if r := separator(); r.X+r.W/2 != 200 || r.Y != 0 || r.H != 600 {
@@ -269,15 +261,15 @@ func TestShellSidebarResizeFullHeight(t *testing.T) {
 		s, w := fixture()
 		tt := ui.NewTester(s.view, 820, 600)
 		tt.SetTitleBar(ui.TitleBar{Height: 48, Left: 80})
-		tt.Move(220, y)
+		tt.MoveTo(ui.Point{X: 220, Y: y})
 		if tt.Cursor() != style.CursorResizeEW {
 			t.Fatalf("y=%v: missing resize cursor", y)
 		}
-		tt.Press(220, y)
-		tt.Move(250, y)
-		tt.Release(250, y)
-		if s.leftWidth != 250 || w.bounds.Width != 820 {
-			t.Fatalf("y=%v: drag did not resize sidebar: width=%v bounds=%+v", y, s.leftWidth, w.bounds)
+		tt.Press(ui.Point{X: 220, Y: y}, 0)
+		tt.MoveTo(ui.Point{X: 250, Y: y})
+		tt.Release(ui.Point{X: 250, Y: y})
+		if s.leftWidth.Peek() != 250 || w.bounds.Width != 820 {
+			t.Fatalf("y=%v: drag did not resize sidebar: width=%v bounds=%+v", y, s.leftWidth.Peek(), w.bounds)
 		}
 	}
 }
@@ -415,13 +407,12 @@ func TestShellBuildsLocalizedToasts(t *testing.T) {
 	closed := 0
 	s := newShell(ShellOptions{Content: func() {
 		c := ui.Current()
-		ui.Column().Style(style.Padding(HeaderHeight(), 0, 0, 0)).Children(func() {
+		ui.Column().Style(style.PaddingTop(HeaderHeight)).Children(func() {
 			ui.Button("Save").OnClick(func() {
 				c.AddToast(ui.Toast{Title: "Saved", Timeout: -1, OnClose: func() { closed++ }})
 			})
 		})
 	}})
-	s.host = &fakeWindow{}
 	tt := ui.NewTester(s.view, 820, 600)
 	tt.SetLocale("zh-Hans")
 	if err := tt.Click("Save"); err != nil {
@@ -436,15 +427,16 @@ func TestShellBuildsLocalizedToasts(t *testing.T) {
 }
 
 func TestShellToastsClearHeaderByDefault(t *testing.T) {
-	s := newShell(ShellOptions{Content: func() {
+	var s *Shell
+	s = newShell(ShellOptions{Content: func() {
 		c := ui.Current()
-		ui.Column().Style(style.Padding(HeaderHeight(), 0, 0, 0)).Children(func() {
+		ui.Column().Style(style.PaddingTop(HeaderHeight)).Children(func() {
 			ui.Button("Save").OnClick(func() {
 				c.AddToast(ui.Toast{Title: "Saved", Timeout: -1})
 			})
+			ui.Button("Move").Style(style.MarginTop(400)).OnClick(func() { s.SetToasts(components.ToastOptions{Placement: components.ToastBottom}) })
 		})
 	}})
-	s.host = &fakeWindow{}
 	tt := ui.NewTester(s.view, 820, 600)
 	if err := tt.Click("Save"); err != nil {
 		t.Fatal(err)
@@ -455,8 +447,10 @@ func TestShellToastsClearHeaderByDefault(t *testing.T) {
 	if r, ok := tt.Find("Saved"); !ok || r.Y < header || r.Y > header+80 {
 		t.Fatalf("default toast does not sit below the header %v: %+v", header, r)
 	}
-	s.SetToasts(components.ToastOptions{Placement: components.ToastBottom})
-	tt.Frame()
+	if err := tt.Click("Move"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
 	if r, ok := tt.Find("Saved"); !ok || r.Y < 500 {
 		t.Fatalf("bottom toast is not at the bottom: %+v", r)
 	}

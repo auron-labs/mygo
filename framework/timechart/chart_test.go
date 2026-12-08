@@ -123,16 +123,16 @@ func TestDragPansAndStopsAtTheData(t *testing.T) {
 	lo, hi := r.rng.Visible()
 	width := float64(r.charts[0].width.Peek())
 	r.tt.PressButton(ui.Point{X: r.x(.5), Y: plotY}, 0, 1)
-	r.tt.MoveTo(ui.Point{X: r.x(.5)-60, Y: plotY})
-	r.tt.ReleaseButton(ui.Point{X: r.x(.5)-60, Y: plotY}, 0)
+	r.tt.MoveTo(ui.Point{X: r.x(.5) - 60, Y: plotY})
+	r.tt.ReleaseButton(ui.Point{X: r.x(.5) - 60, Y: plotY}, 0)
 	nlo, nhi := r.rng.Visible()
 	want := 60 / width * (hi - lo)
 	if math.Abs((nlo-lo)-want) > 1e-6 || math.Abs((nhi-nlo)-(hi-lo)) > 1e-6 {
 		t.Fatalf("dragging left by 60 DIPs moved the view by %v, want %v", nlo-lo, want)
 	}
 	r.tt.PressButton(ui.Point{X: r.x(.1), Y: plotY}, 0, 1)
-	r.tt.MoveTo(ui.Point{X: r.x(.1)+5000, Y: plotY})
-	r.tt.ReleaseButton(ui.Point{X: r.x(.1)+5000, Y: plotY}, 0)
+	r.tt.MoveTo(ui.Point{X: r.x(.1) + 5000, Y: plotY})
+	r.tt.ReleaseButton(ui.Point{X: r.x(.1) + 5000, Y: plotY}, 0)
 	if nlo, _ := r.rng.Visible(); nlo != origin {
 		t.Fatalf("pan went past the start of the data: %v", nlo)
 	}

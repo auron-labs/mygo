@@ -28,8 +28,8 @@ func tap(t *testing.T, tt *ui.Tester, label string) {
 		t.Fatalf("missing %q to tap: %q", label, tt.Texts())
 	}
 	x, y := r.X+r.W/2, r.Y+r.H/2
-	tt.FingerDown(x, y)
-	tt.FingerUp(x, y)
+	tt.FingerDown(ui.Point{X: x, Y: y})
+	tt.FingerUp(ui.Point{X: x, Y: y})
 }
 
 // A phone's safe area: the status bar's room at the top and the home
@@ -41,18 +41,17 @@ const phoneTopInset, phoneBottomInset = 47.0, 34.0
 // reaches the screen's edge, and a finger tapping a tab switches the content.
 func TestPhoneShellTabsSwitchContent(t *testing.T) {
 	onPhone(t)
-	route := "home"
+	route := ui.NewSignal("home")
 	s := newShell(ShellOptions{
-		Content: func() { ui.Text("Body " + route) },
+		Content: func() { ui.Text(func() string { return "Body " + route.Get() }) },
 		Tabs: func() []Tab {
 			return []Tab{
-				{Icon: lucide.House(), Label: "Home", Selected: route == "home", OnSelect: func() { route = "home" }},
-				{Icon: lucide.FolderInput(), Label: "Import", Badge: 2, Selected: route == "import", OnSelect: func() { route = "import" }},
+				{Icon: lucide.House(), Label: "Home", Selected: route.Get() == "home", OnSelect: func() { route.Set("home") }},
+				{Icon: lucide.FolderInput(), Label: "Import", Badge: 2, Selected: route.Get() == "import", OnSelect: func() { route.Set("import") }},
 			}
 		},
 		Theme: func() *ui.Theme { return theme.LightPalette() },
 	})
-	s.host = &fakeWindow{}
 	tt := ui.NewTester(s.view, 390, 844)
 	tt.SetInsets(phoneTopInset, 12, phoneBottomInset, 9)
 	if !tt.HasText("Body home") {
@@ -89,24 +88,22 @@ func TestPhoneShellTabsSwitchContent(t *testing.T) {
 // screen away too.
 func TestPhoneShellPushesFooterRoutes(t *testing.T) {
 	onPhone(t)
-	route := "home"
+	route := ui.NewSignal("home")
 	backs := 0
 	s := newShell(ShellOptions{
-		Content:      func() { ui.Text("Body " + route) },
-		ContentTitle: func() { components.Text("Now " + route).Bold().SingleLine() },
+		Content: func() { ui.Text(func() string { return "Body " + route.Get() }) },
+		ContentTitle: func() {
+			ui.Text(func() string { return "Now " + route.Get() }).Style(style.FontWeight(style.Bold), style.SingleLine(true))
+		},
 		Tabs: func() []Tab {
-			return []Tab{{Label: "Home", Selected: route == "home", OnSelect: func() { route = "home" }}}
+			return []Tab{{Label: "Home", Selected: route.Get() == "home", OnSelect: func() { route.Set("home") }}}
 		},
 		TopActions: func() {
-			// TODO(mygo 1.0): this handler changes route, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-			IconButton(lucide.Settings(), "Open settings").OnClick(func() {
-				route = "settings"
-			})
+			IconButton(lucide.Settings(), "Open settings").OnClick(func() { route.Set("settings") })
 		},
-		OnBack: func() { route, backs = "home", backs+1 },
+		OnBack: func() { route.Set("home"); backs++ },
 		Theme:  func() *ui.Theme { return theme.LightPalette() },
 	})
-	s.host = &fakeWindow{}
 	tt := ui.NewTester(s.view, 390, 844)
 	tt.SetInsets(phoneTopInset, 12, phoneBottomInset, 9)
 	tap(t, tt, "Open settings")
@@ -146,7 +143,7 @@ func TestPhoneShellOmitsDesktopChrome(t *testing.T) {
 		LeftHeader:   func() { ui.Text("Left head") },
 		Right:        func() { ui.Text("Inspector") },
 		RightHeader:  func() { ui.Text("Right head") },
-		ContentTitle: func() { components.Text("Title").Bold() },
+		ContentTitle: func() { ui.Text("Title").Style(style.FontWeight(style.Bold)) },
 		Content:      func() { ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Label("Body") },
 	})
 	tt := ui.NewTester(s.view, 390, 844)
@@ -193,11 +190,10 @@ func TestPhoneToastsClearTheSafeArea(t *testing.T) {
 	for _, placement := range []components.ToastPlacement{components.ToastTop, components.ToastBottom} {
 		s := newShell(ShellOptions{Toasts: components.ToastOptions{Placement: placement}, Content: func() {
 			c := ui.Current()
-			if components.Button("Save", components.ButtonPrimary).Clicked() {
+			components.Button("Save", components.ButtonPrimary).OnClick(func() {
 				c.AddToast(ui.Toast{Title: "Saved", Timeout: -1})
-			}
+			})
 		}})
-		s.host = &fakeWindow{}
 		tt := ui.NewTester(s.view, 390, 844)
 		tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 		tt.SetInsets(phoneTopInset, 0, phoneBottomInset, 0)

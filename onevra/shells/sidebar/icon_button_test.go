@@ -11,17 +11,16 @@ import (
 func TestIconButton(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		clicks := 0
-		disabled := false
+		disabled := ui.NewSignal(false)
 		var buttonBounds ui.Rect
 		var size float32
 		tt := ui.NewTester(func() {
 			c := ui.Current()
 			c.Root().Style(s.Background(s.Transparent))
-			size = max(32, c.Theme().Rem(2))
+			ui.Watch(func() float32 { return max(32, c.Theme().Rem(2)) }, func(v, _ float32) { size = v })
 			ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Cursor(s.CursorText)).DragWindow().Children(func() {
 				button := IconButton(lucide.Settings(), "Settings").Disabled(disabled).
 					DrawOver(func(_ *ui.Painter, r ui.Rect) { buttonBounds = r })
-				// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				button.OnClick(func() {
 					clicks++
 				})
@@ -33,11 +32,11 @@ func TestIconButton(t *testing.T) {
 			t.Fatal("missing accessible square button", r)
 		}
 		alpha := func() uint8 { return tt.Image().RGBAAt(5, 40).A }
-		tt.Move(150, 50)
+		tt.MoveTo(ui.Point{X: 150, Y: 50})
 		if alpha() != 0 {
 			t.Fatal("resting button has a face")
 		}
-		tt.Move(5, 40)
+		tt.MoveTo(ui.Point{X: 5, Y: 40})
 		if tt.Cursor() != s.CursorDefault {
 			t.Fatal("icon button inherited the titlebar cursor")
 		}
@@ -45,11 +44,11 @@ func TestIconButton(t *testing.T) {
 		if hover == 0 || hover == 255 {
 			t.Fatal("hover must be translucent", hover)
 		}
-		tt.Press(5, 40)
+		tt.Press(ui.Point{X: 5, Y: 40}, 0)
 		if alpha() <= hover || alpha() == 255 {
 			t.Fatal("press must be a stronger translucent tint", alpha())
 		}
-		tt.Release(5, 40)
+		tt.Release(ui.Point{X: 5, Y: 40})
 		if clicks != 1 {
 			t.Fatal("click lost to draggable titlebar", clicks)
 		}
@@ -58,7 +57,7 @@ func TestIconButton(t *testing.T) {
 		if clicks != 3 {
 			t.Fatal("keyboard activation failed", clicks)
 		}
-		disabled = true
+		disabled.Set(true)
 		tt.Frame()
 		if err := tt.Click("Settings"); err != nil {
 			t.Fatal(err)

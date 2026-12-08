@@ -67,46 +67,40 @@ func importEntries(ctx context.Context, report jobs.Report, names []string) erro
 }
 
 // importView renders the import picker, drop zone (desktop only) and the job's
-// latest status. It reads the status from the manager, which is safe to query
-// from the UI thread while the job runs.
-func (s *screen) importView() {
-	status, started := s.jobs.Status(importJobName)
-	running := started && status.State == jobs.Running
-	components.Text(locales.ImportTitle()).Bold()
+// latest status.
+func (s *screen) importView(prefs *ui.Signal[preferences]) {
+	job := s.jobSignal(importJobName)
+	running := func() bool { return job.Get().started && job.Get().State == jobs.Running }
+	components.Text(locales.ImportTitle()).Style(style.FontWeight(style.Bold))
 	if !s.onPhone {
-		s.dropZone(!running)
+		s.dropZone(prefs, func() bool { return !running() })
 	}
-	if running {
-		components.Progress(status.Fraction()).Label(locales.ImportProgressLabel())
-		components.Text(status.Message).Wrap()
-		if components.Button(locales.ImportCancel(), components.ButtonSecondary).Clicked() {
-			s.jobs.Cancel(importJobName)
+	ui.Dynamic(func() {
+		status := job.Get()
+		if running() {
+			components.Progress(status.Fraction()).Label(locales.ImportProgressLabel())
+			components.Text(status.Message)
+			components.Button(locales.ImportCancel(), components.ButtonSecondary).OnClick(func() { s.jobs.Cancel(importJobName) })
+			return
 		}
-		return
-	}
-	switch {
-	case started && status.State == jobs.Done:
-		components.Text(locales.ImportFinished()).Wrap()
-	case started && status.State == jobs.Canceled:
-		components.Text(locales.ImportCanceled()).Wrap()
-	case started && status.State == jobs.Failed:
-		components.Text(locales.ImportFailed(status.Err)).Wrap()
-	}
-	if s.importMessage != "" {
-		components.Text(s.importMessage).Wrap()
-	}
-	if s.onPhone {
-		if components.Button(locales.ChooseFiles(), components.ButtonPrimary).Clicked() {
-			s.chooseFiles()
+		switch {
+		case status.started && status.State == jobs.Done:
+			components.Text(locales.ImportFinished())
+		case status.started && status.State == jobs.Canceled:
+			components.Text(locales.ImportCanceled())
+		case status.started && status.State == jobs.Failed:
+			components.Text(locales.ImportFailed(status.Err))
 		}
-		return
-	}
-	if components.Button(locales.ChooseFolder(), components.ButtonSecondary).Clicked() {
-		s.chooseFolder()
-	}
-	if components.Button(locales.StartImport(), components.ButtonPrimary).Clicked() {
-		s.beginImport()
-	}
+		if message := s.importMessage.Get(); message != "" {
+			components.Text(message)
+		}
+		if s.onPhone {
+			components.Button(locales.ChooseFiles(), components.ButtonPrimary).OnClick(s.chooseFiles)
+			return
+		}
+		components.Button(locales.ChooseFolder(), components.ButtonSecondary).OnClick(s.chooseFolder)
+		components.Button(locales.StartImport(), components.ButtonPrimary).OnClick(s.beginImport)
+	})
 }
 
 // beginImport imports the remembered folder, asking for one first when there
@@ -120,26 +114,35 @@ func (s *screen) beginImport() {
 }
 
 // dropZone takes a folder dragged from Finder or Explorer. Files only reach an
-// element that asks for them with DroppedFiles.
-func (s *screen) dropZone(enabled bool) {
+// element that asks for them with OnFileDrop.
+func (s *screen) dropZone(prefs *ui.Signal[preferences], enabled func() bool) {
 	c := ui.Current()
-	t := c.Theme()
-	zone := ui.Column().Style(style.Width(style.Fill), style.Padding(16), style.Radius(t.Radius), style.BorderWidth(1), style.BorderColor(style.Palette.Border))
-	label := locales.DropFolder()
-	if folder := s.prefs.Get().ImportFolder; folder != "" {
-		label = locales.DropFolderLast(folder)
-	}
-	// TODO(mygo 1.0): FileDragOver() is gone: use .OnFileDragOver(func(over bool) { … })
-	if enabled && zone.FileDragOver() {
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		zone.Border(2, style.Palette.Accent)
-		label = locales.DropFolderRelease()
-	}
-	zone.Children(func() { components.Text(label).Wrap() })
-	// TODO(mygo 1.0): DroppedFiles() is gone: use .OnFileDrop(func(files []string) { … })
-	if files := zone.DroppedFiles(); enabled && len(files) > 0 {
-		s.importDropped(files)
-	}
+	over := ui.NewSignal(false)
+	highlighted := func() bool { return enabled() && over.Get() }
+	zone := ui.Column().Style(style.Width(style.Fill), style.Padding(16),
+		style.Dynamic(func() style.Attr {
+			if highlighted() {
+				return style.Of(style.BorderWidth(2), style.BorderColor(style.Palette.Accent), style.Radius(c.Theme().Radius))
+			}
+			return style.Of(style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(c.Theme().Radius))
+		}))
+	zone.OnFileDragOver(func(in bool) { over.Set(in) })
+	zone.OnFileDrop(func(files []string) {
+		if enabled() && len(files) > 0 {
+			s.importDropped(files)
+		}
+	})
+	zone.Children(func() {
+		ui.Text(func() string {
+			switch folder := prefs.Get().ImportFolder; {
+			case highlighted():
+				return locales.DropFolderRelease()
+			case folder != "":
+				return locales.DropFolderLast(folder)
+			}
+			return locales.DropFolder()
+		})
+	})
 }
 
 // importDropped imports the first dropped folder.
@@ -150,7 +153,7 @@ func (s *screen) importDropped(paths []string) {
 			return
 		}
 	}
-	s.importMessage = locales.DropNotAFolder()
+	s.importMessage.Set(locales.DropNotAFolder())
 }
 
 // chooseFolder opens the system folder picker. Dialog.Open blocks until the
@@ -166,7 +169,7 @@ func (s *screen) chooseFolder() {
 			switch {
 			case err != nil:
 				log.Printf("choose import folder: %v", err)
-				s.importMessage = locales.FolderPickerFailed()
+				s.importMessage.Set(locales.FolderPickerFailed())
 			case len(paths) > 0:
 				s.startImport(paths[0])
 			}
@@ -206,7 +209,7 @@ func (s *screen) applyChosenFiles(paths []string, err error) {
 	switch {
 	case err != nil:
 		log.Printf("choose import files: %v", err)
-		s.importMessage = locales.FilePickerFailed()
+		s.importMessage.Set(locales.FilePickerFailed())
 	case len(paths) > 0:
 		s.startFileImport(paths)
 	}
@@ -227,7 +230,7 @@ func (s *screen) restoreImportNotice() bool {
 	if !s.kept.importRunning {
 		return false
 	}
-	s.importMessage = locales.ImportInterrupted()
+	s.importMessage.Set(locales.ImportInterrupted())
 	s.kept.importRunning = false
 	return true
 }
@@ -236,7 +239,7 @@ func (s *screen) restoreImportNotice() bool {
 func (s *screen) startImport(folder string) {
 	folder, err := filepath.Abs(folder)
 	if err != nil {
-		s.importMessage = locales.FolderUnusable()
+		s.importMessage.Set(locales.FolderUnusable())
 		log.Printf("resolve import folder: %v", err)
 		return
 	}
@@ -267,18 +270,14 @@ func (s *screen) startJob(work jobs.Func) bool {
 		return false
 	}
 	if err != nil {
-		s.importMessage = locales.ImportStartFailed()
+		s.importMessage.Set(locales.ImportStartFailed())
 		log.Print(err)
 		return false
 	}
-	s.importMessage = ""
+	s.importMessage.Set("")
 	// MyGo writes kept state before suspend handlers run, so mark the import now:
 	// a phone that ends the app mid-import keeps it and explains it next time.
 	s.kept.importRunning = true
-	if s.win != nil {
-		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
-		s.win.Invalidate()
-	}
 	return true
 }
 

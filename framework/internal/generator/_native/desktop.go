@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"mygo-framework/database/migrations"
-	"mygo-framework/locales"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -18,6 +16,8 @@ import (
 	"github.com/auron-labs/mygo/framework/jobs"
 	"github.com/auron-labs/mygo/framework/lifecycle"
 	"github.com/auron-labs/mygo/framework/state"
+	"mygo-framework/database/migrations"
+	"mygo-framework/locales"
 
 	"github.com/auron-labs/mygo"
 )

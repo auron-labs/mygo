@@ -21,50 +21,53 @@ const (
 )
 
 // leftHost is the part of sidebar.Shell that sizes the sidebar. The window
-// passes its shell; headless views pass staticLeft.
+// passes its shell; headless views pass staticLeft. LeftWidth reads as a
+// signal where it is read in a binding.
 type leftHost interface {
 	LeftWidth() float32
 	SetLeftWidth(width float32)
 }
 
 // staticLeft is a leftHost without a window, for the headless views.
-type staticLeft struct{ width float32 }
+type staticLeft struct{ width *ui.Signal[float32] }
 
-func (h *staticLeft) LeftWidth() float32     { return h.width }
-func (h *staticLeft) SetLeftWidth(w float32) { h.width = w }
+func newStaticLeft(width float32) *staticLeft { return &staticLeft{ui.NewSignal(width)} }
 
-// syncRail reports whether the sidebar shows as an icon rail at the current
-// window width, and resizes the sidebar to match. It remembers the width the
-// user chose when the rail takes over and restores it when the window widens
-// again. It only calls SetLeftWidth when the width must change, since each call
-// requests another frame.
-func (s *screen) syncRail() (rail bool) {
-	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	width, _ := c.Size()
-	rail = width < railBreakpoint
+func (h *staticLeft) LeftWidth() float32     { return h.width.Get() }
+func (h *staticLeft) SetLeftWidth(w float32) { h.width.Set(w) }
+
+// followRail keeps the sidebar at the width of the window: the rail's below
+// railBreakpoint, the user's above it. It remembers the width the user chose
+// when the rail takes over and restores it when the window widens again, and
+// undoes a drag of the rail's separator. It only calls SetLeftWidth when the
+// width must change, since each call requests another frame.
+func (s *screen) followRail() {
 	if s.host == nil {
-		return rail
+		return
 	}
-	current := s.host.LeftWidth()
-	switch {
-	case rail && !s.railActive:
-		s.railActive = true
-		if current > railWidth {
-			s.expandedWidth = current
-		}
-		s.host.SetLeftWidth(railWidth)
-	case rail && !sameWidth(current, railWidth):
-		// The rail has a fixed width; undo a drag of the separator.
-		s.host.SetLeftWidth(railWidth)
-	case !rail && s.railActive:
-		s.railActive = false
-		if s.expandedWidth <= railWidth {
-			s.expandedWidth = defaultLeftWidth
-		}
-		s.host.SetLeftWidth(s.expandedWidth)
+	type railState struct {
+		rail  bool
+		width float32
 	}
-	return rail
+	ui.Watch(func() railState { return railState{s.compactWindow(), s.host.LeftWidth()} }, func(st, _ railState) {
+		switch {
+		case st.rail && !s.railActive:
+			s.railActive = true
+			if st.width > railWidth {
+				s.expandedWidth = st.width
+			}
+			s.host.SetLeftWidth(railWidth)
+		case st.rail && !sameWidth(st.width, railWidth):
+			// The rail has a fixed width; undo a drag of the separator.
+			s.host.SetLeftWidth(railWidth)
+		case !st.rail && s.railActive:
+			s.railActive = false
+			if s.expandedWidth <= railWidth {
+				s.expandedWidth = defaultLeftWidth
+			}
+			s.host.SetLeftWidth(s.expandedWidth)
+		}
+	})
 }
 
 func sameWidth(a, b float32) bool { return math.Abs(float64(a-b)) < 0.5 }

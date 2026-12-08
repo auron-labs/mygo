@@ -25,8 +25,8 @@ func TestShellWidthOptions(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newShell(tc.options)
-			if s.options.LeftWidth != tc.wantDefault || s.options.LeftMinWidth != tc.wantMin || s.options.LeftMaxWidth != tc.wantMax || s.leftWidth != float32(tc.wantDefault) {
-				t.Fatalf("unexpected normalized options: %+v, width %v", s.options, s.leftWidth)
+			if s.options.LeftWidth != tc.wantDefault || s.options.LeftMinWidth != tc.wantMin || s.options.LeftMaxWidth != tc.wantMax || s.leftWidth.Peek() != float32(tc.wantDefault) {
+				t.Fatalf("unexpected normalized options: %+v, width %v", s.options, s.leftWidth.Peek())
 			}
 			tt := ui.NewTester(s.view, 1000, 600)
 			r, ok := tt.Find("Resize sidebar")
@@ -53,15 +53,15 @@ func TestShellResizeBeyondFortyPercent(t *testing.T) {
 				t.Fatal("missing resize handle")
 			}
 			x, y := r.X+r.W/2, r.Y+30
-			tt.Press(x, y)
-			tt.Move(600, y)
-			tt.Release(600, y)
-			if s.leftWidth != 600 || content.X != 600 || content.W != 400 {
-				t.Fatalf("drag stopped early: width=%v, content=%+v", s.leftWidth, content)
+			tt.Press(ui.Point{X: x, Y: y}, 0)
+			tt.MoveTo(ui.Point{X: 600, Y: y})
+			tt.Release(ui.Point{X: 600, Y: y})
+			if s.leftWidth.Peek() != 600 || content.X != 600 || content.W != 400 {
+				t.Fatalf("drag stopped early: width=%v, content=%+v", s.leftWidth.Peek(), content)
 			}
 			tt.Key(0, ui.KeyRight)
-			if s.leftWidth != 610 || content.W != 390 {
-				t.Fatalf("keyboard stopped early: width=%v, content=%+v", s.leftWidth, content)
+			if s.leftWidth.Peek() != 610 || content.W != 390 {
+				t.Fatalf("keyboard stopped early: width=%v, content=%+v", s.leftWidth.Peek(), content)
 			}
 		})
 	}
@@ -82,24 +82,23 @@ func TestShellWidthLimitsAndReset(t *testing.T) {
 	assertWidth := func(stored, visible float32) {
 		t.Helper()
 		r := handle()
-		if s.leftWidth != stored || r.X+r.W/2 != visible {
-			t.Fatalf("width=%v, visible=%v; want %v, %v", s.leftWidth, r.X+r.W/2, stored, visible)
+		if s.leftWidth.Peek() != stored || r.X+r.W/2 != visible {
+			t.Fatalf("width=%v, visible=%v; want %v, %v", s.leftWidth.Peek(), r.X+r.W/2, stored, visible)
 		}
 	}
 	drag := func(dx float32) {
 		r := handle()
 		x, y := r.X+r.W/2, r.Y+30
-		tt.Press(x, y)
-		tt.Move(x+dx, y)
-		tt.Release(x+dx, y)
+		tt.Press(ui.Point{X: x, Y: y}, 0)
+		tt.MoveTo(ui.Point{X: x + dx, Y: y})
+		tt.Release(ui.Point{X: x + dx, Y: y})
 	}
-	// Separate click positions from earlier presses, so each pair is a new
-	// double click rather than part of MyGo's multi-click sequence.
 	reset := func(y float32) {
 		r := handle()
 		x := r.X + r.W/2
-		tt.ClickAt(x, y)
-		tt.ClickAt(x, y)
+		// The first click starts a new sequence of clicks.
+		tt.ClickAt(ui.Point{X: x, Y: y})
+		tt.ClickCount(ui.Point{X: x, Y: y}, 2)
 	}
 	drag(1000)
 	assertWidth(300, 300)
@@ -113,10 +112,10 @@ func TestShellWidthLimitsAndReset(t *testing.T) {
 	assertWidth(190, 190)
 	// A single click and secondary clicks must not reset the width.
 	r := handle()
-	tt.ClickAt(r.X+r.W/2, 150)
+	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: 150})
 	assertWidth(190, 190)
-	tt.RightClickAt(r.X+r.W/2, 180)
-	tt.RightClickAt(r.X+r.W/2, 180)
+	tt.RightClickAt(ui.Point{X: r.X + r.W/2, Y: 180})
+	tt.RightClickAt(ui.Point{X: r.X + r.W/2, Y: 180})
 	assertWidth(190, 190)
 	reset(220)
 	assertWidth(240, 240)
@@ -134,16 +133,16 @@ func TestShellWidthLimitsAndReset(t *testing.T) {
 	assertWidth(290, 290)
 
 	// A constrained viewport does not erase the chosen or default width.
-	tt.SetSize(146, 600)
+	tt.Resize(146, 600)
 	assertWidth(290, 143)
 	reset(260)
 	assertWidth(240, 143)
-	tt.SetSize(1000, 600)
+	tt.Resize(1000, 600)
 	assertWidth(240, 240)
-	tt.SetSize(146, 600)
+	tt.Resize(146, 600)
 	drag(-50)
 	assertWidth(180, 143)
-	tt.SetSize(1000, 600)
+	tt.Resize(1000, 600)
 	assertWidth(180, 180)
 	reset(300)
 	assertWidth(240, 240)

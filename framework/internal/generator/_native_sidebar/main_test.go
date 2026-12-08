@@ -29,13 +29,14 @@ func newScreen(t *testing.T, initial preferences) *screen {
 	cell := state.NewCell(initial)
 	saver := state.Autosave(cell, time.Hour, func(context.Context, preferences) error { return nil })
 	t.Cleanup(func() { _ = saver.Close(context.Background()) })
-	return &screen{prefs: cell, saver: saver, jobs: jobs.New(t.Context())}
+	return (&screen{prefs: cell, saver: saver, jobs: jobs.New(t.Context())}).init()
 }
 
 // newTester shows the window wide enough for the full sidebar, on the page
 // with navigation id page ("" for the first launch's page).
 func newTester(s *screen, page string) *ui.Tester {
 	s.kept.page = page
+	s.pageSig = nil
 	s.version = "0.1.0"
 	return ui.NewTester(func() { theme.Apply(); s.view() }, 1000, 640)
 }
@@ -131,14 +132,14 @@ func TestDroppedFolderIsImportedAndRemembered(t *testing.T) {
 		t.Fatalf("no drop zone in %q", tt.Texts())
 	}
 	dropX, dropY := zone.X+zone.W/2, zone.Y+zone.H/2
-	if !tt.DropFiles(dropX, dropY, filepath.Join(folder, "a.txt")) {
+	if !tt.DropFiles(ui.Point{X: dropX, Y: dropY}, filepath.Join(folder, "a.txt")) {
 		t.Fatal("the drop zone did not take the files")
 	}
 	tt.Frame()
 	if !tt.HasText("Drop a folder, not a file.") || s.prefs.Get().ImportFolder != "" {
 		t.Fatalf("file drop view = %q, folder = %q", tt.Texts(), s.prefs.Get().ImportFolder)
 	}
-	if !tt.DropFiles(dropX, dropY, filepath.Join(folder, "a.txt"), folder) {
+	if !tt.DropFiles(ui.Point{X: dropX, Y: dropY}, filepath.Join(folder, "a.txt"), folder) {
 		t.Fatal("the drop zone did not take the files")
 	}
 	if st := <-finished; st.State != jobs.Done {
@@ -365,7 +366,7 @@ func persistentScreen(t *testing.T, dir string) (*screen, *database.Database) {
 	cell := state.NewCell(initial)
 	saver := state.Autosave(cell, time.Hour, savePreferences(values))
 	t.Cleanup(func() { _ = saver.Close(context.Background()) })
-	return &screen{prefs: cell, saver: saver, jobs: jobs.New(t.Context()), db: db}, db
+	return (&screen{prefs: cell, saver: saver, jobs: jobs.New(t.Context()), db: db}).init(), db
 }
 
 // walSize returns the size of the write-ahead log, or zero if it does not exist.
@@ -745,7 +746,7 @@ func TestUpdatesAreOffUnlessTheBuildConfiguresThem(t *testing.T) {
 
 func TestFoundUpdateOffersInstallAndReportsFailure(t *testing.T) {
 	s := newScreen(t, preferences{})
-	s.update = &mygo.Update{Version: "2.0.0"}
+	s.update.Set(&mygo.Update{Version: "2.0.0"})
 	finished := make(chan jobs.Status, 8)
 	s.jobs.Subscribe(func(st jobs.Status) {
 		if st.State != jobs.Running {

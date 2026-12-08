@@ -25,7 +25,10 @@ func TestShellTheme(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var content style.Color
-			s := newShell(ShellOptions{Theme: tc.theme, Content: func() { content = style.Palette.Background }})
+			s := newShell(ShellOptions{Theme: tc.theme, Content: func() {
+				c := ui.Current()
+				ui.Watch(c.Theme, func(th, _ *ui.Theme) { content = th.Background })
+			}})
 			tt := ui.NewTester(s.view, 400, 300)
 			tt.SetDark(tc.dark)
 			if content != tc.want {

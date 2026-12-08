@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"mygo-framework/locales"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,6 +16,7 @@ import (
 	"github.com/auron-labs/mygo/framework/database"
 	"github.com/auron-labs/mygo/framework/jobs"
 	"github.com/auron-labs/mygo/framework/state"
+	"mygo-framework/locales"
 
 	"github.com/auron-labs/mygo"
 	"github.com/auron-labs/mygo/onevra/theme"
@@ -29,7 +29,7 @@ func newScreen(t *testing.T, initial preferences) *screen {
 	cell := state.NewCell(initial)
 	saver := state.Autosave(cell, time.Hour, func(context.Context, preferences) error { return nil })
 	t.Cleanup(func() { _ = saver.Close(context.Background()) })
-	return &screen{prefs: cell, saver: saver, jobs: jobs.New(t.Context())}
+	return (&screen{prefs: cell, saver: saver, jobs: jobs.New(t.Context())}).init()
 }
 
 func newTester(s *screen) *ui.Tester {
@@ -58,20 +58,20 @@ func TestImportJobProgressAndCancel(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-reported
-	tt.Frame()
-	if !tt.HasText("Imported 1 of 4 items") || !tt.HasText("Cancel import") {
-		t.Fatalf("running view = %q", tt.Texts())
-	}
+	waitUntil(t, "the running view", func() bool {
+		tt.Frame()
+		return tt.HasText("Imported 1 of 4 items") && tt.HasText("Cancel import")
+	})
 	if err := tt.Click("Cancel import"); err != nil {
 		t.Fatal(err)
 	}
 	if st := <-finished; st.State != jobs.Canceled {
 		t.Fatalf("final = %+v", st)
 	}
-	tt.Frame()
-	if !tt.HasText("Import canceled.") || !tt.HasText("Start import") {
-		t.Fatalf("canceled view = %q", tt.Texts())
-	}
+	waitUntil(t, "the canceled view", func() bool {
+		tt.Frame()
+		return tt.HasText("Import canceled.") && tt.HasText("Start import")
+	})
 }
 
 func TestImportJobFailureIsShown(t *testing.T) {
@@ -90,10 +90,10 @@ func TestImportJobFailureIsShown(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-finished
-	tt.Frame()
-	if !tt.HasText("Import failed: job panicked: unexpected input") {
-		t.Fatalf("failed view = %q", tt.Texts())
-	}
+	waitUntil(t, "the failed view", func() bool {
+		tt.Frame()
+		return tt.HasText("Import failed: job panicked: unexpected input")
+	})
 }
 
 func TestDroppedFolderIsImportedAndRemembered(t *testing.T) {
@@ -127,22 +127,25 @@ func TestDroppedFolderIsImportedAndRemembered(t *testing.T) {
 		t.Fatalf("no drop zone in %q", tt.Texts())
 	}
 	dropX, dropY := zone.X+zone.W/2, zone.Y+zone.H/2
-	if !tt.DropFiles(dropX, dropY, filepath.Join(folder, "a.txt")) {
+	if !tt.DropFiles(ui.Point{X: dropX, Y: dropY}, filepath.Join(folder, "a.txt")) {
 		t.Fatal("the drop zone did not take the files")
 	}
 	tt.Frame()
 	if !tt.HasText("Drop a folder, not a file.") || s.prefs.Get().ImportFolder != "" {
 		t.Fatalf("file drop view = %q, folder = %q", tt.Texts(), s.prefs.Get().ImportFolder)
 	}
-	if !tt.DropFiles(dropX, dropY, filepath.Join(folder, "a.txt"), folder) {
+	if !tt.DropFiles(ui.Point{X: dropX, Y: dropY}, filepath.Join(folder, "a.txt"), folder) {
 		t.Fatal("the drop zone did not take the files")
 	}
 	if st := <-finished; st.State != jobs.Done {
 		t.Fatalf("final = %+v", st)
 	}
-	tt.Frame()
-	if s.prefs.Get().ImportFolder != folder || !tt.HasText("Import finished.") {
-		t.Fatalf("folder = %q, view = %q", s.prefs.Get().ImportFolder, tt.Texts())
+	waitUntil(t, "the finished view", func() bool {
+		tt.Frame()
+		return tt.HasText("Import finished.")
+	})
+	if s.prefs.Get().ImportFolder != folder {
+		t.Fatalf("folder = %q", s.prefs.Get().ImportFolder)
 	}
 }
 
@@ -224,10 +227,10 @@ func TestPhoneImportImportsPickedFilesAndRemovesTheCopies(t *testing.T) {
 			if tc.cancel {
 				wantText = locales.ImportCanceled()
 			}
-			tt.Frame()
-			if !tt.HasText(wantText) {
-				t.Fatalf("view after the %s import = %q", tc.name, tt.Texts())
-			}
+			waitUntil(t, "the view after the "+tc.name+" import", func() bool {
+				tt.Frame()
+				return tt.HasText(wantText)
+			})
 		})
 	}
 }
@@ -361,7 +364,7 @@ func persistentScreen(t *testing.T, dir string) (*screen, *database.Database) {
 	cell := state.NewCell(initial)
 	saver := state.Autosave(cell, time.Hour, savePreferences(values))
 	t.Cleanup(func() { _ = saver.Close(context.Background()) })
-	return &screen{prefs: cell, saver: saver, jobs: jobs.New(t.Context()), db: db}, db
+	return (&screen{prefs: cell, saver: saver, jobs: jobs.New(t.Context()), db: db}).init(), db
 }
 
 // walSize returns the size of the write-ahead log, or zero if it does not exist.
@@ -625,8 +628,11 @@ func TestSuspendCancelsImportOnPhones(t *testing.T) {
 	if st := <-finished; st.State != jobs.Canceled {
 		t.Fatalf("final = %+v", st)
 	}
-	tt.Frame()
-	if !tt.HasText(locales.ImportCanceled()) || tt.HasText(locales.ImportInterrupted()) {
+	waitUntil(t, "the view after suspend", func() bool {
+		tt.Frame()
+		return tt.HasText(locales.ImportCanceled())
+	})
+	if tt.HasText(locales.ImportInterrupted()) {
 		t.Fatalf("view after suspend = %q", tt.Texts())
 	}
 }
@@ -740,7 +746,7 @@ func TestUpdatesAreOffUnlessTheBuildConfiguresThem(t *testing.T) {
 
 func TestFoundUpdateOffersInstallAndReportsFailure(t *testing.T) {
 	s := newScreen(t, preferences{})
-	s.update = &mygo.Update{Version: "2.0.0"}
+	s.update.Set(&mygo.Update{Version: "2.0.0"})
 	finished := make(chan jobs.Status, 8)
 	s.jobs.Subscribe(func(st jobs.Status) {
 		if st.State != jobs.Running {
@@ -759,15 +765,15 @@ func TestFoundUpdateOffersInstallAndReportsFailure(t *testing.T) {
 	if st := <-finished; st.State != jobs.Failed {
 		t.Fatalf("final = %+v", st)
 	}
-	tt.Frame()
-	if !tt.HasText("The update could not be installed.") || !tt.HasText("Install update") {
-		t.Fatalf("failed view = %q", tt.Texts())
-	}
+	waitUntil(t, "the failed update view", func() bool {
+		tt.Frame()
+		return tt.HasText("The update could not be installed.") && tt.HasText("Install update")
+	})
 }
 
 // phoneTester shows the starter in a phone-sized window with an iPhone's safe
 // area.
-func phoneTester(s *screen, width, height int) *ui.Tester {
+func phoneTester(s *screen, width, height float32) *ui.Tester {
 	s.onPhone = true
 	tt := ui.NewTester(func() { theme.Apply(); s.view() }, width, height)
 	tt.SetInsets(47, 12, 34, 9)
@@ -787,8 +793,8 @@ func TestPhoneFingerReachesEveryControl(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing %q: %q", locales.CompactSpacing(), tt.Texts())
 	}
-	tt.FingerDown(r.X+r.W/2, r.Y+r.H/2)
-	tt.FingerUp(r.X+r.W/2, r.Y+r.H/2)
+	tt.FingerDown(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
+	tt.FingerUp(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Frame()
 	if !s.prefs.Get().Compact {
 		t.Fatal("a tap did not change the preference")
@@ -799,10 +805,10 @@ func TestPhoneFingerReachesEveryControl(t *testing.T) {
 		if b, ok := tt.Find(locales.SaveSupportBundle()); ok && b.Y+b.H <= 390-34 {
 			break
 		}
-		tt.FingerDown(400, 300)
-		tt.FingerMove(400, 250)
-		tt.FingerMove(400, 150)
-		tt.FingerUp(400, 150)
+		tt.FingerDown(ui.Point{X: 400, Y: 300})
+		tt.FingerMove(ui.Point{X: 400, Y: 250})
+		tt.FingerMove(ui.Point{X: 400, Y: 150})
+		tt.FingerUp(ui.Point{X: 400, Y: 150})
 		tt.Frame()
 		tt.Advance(time.Second)
 	}
@@ -810,8 +816,8 @@ func TestPhoneFingerReachesEveryControl(t *testing.T) {
 	if !ok || b.Y+b.H > 390-34 {
 		t.Fatalf("the support bundle button is out of reach: %+v %v", b, ok)
 	}
-	tt.FingerDown(b.X+b.W/2, b.Y+b.H/2)
-	tt.FingerUp(b.X+b.W/2, b.Y+b.H/2)
+	tt.FingerDown(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
+	tt.FingerUp(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 	select {
 	case <-offered:
 	case <-time.After(5 * time.Second):
@@ -826,7 +832,7 @@ func TestPhoneControlsHaveNamesAndRoles(t *testing.T) {
 		ui.RoleTextField, ui.RoleComboBox, ui.RolePopUpButton, ui.RoleToggleButton, ui.RoleSlider,
 	}
 	s := newScreen(t, preferences{Units: unitsMetric, Theme: themeSystem})
-	s.update = &mygo.Update{Version: "2.0.0"}
+	s.update.Set(&mygo.Update{Version: "2.0.0"})
 	tt := phoneTester(s, 390, 1600)
 	controls := 0
 	for _, a := range tt.AccessAll() {
@@ -840,5 +846,18 @@ func TestPhoneControlsHaveNamesAndRoles(t *testing.T) {
 	}
 	if controls < 5 {
 		t.Fatalf("found %d controls: %q", controls, tt.Texts())
+	}
+}
+
+// waitUntil polls cond until it holds. The one-minute limit only turns a hang
+// into a failure; nothing waited for takes that long.
+func waitUntil(t testing.TB, what string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(time.Minute)
+	for pause := time.Millisecond; !cond(); pause = min(2*pause, 20*time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("%s never happened", what)
+		}
+		time.Sleep(pause)
 	}
 }

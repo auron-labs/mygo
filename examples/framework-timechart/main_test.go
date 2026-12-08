@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/auron-labs/mygo/internal/wait"
 	"github.com/auron-labs/mygo/onevra/theme"
 	"github.com/auron-labs/mygo/ui"
 )
@@ -29,9 +30,10 @@ func TestSyntheticNightHasEightHoursAt25Hz(t *testing.T) {
 
 func TestScreenShowsLinkedChartsAndEvents(t *testing.T) {
 	tt, _ := newTester(t)
-	for deadline := time.Now().Add(5 * time.Second); (!tt.HasText("Apnea") || !tt.HasText("Arousal")) && time.Now().Before(deadline); time.Sleep(2 * time.Millisecond) {
+	wait.Until(t, "the events to load", func() bool {
 		tt.Frame()
-	}
+		return tt.HasText("Apnea") && tt.HasText("Arousal")
+	})
 	for _, text := range []string{"Overnight recording", "Apnea", "Arousal"} {
 		if !tt.HasText(text) {
 			t.Errorf("missing %q in %v", text, tt.Texts())
@@ -43,7 +45,7 @@ func TestZoomOnAnyChartMovesAllAxes(t *testing.T) {
 	tt, s := newTester(t)
 	rng := s.charts[0].Range
 	lo, hi := rng.Visible()
-	tt.Scroll(500, 80, 0, -400) // over the first chart
+	tt.Scroll(ui.Point{X: 500, Y: 80}, 0, -400) // over the first chart
 	tt.Frame()
 	nlo, nhi := rng.Visible()
 	if nhi-nlo >= hi-lo {
@@ -54,8 +56,8 @@ func TestZoomOnAnyChartMovesAllAxes(t *testing.T) {
 			t.Fatal("charts do not share the range")
 		}
 	}
-	tt.ClickAt(500, 80)
-	tt.ClickAt(500, 80)
+	tt.ClickAt(ui.Point{X: 500, Y: 80})
+	tt.ClickCount(ui.Point{X: 500, Y: 80}, 2)
 	if rlo, rhi := rng.Visible(); rlo != lo || rhi != hi {
 		t.Fatal("double click did not reset")
 	}

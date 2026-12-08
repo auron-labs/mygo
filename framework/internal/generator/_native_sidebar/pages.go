@@ -37,12 +37,8 @@ func routes() []route {
 	}
 }
 
-// current returns the selected route; an unknown id selects Home.
-func (s *screen) current() route {
-	id := s.kept.page
-	if s.onPhone {
-		id = s.syncPhoneRouter()
-	}
+// routeByID returns the route with navigation id id; an unknown id selects Home.
+func routeByID(id string) route {
 	all := routes()
 	for _, r := range all {
 		if r.id == id {
@@ -50,6 +46,24 @@ func (s *screen) current() route {
 		}
 	}
 	return all[0]
+}
+
+// pageID is the navigation id of the page a desktop shows, as a signal. It
+// starts at the page MyGo kept.
+func (s *screen) pageID() *ui.Signal[string] {
+	if s.pageSig == nil {
+		s.pageSig = ui.NewSignal(s.kept.page)
+	}
+	return s.pageSig
+}
+
+// current returns the selected route, which a binding reading it follows. An
+// unknown id selects Home.
+func (s *screen) current() route {
+	if s.onPhone {
+		return routeByID(s.syncPhoneRouter())
+	}
+	return routeByID(s.pageID().Get())
 }
 
 // restoreNotice explains an import that was running when MyGo last kept state,
@@ -67,6 +81,7 @@ func (s *screen) restoreNotice() {
 func (s *screen) navigate(id string) {
 	s.kept.page = id
 	if !s.onPhone {
+		s.pageID().Set(id)
 		return
 	}
 	s.syncPhoneRouter()
