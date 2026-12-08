@@ -1,5 +1,61 @@
 # Changelog
 
+## [0.13.0](https://github.com/auron-labs/mygo/compare/v0.12.0...v0.13.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* **ui:** the retained ui engine of 1.0
+
+### Features
+
+* give access to terminal process args ([6b399d0](https://github.com/auron-labs/mygo/commit/6b399d061b22d8072d52788048ecb0098fc28f33))
+* **richtext:** draw tasks done as outlined boxes with CheckboxOutline ([c55743f](https://github.com/auron-labs/mygo/commit/c55743ff33c400bd28000ffe998c30f6d5f4a3dc))
+* **ui:** add opt-in BreakAll grapheme wrapping for Text and RichText ([#2815](https://github.com/auron-labs/mygo/issues/2815)) ([f3832ba](https://github.com/auron-labs/mygo/commit/f3832ba0673366b0fdcb1abac0d446320cd5cb13))
+* **ui:** the retained ui engine of 1.0 ([70d9fd8](https://github.com/auron-labs/mygo/commit/70d9fd88c6e82b04a91e091bdb2421b259659cf9))
+
+
+### Bug Fixes
+
+* **android:** answer ENOSYS to the pidfd calls seccomp forbids before Android 12 ([#3006](https://github.com/auron-labs/mygo/issues/3006)) ([06f86d2](https://github.com/auron-labs/mygo/commit/06f86d2a7873f2021248f03869e88db4bb0265c7))
+* **android:** keep fonts registered in init until the host is there ([#3024](https://github.com/auron-labs/mygo/issues/3024)) ([c1f06e6](https://github.com/auron-labs/mygo/commit/c1f06e600efe984dca9eb79aeea755629b4024e0))
+* **android:** pass GL's float arguments as integers on 32-bit ARM ([#3007](https://github.com/auron-labs/mygo/issues/3007)) ([5a5f496](https://github.com/auron-labs/mygo/commit/5a5f4964aa85690b94a68176b6788579427be0fc))
+* **android:** start each launch following the system's appearance ([#2361](https://github.com/auron-labs/mygo/issues/2361)) ([4e76628](https://github.com/auron-labs/mygo/commit/4e76628db644f9c230177d261398b686ffbcc0ee))
+* **documents:** save and revert where a rename moved the file ([#2322](https://github.com/auron-labs/mygo/issues/2322)) ([c94abd3](https://github.com/auron-labs/mygo/commit/c94abd338ec216ff32a13183102f49af26fae310))
+* **gl:** leave drivers room in OpenGL ES 3.0's 60 varying components ([#3062](https://github.com/auron-labs/mygo/issues/3062)) ([522031c](https://github.com/auron-labs/mygo/commit/522031c050e29bcb710c24b2dfdf63c8e152a0b5))
+* **linux:** guard empty asked slice in laidOut and reset in willShow ([#3053](https://github.com/auron-labs/mygo/issues/3053)) ([1bd6869](https://github.com/auron-labs/mygo/commit/1bd68699224c3e8a29ef59c8785a347bae0bd0dd))
+* **linux:** restore minimize and maximize where the settings portal names no button layout ([#3032](https://github.com/auron-labs/mygo/issues/3032)) ([0abb84e](https://github.com/auron-labs/mygo/commit/0abb84e20f2449e9b53b1871941068c3f81be413))
+* **linux:** set JSC_SIGNAL_FOR_GC=34 when signal 34 is free ([#2999](https://github.com/auron-labs/mygo/issues/2999)) ([bdddfb2](https://github.com/auron-labs/mygo/commit/bdddfb2b9e5a5e7ba166f40796e6d9129eafd1bf))
+* **linux:** take 1.0's clipboard, hotkey and drop imports ([1bf7312](https://github.com/auron-labs/mygo/commit/1bf73120f72db91f6e9bc2659a2dc45d034db8cc))
+* **linux:** use JSConfigureSignalForGC instead of JSC_SIGNAL_FOR_GC ([#3009](https://github.com/auron-labs/mygo/issues/3009)) ([a75bad2](https://github.com/auron-labs/mygo/commit/a75bad270341e08c05a428fa1a7d4164e7a571bc))
+* **markdown:** resolve anchors of duplicate headings as GitHub does ([#2749](https://github.com/auron-labs/mygo/issues/2749)) ([9df0040](https://github.com/auron-labs/mygo/commit/9df00404b16b43873dd2836db68a50bd74bd2888))
+* **markdown:** round code spans' grounds and measure table cells as drawn ([#2977](https://github.com/auron-labs/mygo/issues/2977)) ([329607d](https://github.com/auron-labs/mygo/commit/329607d65973dfd3dfb46033f3e13aaf866ddc10))
+* match the fork's module path in the CLI version patterns ([67e7279](https://github.com/auron-labs/mygo/commit/67e72793a962ec545984273d83122f91192f70ac))
+* **mobile:** a sheet or drawer pulled past where it rests leaves no gap ([#3060](https://github.com/auron-labs/mygo/issues/3060)) ([a890385](https://github.com/auron-labs/mygo/commit/a890385d5ac330a4f009dd920395ff9faac7beef))
+* **netimage:** keep a picture's caching headers when a 304 leaves them out ([#2310](https://github.com/auron-labs/mygo/issues/2310)) ([76874fb](https://github.com/auron-labs/mygo/commit/76874fb0b7241f0ebbb8c36e3a921592defff8e6))
+* **onevra:** keep collapsed breadcrumbs laid out ([ce633c1](https://github.com/auron-labs/mygo/commit/ce633c1897c47dde5fc58054a4abc4a7f75ad271))
+* **ui/mobile:** name a picker's wheels in the app's language ([#3022](https://github.com/auron-labs/mygo/issues/3022)) ([e0f8dc3](https://github.com/auron-labs/mygo/commit/e0f8dc3bce0abf576f5c65a72ce943456bdaa01a))
+* **ui:** a capture paints again when the last frame drew masks for itself alone ([ff9e97a](https://github.com/auron-labs/mygo/commit/ff9e97ae4919e62e8368140bccdabd385c262e1c))
+* **ui:** a Position transition on a curve turned on its way goes on from where it shows ([#3059](https://github.com/auron-labs/mygo/issues/3059)) ([d6ff574](https://github.com/auron-labs/mygo/commit/d6ff574acdb48bbf10413bf868be97ef730ed2a9))
+* **ui:** an element's Size, Truncated, InView and Transitioning watch it once, read in a binding too ([#3037](https://github.com/auron-labs/mygo/issues/3037)) ([fca5ad9](https://github.com/auron-labs/mygo/commit/fca5ad9b79202da81b5557620e31f1f2ed15d2cd))
+* **ui:** an input the app labels as its placeholder reads keeps its label, in Texts too ([#3035](https://github.com/auron-labs/mygo/issues/3035)) ([99a5bd9](https://github.com/auron-labs/mygo/commit/99a5bd990c8dc88508279b18a2fb1866f5df5f7e))
+* **ui:** don't hold input to a drawing's low frame rate ([#3018](https://github.com/auron-labs/mygo/issues/3018)) ([34382a7](https://github.com/auron-labs/mygo/commit/34382a7da92bf960f23e95fc79121dc59b0fa162))
+* **ui:** forget the remembered column when assistive technology selects text ([#2213](https://github.com/auron-labs/mygo/issues/2213)) ([a69cd90](https://github.com/auron-labs/mygo/commit/a69cd9047540cd6ff9982e6fbb4379d1b395d68e))
+* **ui:** keep a drawn menu's muted text muted on a pale highlight ([#2996](https://github.com/auron-labs/mygo/issues/2996)) ([7c272f9](https://github.com/auron-labs/mygo/commit/7c272f9dfe4cd152c471e9546d78911d5f732b76))
+* **ui:** measure a row that scrolls sideways at the width it lays out at ([#2998](https://github.com/auron-labs/mygo/issues/2998)) ([112856e](https://github.com/auron-labs/mygo/commit/112856ece4bfe5e585d1740c420b786adbe8e972))
+* **ui:** migrate-ui on element params, Size, InsetShadow, Track; report window-value reads in bodies ([#3017](https://github.com/auron-labs/mygo/issues/3017)) ([9aa5fb1](https://github.com/auron-labs/mygo/commit/9aa5fb169b231dc1fc44df41ecdac685de62188d))
+* **uimigrate:** a field of a file that does not import ui is not taken for an element's ([#3068](https://github.com/auron-labs/mygo/issues/3068)) ([d361762](https://github.com/auron-labs/mygo/commit/d36176282601f24b5141ccba1dee66fb40aad1b4))
+* **uimigrate:** drop the context at every call of a function that lost it ([#3065](https://github.com/auron-labs/mygo/issues/3065)) ([2b77c7f](https://github.com/auron-labs/mygo/commit/2b77c7ff4e20b223e69832c0fdf42738662b37a0))
+* **uimigrate:** handle Size(w,h), defer/go calls, callback types, Draw callbacks, color locals, Menu.Chosen, and style hints ([#3013](https://github.com/auron-labs/mygo/issues/3013)) ([895b762](https://github.com/auron-labs/mygo/commit/895b762bd37d93a0ff9085a65748cc0af8d4331c))
+* **uimigrate:** leave 1.0 code's ScrollState, shaping and other types' With alone ([#3025](https://github.com/auron-labs/mygo/issues/3025)) ([a9a9e97](https://github.com/auron-labs/mygo/commit/a9a9e972801e6ada719489455cd7e907e4f1dc2f))
+* **uimigrate:** leave no ScrollState TODO in a file that makes it with NewScrollState ([#3066](https://github.com/auron-labs/mygo/issues/3066)) ([ce30bf7](https://github.com/auron-labs/mygo/commit/ce30bf794d9e5289d0722540936d414d70874120))
+* **uimigrate:** no TODO on 1.0's pointer arguments and readers kept in variables ([#3058](https://github.com/auron-labs/mygo/issues/3058)) ([2fea897](https://github.com/auron-labs/mygo/commit/2fea897eb8417f41908ed4a24175c66e085786aa))
+* **ui:** NewTesterWith keeps Preferences.ReduceMotion ([#3036](https://github.com/auron-labs/mygo/issues/3036)) ([10458be](https://github.com/auron-labs/mygo/commit/10458be0835a9cffce76e5a5d89e2aa5abccdcf8))
+* **ui:** stop bindings of removed elements; dispose editor parts' bindings with them ([#3055](https://github.com/auron-labs/mygo/issues/3055)) ([62bb2e1](https://github.com/auron-labs/mygo/commit/62bb2e1b36ca35ab0cecea59cabb2d954fdd995f))
+* **ui:** Tester.KeyRepeat sends a key's auto-repeat, for apps' tests of ShortcutRepeated ([#3030](https://github.com/auron-labs/mygo/issues/3030)) ([1417eb9](https://github.com/auron-labs/mygo/commit/1417eb9e4ad86df7b9e4c28a346fa86fa3f95cb4))
+* **uivet:** no report on ui.Animated's writes, nor on a view given to a window or tester of its own ([#3063](https://github.com/auron-labs/mygo/issues/3063)) ([43de721](https://github.com/auron-labs/mygo/commit/43de72148b7784a06bbca7bf5802c914f0a081e5))
+* **vulkan:** the first frame waits for no opaque general pipeline, and the heap is given back after the pipelines ([#3064](https://github.com/auron-labs/mygo/issues/3064)) ([d5a9361](https://github.com/auron-labs/mygo/commit/d5a9361ddb160b3ac4ad909e8cfd4e37ed8738bc))
+
 ## [0.12.0](https://github.com/auron-labs/mygo/compare/v0.11.1...v0.12.0) (2026-12-06)
 
 
