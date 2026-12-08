@@ -20,9 +20,9 @@
 
 Metal keeps canvases' textures through an idle trim, a window paints again for a capture whose masks another window drew over, and `MYGO_ATLAS_LOG=1` logs the atlas generations of Direct3D frames.
 
-- Paths: `internal/gpu/metal/`, `internal/gpu/d3d11/d3d11.go`, `internal/scene/scene.go`, `ui/window.go`, `ui/occluded_test.go`
+- Paths: `internal/gpu/metal/`, `internal/gpu/d3d11/d3d11.go`, `internal/scene/scene.go`, `ui/window.go` (`windowHost.capture`), `ui/occluded_test.go`
 - Check: `go test ./internal/gpu/... ./ui`
-- Upstream changes: prefer upstream's implementation where it fixes the same behaviour; drop the local one then. `windowHost.capture` also builds a frame again when the last drew masks for itself alone (`rt.transient`, `rt.partTransient`), which upstream's atlas check does not cover; `TestCaptureAfterAnotherWindowsMasks` checks it.
+- Upstream changes: prefer upstream's implementation where it fixes the same behaviour; drop the local one then. `windowHost.capture` also paints again when the last frame drew masks for itself alone (the root node's `fleeting`), which upstream's atlas check does not cover; `TestCaptureAfterAnotherWindowsMasks` checks it.
 
 ## Web view side buttons on macOS
 
@@ -55,7 +55,7 @@ A release is a tag of the Go module in a version line of the fork's own, which r
 
 - Paths: `.github/workflows/release.yml`, `release-please-config.json`, `.release-please-manifest.json`, `.goreleaser.yaml`, `CHANGELOG.md`, `framework/internal/generator/project.go` (`Version`)
 - Check: `goreleaser check`
-- Upstream changes: skip changes to the five workflows above, and take the rest of an upstream release commit (`mygo.Version`, the `package.json` versions, `bun.lock`). Port changes to `ci.yml`. Never push upstream's `v*` tags to origin: their commits declare upstream's module path, and Go resolves `@latest` to the highest release tag.
+- Upstream changes: skip changes to the five workflows above, and take the rest of an upstream release commit (`mygo.Version`, the `package.json` versions, `bun.lock`). Port changes to `ci.yml`. Skip upstream's pinning of `go get`, `go run` and `go install` to `@v<mygo.Version>` (in `mygo init` and in the install passages of the docs and the website): that version is upstream's, which the fork's module does not tag, so they stay on `@latest`. Never push upstream's `v*` tags to origin: their commits declare upstream's module path, and Go resolves `@latest` to the highest release tag.
 
 ## The web template runs the CLI as a Go tool
 
@@ -83,11 +83,11 @@ A middle-button drag in the code editor selects columns, with a caret on every n
 
 ## Module path
 
-The fork's module is `github.com/auron-labs/mygo`, not `github.com/egoist/mygo`, so upstream's commits are applied with the path rewritten, not cherry-picked as they are (a plain cherry-pick conflicts on most import blocks). The rewrite keeps `/releases/` URLs, which fetch upstream's prebuilt assets, other repositories such as `github.com/egoist/mygo-showcase`, and the credit to upstream in `README.md` and `CONTRIBUTING.md`; `.fork/` is never rewritten. The Kotlin package of a native module follows its import path (`com.github.auron_labs.mygo`), and so does its JNI name (`com_github_auron_1labs_mygo`). Replay a commit from its full sha, keeping its author, date and message and the `(cherry picked from commit ...)` line that marks it as accounted for:
+The fork's module is `github.com/auron-labs/mygo`, not `github.com/egoist/mygo`, so upstream's commits are applied with the path rewritten, not cherry-picked as they are (a plain cherry-pick conflicts on most import blocks). The rewrite keeps `/releases/` URLs, which fetch upstream's prebuilt assets, other repositories such as `github.com/egoist/mygo-showcase`, and the credit to upstream in `README.md` and `CONTRIBUTING.md`; `.fork/` is never rewritten. Regular expressions that spell the path escaped (`github\.com\/egoist\/mygo`) are rewritten too. The Kotlin package of a native module follows its import path (`com.github.auron_labs.mygo`), and so does its JNI name (`com_github_auron_1labs_mygo`). Replay a commit from its full sha, keeping its author, date and message and the `(cherry picked from commit ...)` line that marks it as accounted for:
 
 ```sh
 SHA=<full upstream sha>
-git show --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(?!/releases/)}{github.com/auron-labs/mygo}g; s{com\.github\.egoist\.mygo}{com.github.auron_labs.mygo}g; s{com/github/egoist/mygo}{com/github/auron_labs/mygo}g; s{com_github_egoist_mygo}{com_github_auron_1labs_mygo}g' | git apply --3way --index
+git show --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(?!/releases/)}{github.com/auron-labs/mygo}g; s{com\.github\.egoist\.mygo}{com.github.auron_labs.mygo}g; s{com/github/egoist/mygo}{com/github/auron_labs/mygo}g; s{com_github_egoist_mygo}{com_github_auron_1labs_mygo}g; s{github\\\.com\\/egoist\\/mygo}{github\\.com\\/auron-labs\\/mygo}g' | git apply --3way --index
 { git log -1 --format=%B $SHA; echo; echo "(cherry picked from commit $SHA)"; } | git commit -F - --author="$(git log -1 --format='%an <%ae>' $SHA)" --date="$(git log -1 --format=%aI $SHA)"
 ```
 
