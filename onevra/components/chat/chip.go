@@ -11,7 +11,7 @@ import (
 // Image, which replaces Icon; each is optional.
 type ChipOptions struct {
 	Icon  func() *ui.SVG
-	Image ui.ImageSource
+	Image ui.Reader[ui.ImageSource]
 	// Leading builds non-interactive content at the suggested size, such as
 	// a product mark drawn in its own colors.
 	Leading func(size float32)
@@ -24,11 +24,10 @@ type ChipOptions struct {
 
 // Chip is a compact composer or footer control for a setting such as a
 // model, reasoning level, project or branch. Its label shortens with an
-// ellipsis when the row is tight. Read Clicked or attach a native menu with
-// Element.Menu on interactive chips; a ReadOnly chip is not a button.
-func Chip(label string, options ChipOptions) ui.Element {
-	c := ui.Current()
-	t := c.Theme()
+// ellipsis when the row is tight; it follows a label that is a function,
+// signal or memo. Attach OnClick or a native menu to
+// interactive chips; a ReadOnly chip is not a button.
+func Chip[V ui.StringValue](label V, options ChipOptions) ui.Element {
 	var b ui.Element
 	if options.ReadOnly {
 		// Disabled dims the whole subtree in MyGo; a fixed value is text,
@@ -39,39 +38,27 @@ func Chip(label string, options ChipOptions) ui.Element {
 	}
 	// A coarse pointer gets the touch minimum's height; a fine one the
 	// compact 26.
-	// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-	b.Label(label).Height(max(float32(26), components.TouchMin())).MinWidth(0).Shrink(1).Padding(0, 7).Radius(6).AlignItems(s.Center).Gap(6).
-		Background(s.Color{}).TextColor(secondary(t))
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if !options.ReadOnly && (b.Hovered() || b.Focused()) {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(overlay(t))
-	}
-	// TODO(mygo 1.0): IsDisabled is gone: a drawing reads p.Disabled(), true while the element or one it is inside is disabled
-	if b.IsDisabled() {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		b.Style(ui.LiveOpacity(.7))
-	}
+	b.Label(label).Style(s.MinWidth(0), s.Shrink(1), s.Padding(0, 7), s.Radius(6), s.Align(s.Center), s.Gap(6), s.Background(s.Transparent),
+		s.Disabled(s.Opacity(.7)), colored(secondary),
+		themed(func(t *ui.Theme) s.Attr {
+			face := s.Height(max(float32(26), components.TouchMin()))
+			if options.ReadOnly {
+				return face
+			}
+			return s.Of(face, s.Hover(s.Background(overlay(t))), s.Focused(s.Background(overlay(t))))
+		}))
 	b.Children(func() {
 		switch {
 		case options.Leading != nil:
 			options.Leading(14)
 		case options.Image != nil:
-			ui.Image(options.Image).Fit(ui.Contain).Style(s.Width(14), s.Height(14), s.Radius(3), s.NoShrink(true))
+			imageOf(options.Image).Fit(ui.Contain).Style(s.Width(14), s.Height(14), s.Radius(3), s.NoShrink(true))
 		case options.Icon != nil:
-			components.Icon(options.Icon).Size(12, 12).Shrink(0).TextColor(tertiary(t))
+			glyphOf(options.Icon, 12, tertiary)
 		}
-		components.Text(label).MinWidth(0).SingleLine().Ellipsis("…").FontSize(12.5).TextColor(secondary(t))
+		ui.Text(label).Style(s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"), s.FontSize(12.5), colored(secondary))
 		if options.Caret && !options.ReadOnly {
-			components.Icon(lucide.ChevronDown).Size(10.5, 10.5).Shrink(0).TextColor(tertiary(t).Alpha(.7))
+			glyphOf(lucide.ChevronDown, 10.5, func(t *ui.Theme) s.Color { return tertiary(t).Alpha(.7) })
 		}
 	})
 	return b

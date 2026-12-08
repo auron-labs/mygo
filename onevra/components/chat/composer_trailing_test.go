@@ -14,37 +14,29 @@ func TestComposerTrailingLayoutAndInteraction(t *testing.T) {
 	for _, glass := range []bool{false, true} {
 		for _, width := range []int{320, 720} {
 			for _, running := range []bool{false, true} {
-				for _, draft := range []string{"", "Next message"} {
-					t.Run(fmt.Sprintf("glass=%v/width=%d/running=%v/draft=%q", glass, width, running, draft), func(t *testing.T) {
+				for _, text := range []string{"", "Next message"} {
+					t.Run(fmt.Sprintf("glass=%v/width=%d/running=%v/draft=%q", glass, width, running, text), func(t *testing.T) {
 						clicks, sends, stops := 0, 0, 0
+						draft := ui.NewSignal(text)
 						tt := ui.NewTester(func() {
 							options := ComposerOptions{
-								Label: "Message", SendLabel: "Send", StopLabel: "Stop", Running: running,
+								Label: "Message", SendLabel: "Send", StopLabel: "Stop", Running: func() bool { return running },
+								OnSend: func() { sends++ }, OnStop: func() { stops++ },
 								Accessory: func() {
-									components.Text("A long model label with reasoning and service tier").MinWidth(0).SingleLine().Ellipsis("…")
+									components.Text("A long model label with reasoning and service tier").Style(s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
 								},
 								Trailing: func() {
-									// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-									ui.ButtonBase().Label("Details").Style(s.Width(24), s.Height(20)).OnClick(func() {
-										clicks++
-									})
+									ui.ButtonBase().Label("Details").Style(s.Width(24), s.Height(20)).OnClick(func() { clicks++ })
 								},
 							}
-							var result ComposerResult
 							if glass {
-								result = GlassComposer(nil, &draft, options)
+								GlassComposer(nil, draft, options)
 							} else {
-								result = Composer(&draft, options)
+								Composer(draft, options)
 							}
-							if result.Send {
-								sends++
-							}
-							if result.Stop {
-								stops++
-							}
-						}, width, 240)
+						}, float32(width), 240)
 						action := "Send"
-						if running && draft == "" {
+						if running && draft.Peek() == "" {
 							action = "Stop"
 						}
 						button, found := tt.Find(action)
@@ -65,7 +57,7 @@ func TestComposerTrailingLayoutAndInteraction(t *testing.T) {
 						if err := tt.Click(action); err != nil {
 							t.Fatal(err)
 						}
-						if action == "Stop" && stops != 1 || draft != "" && sends != 1 || draft == "" && sends != 0 {
+						if action == "Stop" && stops != 1 || draft.Peek() != "" && sends != 1 || draft.Peek() == "" && sends != 0 {
 							t.Fatalf("action changed: sends=%d stops=%d", sends, stops)
 						}
 					})

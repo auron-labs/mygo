@@ -11,6 +11,8 @@ import (
 
 // EffortPickerOptions describes a stepped choice of reasoning effort.
 // Levels run from weakest to strongest; only their ID and Label are used.
+// Selected gives the ID of the chosen level, read as it changes; OnChoose
+// gets the ID of the level the user picks, and the application applies it.
 // Off makes the first level turn reasoning off: it leaves the bar empty
 // and dims the icon. Label is the trigger's and the bar's accessible name
 // and heads the panel; Tooltip is the trigger's hover text, Label by
@@ -20,15 +22,17 @@ type EffortPickerOptions struct {
 	Label, Tooltip string
 	Icon           func() *ui.SVG
 	Levels         []Option
-	Selected       string
+	Selected       func() string
+	OnChoose       func(id string)
 	Off            bool
 	Width          float32
 }
 
 // EffortState retains whether an EffortPicker's panel is open, and its
-// animation's own clock.
+// animation's own clock. Its zero value is closed; the signal is made when
+// the picker is first built.
 type EffortState struct {
-	Open bool
+	Open *ui.Signal[bool]
 	time effortTime
 }
 
@@ -40,8 +44,8 @@ const effortTransition = 900 * time.Millisecond
 // with the selected level's name and a progress bar above the level names,
 // spread from edge to edge; each level fills the bar to the end of its
 // name. Clicking or dragging across the bar or the names, or the arrows,
-// Home and End, choose a level and keep the panel open; the application
-// applies it. The panel widens to fit the names.
+// Home and End, choose a level and keep the panel open. The panel widens
+// to fit the names.
 //
 // The stronger the level, the livelier all three: the icon turns violet
 // and gains a breathing halo, then streams blocks of data outward; the
@@ -51,124 +55,138 @@ const effortTransition = 900 * time.Millisecond
 // stays slow, quickening a little at the top, and each effect fades in or
 // out as the level changes. Reduced Motion keeps them still.
 func EffortPicker(state *EffortState, options EffortPickerOptions) PickerResult {
-	c := ui.Current()
 	n := len(options.Levels)
 	if n == 0 {
 		return PickerResult{}
 	}
-	t := c.Theme()
-	selected := 0
-	for i, o := range options.Levels {
-		if o.ID == options.Selected {
-			selected = i
-		}
+	if state.Open == nil {
+		state.Open = ui.NewSignal(false)
 	}
-	off := options.Off && selected == 0
-	level := options.Levels[selected].Label
-
+	index := ui.NewMemo(func() int {
+		id := options.Selected()
+		for i, o := range options.Levels {
+			if o.ID == id {
+				return i
+			}
+		}
+		return 0
+	})
+	level := ui.NewMemo(func() string { return options.Levels[index.Get()].Label })
+	// Effects follow these values, not the level, so changing the level
+	// blends them rather than switching.
+	blend := ui.Animation{Duration: effortTransition}
+	strength := ui.AnimateTo(func() float32 { return effortStrength(index.Get(), n, options.Off) }, blend)
+	off := ui.AnimateTo(func() float32 { return effortFlag(options.Off && index.Get() == 0) }, ui.Animation{Duration: effortTransition / 2})
+	motion := func(p *ui.Painter) effortMotion {
+		return effortMotion{strength: strength.Peek(), off: off.Peek(), still: p.ReduceMotion(), time: &state.time}
+	}
 	var icon *ui.SVG
 	if options.Icon != nil {
 		icon = options.Icon()
 	}
-	// The icon paints after the build, so it reads the motion animated on
-	// the finished trigger.
-	var m effortMotion
+	var iconBox ui.Element
 	trigger := Chip(level, ChipOptions{Caret: true, Leading: func(size float32) {
-		ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) { paintEffortIcon(p, r, icon, m) })
+		iconBox = ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) { paintEffortIcon(p, r, icon, motion(p)) })
 	}})
-	trigger.Label(options.Label).Value(level)
-	if state.Open {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		trigger.Background(overlayStrong(t))
-	}
-	// Effects follow these values, not the level, so changing the level
-	// blends them rather than switching.
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	m = effortMotion{
-		strength: trigger.Animate("strength", effortStrength(selected, n, options.Off), effortTransition),
-		off:      trigger.Animate("off", effortFlag(off), effortTransition/2),
-		still:    c.Preferences().ReduceMotion,
-		time:     &state.time,
-	}
+	trigger.Label(options.Label).Value(level).Style(openFace(state.Open.Get))
 	tooltip := options.Tooltip
 	if tooltip == "" {
 		tooltip = options.Label
 	}
 	components.Tooltip(trigger, tooltip)
-	// TODO(mygo 1.0): this handler changes state.Open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-	trigger.OnClick(func() {
-		state.Open = !state.Open
-	})
+	trigger.OnClick(func() { state.Open.Update(func(open bool) bool { return !open }) })
+	ui.Watch(func() [2]float32 { return [2]float32{strength.Get(), off.Get()} }, func(_, _ [2]float32) { iconBox.Repaint() })
 
-	var chosen string
 	width := options.Width
 	if width <= 0 {
 		width = 260
 	}
-	components.Popover(trigger, &state.Open, func(panel ui.Element) {
-		const padding, minGap = 14, 12
-		// Names are laid out at their selected weight, so selecting one
-		// does not move the others.
-		names := make([][]ui.Glyph, n)
-		slots := make([]float32, n)
-		total := float32(0)
-		for i, o := range options.Levels {
-			names[i] = ui.Shape(o.Label, effortNameFont(i == selected))
-			slots[i] = advance(ui.Shape(o.Label, effortNameFont(true)))
-			total += slots[i]
-		}
-		width := max(width, total+float32(n-1)*minGap+2*padding)
-		inner := width - 2*padding
-		// The names spread from edge to edge with equal gaps, and each
-		// level's fill ends where its name does; Off fills nothing.
-		starts, ends := make([]float32, n), make([]float32, n)
-		gap := float32(0)
-		if n > 1 {
-			gap = (inner - total) / float32(n-1)
-		}
-		for i, u := 0, float32(0); i < n; i++ {
-			starts[i], ends[i] = u, (u+slots[i])/inner
-			u += slots[i] + gap
-		}
-		ends[n-1] = 1
-		if options.Off {
-			ends[0] = 0
-		}
-		// The popover's radius, to keep the backdrop inside its corners.
-		radius := t.Radius * 1.5
-		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-		panel.Width(width).Padding(padding).Gap(10).Draw(func(p *ui.Painter, r ui.Rect) { paintEffortBackdrop(p, r, radius, m) })
-		panel.Children(func() {
-			ui.Row().Style(style.Width(style.Fill), style.MinWidth(0), style.Align(style.Center), style.Gap(8)).Children(func() {
-				components.Text(options.Label).Grow(1).MinWidth(0).SingleLine().Ellipsis("…").FontSize(12.5)
-				components.Text(level).Shrink(0).FontSize(12.5).FontWeight(600).TextColor(m.ink(t))
-			})
-			value := float64(selected)
-			// The bar's width divides evenly between the levels around the
-			// spread names, so pressing a name or the bar above it selects
-			// that level.
-			// TODO(mygo 1.0): ui.SliderBase takes a signal in 1.0, not a pointer: keep value in a *ui.Signal and pass it
-			// TODO(mygo 1.0): .Size(inner) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			bar := ui.SliderBase(&value, 0, float64(n-1), ui.SliderOptions{Step: 1}).Label(options.Label).Value(level).
-				Style(style.Width(inner), style.Height(effortBarHeight+effortNameGap+effortNameHeight), style.Cursor(style.CursorPointer)).FocusRing(false).AutoFocus()
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if bar.Changed() {
-				if i := int(math.Round(value)); i >= 0 && i < n && i != selected {
-					chosen = options.Levels[i].ID
+	components.Popover(trigger, state.Open, func(panel ui.Element) {
+		effortPanel(panel, state, options, width, index, level, strength, off, motion)
+	})
+	return PickerResult{Trigger: trigger}
+}
+
+// effortPanel fills the picker's open panel: its heading, the bar and the
+// names beneath it.
+func effortPanel(panel ui.Element, state *EffortState, options EffortPickerOptions, width float32, index *ui.Memo[int], level *ui.Memo[string],
+	strength, off *ui.Animated, motion func(*ui.Painter) effortMotion) {
+	const padding, minGap = 14, 12
+	n := len(options.Levels)
+	// Names are laid out at their selected weight, so selecting one
+	// does not move the others.
+	names, selectedNames := make([][]ui.Glyph, n), make([][]ui.Glyph, n)
+	slots := make([]float32, n)
+	total := float32(0)
+	for i, o := range options.Levels {
+		names[i] = ui.Shape(o.Label, effortNameFont(false))
+		selectedNames[i] = ui.Shape(o.Label, effortNameFont(true))
+		slots[i] = advance(selectedNames[i])
+		total += slots[i]
+	}
+	width = max(width, total+float32(n-1)*minGap+2*padding)
+	inner := width - 2*padding
+	// The names spread from edge to edge with equal gaps, and each
+	// level's fill ends where its name does; Off fills nothing.
+	starts, ends := make([]float32, n), make([]float32, n)
+	gap := float32(0)
+	if n > 1 {
+		gap = (inner - total) / float32(n-1)
+	}
+	for i, u := 0, float32(0); i < n; i++ {
+		starts[i], ends[i] = u, (u+slots[i])/inner
+		u += slots[i] + gap
+	}
+	ends[n-1] = 1
+	if options.Off {
+		ends[0] = 0
+	}
+	panel.Style(style.Width(width), style.Padding(padding), style.Gap(10)).Draw(func(p *ui.Painter, r ui.Rect) {
+		paintEffortBackdrop(p, r, p.Theme().Radius*1.5, motion(p))
+	})
+	panel.Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.MinWidth(0), style.Align(style.Center), style.Gap(8)).Children(func() {
+			components.Text(options.Label).Style(style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"), style.FontSize(12.5))
+			ui.Text(level).Style(style.Shrink(0), style.FontSize(12.5), style.FontWeight(600),
+				themed(func(t *ui.Theme) style.Attr {
+					return style.TextColor(effortMotion{strength: strength.Get(), off: off.Get()}.ink(t))
+				}))
+		})
+		fill := ui.NewAnimated(float32(index.Peek()), ui.Animation{Duration: effortTransition * 2 / 3})
+		// The bar's width divides evenly between the levels around the
+		// spread names, so pressing a name or the bar above it selects
+		// that level.
+		value := ui.NewSignal(float64(index.Peek()))
+		bar := ui.SliderBase(value, float64(0), float64(n-1), ui.SliderOptions{Step: 1}).Label(options.Label).Value(level).
+			Style(style.Width(inner), style.Height(effortBarHeight+effortNameGap+effortNameHeight), style.Cursor(style.CursorPointer)).FocusRing(false).AutoFocus()
+		bar.OnChange(func() {
+			if i := int(math.Round(value.Peek())); i >= 0 && i < n && i != index.Peek() && options.OnChoose != nil {
+				options.OnChoose(options.Levels[i].ID)
+			}
+		})
+		ui.Watch(index.Get, func(i, _ int) {
+			value.Set(float64(i))
+			fill.Set(float32(i))
+		})
+		ui.Watch(func() [3]float32 { return [3]float32{strength.Get(), off.Get(), fill.Get()} }, func(_, _ [3]float32) { bar.Repaint() })
+		hovered := false
+		bar.OnHover(func(in bool) { hovered = in; bar.Repaint() })
+		rtl := ui.Current().Direction() == ui.RightToLeft
+		bar.Draw(func(p *ui.Painter, r ui.Rect) {
+			shown := make([][]ui.Glyph, n)
+			for i := range shown {
+				shown[i] = names[i]
+				if i == index.Peek() {
+					shown[i] = selectedNames[i]
 				}
 			}
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			e := effortPaint{
-				effortMotion: m, fraction: effortEnd(ends, bar.Animate("fill", float32(selected), effortTransition*2/3)),
-				hovered: bar.Hovered(), focus: bar.FocusVisible(), rtl: c.Direction() == ui.RightToLeft,
-				names: names, starts: starts, slots: slots, selected: selected,
-			}
-			bar.Draw(func(p *ui.Painter, r ui.Rect) { paintEffort(p, r, e) })
+			paintEffort(p, r, effortPaint{
+				effortMotion: motion(p), fraction: effortEnd(ends, fill.Peek()),
+				hovered: hovered, focus: bar.FocusVisible(), rtl: rtl,
+				names: shown, starts: starts, slots: slots, selected: index.Peek(),
+			})
 		})
 	})
-	return PickerResult{Trigger: trigger, Chosen: chosen}
 }
 
 // effortStrength places a level from 0, the weakest, or Off and the
@@ -382,8 +400,7 @@ func paintEffort(p *ui.Painter, r ui.Rect, e effortPaint) {
 		effortSparks(p, track, at, s, clock, end)
 	}
 	if e.focus {
-		// TODO(mygo 1.0): p.FocusRing takes one radius in 1.0, not four: p.FocusRing(r, radius) (was [4]float32{radius, radius, radius, radius})
-		p.FocusRing(track, [4]float32{radius, radius, radius, radius})
+		p.FocusRing(track, radius)
 	}
 
 	n := len(e.names)

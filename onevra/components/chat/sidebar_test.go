@@ -8,34 +8,15 @@ import (
 	"github.com/auron-labs/mygo/ui"
 )
 
-// collect keeps every action a sidebar reported across the frames a test
-// interaction spans.
-func collect(got *SidebarResult, r SidebarResult) {
-	got.Composer.Send = got.Composer.Send || r.Composer.Send
-	got.Composer.Stop = got.Composer.Stop || r.Composer.Stop
-	got.New = got.New || r.New
-	got.RefreshAgents = got.RefreshAgents || r.RefreshAgents
-	for _, field := range []struct{ to, from *string }{
-		{&got.Open, &r.Open}, {&got.Delete, &r.Delete}, {&got.Agent, &r.Agent}, {&got.Model, &r.Model}, {&got.Effort, &r.Effort},
-	} {
-		if *field.from != "" {
-			*field.to = *field.from
-		}
-	}
-	if r.Answer != (PermissionAnswer{}) {
-		got.Answer = r.Answer
-	}
-}
-
 func text(s string) View { return func() { components.Text(s) } }
 
 func TestSidebarRetainsTurnFoldingPerConversation(t *testing.T) {
 	var state SidebarState
-	opts := SidebarOptions{Conversation: "one", Turns: []TurnOptions{{
+	opts := options(SidebarOptions{Conversation: "one", Turns: []TurnOptions{{
 		ID: "turn", Status: Completed, Summary: "Worked", Final: text("Answer"),
 		Steps: []Step{{ID: "step", Title: "Ran 1 command", Activities: []Activity{{ID: "call", Action: "Run", Detail: "ls", Content: text("output")}}}},
-	}}}
-	tt := ui.NewTester(func() { Sidebar(&state, opts) }, 360, 640)
+	}}})
+	tt := ui.NewTester(func() { Sidebar(&state, opts.Get) }, 360, 640)
 	if !tt.HasText("Answer") || tt.HasText("Ran 1 command") {
 		t.Fatal("completed turn did not fold its steps")
 	}
@@ -48,10 +29,10 @@ func TestSidebarRetainsTurnFoldingPerConversation(t *testing.T) {
 	if !tt.HasText("output") {
 		t.Fatal("the step group or activity did not keep its expansion")
 	}
-	if opts.Turns[0].Steps[0].Group != nil || opts.Turns[0].Steps[0].Activities[0].State != nil {
+	if turns := opts.Peek().Turns; turns[0].Steps[0].Group != nil || turns[0].Steps[0].Activities[0].State != nil {
 		t.Fatal("retained state was written into the application's turns")
 	}
-	opts.Conversation = "two"
+	opts.Update(func(o SidebarOptions) SidebarOptions { o.Conversation = "two"; return o })
 	tt.Frame()
 	if tt.HasText("Ran 1 command") {
 		t.Fatal("another conversation inherited the turn's expansion")
@@ -60,51 +41,57 @@ func TestSidebarRetainsTurnFoldingPerConversation(t *testing.T) {
 
 func TestSidebarSuggestionsHistoryAndNew(t *testing.T) {
 	var state SidebarState
-	var got SidebarResult
-	opts := SidebarOptions{
+	var sent, created bool
+	var opened, deleted string
+	opts := options(SidebarOptions{
 		Conversation: "one", Title: "First chat", EmptyTitle: "Ask about this project",
 		Suggestions:   []Suggestion{{Label: "Summarize", Prompt: "Summarize this file"}},
 		Conversations: []Option{{ID: "one", Label: "First chat", Detail: "2h"}, {ID: "two", Label: "Second chat"}},
 		Deletable:     true,
-	}
-	tt := ui.NewTester(func() { collect(&got, Sidebar(&state, opts)) }, 360, 640)
+		OnNew:         func() { created = true },
+		OnOpen:        func(id string) { opened = id },
+		OnDelete:      func(id string) { deleted = id },
+		Composer:      ComposerOptions{OnSend: func() { sent = true }},
+	})
+	tt := ui.NewTester(func() { Sidebar(&state, opts.Get) }, 360, 640)
 	if err := tt.Click("Summarize"); err != nil {
 		t.Fatal(err)
 	}
-	if state.Draft != "Summarize this file" || !tt.Focused("Message") {
-		t.Fatalf("suggestion did not fill and focus the composer: %q", state.Draft)
+	if state.Draft.Peek() != "Summarize this file" || !tt.Focused("Message") {
+		t.Fatalf("suggestion did not fill and focus the composer: %q", state.Draft.Peek())
 	}
 	tt.Key(0, ui.KeyEnter)
-	if !got.Composer.Send {
+	if !sent {
 		t.Fatal("Enter did not send the suggested draft")
 	}
 	if err := tt.Click("Conversation history"); err != nil {
 		t.Fatal(err)
 	}
-	if info, _ := tt.Access("Conversation history"); !state.History || !info.Checked || !tt.HasText("Second chat") {
+	if info, _ := tt.AccessNamed("Conversation history"); !state.History.Peek() || !info.Checked || !tt.HasText("Second chat") {
 		t.Fatal("history did not open in place of the transcript")
 	}
-	if err := tt.Click("Delete Second chat"); err != nil || got.Delete != "two" {
-		t.Fatalf("delete: %v %q", err, got.Delete)
+	if err := tt.Click("Delete Second chat"); err != nil || deleted != "two" {
+		t.Fatalf("delete: %v %q", err, deleted)
 	}
-	if err := tt.Click("Second chat"); err != nil || got.Open != "two" || state.History {
-		t.Fatalf("open: %v %q history=%v", err, got.Open, state.History)
+	if err := tt.Click("Second chat"); err != nil || opened != "two" || state.History.Peek() {
+		t.Fatalf("open: %v %q history=%v", err, opened, state.History.Peek())
 	}
-	if err := tt.Click("New conversation"); err != nil || !got.New {
+	if err := tt.Click("New conversation"); err != nil || !created {
 		t.Fatalf("new: %v", err)
 	}
-	opts.Conversations = nil
+	opts.Update(func(o SidebarOptions) SidebarOptions { o.Conversations = nil; return o })
 	tt.Frame()
-	if _, ok := tt.Access("Conversation history"); ok {
+	if _, ok := tt.AccessNamed("Conversation history"); ok {
 		t.Fatal("History shown without conversations to list")
 	}
 }
 
 func TestSidebarPermissionsWhileRunning(t *testing.T) {
 	var state SidebarState
-	var got SidebarResult
+	var answer PermissionAnswer
+	stopped := false
 	answers := []Option{{ID: "allow", Label: "Allow once"}, {ID: "deny", Label: "Deny"}}
-	opts := SidebarOptions{
+	opts := options(SidebarOptions{
 		Conversation: "one", Title: "Tests", Running: true, Conversations: []Option{},
 		Agents: []Option{{ID: "a", Label: "Claude Code"}}, Agent: "a",
 		Turns: []TurnOptions{{ID: "turn", Status: Running, Prompt: text("Run the tests")}},
@@ -112,42 +99,44 @@ func TestSidebarPermissionsWhileRunning(t *testing.T) {
 			{ID: "p1", Title: "Run npm test", Detail: "npm test", Options: answers},
 			{ID: "p2", Title: "Edit package.json", Options: answers},
 		},
-	}
-	tt := ui.NewTester(func() { collect(&got, Sidebar(&state, opts)) }, 360, 640)
+		OnAnswer: func(a PermissionAnswer) { answer = a },
+		Composer: ComposerOptions{OnStop: func() { stopped = true }},
+	})
+	tt := ui.NewTester(func() { Sidebar(&state, opts.Get) }, 360, 640)
 	if !tt.HasText("Run npm test") || tt.HasText("Edit package.json") || !tt.HasText("1 more request waiting") {
 		t.Fatal("the first permission and the waiting count are not shown")
 	}
-	if err := tt.Click("Deny"); err != nil || got.Answer != (PermissionAnswer{Permission: "p1", Option: "deny"}) {
-		t.Fatalf("answer: %v %+v", err, got.Answer)
+	if err := tt.Click("Deny"); err != nil || answer != (PermissionAnswer{Permission: "p1", Option: "deny"}) {
+		t.Fatalf("answer: %v %+v", err, answer)
 	}
 	for _, name := range []string{"New conversation", "Conversation history", "Claude Code"} {
-		if info, ok := tt.Access(name); !ok || !info.Disabled {
+		if info, ok := tt.AccessNamed(name); !ok || !info.Disabled {
 			t.Fatalf("%s is not disabled while running", name)
 		}
 	}
-	if err := tt.Click("Stop"); err != nil || !got.Composer.Stop {
+	if err := tt.Click("Stop"); err != nil || !stopped {
 		t.Fatalf("stop: %v", err)
 	}
 }
 
 func TestSidebarPickersKeepApplicationControls(t *testing.T) {
 	var state SidebarState
-	var got SidebarResult
-	attached := false
-	opts := SidebarOptions{
+	var model, agent string
+	attached, refreshed := false, false
+	opts := options(SidebarOptions{
 		Conversation: "one",
 		Agents:       []Option{{ID: "claude", Label: "Claude Code"}, {ID: "codex", Label: "Codex"}}, Agent: "claude",
 		Models: []Option{{ID: "opus", Label: "Opus"}, {ID: "sonnet", Label: "Sonnet"}}, Model: "opus",
-		RefreshAgents: true,
+		RefreshAgents:   true,
+		OnModel:         func(id string) { model = id },
+		OnAgent:         func(id string) { agent = id },
+		OnRefreshAgents: func() { refreshed = true },
 		Composer: ComposerOptions{
-			Accessory: func() {
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				attached = attached || IconAction("Attach files", lucide.Paperclip).Clicked()
-			},
-			Footer: text("Branch main"),
+			Accessory: func() { IconAction("Attach files", lucide.Paperclip).OnClick(func() { attached = true }) },
+			Footer:    text("Branch main"),
 		},
-	}
-	tt := ui.NewTester(func() { collect(&got, Sidebar(&state, opts)) }, 360, 640)
+	})
+	tt := ui.NewTester(func() { Sidebar(&state, opts.Get) }, 360, 640)
 	if !tt.HasText("Branch main") {
 		t.Fatal("the application's footer was replaced")
 	}
@@ -162,10 +151,10 @@ func TestSidebarPickersKeepApplicationControls(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got.Model != "sonnet" || got.Agent != "codex" {
-		t.Fatalf("choices: model=%q agent=%q", got.Model, got.Agent)
+	if model != "sonnet" || agent != "codex" {
+		t.Fatalf("choices: model=%q agent=%q", model, agent)
 	}
-	if err := tt.Click("Refresh agents"); err != nil || !got.RefreshAgents {
+	if err := tt.Click("Refresh agents"); err != nil || !refreshed {
 		t.Fatalf("refresh: %v", err)
 	}
 }

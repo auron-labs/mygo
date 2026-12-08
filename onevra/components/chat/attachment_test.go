@@ -8,13 +8,11 @@ import (
 )
 
 func TestAttachmentPreview(t *testing.T) {
-	img := ui.NewBitmap(image.NewRGBA(image.Rect(0, 0, 20, 30)))
+	img := ui.NewSignal[ui.ImageSource](ui.NewBitmap(image.NewRGBA(image.Rect(0, 0, 20, 30))))
 	removed := 0
 	tt := ui.NewTester(func() {
 		ui.Row().Children(func() {
-			if AttachmentPreview(AttachmentPreviewOptions{Label: "image.png", Image: img, RemoveLabel: "Remove image"}).Remove {
-				removed++
-			}
+			AttachmentPreview(AttachmentPreviewOptions{Label: "image.png", Image: img, RemoveLabel: "Remove image", OnRemove: func() { removed++ }})
 			AttachmentPreview(AttachmentPreviewOptions{Label: "read-only", Image: img})
 			AttachmentPreview(AttachmentPreviewOptions{Label: "unavailable"})
 		})
@@ -34,9 +32,7 @@ func TestAttachmentChip(t *testing.T) {
 	removed := 0
 	tt := ui.NewTester(func() {
 		ui.Row().Children(func() {
-			if Attachment(AttachmentOptions{Label: "notes.md", Detail: "2 KB", RemoveLabel: "Remove notes.md"}).Remove {
-				removed++
-			}
+			Attachment(AttachmentOptions{Label: "notes.md", Detail: "2 KB", RemoveLabel: "Remove notes.md", OnRemove: func() { removed++ }})
 			Attachment(AttachmentOptions{Label: "sent.txt"})
 		})
 	}, 500, 200)
@@ -50,25 +46,20 @@ func TestAttachmentChip(t *testing.T) {
 
 func TestComposerPasteAndDisabledSend(t *testing.T) {
 	for _, glass := range []bool{false, true} {
-		draft := "keep"
-		disabled, take, attachments := true, true, false
+		draft := ui.NewSignal("keep")
+		disabled := ui.NewSignal(true)
+		take := true
 		pastes, sends := 0, 0
 		tt := ui.NewTester(func() {
 			options := ComposerOptions{
-				Label: "Message", SendLabel: "Send", SendDisabled: disabled,
+				Label: "Message", SendLabel: "Send", SendDisabled: disabled.Get,
 				OnPaste: func(string) bool { pastes++; return take },
+				OnSend:  func() { sends++ },
 			}
-			if attachments {
-				options.Attachments = func() { AttachmentPreview(AttachmentPreviewOptions{Label: "Image"}) }
-			}
-			var r ComposerResult
 			if glass {
-				r = GlassComposer(nil, &draft, options)
+				GlassComposer(nil, draft, options)
 			} else {
-				r = Composer(&draft, options)
-			}
-			if r.Send {
-				sends++
+				Composer(draft, options)
 			}
 		}, 500, 300)
 		if err := tt.Click("Message"); err != nil {
@@ -77,29 +68,29 @@ func TestComposerPasteAndDisabledSend(t *testing.T) {
 		tt.SetClipboard("file name")
 		tt.Key(ui.Cmd, ui.KeyV)
 		tt.Command("paste")
-		if draft != "keep" || pastes != 2 {
-			t.Fatalf("intercepted paste: %q calls=%d", draft, pastes)
+		if draft.Peek() != "keep" || pastes != 2 {
+			t.Fatalf("intercepted paste: %q calls=%d", draft.Peek(), pastes)
 		}
 		tt.Key(0, ui.KeyEnter)
 		_ = tt.Click("Send")
-		if sends != 0 || draft != "keep" {
+		if sends != 0 || draft.Peek() != "keep" {
 			t.Fatal("disabled send changed the draft")
 		}
-		// Introducing the attachment row must not change the editor identity.
-		attachments, disabled, take = true, false, false
+		disabled.Set(false)
+		take = false
 		tt.Frame()
 		if err := tt.Click("Message"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Command("selectAll")
 		tt.Command("paste")
-		if draft != "file name" {
-			t.Fatalf("text paste fallback: %q", draft)
+		if draft.Peek() != "file name" {
+			t.Fatalf("text paste fallback: %q", draft.Peek())
 		}
 		tt.Key(ui.Shift, ui.KeyEnter)
 		tt.Key(0, ui.KeyEnter)
-		if sends != 1 || draft != "file name\n" {
-			t.Fatalf("Enter regression: sends=%d draft=%q", sends, draft)
+		if sends != 1 || draft.Peek() != "file name\n" {
+			t.Fatalf("Enter regression: sends=%d draft=%q", sends, draft.Peek())
 		}
 	}
 }

@@ -15,31 +15,32 @@ import (
 func TestFloatingConversationClearanceAndJump(t *testing.T) {
 	var layout FloatingConversationState
 	var state ConversationState
-	var latest, composer, viewport ui.Rect
-	draft := "Reply"
+	var latestRow, composerRow, view ui.Element
+	draft := ui.NewSignal("Reply")
 	tt := ui.NewTester(func() {
-		view := FloatingConversation(&layout, &state, "Latest", func() {
+		view = FloatingConversation(&layout, &state, "Latest", func() {
 			for i := range 20 {
-				row := components.Text(fmt.Sprintf("Message %d", i)).Height(40).Shrink(0)
+				row := components.Text(fmt.Sprintf("Message %d", i)).Style(style.Height(40), style.Shrink(0))
 				if i == 19 {
-					latest = row.Bounds()
+					latestRow = row
 				}
 			}
 		}, func() {
-			result := GlassComposer(&layout, &draft, ComposerOptions{Label: "Reply", SendLabel: "Send"})
-			composer = result.Root.Bounds()
+			result := GlassComposer(&layout, draft, ComposerOptions{Label: "Reply", SendLabel: "Send"})
+			composerRow = result.Root
 		})
-		viewport = view.Bounds()
 	}, 900, 600)
 	tt.Frame()
+	latest, composer, viewport := latestRow.Bounds(), composerRow.Bounds(), view.Bounds()
 	if !state.AtLatest() || latest.Y+latest.H > composer.Y {
-		t.Fatalf("latest obscured: scroll=%+v latest=%+v composer=%+v", state.Scroll, latest, composer)
+		t.Fatalf("latest obscured: y=%v latest=%+v composer=%+v", state.Scroll.Y(), latest, composer)
 	}
 	// The viewport extends behind the floating card, not just to its top.
 	if viewport.H < composer.Y+composer.H-2 {
-		t.Fatalf("viewport clipped above composer: %+v, %+v", state.Scroll, composer)
+		t.Fatalf("viewport clipped above composer: %v, %+v", viewport, composer)
 	}
-	state.Scroll.Y = 0
+	state.Scroll.ScrollTo(0, 0)
+	tt.Frame()
 	tt.Frame()
 	jump, ok := tt.Find("Latest")
 	if !ok || jump.Y+jump.H > composer.Y {
@@ -52,12 +53,14 @@ func TestFloatingConversationClearanceAndJump(t *testing.T) {
 	if !state.AtLatest() {
 		t.Fatal("jump did not resume following")
 	}
-	oldHeight := layout.height
-	draft = strings.Repeat("More lines\n", 6)
-	tt.Frame()
-	tt.Frame()
-	if layout.height <= oldHeight || latest.Y+latest.H > composer.Y {
-		t.Fatalf("multiline clearance did not update: height=%v old=%v latest=%+v composer=%+v", layout.height, oldHeight, latest, composer)
+	oldHeight := layout.height.Peek()
+	draft.Set(strings.Repeat("More lines\n", 6))
+	for range 4 {
+		tt.Frame()
+	}
+	latest, composer = latestRow.Bounds(), composerRow.Bounds()
+	if layout.height.Peek() <= oldHeight || latest.Y+latest.H > composer.Y {
+		t.Fatalf("multiline clearance did not update: height=%v old=%v latest=%+v composer=%+v", layout.height.Peek(), oldHeight, latest, composer)
 	}
 }
 
@@ -74,7 +77,7 @@ func TestFloatingConversationThemedGlassJump(t *testing.T) {
 				}, nil)
 			}, 900, 600)
 			tt.Frame()
-			state.Scroll.Y = 0
+			state.Scroll.ScrollTo(0, 0)
 			tt.Frame()
 			jump, ok := tt.Find("Latest")
 			if !ok {
@@ -82,7 +85,7 @@ func TestFloatingConversationThemedGlassJump(t *testing.T) {
 			}
 			for _, hovered := range []bool{false, true} {
 				if hovered {
-					tt.Move(jump.X+jump.W/2, jump.Y+jump.H/2)
+					tt.MoveTo(ui.Point{X: jump.X + jump.W/2, Y: jump.Y + jump.H/2})
 				}
 				// Sample clear of the rim and arrow. The translucent glass
 				// should stay close to the theme background over the transcript.
@@ -108,8 +111,8 @@ func TestFloatingConversationThemedGlassJump(t *testing.T) {
 func TestFloatingConversationBlursBottomEdge(t *testing.T) {
 	var layout FloatingConversationState
 	var state ConversationState
-	var card ui.Rect
-	draft := "Reply"
+	var cardEl ui.Element
+	draft := ui.NewSignal("Reply")
 	tt := ui.NewTester(func() {
 		c := ui.Current()
 		c.SetTheme(ui.LightTheme())
@@ -125,20 +128,21 @@ func TestFloatingConversationBlursBottomEdge(t *testing.T) {
 				}
 			})
 		}, func() {
-			result := GlassComposer(&layout, &draft, ComposerOptions{
+			result := GlassComposer(&layout, draft, ComposerOptions{
 				Label: "Reply", Footer: func() { components.Text("Project / branch") },
 			})
-			card = result.Card.Bounds()
+			cardEl = result.Card
 		})
 	}, 900, 600)
 	// The blur reaches the middle of the card at rest and stays there as a
 	// longer draft grows the card upward.
 	var middle float32
 	for _, text := range []string{"", strings.Repeat("More lines\n", 6)} {
-		draft = text
-		state.Scroll.Y = 200
+		draft.Set(text)
+		state.Scroll.ScrollTo(0, 200)
 		tt.Frame()
 		tt.Frame()
+		card := cardEl.Bounds()
 		if text == "" {
 			middle = card.Y + card.H/2
 		}
@@ -169,12 +173,12 @@ func TestFloatingConversationBlursBottomEdge(t *testing.T) {
 
 func TestGlassComposerPreservesThemeAndRootBackground(t *testing.T) {
 	for _, theme := range []*ui.Theme{ui.LightTheme(), ui.DarkTheme()} {
-		draft := ""
+		draft := ui.NewSignal("")
 		tt := ui.NewTester(func() {
 			c := ui.Current()
 			c.SetTheme(theme)
 			c.Root().Style(style.Background(style.Transparent))
-			GlassComposer(nil, &draft, ComposerOptions{
+			GlassComposer(nil, draft, ComposerOptions{
 				Attachments: func() {
 					c := ui.Current()
 					if c.Theme() != theme {
@@ -182,12 +186,12 @@ func TestGlassComposerPreservesThemeAndRootBackground(t *testing.T) {
 					}
 				},
 				Accessory: func() {
-					if style.Palette.Surface != theme.Surface {
+					if ui.Current().Theme() != theme {
 						t.Error("accessory theme changed")
 					}
 				},
 				Footer: func() {
-					if style.Palette.Surface != theme.Surface {
+					if ui.Current().Theme() != theme {
 						t.Error("footer theme changed")
 					}
 				},

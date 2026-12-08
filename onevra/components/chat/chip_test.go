@@ -15,10 +15,7 @@ func TestChip(t *testing.T) {
 	clicks := 0
 	tt := ui.NewTester(func() {
 		ui.Row().Children(func() {
-			// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-			Chip("Branch", ChipOptions{Icon: lucide.GitBranch, Caret: true}).OnClick(func() {
-				clicks++
-			})
+			Chip("Branch", ChipOptions{Icon: lucide.GitBranch, Caret: true}).OnClick(func() { clicks++ })
 			Chip("Project", ChipOptions{ReadOnly: true})
 		})
 	}, 500, 100)
@@ -34,19 +31,16 @@ func TestChip(t *testing.T) {
 
 func TestPickerGroupsSearchAndChoice(t *testing.T) {
 	var state PickerState
-	selected, chosen := "b", ""
+	chosen := ""
 	options := []Option{{ID: "a", Label: "Alpha", Group: "One"}, {ID: "b", Label: "Beta", Group: "One", Detail: "200k"}}
 	for i := range 8 {
 		options = append(options, Option{ID: fmt.Sprint("x", i), Label: fmt.Sprint("Extra ", i), Group: "Two"})
 	}
 	tt := ui.NewTester(func() {
-		r := Picker(&state, PickerOptions{Label: selected, SearchLabel: "Search", EmptyText: "Nothing", Options: options, Selected: selected})
-		if r.Chosen != "" {
-			chosen, selected = r.Chosen, r.Chosen
-		}
+		Picker(&state, PickerOptions{Label: "b", SearchLabel: "Search", EmptyText: "Nothing", Options: options, Selected: "b", OnChoose: func(id string) { chosen = id }})
 	}, 500, 600)
-	if err := tt.Click("b"); err != nil || !state.Open {
-		t.Fatalf("open: %v %v", err, state.Open)
+	if err := tt.Click("b"); err != nil || !state.Open.Peek() {
+		t.Fatalf("open: %v", err)
 	}
 	if !tt.HasText("One") || !tt.HasText("Two") || !tt.HasText("200k") {
 		t.Fatal("groups or detail missing")
@@ -63,8 +57,8 @@ func TestPickerGroupsSearchAndChoice(t *testing.T) {
 	if tt.HasText("Beta") {
 		t.Fatal("search did not filter")
 	}
-	if err := tt.Click("Alpha"); err != nil || chosen != "a" || state.Open {
-		t.Fatalf("choice: %v chosen=%q open=%v", err, chosen, state.Open)
+	if err := tt.Click("Alpha"); err != nil || chosen != "a" || state.Open.Peek() {
+		t.Fatalf("choice: %v chosen=%q open=%v", err, chosen, state.Open.Peek())
 	}
 }
 
@@ -76,8 +70,8 @@ func TestContextMeterPanel(t *testing.T) {
 	if tt.HasText("61k") {
 		t.Fatal("panel shown before opening")
 	}
-	if err := tt.Click("Context"); err != nil || !state.Open || !tt.HasText("61k / 272k (22%)") {
-		t.Fatalf("panel: %v open=%v", err, state.Open)
+	if err := tt.Click("Context"); err != nil || !state.Open.Peek() || !tt.HasText("61k / 272k (22%)") {
+		t.Fatalf("panel: %v open=%v", err, state.Open.Peek())
 	}
 }
 
@@ -88,20 +82,15 @@ func TestQuotaSummaryPanel(t *testing.T) {
 		{Label: "5-hour limit", Detail: "2h 14m", Value: "63% left", Fraction: .63},
 		{Label: "Credits", Value: "$12.40", Fraction: -1},
 	}}
-	row := quota.Rows[0]
-	tt := ui.NewTester(func() {
-		r := QuotaSummary(&state, QuotaSummaryOptions{Label: "Usage limits", Row: row, Quotas: []QuotaOptions{quota}})
-		if r.Refresh != "" {
-			refresh = r.Refresh
-		}
-		if r.Open != "" {
-			open = r.Open
-		}
-	}, 500, 400)
+	summary := options(QuotaSummaryOptions{
+		Label: "Usage limits", Row: quota.Rows[0], Quotas: []QuotaOptions{quota},
+		OnRefresh: func(id string) { refresh = id }, OnOpen: func(id string) { open = id },
+	})
+	tt := ui.NewTester(func() { ui.Dynamic(func() { QuotaSummary(&state, summary.Get()) }) }, 500, 400)
 	if !tt.HasText("2h 14m") || tt.HasText("63% left") {
 		t.Fatal("summary should show only the reset time and bar")
 	}
-	if err := tt.Click("Usage limits"); err != nil || !state.Open {
+	if err := tt.Click("Usage limits"); err != nil || !state.Open.Peek() {
 		t.Fatalf("open: %v", err)
 	}
 	for _, text := range []string{"Account", "04:59", "5-hour limit", "63% left", "$12.40"} {
@@ -115,13 +104,17 @@ func TestQuotaSummaryPanel(t *testing.T) {
 	if err := tt.Click("Open page"); err != nil || open != "acct" {
 		t.Fatalf("open: %v %q", err, open)
 	}
-	quota.Refreshing, refresh = true, ""
+	refreshing := quota
+	refreshing.Refreshing = true
+	refresh = ""
+	summary.Update(func(o QuotaSummaryOptions) QuotaSummaryOptions { o.Quotas = []QuotaOptions{refreshing}; return o })
 	tt.Frame()
 	_ = tt.Click("Refresh")
 	if refresh != "" {
 		t.Fatal("refresh while refreshing")
 	}
-	state.Open, row = false, quota.Rows[1]
+	state.Open.Set(false)
+	summary.Update(func(o QuotaSummaryOptions) QuotaSummaryOptions { o.Row = quota.Rows[1]; return o })
 	tt.Frame()
 	if !tt.HasText("$12.40") {
 		t.Fatal("balance summary should show its value")
@@ -131,12 +124,13 @@ func TestQuotaSummaryPanel(t *testing.T) {
 func TestEffortPickerChoosesZones(t *testing.T) {
 	levels := []Option{{ID: "low", Label: "Low"}, {ID: "medium", Label: "Medium"}, {ID: "high", Label: "High"}, {ID: "max", Label: "Max"}}
 	var state EffortState
-	selected := "low"
+	selected := ui.NewSignal("low")
 	tt := ui.NewTester(func() {
 		ui.Column().Style(s.Padding(10)).Children(func() {
-			if r := EffortPicker(&state, EffortPickerOptions{Label: "Effort", Tooltip: "Effort tip", Levels: levels, Selected: selected, Width: 228}); r.Chosen != "" {
-				selected = r.Chosen
-			}
+			EffortPicker(&state, EffortPickerOptions{
+				Label: "Effort", Tooltip: "Effort tip", Levels: levels, Width: 228,
+				Selected: selected.Get, OnChoose: selected.Set,
+			})
 		})
 	}, 400, 300)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
@@ -146,12 +140,12 @@ func TestEffortPickerChoosesZones(t *testing.T) {
 		t.Fatal("chip does not name the level")
 	}
 	chip, _ := tt.Find("Effort")
-	if err := tt.Click("Effort"); err != nil || !state.Open || len(tt.Texts()) <= texts {
-		t.Fatalf("open: %v open=%v", err, state.Open)
+	if err := tt.Click("Effort"); err != nil || !state.Open.Peek() || len(tt.Texts()) <= texts {
+		t.Fatalf("open: %v open=%v", err, state.Open.Peek())
 	}
 	// The bar is the first pointer target below the chip, inside the
 	// panel's start; it fills the panel's 200 DIP content width.
-	pointer := func(x, y float32) bool { tt.Move(x, y); return tt.Cursor() == s.CursorPointer }
+	pointer := func(x, y float32) bool { tt.MoveTo(ui.Point{X: x, Y: y}); return tt.Cursor() == s.CursorPointer }
 	top := chip.Y + chip.H
 	for !pointer(chip.X+100, top) && top < chip.Y+120 {
 		top++
@@ -167,15 +161,15 @@ func TestEffortPickerChoosesZones(t *testing.T) {
 		if i%2 == 1 {
 			y += 9 + 8 + 8
 		}
-		tt.ClickAt(x, y)
-		if selected != levels[k].ID || !state.Open {
-			t.Fatalf("zone %d chose %q open=%v", k, selected, state.Open)
+		tt.ClickAt(ui.Point{X: x, Y: y})
+		if got := selected.Peek(); got != levels[k].ID || !state.Open.Peek() {
+			t.Fatalf("zone %d chose %q open=%v", k, got, state.Open.Peek())
 		}
 	}
 	tt.Key(0, ui.KeyEnd)
 	tt.Key(0, ui.KeyLeft)
-	if selected != "high" {
-		t.Fatalf("keys chose %q", selected)
+	if got := selected.Peek(); got != "high" {
+		t.Fatalf("keys chose %q", got)
 	}
 }
 
@@ -203,14 +197,19 @@ func TestEffortIconPaintsOnlyWhileMoving(t *testing.T) {
 	frames := func(selected string) int {
 		var state EffortState
 		tt := ui.NewTester(func() {
-			EffortPicker(&state, EffortPickerOptions{Label: "Effort", Icon: lucide.Brain, Levels: levels, Selected: selected})
+			EffortPicker(&state, EffortPickerOptions{Label: "Effort", Icon: lucide.Brain, Levels: levels, Selected: func() string { return selected }})
 		}, 300, 100)
 		tt.Advance(2 * effortTransition)
-		paints, last := 0, state.time.at
-		for range 60 {
+		// Each Advance also runs a closing frame, so count paints over the
+		// time the painter saw, not over the number of calls.
+		paints, start, last := 0, state.time.at, state.time.at
+		for range 120 {
 			tt.Advance(time.Second / 60)
 			if state.time.at != last {
 				paints, last = paints+1, state.time.at
+			}
+			if !last.IsZero() && last.Sub(start) >= time.Second {
+				break
 			}
 		}
 		return paints

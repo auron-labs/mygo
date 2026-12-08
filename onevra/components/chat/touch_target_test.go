@@ -27,9 +27,7 @@ func TestChatControlsTouchTarget(t *testing.T) {
 			Chip("Model", ChipOptions{Caret: true})
 			IconAction("Attach", lucide.Paperclip)
 			Attachment(AttachmentOptions{Label: "Notes.txt", Detail: "2 KB", RemoveLabel: "Remove file"})
-			if AttachmentPreview(AttachmentPreviewOptions{Label: "Photo", RemoveLabel: "Remove image"}).Remove {
-				removed++
-			}
+			AttachmentPreview(AttachmentPreviewOptions{Label: "Photo", RemoveLabel: "Remove image", OnRemove: func() { removed++ }})
 			Quota(QuotaOptions{ID: "acct", Title: "Usage", RefreshLabel: "Refresh usage", Rows: []QuotaRow{
 				{Label: "Messages", Value: "12 / 40", Fraction: .3},
 			}})
@@ -92,17 +90,18 @@ func TestActivityGroupTouchTarget(t *testing.T) {
 func TestFloatingJumpTouchTarget(t *testing.T) {
 	var layout FloatingConversationState
 	var state ConversationState
-	draft := "Reply"
+	draft := ui.NewSignal("Reply")
 	tt := ui.NewTesterWith(func() {
 		FloatingConversation(&layout, &state, "Latest", func() {
 			for i := range 20 {
-				components.Text(fmt.Sprintf("Message %d", i)).Height(40).Shrink(0)
+				components.Text(fmt.Sprintf("Message %d", i)).Style(s.Height(40), s.Shrink(0))
 			}
 		}, func() {
-			GlassComposer(&layout, &draft, ComposerOptions{Label: "Reply", SendLabel: "Send"})
+			GlassComposer(&layout, draft, ComposerOptions{Label: "Reply", SendLabel: "Send"})
 		})
 	}, 900, 600, ui.TesterOptions{Preferences: coarse()})
-	state.Scroll.Y = 0
+	state.Scroll.ScrollTo(0, 0)
+	tt.Frame()
 	tt.Frame()
 	r, ok := tt.Find("Latest")
 	if !ok {

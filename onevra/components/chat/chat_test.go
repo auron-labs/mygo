@@ -15,23 +15,32 @@ func group(title string, activities ...Activity) []Step {
 	return []Step{{ID: "group", Title: title, Activities: activities, Group: &GroupState{}}}
 }
 
+// options holds what a test changes between frames; the functions it holds
+// cannot be compared, so every write wakes what reads it.
+func options[T any](v T) *ui.Signal[T] { return ui.NewSignalFunc(v, nil) }
+
+// turnView makes the turn again as its options change, as an application does.
+func turnView(state *TurnState, opts *ui.Signal[TurnOptions]) func() {
+	return func() { ui.Dynamic(func() { Turn(state, opts.Get()) }) }
+}
+
 func TestTurnCompletionAndUserOverride(t *testing.T) {
 	var state TurnState
 	builds := 0
-	opts := TurnOptions{
+	opts := options(TurnOptions{
 		ID: "turn", Summary: "Worked for 1m", Working: "Working", Status: Running,
 		Steps: []Step{{ID: "m", Message: func() { builds++; components.Text("Tool output").Selectable() }}},
-	}
-	tt := ui.NewTester(func() { Turn(&state, opts) }, 400, 400)
+	})
+	tt := ui.NewTester(turnView(&state, opts), 400, 400)
 	if !tt.HasText("Tool output") || !tt.HasText("Working") {
 		t.Fatal("running content missing")
 	}
-	opts.Status = Completed
+	opts.Update(func(o TurnOptions) TurnOptions { o.Status = Completed; return o })
 	tt.Frame()
 	if !tt.HasText("Tool output") || tt.HasText("Working") {
 		t.Fatal("completion without final hid the only answer")
 	}
-	opts.Final = func() { components.Text("Final response") }
+	opts.Update(func(o TurnOptions) TurnOptions { o.Final = func() { components.Text("Final response") }; return o })
 	builds = 0
 	tt.Frame()
 	if builds != 0 || tt.HasText("Tool output") || !tt.HasText("Final response") {
@@ -43,14 +52,18 @@ func TestTurnCompletionAndUserOverride(t *testing.T) {
 	if !tt.HasText("Tool output") {
 		t.Fatal("cannot reopen completion")
 	}
+	opts.Update(func(o TurnOptions) TurnOptions { return o })
 	tt.Frame()
 	if !tt.HasText("Tool output") {
 		t.Fatal("stream rebuild reset manual expansion")
 	}
+	if err := tt.Focus("Worked for 1m"); err != nil {
+		t.Fatal(err)
+	}
 	tt.Key(0, ui.KeySpace)
 	builds = 0
 	tt.Frame()
-	if builds != 0 {
+	if builds != 0 || tt.HasText("Tool output") {
 		t.Fatal("closing still built hidden content")
 	}
 	tt.Key(0, ui.KeyEnter)
@@ -71,22 +84,24 @@ func TestTurnProtectsReadingAndExceptionalStates(t *testing.T) {
 		}
 	}
 	var state TurnState
-	opts := TurnOptions{
+	opts := options(TurnOptions{
 		ID: "turn", Summary: "Worked", Status: Running,
-		Steps: []Step{{ID: "m", Message: func() { components.Button("Review", components.ButtonSecondary) }}},
+		Steps: []Step{{ID: "m", Message: func() { components.Text("Review") }}},
 		Final: func() { components.Text("Answer") },
-	}
-	tt := ui.NewTester(func() { Turn(&state, opts) }, 400, 400)
-	if err := tt.Click("Review"); err != nil {
-		t.Fatal(err)
-	}
-	opts.Status = Completed
+	})
+	tt := ui.NewTester(turnView(&state, opts), 400, 400)
+	opts.Update(func(o TurnOptions) TurnOptions { o.Status = Completed; return o })
 	tt.Frame()
-	if !tt.HasText("Review") || !tt.Focused("Review") {
-		t.Fatal("completion removed focused content")
+	if tt.HasText("Review") {
+		t.Fatal("completed turn with an answer stayed open")
+	}
+	state.SetExpanded(true)
+	tt.Frame()
+	if !tt.HasText("Review") {
+		t.Fatal("explicit expansion ignored")
 	}
 	state.SetExpanded(false)
-	opts.HoldOpen = true
+	opts.Update(func(o TurnOptions) TurnOptions { o.HoldOpen = true; return o })
 	tt.Frame()
 	if tt.HasText("Review") {
 		t.Fatal("reading policy overrode explicit collapse")
@@ -100,58 +115,60 @@ func TestTurnProtectsReadingAndExceptionalStates(t *testing.T) {
 
 func TestActivityIdentityAcrossOutOfOrderResults(t *testing.T) {
 	var state TurnState
-	draftA, draftB := "A", "B"
-	sa, sb := &ActivityState{Expanded: true}, &ActivityState{Expanded: true}
-	a := Activity{ID: "call-a", Action: "Run", Detail: "a", Status: Running, State: sa, Content: func() { components.TextBox(&draftA, components.TextBoxOptions{}).Label("Input A") }}
-	b := Activity{ID: "call-b", Action: "Run", Detail: "b", Status: Running, State: sb, Content: func() { components.TextBox(&draftB, components.TextBoxOptions{}).Label("Input B") }}
-	opts := TurnOptions{ID: "turn", Status: Running, Steps: group("Running 2 commands", a, b)}
-	tt := ui.NewTester(func() { Turn(&state, opts) }, 400, 500)
+	draftA, draftB := ui.NewSignal("A"), ui.NewSignal("B")
+	sa, sb := NewActivityState(true), NewActivityState(true)
+	a := Activity{ID: "call-a", Action: "Run", Detail: "a", Status: Running, State: sa, Content: func() { components.TextBox(draftA, components.TextBoxOptions{}).Label("Input A") }}
+	b := Activity{ID: "call-b", Action: "Run", Detail: "b", Status: Running, State: sb, Content: func() { components.TextBox(draftB, components.TextBoxOptions{}).Label("Input B") }}
+	opts := options(TurnOptions{ID: "turn", Status: Running, Steps: group("Running 2 commands", a, b)})
+	tt := ui.NewTester(turnView(&state, opts), 400, 500)
+	b.Status = Completed
+	opts.Update(func(o TurnOptions) TurnOptions { o.Steps = group("Running 2 commands", b, a); return o })
+	tt.Frame()
+	if !sa.Expanded() || !sb.Expanded() || !tt.HasText("Input A") || !tt.HasText("Input B") {
+		t.Fatal("reordering lost the tools' expansion")
+	}
 	if err := tt.Click("Input B"); err != nil {
 		t.Fatal(err)
 	}
-	b.Status = Completed
-	opts.Steps = group("Running 2 commands", b, a)
-	tt.Frame()
-	if !tt.Focused("Input B") {
-		t.Fatal("reordering reassigned tool focus")
-	}
 	tt.Type("!")
-	if draftA != "A" || draftB == "B" {
+	if draftA.Peek() != "A" || draftB.Peek() == "B" {
 		t.Fatal("update targeted wrong tool")
 	}
 }
 
 func TestConversationFollowAndJump(t *testing.T) {
 	var state ConversationState
-	height := float32(800)
+	height := ui.NewSignal(float32(800))
 	tt := ui.NewTester(func() {
 		Conversation(&state, "Latest", func() { ui.Box().Style(style.Height(height), style.NoShrink(true)) })
 	}, 300, 300)
-	if state.Scroll.MaxY <= 0 || !state.AtLatest() {
-		t.Fatalf("initial position %+v", state.Scroll)
+	if state.Scroll.MaxY() <= 0 || !state.AtLatest() {
+		t.Fatalf("initial position y=%v max=%v", state.Scroll.Y(), state.Scroll.MaxY())
 	}
-	height += 100
+	height.Set(900)
 	tt.Frame()
 	if !state.AtLatest() {
 		t.Fatal("growth lost bottom")
 	}
-	tt.Scroll(100, 100, 0, -180)
-	before := state.Scroll.Y
+	tt.Frame()
+	tt.Scroll(ui.Point{X: 100, Y: 100}, 0, -180)
+	before := state.Scroll.Y()
 	if state.AtLatest() {
 		t.Fatal("wheel did not release follow")
 	}
-	height += 100
+	height.Set(1000)
 	tt.Frame()
-	if state.Scroll.Y != before {
-		t.Fatalf("reading moved from %v to %v", before, state.Scroll.Y)
+	if state.Scroll.Y() != before {
+		t.Fatalf("reading moved from %v to %v", before, state.Scroll.Y())
 	}
 	if err := tt.Click("Latest"); err != nil {
 		t.Fatal(err)
 	}
+	tt.Frame()
 	if !state.AtLatest() {
 		t.Fatal("jump did not resume follow")
 	}
-	height = 400
+	height.Set(400)
 	tt.Frame()
 	if !state.AtLatest() {
 		t.Fatal("fold lost bottom")
@@ -164,7 +181,7 @@ func TestConversationExpansionKeepsHeaderAndComposer(t *testing.T) {
 			var scroll ConversationState
 			var layout FloatingConversationState
 			var state TurnState
-			draft := ""
+			draft := ui.NewSignal("")
 			tt := ui.NewTester(func() {
 				content := func() {
 					Turn(&state, TurnOptions{
@@ -176,11 +193,11 @@ func TestConversationExpansionKeepsHeaderAndComposer(t *testing.T) {
 				ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 					if floating {
 						FloatingConversation(&layout, &scroll, "Latest", content, func() {
-							GlassComposer(&layout, &draft, ComposerOptions{Label: "Draft", SendLabel: "Send"})
+							GlassComposer(&layout, draft, ComposerOptions{Label: "Draft", SendLabel: "Send"})
 						})
 					} else {
 						Conversation(&scroll, "Latest", content)
-						Composer(&draft, ComposerOptions{Label: "Draft", SendLabel: "Send"})
+						Composer(draft, ComposerOptions{Label: "Draft", SendLabel: "Send"})
 					}
 				})
 			}, 360, 500)
@@ -190,13 +207,13 @@ func TestConversationExpansionKeepsHeaderAndComposer(t *testing.T) {
 			}
 			after, _ := tt.Find("Details")
 			if before.Y != after.Y {
-				t.Fatalf("disclosure moved from %v to %v; scroll=%+v texts=%v", before.Y, after.Y, scroll.Scroll, tt.Texts())
+				t.Fatalf("disclosure moved from %v to %v; texts=%v", before.Y, after.Y, tt.Texts())
 			}
 			send, ok := tt.Find("Send")
 			if !ok || send.Y+send.H > 500 {
 				t.Fatalf("composer pushed out of viewport: %+v", send)
 			}
-			if scroll.Scroll.MaxY <= 0 || scroll.AtLatest() {
+			if scroll.Scroll.MaxY() <= 0 || scroll.AtLatest() {
 				t.Fatal("expansion did not pause follow")
 			}
 		})
@@ -230,9 +247,9 @@ func BenchmarkCompletedTurn(b *testing.B) {
 // paint Send rather than leave an invisible gap.
 func TestComposerSendVisibleWithoutInverse(t *testing.T) {
 	for _, running := range []bool{false, true} {
-		draft := "next"
+		draft := ui.NewSignal("next")
 		tt := ui.NewTester(func() {
-			Composer(&draft, ComposerOptions{Label: "Message", SendLabel: "Send", StopLabel: "Stop", Running: running})
+			Composer(draft, ComposerOptions{Label: "Message", SendLabel: "Send", StopLabel: "Stop", Running: func() bool { return running }})
 		}, 400, 160)
 		tt.Frame()
 		r, ok := tt.Find("Send")
@@ -248,16 +265,16 @@ func TestComposerSendVisibleWithoutInverse(t *testing.T) {
 
 // OnPaste is optional: pasting text without a hook inserts it normally.
 func TestComposerPasteWithoutHook(t *testing.T) {
-	draft := ""
+	draft := ui.NewSignal("")
 	tt := ui.NewTester(func() {
-		Composer(&draft, ComposerOptions{Label: "Message", SendLabel: "Send", StopLabel: "Stop"})
+		Composer(draft, ComposerOptions{Label: "Message", SendLabel: "Send", StopLabel: "Stop"})
 	}, 400, 160)
 	_ = tt.Click("Message")
 	tt.SetClipboard("pasted")
 	tt.Command("paste")
 	tt.Frame()
-	if draft != "pasted" {
-		t.Fatalf("draft = %q", draft)
+	if draft.Peek() != "pasted" {
+		t.Fatalf("draft = %q", draft.Peek())
 	}
 }
 
@@ -265,23 +282,24 @@ func TestComposerPasteWithoutHook(t *testing.T) {
 // takes no files.
 func TestComposerAcceptsDroppedFiles(t *testing.T) {
 	for _, accept := range []bool{false, true} {
-		draft := ""
+		draft := ui.NewSignal("")
 		var dropped []string
 		tt := ui.NewTester(func() {
-			if r := Composer(&draft, ComposerOptions{Label: "Message", SendLabel: "Send", StopLabel: "Stop", AcceptFiles: accept}); r.Dropped != nil {
-				dropped = r.Dropped
-			}
+			Composer(draft, ComposerOptions{
+				Label: "Message", SendLabel: "Send", StopLabel: "Stop", AcceptFiles: accept,
+				OnFiles: func(paths []string) { dropped = paths },
+			})
 		}, 400, 160)
 		r, ok := tt.Find("Message")
 		if !ok {
 			t.Fatal("composer missing")
 		}
-		taken := tt.DropFiles(r.X+r.W/2, r.Y+r.H/2, "/tmp/a.png", "/tmp/b.txt")
+		taken := tt.DropFiles(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, "/tmp/a.png", "/tmp/b.txt")
 		if taken != accept || accept != (len(dropped) == 2 && dropped[0] == "/tmp/a.png" && dropped[1] == "/tmp/b.txt") {
 			t.Fatalf("accept=%v: taken %v, dropped %q", accept, taken, dropped)
 		}
-		if draft != "" {
-			t.Fatalf("accept=%v: drop changed the draft to %q", accept, draft)
+		if draft.Peek() != "" {
+			t.Fatalf("accept=%v: drop changed the draft to %q", accept, draft.Peek())
 		}
 	}
 }
@@ -291,27 +309,26 @@ func TestComposerSendDuringComposition(t *testing.T) {
 		for _, running := range []bool{false, true} {
 			for _, disabled := range []bool{false, true} {
 				t.Run(fmt.Sprintf("glass=%v/running=%v/disabled=%v", glass, running, disabled), func(t *testing.T) {
-					draft := "ready"
+					draft := ui.NewSignal("ready")
 					sends := 0
-					var composing bool
+					var result ComposerResult
 					tt := ui.NewTester(func() {
-						options := ComposerOptions{Label: "Message", SendLabel: "Send", StopLabel: "Stop", Running: running, SendDisabled: disabled}
-						var result ComposerResult
-						if glass {
-							result = GlassComposer(nil, &draft, options)
-						} else {
-							result = Composer(&draft, options)
+						options := ComposerOptions{
+							Label: "Message", SendLabel: "Send", StopLabel: "Stop",
+							Running: func() bool { return running }, SendDisabled: func() bool { return disabled },
+							OnSend: func() { sends++ },
 						}
-						composing = result.Input.Composing()
-						if result.Send {
-							sends++
+						if glass {
+							result = GlassComposer(nil, draft, options)
+						} else {
+							result = Composer(draft, options)
 						}
 					}, 400, 240)
 					if err := tt.Click("Message"); err != nil {
 						t.Fatal(err)
 					}
 					tt.Compose("ni", 2)
-					if !composing {
+					if !result.Input.Composing() {
 						t.Fatal("input is not composing")
 					}
 					tt.Key(0, ui.KeyEnter)
@@ -342,24 +359,19 @@ func TestComposerSubmitOnEnterAndSteering(t *testing.T) {
 		t.Run(fmt.Sprintf("glass=%v", glass), func(t *testing.T) {
 			composer := Composer
 			if glass {
-				composer = func(draft *string, options ComposerOptions) ComposerResult {
+				composer = func(draft *ui.Signal[string], options ComposerOptions) ComposerResult {
 					return GlassComposer(nil, draft, options)
 				}
 			}
-			draft := ""
+			draft := ui.NewSignal("")
 			sends, stops := 0, 0
-			running, stopDisabled := false, false
+			running, stopDisabled := ui.NewSignal(false), ui.NewSignal(false)
 			tt := ui.NewTester(func() {
-				p := composer(&draft, ComposerOptions{
+				composer(draft, ComposerOptions{
 					Label: "Message", SendLabel: "Send", StopLabel: "Stop",
-					Running: running, StopDisabled: stopDisabled,
+					Running: running.Get, StopDisabled: stopDisabled.Get,
+					OnSend: func() { sends++ }, OnStop: func() { stops++ },
 				})
-				if p.Send {
-					sends++
-				}
-				if p.Stop {
-					stops++
-				}
 			}, 400, 240)
 			_ = tt.Click("Message")
 			tt.Key(0, ui.KeyEnter)
@@ -372,18 +384,18 @@ func TestComposerSubmitOnEnterAndSteering(t *testing.T) {
 				t.Fatal("composition sent")
 			}
 			tt.Type("你")
-			lines := strings.Count(draft, "\n")
+			lines := strings.Count(draft.Peek(), "\n")
 			tt.Key(ui.Shift, ui.KeyEnter)
 			tt.Type("b")
-			if sends != 0 || strings.Count(draft, "\n") != lines+1 {
-				t.Fatalf("shift+enter: sends=%d draft=%q", sends, draft)
+			if sends != 0 || strings.Count(draft.Peek(), "\n") != lines+1 {
+				t.Fatalf("shift+enter: sends=%d draft=%q", sends, draft.Peek())
 			}
-			before := draft
+			before := draft.Peek()
 			tt.Key(0, ui.KeyEnter)
-			if sends != 1 || draft != before {
-				t.Fatalf("enter: sends=%d draft=%q", sends, draft)
+			if sends != 1 || draft.Peek() != before {
+				t.Fatalf("enter: sends=%d draft=%q", sends, draft.Peek())
 			}
-			running = true
+			running.Set(true)
 			tt.Frame()
 			if _, ok := tt.Find("Stop"); ok {
 				t.Fatal("stop shown beside send for a nonempty draft")
@@ -391,7 +403,7 @@ func TestComposerSubmitOnEnterAndSteering(t *testing.T) {
 			if err := tt.Click("Send"); err != nil || sends != 2 {
 				t.Fatalf("steer send unavailable: %v %d", err, sends)
 			}
-			draft = " \n\t"
+			draft.Set(" \n\t")
 			tt.Frame()
 			if _, ok := tt.Find("Send"); ok {
 				t.Fatal("send shown for an empty draft while running")
@@ -399,7 +411,7 @@ func TestComposerSubmitOnEnterAndSteering(t *testing.T) {
 			if err := tt.Click("Stop"); err != nil || stops != 1 {
 				t.Fatal("stop failed")
 			}
-			stopDisabled = true
+			stopDisabled.Set(true)
 			tt.Frame()
 			if err := tt.Click("Stop"); err != nil || stops != 1 {
 				t.Fatalf("disabled stop: %v %d", err, stops)

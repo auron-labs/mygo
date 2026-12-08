@@ -15,20 +15,19 @@ const shimmerPeriod = 1800 * time.Millisecond
 // Shimmer draws a single line of text of size in color with a highlight
 // sweeping across it, marking ongoing work such as a live activity title.
 // It keeps its natural width unless the caller lets it shrink, for example
-// with Shrink(1).MinWidth(0); text that then does not fit ends in an
+// with s.Shrink(1) and s.MinWidth(0); text that then does not fit ends in an
 // ellipsis. Only drawing animates; the text is shaped once per build.
 // Reduced Motion shows plain text.
 func Shimmer(text string, size float32, color, highlight s.Color) ui.Element {
-	c := ui.Current()
-	if c.Preferences().ReduceMotion {
-		return components.Text(text).Shrink(0).SingleLine().Ellipsis("…").FontSize(size).TextColor(color)
+	// Read once as it is built, as the text is shaped once.
+	if ui.Untrack(func() bool { return ui.Current().Preferences().ReduceMotion }) {
+		return components.Text(text).Style(s.Shrink(0), s.SingleLine(true), s.Ellipsis("…"), s.FontSize(size), s.TextColor(color))
 	}
 	font := ui.Font{Size: size}
 	glyphs := ui.Shape(text, font)
 	width := advance(glyphs)
 	ellipsis := ui.Shape("…", font)
 	m := font.Metrics()
-	// TODO(mygo 1.0): .Size(width) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	return ui.Box().Label(text).Style(s.Width(width), s.Height(m.Ascent+m.Descent), s.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
 		p.RepaintAfter(33 * time.Millisecond)
 		shown, w := glyphs, width

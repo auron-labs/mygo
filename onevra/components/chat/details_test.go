@@ -10,26 +10,27 @@ import (
 )
 
 func TestIndependentLazyActivityDetails(t *testing.T) {
-	var a, b ActivityState
+	a, b := NewActivityState(false), NewActivityState(false)
 	builds := [2]int{}
 	var turn TurnState
 	g := &GroupState{}
-	opts := TurnOptions{ID: "turn", Status: Running, Steps: []Step{{ID: "g", Title: "Ran 2 tools", Group: g, Activities: []Activity{
-		{ID: "a", Action: "Read", Detail: "a.go", State: &a, Content: func() { builds[0]++; components.Text("Read output") }},
-		{ID: "b", Action: "Run", Detail: "ls", State: &b, MaxHeight: 100, Content: func() { builds[1]++; ui.Box().Style(s.Height(900), s.NoShrink(true)) }},
-	}}}}
-	tt := ui.NewTester(func() { Turn(&turn, opts) }, 400, 400)
+	opts := options(TurnOptions{ID: "turn", Status: Running, Steps: []Step{{ID: "g", Title: "Ran 2 tools", Group: g, Activities: []Activity{
+		{ID: "a", Action: "Read", Detail: "a.go", State: a, Content: func() { builds[0]++; components.Text("Read output") }},
+		{ID: "b", Action: "Run", Detail: "ls", State: b, MaxHeight: 100, Content: func() { builds[1]++; ui.Box().Style(s.Height(900), s.NoShrink(true)) }},
+	}}}})
+	tt := ui.NewTester(turnView(&turn, opts), 400, 400)
 	if builds != [2]int{} {
 		t.Fatal("closed activity content built")
 	}
 	if err := tt.Click("Run ls"); err != nil {
 		t.Fatal(err)
 	}
-	if a.Expanded || !b.Expanded || builds[0] != 0 || b.Scroll.MaxY <= 0 {
+	tt.Frame()
+	if a.Expanded() || !b.Expanded() || builds[0] != 0 || b.Scroll.MaxY() <= 0 {
 		t.Fatal("independent bounded activity view failed")
 	}
 	// A settled group closes automatically but keeps activity state.
-	opts.Status = Failed
+	opts.Update(func(o TurnOptions) TurnOptions { o.Status = Failed; return o })
 	builds = [2]int{}
 	tt.Frame()
 	if builds != [2]int{} || tt.HasText("a.go") {
@@ -38,7 +39,7 @@ func TestIndependentLazyActivityDetails(t *testing.T) {
 	if err := tt.Click("Ran 2 tools"); err != nil {
 		t.Fatal(err)
 	}
-	if !b.Expanded || builds[1] == 0 {
+	if !b.Expanded() || builds[1] == 0 {
 		t.Fatal("group fold discarded activity state")
 	}
 }
@@ -52,13 +53,10 @@ func TestResultSummaryLimitsAndActions(t *testing.T) {
 	reviews := 0
 	selected := ""
 	tt := ui.NewTester(func() {
-		p := ResultSummary(&state, SummaryOptions{Title: "Results", ActionLabel: "Review", MoreLabel: "Show first 100", LessLabel: "Less", Items: items})
-		if p.Action {
-			reviews++
-		}
-		if p.SelectedID != "" {
-			selected = p.SelectedID
-		}
+		ResultSummary(&state, SummaryOptions{
+			Title: "Results", ActionLabel: "Review", MoreLabel: "Show first 100", LessLabel: "Less", Items: items,
+			OnAction: func() { reviews++ }, OnSelect: func(id string) { selected = id },
+		})
 	}, 400, 5000)
 	if tt.HasText("Artifact 3") {
 		t.Fatal("preview exceeds three items")
