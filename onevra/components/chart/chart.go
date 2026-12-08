@@ -4,13 +4,14 @@
 package chart
 
 import (
+	"maps"
 	"math"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/components"
-	"github.com/auron-labs/mygo/style"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -20,10 +21,10 @@ import (
 type Series struct {
 	ID, Label string
 	Values    []float64
-	Color     style.Color
+	Color     s.Color
 }
 
-// Data is borrowed for the frame and never modified by a chart.
+// Data is borrowed while a chart shows it and never modified by a chart.
 type Data struct {
 	Labels []string
 	Series []Series
@@ -34,23 +35,77 @@ type Data struct {
 type Slice struct {
 	ID, Label string
 	Value     float64
-	Color     style.Color
+	Color     s.Color
 }
 
-// State retains interaction between frames. Index is a category (or original
-// slice) index, with -1 meaning no selection; its zero value selects the first.
-// Hidden records series hidden by Cartesian legends, keyed by Series.ID.
-// Keep separate state per chart. Nil state uses element-local storage instead.
+// dataSource is what a Cartesian chart takes as its data: the data, or a
+// function, signal or memo giving it, which the chart follows.
+type dataSource interface {
+	Data | func() Data | *ui.Signal[Data] | *ui.Memo[Data]
+}
+
+// slicesSource is what a donut, bubble or split bar takes as its slices, as
+// dataSource.
+type slicesSource interface {
+	[]Slice | func() []Slice | *ui.Signal[[]Slice] | *ui.Memo[[]Slice]
+}
+
+func dataOf[V dataSource](v V) func() Data {
+	switch x := any(v).(type) {
+	case func() Data:
+		return x
+	case *ui.Signal[Data]:
+		return x.Get
+	case *ui.Memo[Data]:
+		return x.Get
+	}
+	d := any(v).(Data)
+	return func() Data { return d }
+}
+
+func slicesOf[V slicesSource](v V) func() []Slice {
+	switch x := any(v).(type) {
+	case func() []Slice:
+		return x
+	case *ui.Signal[[]Slice]:
+		return x.Get
+	case *ui.Memo[[]Slice]:
+		return x.Get
+	}
+	d := any(v).([]Slice)
+	return func() []Slice { return d }
+}
+
+// State retains interaction. Index is a category (or original slice) index,
+// with -1 meaning no selection. Hidden records series hidden by Cartesian
+// legends, keyed by Series.ID. Make it with NewState and keep separate state
+// per chart; a nil state makes one for the chart. Fields left nil by a State
+// literal start as Index 0, which selects the first, and nothing hidden.
 type State struct {
-	Index  int
-	Hidden map[string]bool
+	Index  *ui.Signal[int]
+	Hidden *ui.Signal[map[string]bool]
+}
+
+// NewState returns state with nothing selected and nothing hidden.
+func NewState() *State {
+	return &State{Index: ui.NewSignal(-1), Hidden: ui.NewSignalFunc(map[string]bool(nil), nil)}
+}
+
+// complete gives the signals a State literal left nil.
+func (st *State) complete() {
+	if st.Index == nil {
+		st.Index = ui.NewSignal(0)
+	}
+	if st.Hidden == nil {
+		st.Hidden = ui.NewSignalFunc(map[string]bool(nil), nil)
+	}
 }
 
 // Value describes one visible value in a selection.
 type Value struct {
 	ID, Label string
 	Value     float64
-	Color     style.Color
+	Color     s.Color
 }
 
 // Selection is passed to Detail. Index is -1 when nothing is selected.
@@ -68,7 +123,8 @@ type Selection struct {
 // pointer over the plot or sits beside a selection the keyboard made; it is
 // called only while the tooltip shows. Empty replaces the empty plot,
 // including when all series are hidden; legends remain available. With no
-// Empty slot, EmptyText is shown (default "—").
+// Empty slot, EmptyText is shown (default "—"). Options are read when the
+// chart is made.
 type Options struct {
 	Label, Description, EmptyText string
 	PlotHeight                    float32
@@ -85,36 +141,54 @@ type Options struct {
 }
 
 // Bar draws grouped bars with a zero baseline, including negative values.
-func Bar(state *State, data Data, opts Options) ui.Element {
-	return cartesian(state, data, opts, bars)
+// Give it a signal, memo or function as its data to change them.
+func Bar[V dataSource](state *State, data V, opts Options) ui.Element {
+	return cartesian(state, dataOf(data), opts, bars)
 }
 
 // Line draws monotone lines, breaking paths at missing values.
-func Line(state *State, data Data, opts Options) ui.Element {
-	return cartesian(state, data, opts, lines)
+func Line[V dataSource](state *State, data V, opts Options) ui.Element {
+	return cartesian(state, dataOf(data), opts, lines)
 }
 
 // Area draws overlapping, translucent areas from zero to each series.
 // Use StackedBar for additive totals; areas are not stacked.
-func Area(state *State, data Data, opts Options) ui.Element {
-	return cartesian(state, data, opts, areas)
+func Area[V dataSource](state *State, data V, opts Options) ui.Element {
+	return cartesian(state, dataOf(data), opts, areas)
 }
 
 // StackedBar stacks positive and negative values separately around zero.
-func StackedBar(state *State, data Data, opts Options) ui.Element {
-	return cartesian(state, data, opts, stacks)
+func StackedBar[V dataSource](state *State, data V, opts Options) ui.Element {
+	return cartesian(state, dataOf(data), opts, stacks)
+}
+
+// themed gives style attributes that depend on the theme, which they read
+// again when it changes.
+func themed(attrs func(t *ui.Theme) s.Attr) s.Attr {
+	return s.Dynamic(func() s.Attr { return attrs(ui.Current().Theme()) })
+}
+
+// space is n of the theme's spacing units, as a value a style follows.
+func space(n float32) func() float32 {
+	return func() float32 { return ui.Current().Theme().Space(n) }
+}
+
+// fontSize is the theme's font size plus add, as a value a style follows.
+func fontSize(add float32) func() float32 {
+	return func() float32 { return ui.Current().Theme().FontSize + add }
+}
+
+// fontScale is the theme's font size times k, as a value a style follows.
+func fontScale(k float32) func() float32 {
+	return func() float32 { return ui.Current().Theme().FontSize * k }
 }
 
 func frame(state *State) (ui.Element, *State) {
-	c := ui.Current()
-	// TODO(mygo 1.0): .Gap(c.Theme().Space(3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	e := ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.Gap(c.Theme().Space(3)))
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if state == nil {
-		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-		state = ui.Local(e, "onevra.chart", func() State { return State{Index: -1} })
+		state = NewState()
 	}
-	return e, state
+	state.complete()
+	return ui.Column().Style(s.Width(s.Fill), s.MinWidth(0), s.Gap(space(3))), state
 }
 
 func plotHeight(opts Options) float32 {
@@ -125,8 +199,7 @@ func plotHeight(opts Options) float32 {
 }
 
 func empty(opts Options) {
-	// TODO(mygo 1.0): .Height(plotHeight(opts)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Column().Style(style.Width(style.Fill), style.Height(plotHeight(opts)), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(plotHeight(opts)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 		if opts.Empty != nil {
 			opts.Empty()
 			return
@@ -135,7 +208,7 @@ func empty(opts Options) {
 		if text == "" {
 			text = "—"
 		}
-		components.Text(text).TextColor(style.Palette.TextMuted)
+		ui.Text(text).Style(s.TextColor(s.Palette.TextMuted))
 	})
 }
 
@@ -154,17 +227,16 @@ func describe(opts Options, selection Selection) string {
 	return strings.Join(parts, "; ")
 }
 
-func swatch(color style.Color) {
-	ui.Box().Style(style.Width(8), style.Height(8), style.NoShrink(true), style.Radius(3), style.Background(color))
+func swatch(color s.Color) {
+	ui.Box().Style(s.Width(8), s.Height(8), s.NoShrink(true), s.Radius(3), s.Background(color))
 }
 
-func color(index int, override style.Color) style.Color {
-	c := ui.Current()
-	if override != (style.Color{}) {
+// colorIn returns the series color at index in theme t, or override when set.
+func colorIn(t *ui.Theme, index int, override s.Color) s.Color {
+	if override != (s.Color{}) {
 		return override
 	}
-	t := c.Theme()
-	palette := [...]style.Color{style.Palette.Accent, style.Hex("#6b9483"), style.Hex("#718eac"), style.Hex("#a286a5"), style.Hex("#b09b67"), style.Hex("#819b9e")}
+	palette := [...]s.Color{t.Accent, s.Hex("#6b9483"), s.Hex("#718eac"), s.Hex("#a286a5"), s.Hex("#b09b67"), s.Hex("#819b9e")}
 	value := palette[index%len(palette)]
 	if t.Dark {
 		return value.Mix(t.Text, .23)
@@ -182,45 +254,56 @@ func valueAt(series Series, index int) (float64, bool) {
 	return v, finite(v)
 }
 
-func seriesLegend(state *State, data Data) {
+// measure returns the size of spans laid out on one line, as a Painter's
+// RichText paints them.
+func measure(t *ui.Theme, spans ...ui.Span) (w, h float32) {
+	base := s.FontSize(t.FontSize)
+	if t.Font != "" {
+		base = s.Of(s.Font(t.Font), base)
+	}
+	l := ui.ShapeRichText(spans, base, 0)
+	return l.Width, l.Height
+}
+
+// seriesLegend lists the series, whose buttons switch each off or back on.
+func seriesLegend(state *State, read func() Data) {
 	c := ui.Current()
-	t := c.Theme()
-	// TODO(mygo 1.0): .Gap(t.Space(1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Row().Style(style.Width(style.Fill), style.MinWidth(0), style.Wrap(true), style.Gap(t.Space(1))).Children(func() {
-		for j, s := range data.Series {
-			ui.Box().Key(s.ID).Style(style.MaxWidth(style.Percent(100))).Children(func() {
-				visible := !state.Hidden[s.ID]
-				b := legendButton(s.Label, visible)
-				b.Children(func() {
-					shade := color(j, s.Color)
-					if !visible {
-						shade = style.Palette.Border
-					}
-					swatch(shade)
-					components.Text(s.Label).FontSize(t.FontSize - 1)
+	ui.Row().Style(s.Width(s.Fill), s.MinWidth(0), s.Wrap(true), s.Gap(space(1))).Children(func() {
+		ui.Dynamic(func() {
+			for j, series := range read().Series {
+				visible := func() bool { return !state.Hidden.Get()[series.ID] }
+				ui.Box().Key(series.ID).Style(s.MaxWidth(s.Percent(100))).Children(func() {
+					legendButton(series.Label, visible).Children(func() {
+						ui.Box().Style(s.NoShrink(true), s.Width(8), s.Height(8), s.Radius(3), s.Background(func() s.Color {
+							if !visible() {
+								return c.Theme().Border
+							}
+							return colorIn(c.Theme(), j, series.Color)
+						}))
+						ui.Text(series.Label).Style(s.FontSize(fontSize(-1)))
+					}).OnClick(func() {
+						hidden := maps.Clone(state.Hidden.Peek())
+						if hidden == nil {
+							hidden = make(map[string]bool)
+						}
+						hidden[series.ID] = visible()
+						state.Hidden.Set(hidden)
+					})
 				})
-				// TODO(mygo 1.0): this handler changes state.Hidden, state.Hidden[s.ID], which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-				b.OnClick(func() {
-					if state.Hidden == nil {
-						state.Hidden = make(map[string]bool)
-					}
-					state.Hidden[s.ID] = visible
-					// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-					c.Invalidate()
-				})
-			})
-		}
+			}
+		})
 	})
 }
 
-func legendButton(label string, selected bool) ui.Element {
-	c := ui.Current()
-	t := c.Theme()
-	b := components.Button("", components.ButtonGhost).Label(label).Selected(selected).
-		Padding(t.Space(1), t.Space(2)).Gap(t.Space(1.5)).MaxWidthPercent(100).
-		TextColor(style.Palette.TextMuted).Background(style.Color{})
-	if selected {
-		b.Background(style.Palette.Text.Alpha(.045)).TextColor(style.Palette.Text)
-	}
-	return b
+// legendButton is a ghost button that reads as pressed while selected.
+func legendButton[V ui.StringValue](label V, selected func() bool) ui.Element {
+	return components.Button("", components.ButtonGhost).Label(label).Selected(selected).Style(
+		s.MaxWidth(s.Percent(100)),
+		themed(func(t *ui.Theme) s.Attr { return s.Of(s.Padding(t.Space(1), t.Space(2)), s.Gap(t.Space(1.5))) }),
+		s.Dynamic(func() s.Attr {
+			if selected() {
+				return s.Of(s.Background(s.Palette.Text.Alpha(.045)), s.TextColor(s.Palette.Text))
+			}
+			return s.Of(s.Background(s.Transparent), s.TextColor(s.Palette.TextMuted))
+		}))
 }

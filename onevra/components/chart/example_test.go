@@ -9,14 +9,14 @@ import (
 )
 
 func ExampleLine() {
-	state := chart.State{Index: -1}
+	state := chart.NewState()
 	data := chart.Data{
 		Labels: []string{"Mon", "Tue", "Wed"},
 		Series: []chart.Series{{ID: "hours", Label: "Hours", Values: []float64{4, 6, 5}}},
 	}
 	view := func() {
 		theme.Apply()
-		chart.Line(&state, data, chart.Options{
+		chart.Line(state, data, chart.Options{
 			Label: "Daily hours", Description: "Use arrow keys to explore", EmptyText: "No data",
 			FormatValue: func(v float64) string { return fmt.Sprintf("%g h", v) },
 		})
@@ -26,6 +26,6 @@ func ExampleLine() {
 	tt.Key(0, ui.KeyTab)
 	tt.Key(0, ui.KeyHome)
 	tt.Key(0, ui.KeyRight)
-	fmt.Println(state.Index)
+	fmt.Println(state.Index.Peek())
 	// Output: 1
 }
