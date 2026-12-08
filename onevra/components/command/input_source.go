@@ -11,7 +11,6 @@ var ErrInputSourceUnavailable = errors.New("command: input source unavailable")
 
 type inputSourceSession struct {
 	attempted bool
-	waited    bool
 	restore   func() error
 }
 

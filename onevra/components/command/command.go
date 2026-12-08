@@ -29,23 +29,26 @@ type Item struct {
 }
 
 // State is retained by the host for one command view; do not copy it after use.
-// Query and ActiveID may be updated by the host. When the query or results
+// Query and ActiveID are signals the host may set; the view makes them when
+// they are nil, so the zero value is ready to use. When the query or results
 // change, the first available command becomes active and the results scroll to
-// the top, unless the host also set ActiveID. The zero value is ready to use.
-// Closing a dialog preserves the query; hosts choose when to reset it.
+// the top, unless the host also set ActiveID. Closing a dialog preserves the
+// query; hosts choose when to reset it.
 type State struct {
 	// InputSourceError records the last selection or restoration failure.
 	// A failure never prevents searching. It is cleared on the next attempt.
 	InputSourceError      error
 	inputSource           inputSourceSession
-	Query                 string
-	ActiveID              string
+	Query                 *ui.Signal[string]
+	ActiveID              *ui.Signal[string]
 	scroll                components.ListState
 	lastQuery, lastActive string
 	lastIDs               []string
 	lastIndex             int
-	composing             bool
-	refocus               bool
+	// focus moves focus to the search field of the view built last; refocus
+	// asks the view not yet built to do so as it shows.
+	focus   func()
+	refocus bool
 }
 
 // Options supplies application text, results and activation behavior.
@@ -64,14 +67,15 @@ type Options struct {
 	// The zero value shows the results area immediately.
 	ExpandOnSearch bool
 	// Filter replaces the package Filter for synchronous local matching. It
-	// receives this frame's query and must not modify items. Nil uses Filter.
+	// receives the current query and must not modify items. Nil uses Filter.
 	Filter func(items []Item, query string) []Item
 	// PreFiltered uses host-supplied matches instead of applying a filter.
 	// For asynchronous search, the host owns cancellation and stale-result checks.
 	PreFiltered bool
 	// Loading and Error replace results and suppress activation. Error wins.
-	Loading bool
-	Error   string
+	// Nil means not loading and no error; the view follows what they read.
+	Loading ui.Reader[bool]
+	Error   ui.Reader[string]
 	// Empty labels use Onevra's catalog in the window's language.
 	SearchLabel, Placeholder, ResultsLabel, EmptyText, LoadingText string
 	// OnActivate runs on the UI thread for Enter or a single click. The host
@@ -135,40 +139,57 @@ func grouped(items []Item) []Item {
 	return out
 }
 
-// Focus moves keyboard focus to the search field when the view is next built,
-// for example after the host shows a hidden window. CommandDialog focuses
-// search on opening without it.
-func (s *State) Focus() { s.refocus = true }
+// Focus moves keyboard focus to the search field, or as the view next shows
+// if it is not built, for example after the host shows a hidden window.
+// CommandDialog focuses search on opening without it.
+func (s *State) Focus() {
+	if s.focus != nil {
+		s.focus()
+		return
+	}
+	s.refocus = true
+}
 
-// sync reconciles ActiveID with this frame's results. When the query or the
+func (s *State) ensure() {
+	if s.Query == nil {
+		s.Query = ui.NewSignal("")
+	}
+	if s.ActiveID == nil {
+		s.ActiveID = ui.NewSignal("")
+	}
+}
+
+// sync reconciles ActiveID with the current results. When the query or the
 // results change, the first available command becomes active and the list
 // returns to the top, unless the host chose ActiveID itself since last frame.
 func (s *State) sync(items []Item) int {
-	changed := s.Query != s.lastQuery || len(items) != len(s.lastIDs)
+	query, activeID := s.Query.Peek(), s.ActiveID.Peek()
+	changed := query != s.lastQuery || len(items) != len(s.lastIDs)
 	for i := 0; !changed && i < len(items); i++ {
 		changed = items[i].ID != s.lastIDs[i]
 	}
-	top := changed && s.ActiveID == s.lastActive
+	top := changed && activeID == s.lastActive
 	if top {
-		s.ActiveID = ""
+		activeID = ""
 	}
 	index := -1
 	for i, item := range items {
-		if !item.Disabled && item.ID != "" && (index < 0 || item.ID == s.ActiveID) {
+		if !item.Disabled && item.ID != "" && (index < 0 || item.ID == activeID) {
 			index = i
-			if item.ID == s.ActiveID {
+			if item.ID == activeID {
 				break
 			}
 		}
 	}
-	s.ActiveID = ""
+	activeID = ""
 	if index >= 0 {
-		s.ActiveID = items[index].ID
+		activeID = items[index].ID
 	}
+	s.ActiveID.Set(activeID)
 	switch {
 	case top && index >= 0:
 		s.scroll.ScrollTo(0, style.Start)
-	case changed || s.ActiveID != s.lastActive || index != s.lastIndex:
+	case changed || activeID != s.lastActive || index != s.lastIndex:
 		if index >= 0 {
 			s.scroll.ScrollIntoView(index)
 		}
@@ -179,7 +200,7 @@ func (s *State) sync(items []Item) int {
 			s.lastIDs = append(s.lastIDs, item.ID)
 		}
 	}
-	s.lastQuery, s.lastActive = s.Query, s.ActiveID
+	s.lastQuery, s.lastActive = query, activeID
 	s.lastIndex = index
 	return index
 }
@@ -188,7 +209,7 @@ func (s *State) move(items []Item, delta int) {
 	i := s.sync(items)
 	for next := i + delta; next >= 0 && next < len(items); next += delta {
 		if !items[next].Disabled && items[next].ID != "" {
-			s.ActiveID = items[next].ID
+			s.ActiveID.Set(items[next].ID)
 			s.scroll.ScrollIntoView(next)
 			return
 		}
@@ -202,6 +223,22 @@ func fallback(value, defaultValue string) string {
 	return value
 }
 
-func resultsExpanded(s *State, options Options) bool {
-	return !options.ExpandOnSearch || strings.TrimSpace(s.Query) != ""
+// itemsOf returns a function reading the commands of an items value.
+func itemsOf[V ui.ListValue[Item]](items V) func() []Item {
+	switch x := any(items).(type) {
+	case []Item:
+		return func() []Item { return x }
+	case func() []Item:
+		return x
+	case *ui.Signal[[]Item]:
+		return x.Get
+	case *ui.Memo[[]Item]:
+		return x.Get
+	default:
+		return any(items).(*ui.Async[[]Item]).Get
+	}
+}
+
+func themed(attrs func(t *ui.Theme) style.Attr) style.Attr {
+	return style.Dynamic(func() style.Attr { return attrs(ui.Current().Theme()) })
 }

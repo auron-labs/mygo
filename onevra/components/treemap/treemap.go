@@ -6,6 +6,7 @@ package treemap
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -51,10 +52,10 @@ type Style struct {
 // State retains navigation between frames. Root is the branch drilled into,
 // "" for the whole tree; an unknown Root, or one without children, resets to
 // "". Active is the tile of the shown level the keyboard is on, "" for none.
-// Keep one per view; its zero value is ready. Nil state uses element-local
-// storage.
+// Both are signals the host may set; the view makes them when they are nil.
+// Keep one per view; its zero value is ready. A nil state is kept by the view.
 type State struct {
-	Root, Active string
+	Root, Active *ui.Signal[string]
 	view
 }
 
@@ -118,6 +119,7 @@ func Path(nodes []Node, id string) []Node {
 // level is the shown level: the branch drilled into, its path and children,
 // with the free space it leaves and its size.
 type level struct {
+	root   string
 	path   []*Node
 	nodes  []Node
 	color  style.Color
@@ -125,40 +127,68 @@ type level struct {
 	parent float64
 }
 
-// View builds the treemap.
-func View(state *State, nodes []Node, opts Options) ui.Element {
-	c := ui.Current()
-	t := c.Theme()
-	// TODO(mygo 1.0): .Gap(t.Space(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	root := ui.Column().Style(style.MinWidth(0), style.Gap(t.Space(2)))
-	if opts.Height > 0 {
-		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .FillWidth is an attribute now: put s.Width(s.Fill) in the element's Style, given a signal or a function of the state
-		root.FillWidth().Height(opts.Height)
-	} else {
-		// TODO(mygo 1.0): .Fill is an attribute now: put s.Width(s.Fill), s.Height(s.Fill) in the element's Style, given a signal or a function of the state
-		root.Fill()
+// NodeList is what View takes as its tree: a slice, or a function, signal or
+// memo giving one, which the view follows.
+type NodeList interface {
+	[]Node | func() []Node | *ui.Signal[[]Node] | *ui.Memo[[]Node]
+}
+
+func nodesOf[V NodeList](nodes V) func() []Node {
+	switch x := any(nodes).(type) {
+	case []Node:
+		return func() []Node { return x }
+	case func() []Node:
+		return x
+	case *ui.Signal[[]Node]:
+		return x.Get
+	default:
+		return any(nodes).(*ui.Memo[[]Node]).Get
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+}
+
+// themed makes style attributes from the window's theme, which follow it.
+func themed(attrs func(t *ui.Theme) style.Attr) style.Attr {
+	return style.Dynamic(func() style.Attr { return attrs(ui.Current().Theme()) })
+}
+
+// View builds the treemap. nodes may change while it shows; options are read
+// once.
+func View[V NodeList](state *State, nodes V, opts Options) ui.Element {
 	if state == nil {
-		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-		state = ui.Local(root, "onevra.treemap", func() State { return State{} })
+		state = &State{}
 	}
+	state.ensure()
+	read := nodesOf(nodes)
 	v := &state.view
-	v.begin(nodes, opts)
-	v.pointerClicks(state, nodes, opts)
-	shown := v.resolve(state, nodes)
+	// shown is the level on view, made again as the data, the root or the
+	// theme change. A root that cannot be drilled into is reset.
+	shown := ui.NewSignalFunc(level{}, nil)
+	ui.WatchFunc(func() level {
+		data := read()
+		v.begin(data, opts)
+		return v.resolve(state.Root.Get(), data)
+	}, func(l, _ level) {
+		shown.Set(l)
+		if l.root != state.Root.Peek() {
+			state.Root.Set(l.root)
+		}
+	}, nil)
+	hasData := ui.NewMemo(func() bool { return v.total(shown.Get().nodes) > 0 })
+
+	root := ui.Column().Style(style.MinWidth(0), themed(func(t *ui.Theme) style.Attr { return style.Gap(t.Space(2)) }))
+	if opts.Height > 0 {
+		root.Style(style.Width(style.Fill), style.Height(opts.Height))
+	} else {
+		root.Style(style.Width(style.Fill), style.Height(style.Fill))
+	}
 	root.Children(func() {
 		if !opts.HideHeader {
-			if v.header(state, shown, opts) {
-				shown = v.resolve(state, nodes)
-			}
+			v.header(state, shown, opts)
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if v.total(shown.nodes) <= 0 {
-			v.tiles, v.hovered = v.tiles[:0], -1
-			// TODO(mygo 1.0): .Padding(t.Space(6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Column().Style(style.Width(style.Fill), style.Grow(1), style.MinHeight(0), style.Align(style.Center), style.Justify(style.Center), style.Padding(t.Space(6))).Children(func() {
+		ui.Show(hasData, func() { v.canvas(state, shown, opts) }, func() {
+			v.tiles, v.hovered, v.placed = nil, -1, false
+			ui.Column().Style(style.Width(style.Fill), style.Grow(1), style.MinHeight(0), style.Align(style.Center), style.Justify(style.Center),
+				themed(func(t *ui.Theme) style.Attr { return style.Padding(t.Space(6)) })).Children(func() {
 				if opts.Empty != nil {
 					opts.Empty()
 					return
@@ -167,121 +197,219 @@ func View(state *State, nodes []Node, opts Options) ui.Element {
 				if text == "" {
 					text = "—"
 				}
-				components.Text(text).TextColor(style.Palette.TextMuted)
+				components.Text(text).Style(style.TextColor(style.Palette.TextMuted))
 			})
-			return
-		}
-		canvas := ui.Box().Key("onevra.treemap.canvas").Style(style.Width(style.Fill), style.Grow(1), style.MinHeight(0), style.Overflow(style.Clip)).
-			Focusable().Label(opts.Label).Description(opts.Description)
-		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-		canvas.HandleInput(v.input)
-		if opts.Menu != nil {
-			// The input handler chose the node as the menu was asked for; it
-			// stays the same when the menu builds again for the item chosen.
-			canvas.ContextMenu(func(m *ui.Menu) {
-				if v.menuID == "" {
-					return
-				}
-				if build := opts.Menu(v.menuID); build != nil {
-					build(m)
-				}
-			})
-		}
-		if v.keyboard(canvas, state, nodes, shown, opts) {
-			shown = v.resolve(state, nodes)
-		}
-		r := canvas.LayoutBounds()
-		if r.W <= 0 || r.H <= 0 {
-			// The first frame has no size to lay out in: build again once laid out.
-			// TODO(mygo 1.0): .Invisible is an attribute now: put s.Invisible(true) in the element's Style, given a signal or a function of the state
-			canvas.Invisible()
-			// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-			c.AnimationFrame()
-			return
-		}
-		v.width, v.height = r.W, r.H
-		v.place(state.Root, shown)
-		// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-		x, y, over := canvas.PointerPosition()
-		v.hovered = -1
-		if over && !v.zooming {
-			if v.hovered = v.hit(x, y); v.hovered >= 0 {
-				// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-				canvas.Cursor(style.CursorPointer)
-			}
-		}
-		hoverID := ""
-		if v.hovered >= 0 {
-			hoverID = v.tiles[v.hovered].id
-		}
-		if hoverID != v.hoverID {
-			v.hoverOut, v.hoverID, v.hoverStart = v.hoverID, hoverID, c.Now()
-		}
-		active := -1
-		for i, tl := range v.tiles {
-			if tl.parent < 0 && tl.id == state.Active {
-				active = i
-			}
-		}
-		if active < 0 {
-			state.Active = ""
-		} else if d, ok := v.detail(nodes, state.Active); ok {
-			canvas.Value(v.describe(d))
-		}
-		focused := canvas.FocusVisible()
-		canvas.Draw(func(p *ui.Painter, r ui.Rect) {
-			if r.W != v.width || r.H != v.height {
-				// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-				c.Invalidate()
-			}
-			v.draw(p, r, t, active, focused)
 		})
-		// As in charts, the tooltip follows the pointer while it moved last,
-		// and sits beside the active tile while the keyboard did.
-		if over && (!v.tipOver || x != v.tipX || y != v.tipY) {
-			v.tipPointer = true
-		} else if state.Active != v.activeID {
-			v.tipPointer = false
-		}
-		v.tipX, v.tipY, v.tipOver, v.activeID = x, y, over, state.Active
-		shownTip := -1
-		switch {
-		case v.tipPointer && v.hovered >= 0 && !v.pressed:
-			shownTip = v.hovered
-		case !v.tipPointer && active >= 0 && canvas.Focused() && !v.zooming:
-			shownTip = active
-		}
-		if shownTip >= 0 {
-			tl := v.tiles[shownTip]
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if d, ok := v.detail(nodes, tl.id); ok {
-				canvas.Children(func() {
-					var anchor ui.Element
-					if v.tipPointer {
-						// TODO(mygo 1.0): .Left(x) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						// TODO(mygo 1.0): .Top(y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						anchor = ui.Box().Style(style.Position(style.Absolute), style.Left(x), style.Top(y), style.Width(0), style.Height(0))
-					} else {
-						// TODO(mygo 1.0): .Left(tl.rect.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						// TODO(mygo 1.0): .Top(tl.rect.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						// TODO(mygo 1.0): .Size(tl.rect.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						anchor = ui.Box().Style(style.Position(style.Absolute), style.Left(tl.rect.X), style.Top(tl.rect.Y), style.Width(tl.rect.W), style.Height(tl.rect.H))
-					}
-					v.tip(anchor.PassThrough(), d, tl.color, opts)
-				})
-			}
-		}
 	})
 	return root
 }
 
-// resolve finds the shown level, resetting a Root that cannot be drilled into.
-func (v *view) resolve(state *State, nodes []Node) level {
-	path := find(nodes, state.Root)
-	if state.Root != "" && (path == nil || !v.branch(path[len(path)-1])) {
-		state.Root, path = "", nil
+// ensure makes the signals the host has not.
+func (s *State) ensure() {
+	if s.Root == nil {
+		s.Root = ui.NewSignal("")
 	}
-	l := level{path: path, nodes: nodes, parent: v.total(nodes)}
+	if s.Active == nil {
+		s.Active = ui.NewSignal("")
+	}
+}
+
+// canvas is the tiles, with the pointer, the keyboard, the context menu and
+// the tooltip.
+func (v *view) canvas(state *State, shown ui.Reader[level], opts Options) {
+	c := ui.Current()
+	canvas := ui.Box().Key("onevra.treemap.canvas").Focusable().Label(opts.Label).Description(opts.Description)
+	size := canvas.Size()
+	// hover is the deepest tile under the pointer, at ptr in the canvas,
+	// when over.
+	hover, ptr, over := ui.NewSignal(""), ui.NewSignal(ui.Point{}), ui.NewSignal(false)
+	pressed, pointerTip, settled := ui.NewSignal(false), ui.NewSignal(false), ui.NewSignal(0)
+
+	// laid counts the layouts, which place the tiles for the level and the
+	// size, drilling or morphing from the last.
+	laid := ui.NewSignal(0)
+	ui.WatchFunc(func() struct {
+		l  level
+		sz ui.Size
+	} {
+		return struct {
+			l  level
+			sz ui.Size
+		}{shown.Get(), size.Get()}
+	}, func(in struct {
+		l  level
+		sz ui.Size
+	}, _ struct {
+		l  level
+		sz ui.Size
+	}) {
+		v.width, v.height = in.sz.Width, in.sz.Height
+		if v.width <= 0 || v.height <= 0 {
+			v.tiles, v.placed = nil, false
+		} else {
+			v.place(in.l.root, in.l)
+		}
+		laid.Update(func(n int) int { return n + 1 })
+	}, nil)
+	updateHover := func() {
+		v.hovered = -1
+		if over.Peek() && !v.zooming {
+			p := ptr.Peek()
+			v.hovered = v.hit(p.X, p.Y)
+		}
+		id := ""
+		if v.hovered >= 0 {
+			id = v.tiles[v.hovered].id
+		}
+		if id != v.hoverID {
+			v.hoverOut, v.hoverID, v.hoverStart = v.hoverID, id, c.Now()
+			canvas.Repaint()
+		}
+		hover.Set(id)
+	}
+	// The active tile must be one of the shown level's, once they are laid out
+	// for the root.
+	ui.WatchFunc(func() int { state.Active.Get(); return laid.Get() }, func(int, int) {
+		active := state.Active.Peek()
+		if active != "" && len(v.tiles) > 0 && v.root == shown.Peek().root &&
+			!slices.ContainsFunc(v.tiles, func(tl tile) bool { return tl.parent < 0 && tl.id == active }) {
+			state.Active.Set("")
+		}
+	}, nil)
+	ui.Watch(state.Active.Get, func(string, string) { pointerTip.Set(false) })
+	ui.WatchFunc(func() struct{} {
+		laid.Get()
+		state.Active.Get()
+		return struct{}{}
+	}, func(struct{}, struct{}) {
+		updateHover()
+		canvas.Repaint()
+	}, nil)
+
+	canvas.Style(style.Width(style.Fill), style.Grow(1), style.MinHeight(0), style.Overflow(style.Clip),
+		style.Cursor(func() style.CursorShape {
+			if hover.Get() != "" {
+				return style.CursorPointer
+			}
+			return style.CursorDefault
+		}))
+	canvas.Value(func() string {
+		laid.Get()
+		if d, ok := v.detail(v.nodes, state.Active.Get()); ok {
+			return v.describe(d)
+		}
+		return ""
+	})
+	canvas.OnPointerMove(func(x, y float32) {
+		v.menuID = ""
+		ptr.Set(ui.Point{X: x, Y: y})
+		over.Set(true)
+		pointerTip.Set(true)
+		updateHover()
+	})
+	canvas.OnHover(func(in bool) {
+		if !in {
+			over.Set(false)
+			updateHover()
+		}
+	})
+	canvas.OnPointer(func(ev ui.PointerEvent) {
+		switch ev.Kind {
+		case ui.PointerPress:
+			if ev.Button == 0 {
+				pressed.Set(true)
+				v.pressX, v.pressY = ev.X, ev.Y
+			}
+		case ui.PointerCancel:
+			pressed.Set(false)
+		case ui.PointerRelease:
+			if pressed.Peek() && ev.Button == 0 {
+				pressed.Set(false)
+				// A press that moved on is a drag, not a click.
+				if math.Hypot(float64(ev.X-v.pressX), float64(ev.Y-v.pressY)) < tapSlop {
+					if i := v.hit(v.pressX, v.pressY); i >= 0 && !v.zooming {
+						v.activate(state, v.tiles[v.topOf(i)].id, opts, false)
+					}
+				}
+			}
+		}
+	})
+	canvas.OnKey(func(k ui.KeyEvent) bool { return v.key(state, k, shown.Peek(), opts) })
+	if opts.Menu != nil {
+		// The menu key chose the active tile; otherwise the menu is for the
+		// tile under the pointer. Either stays the same when the menu builds
+		// again for the item chosen.
+		canvas.ContextMenu(func(m *ui.Menu) {
+			id := v.menuID
+			if id == "" {
+				id = hover.Peek()
+			}
+			if id == "" {
+				return
+			}
+			if build := opts.Menu(id); build != nil {
+				build(m)
+			}
+		})
+	}
+	canvas.Draw(func(p *ui.Painter, r ui.Rect) {
+		active := -1
+		for i, tl := range v.tiles {
+			if tl.parent < 0 && tl.id == state.Active.Peek() {
+				active = i
+			}
+		}
+		v.draw(p, r, p.Theme(), active, canvas.FocusVisible(), func() {
+			c.Post(func() { settled.Update(func(n int) int { return n + 1 }) })
+		})
+	})
+
+	// As in charts, the tooltip follows the pointer while it moved last, and
+	// sits beside the active tile while the keyboard did.
+	tip := ui.NewMemo(func() tipAt {
+		laid.Get()
+		settled.Get()
+		if pointerTip.Get() {
+			if id := hover.Get(); id != "" && !pressed.Get() {
+				return tipAt{id: id, pointer: true, at: ptr.Get()}
+			}
+			return tipAt{}
+		}
+		active := state.Active.Get()
+		if active == "" || !canvas.Focused() || v.zooming {
+			return tipAt{}
+		}
+		if i := v.index(active); i >= 0 {
+			return tipAt{id: active, rect: v.tiles[i].rect}
+		}
+		return tipAt{}
+	})
+	canvas.Children(func() {
+		ui.DynamicOn(func() string { return tip.Get().id }, func(id string) {
+			if d, ok := v.detail(v.nodes, id); ok && id != "" {
+				v.tip(canvas, tip, d, v.tiles[v.index(id)].color, opts)
+			}
+		})
+	})
+}
+
+// tipAt is where the tooltip is: beside the pointer in the canvas, or beside
+// rect.
+type tipAt struct {
+	id      string
+	pointer bool
+	at      ui.Point
+	rect    ui.Rect
+}
+
+// resolve finds the shown level, falling back to the whole tree for a root
+// that cannot be drilled into.
+func (v *view) resolve(rootID string, nodes []Node) level {
+	path := find(nodes, rootID)
+	if rootID != "" && (path == nil || !v.branch(path[len(path)-1])) {
+		rootID, path = "", nil
+	}
+	l := level{root: rootID, path: path, nodes: nodes, parent: v.total(nodes)}
 	if len(path) > 0 {
 		n := path[len(path)-1]
 		l.nodes, l.extra, l.parent = n.Children, v.free(n), v.size(n)
@@ -295,91 +423,125 @@ func (v *view) resolve(state *State, nodes []Node) level {
 	return l
 }
 
-// header shows the breadcrumbs to the shown level and its rolling total,
-// reporting whether a crumb changed the root.
-func (v *view) header(state *State, shown level, opts Options) bool {
-	c := ui.Current()
-	t := c.Theme()
-	changed := false
-	// TODO(mygo 1.0): .Gap(t.Space(3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Row().Style(style.Width(style.Fill), style.MinWidth(0), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
-		items := []string{opts.Label}
-		for _, n := range shown.path {
-			items = append(items, n.Label)
-		}
-		chosen := len(items) - 1
-		crumbs := components.Breadcrumbs(items, &chosen)
-		crumbs.Grow(1).Shrink(1)
-		if crumbs.Changed() && chosen < len(shown.path) {
-			state.Root = ""
-			if chosen > 0 {
-				state.Root = shown.path[chosen-1].ID
+// header shows the breadcrumbs to the shown level and its rolling total.
+func (v *view) header(state *State, shown ui.Reader[level], opts Options) {
+	ui.Row().Style(style.Width(style.Fill), style.MinWidth(0), style.Align(style.Center),
+		themed(func(t *ui.Theme) style.Attr { return style.Gap(t.Space(3)) })).Children(func() {
+		items := ui.NewMemoFunc(func() []string {
+			out := []string{opts.Label}
+			for _, n := range shown.Get().path {
+				out = append(out, n.Label)
+			}
+			return out
+		}, nil)
+		chosen := ui.NewSignal(0)
+		components.Breadcrumbs(items, chosen).OnChange(func() {
+			l := shown.Peek()
+			i := chosen.Peek()
+			if i >= len(l.path) {
+				return
+			}
+			next := ""
+			if i > 0 {
+				next = l.path[i-1].ID
 			}
 			// Keep the keyboard on the branch the view came up from.
-			state.Active, changed = shown.path[chosen].ID, true
-			// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-			c.Invalidate()
-		}
-		total := ui.Box().Style(style.NoShrink(true))
+			state.Root.Set(next)
+			state.Active.Set(l.path[i].ID)
+		}).Style(style.Grow(1), style.Shrink(1))
 		// The total rolls to its new value as the view drills or the data
 		// changes.
-		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.NewAnimated) or animate the element's style with ui.Animate(…) (see docs/ui/migration.md#animation)
-		value := float64(total.AnimateWith("onevra.treemap.total", float32(shown.parent), v.duration, ui.EaseInOut))
-		if v.duration == 0 || !finite(value) {
-			value = shown.parent
+		total := func() float32 { return float32(shown.Get().parent) }
+		shownTotal := total
+		if opts.duration() > 0 {
+			shownTotal = ui.AnimateTo(total, ui.Animation{Duration: opts.duration(), Ease: ui.EaseInOut}).Get
 		}
-		total.Children(func() {
-			components.Text(v.format(value)).FontSize(t.FontSize - 1).TextColor(style.Palette.TextMuted).NoWrap()
+		ui.Box().Style(style.NoShrink(true)).Children(func() {
+			ui.Text(func() string {
+				value := float64(shownTotal())
+				if !finite(value) {
+					value = float64(total())
+				}
+				return v.format(value)
+			}).Style(style.TextColor(style.Palette.TextMuted), style.NoWrap(true),
+				themed(func(t *ui.Theme) style.Attr { return style.FontSize(t.FontSize - 1) }))
 		})
 	})
-	return changed
 }
 
-// tip shows a node's detail in a tooltip beside anchor, styled as charts'.
-func (v *view) tip(anchor ui.Element, d Detail, color style.Color, opts Options) {
+// duration is how long drilling and data transitions take, 0 for none.
+func (o Options) duration() time.Duration {
+	switch {
+	case o.AnimationDuration < 0:
+		return 0
+	case o.AnimationDuration == 0:
+		return 400 * time.Millisecond
+	}
+	return o.AnimationDuration
+}
+
+// tip shows a node's detail in a tooltip beside the pointer or the active
+// tile of canvas, styled as charts'.
+func (v *view) tip(canvas ui.Element, at *ui.Memo[tipAt], d Detail, color style.Color, opts Options) {
 	c := ui.Current()
-	t := c.Theme()
 	ui.Overlay(func() {
-		// TODO(mygo 1.0): .MarginStart(t.Space(3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MarginStart(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .MinWidth(t.Space(30)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MinWidth(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .MaxWidth(t.Space(80)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MaxWidth(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Padding(t.Space(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Gap(t.Space(1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Shadow(t.Space(1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .AttachTo is not in 1.0: see docs/ui/migration.md
-		ui.Column().Style(style.Position(style.Absolute), style.MarginStart(t.Space(3)), style.MinWidth(t.Space(30)), style.MaxWidth(t.Space(80)), style.Padding(t.Space(2), t.Space(2.5)), style.Gap(t.Space(1)), style.Radius(t.Radius), style.BorderWidth(1), style.BorderColor(style.Palette.
-			Border), style.TextColor(style.Palette.
-			Text), style.FontSize(t.FontSize-1), style.Shadow(style.BoxShadow{X: 0, Y: t.Space(1), Blur: t.Space(4), Spread: 0, Color: style.RGBA(0, 0, 0, .14)})).PassThrough(true).Role(ui.RoleTooltip).
-			AttachTo(anchor, style.AnchorEnd, style.AnchorStart).
-			Material(glass.Glass{Tint: style.Palette.Background.Alpha(.92)}).
-			Children(func() {
-				if opts.Tip != nil {
-					opts.Tip(d)
-					return
+		panel := ui.Column().Role(ui.RoleTooltip).PassThrough(true).Material(glass.Glass{Tint: style.Palette.Background.Alpha(.92)})
+		size, window := panel.Size(), c.Size()
+		panel.Style(style.Position(style.Absolute), style.TextColor(style.Palette.Text), style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+			themed(func(t *ui.Theme) style.Attr {
+				return style.Of(style.MinWidth(t.Space(30)), style.MaxWidth(t.Space(80)), style.Padding(t.Space(2), t.Space(2.5)),
+					style.Gap(t.Space(1)), style.Radius(t.Radius), style.FontSize(t.FontSize-1),
+					style.Shadow(style.BoxShadow{Y: t.Space(1), Blur: t.Space(4), Color: style.RGBA(0, 0, 0, .14)}))
+			}),
+			// Beside the anchor, on its far side when the window has no room.
+			style.Dynamic(func() style.Attr {
+				target, sz, room := at.Get(), size.Get(), window.Get()
+				shown, laid := canvas.Bounds(), canvas.LayoutBounds()
+				scale := float32(1)
+				if laid.W > 0 {
+					scale = shown.W / laid.W
 				}
-				n := d.Path[len(d.Path)-1]
-				if len(d.Path) > 1 {
-					components.Text(pathLabel(d.Path[:len(d.Path)-1])).TextColor(style.Palette.TextMuted).NoWrap().Ellipsis("…")
+				anchor := ui.Rect{X: shown.X + target.rect.X*scale, Y: shown.Y + target.rect.Y*scale, W: target.rect.W * scale, H: target.rect.H * scale}
+				if target.pointer {
+					anchor = ui.Rect{X: shown.X + target.at.X*scale, Y: shown.Y + target.at.Y*scale}
 				}
-				// TODO(mygo 1.0): .Gap(t.Space(1.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Row().Style(style.Width(style.Fill), style.MinWidth(0), style.Align(style.Center), style.Gap(t.Space(1.5))).Children(func() {
-					ui.Box().Style(style.Width(8), style.Height(8), style.NoShrink(true), style.Radius(3), style.Background(color))
-					components.Text(n.Label).MinWidth(0).Shrink(1).NoWrap().Ellipsis("…")
-					ui.Box().Style(style.Grow(1))
-					components.Text(v.format(d.Size) + " · " + percent(d.Share)).Bold().NoWrap()
-				})
-				if !math.IsNaN(d.Measure) {
-					// TODO(mygo 1.0): .Gap(t.Space(1.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Row().Style(style.Width(style.Fill), style.MinWidth(0), style.Align(style.Center), style.Gap(t.Space(1.5))).Children(func() {
-						components.Text(opts.MeasureLabel).TextColor(style.Palette.TextMuted).MinWidth(0).Shrink(1).NoWrap().Ellipsis("…")
-						ui.Box().Style(style.Grow(1))
-						components.Text(v.formatMeasure(d.Measure)).Bold().NoWrap()
-					})
+				gap := c.Theme().Space(3)
+				left := anchor.X + anchor.W + gap
+				if left+sz.Width > room.Width {
+					left = max(0, anchor.X-gap-sz.Width)
 				}
-				if n.Caption != "" {
-					components.Text(n.Caption).TextColor(style.Palette.TextMuted)
-				}
+				return style.Of(style.Left(left), style.Top(max(0, min(anchor.Y, room.Height-sz.Height))))
+			}))
+		panel.Children(func() {
+			if opts.Tip != nil {
+				opts.Tip(d)
+				return
+			}
+			n := d.Path[len(d.Path)-1]
+			if len(d.Path) > 1 {
+				components.Text(pathLabel(d.Path[:len(d.Path)-1])).Style(style.TextColor(style.Palette.TextMuted), style.NoWrap(true), style.Ellipsis("…"))
+			}
+			tipRow := func(fn func()) {
+				ui.Row().Style(style.Width(style.Fill), style.MinWidth(0), style.Align(style.Center),
+					themed(func(t *ui.Theme) style.Attr { return style.Gap(t.Space(1.5)) })).Children(fn)
+			}
+			tipRow(func() {
+				ui.Box().Style(style.Width(8), style.Height(8), style.NoShrink(true), style.Radius(3), style.Background(color))
+				components.Text(n.Label).Style(style.MinWidth(0), style.Shrink(1), style.NoWrap(true), style.Ellipsis("…"))
+				ui.Box().Style(style.Grow(1))
+				components.Text(v.format(d.Size)+" · "+percent(d.Share)).Style(style.FontWeight(style.Bold), style.NoWrap(true))
 			})
+			if !math.IsNaN(d.Measure) {
+				tipRow(func() {
+					components.Text(opts.MeasureLabel).Style(style.TextColor(style.Palette.TextMuted), style.MinWidth(0), style.Shrink(1), style.NoWrap(true), style.Ellipsis("…"))
+					ui.Box().Style(style.Grow(1))
+					components.Text(v.formatMeasure(d.Measure)).Style(style.FontWeight(style.Bold), style.NoWrap(true))
+				})
+			}
+			if n.Caption != "" {
+				components.Text(n.Caption).Style(style.TextColor(style.Palette.TextMuted))
+			}
+		})
 	})
 }
 
@@ -409,106 +571,99 @@ func (v *view) describe(d Detail) string {
 	return strings.Join(parts, ", ")
 }
 
-// pointerClicks applies the clicks taken since the last frame to the tiles
-// as drawn then: the shown level's tile under the pointer drills in, or opens
-// as a leaf.
-func (v *view) pointerClicks(state *State, nodes []Node, opts Options) {
-	for _, k := range v.clicks {
-		if i := v.hit(k.x, k.y); i >= 0 && !v.zooming {
-			v.activate(state, nodes, v.tiles[v.topOf(i)].id, opts, false)
-		}
-	}
-	v.clicks = v.clicks[:0]
-}
-
 // activate drills into the branch with id, or opens it as a leaf. Drilling by
 // keyboard puts the keyboard on the branch's largest child.
-func (v *view) activate(state *State, nodes []Node, id string, opts Options, keyboard bool) {
+func (v *view) activate(state *State, id string, opts Options, keyboard bool) {
 	c := ui.Current()
-	d, ok := v.detail(nodes, id)
+	d, ok := v.detail(v.nodes, id)
 	if !ok {
 		return
 	}
-	n := find(nodes, id)
+	n := find(v.nodes, id)
 	branch := n[len(n)-1]
 	if !v.branch(branch) {
-		state.Active = id
+		state.Active.Set(id)
 		if opts.Open != nil {
 			opts.Open(id)
 		}
 		return
 	}
-	state.Root, state.Active = id, ""
+	state.Root.Set(id)
+	state.Active.Set("")
 	if o := v.order(branch.Children, 0); keyboard && len(o) > 0 {
-		state.Active = branch.Children[o[0]].ID
+		state.Active.Set(branch.Children[o[0]].ID)
 	}
 	c.Announce(v.describe(d))
-	// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-	c.Invalidate()
 }
 
-// keyboard moves the active tile and drills with the keys, reporting whether
-// the root changed.
-func (v *view) keyboard(canvas ui.Element, state *State, nodes []Node, shown level, opts Options) bool {
+// key moves the active tile and drills with the keys, reporting whether it
+// took the key.
+func (v *view) key(state *State, k ui.KeyEvent, shown level, opts Options) bool {
 	c := ui.Current()
-	root := state.Root
+	active := state.Active.Peek()
+	if k.Key == ui.KeyContextMenu && k.Mods == 0 || k.Key == ui.KeyF10 && k.Mods == ui.Shift {
+		v.menuID = active
+		return false
+	}
+	if k.Mods != 0 {
+		return false
+	}
 	var tops []int
 	current := -1
 	for i, tl := range v.tiles {
 		if tl.parent < 0 {
 			tops = append(tops, i)
-			if tl.id == state.Active {
+			if tl.id == active {
 				current = i
 			}
 		}
 	}
 	to := -2
-	// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
-	switch {
-	case canvas.Shortcut(0, ui.KeyRight):
+	switch k.Key {
+	case ui.KeyRight:
 		to = v.nearest(tops, current, 1, 0)
-	case canvas.Shortcut(0, ui.KeyLeft):
+	case ui.KeyLeft:
 		to = v.nearest(tops, current, -1, 0)
-	case canvas.Shortcut(0, ui.KeyDown):
+	case ui.KeyDown:
 		to = v.nearest(tops, current, 0, 1)
-	case canvas.Shortcut(0, ui.KeyUp):
+	case ui.KeyUp:
 		to = v.nearest(tops, current, 0, -1)
-	case canvas.Shortcut(0, ui.KeyHome):
+	case ui.KeyHome:
 		to = -1
 		if len(tops) > 0 {
 			to = tops[0]
 		}
-	case canvas.Shortcut(0, ui.KeyEnd):
+	case ui.KeyEnd:
 		to = -1
 		if len(tops) > 0 {
 			to = tops[len(tops)-1]
 		}
-	case canvas.Shortcut(0, ui.KeyEnter), canvas.Shortcut(0, ui.KeySpace):
+	case ui.KeyEnter, ui.KeySpace:
 		if current >= 0 {
-			v.activate(state, nodes, state.Active, opts, true)
+			v.activate(state, active, opts, true)
 		}
-		return state.Root != root
-	case canvas.Shortcut(0, ui.KeyEscape), canvas.Shortcut(0, ui.KeyBackspace):
+		return true
+	case ui.KeyEscape, ui.KeyBackspace:
 		if len(shown.path) == 0 {
-			state.Active = ""
+			state.Active.Set("")
 		} else {
-			state.Active, state.Root = state.Root, ""
+			up := ""
 			if len(shown.path) > 1 {
-				state.Root = shown.path[len(shown.path)-2].ID
+				up = shown.path[len(shown.path)-2].ID
 			}
+			state.Active.Set(state.Root.Peek())
+			state.Root.Set(up)
 		}
 	default:
 		return false
 	}
 	if to >= 0 {
-		state.Active = v.tiles[to].id
+		state.Active.Set(v.tiles[to].id)
 	}
-	if d, ok := v.detail(nodes, state.Active); ok {
+	if d, ok := v.detail(v.nodes, state.Active.Peek()); ok {
 		c.Announce(v.describe(d))
 	}
-	// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-	c.Invalidate()
-	return state.Root != root
+	return true
 }
 
 // nearest returns the top-level tile nearest current in the direction dx, dy,

@@ -11,7 +11,7 @@ import (
 
 func ExampleCommandDialog() {
 	var state command.State
-	var open bool
+	open := ui.NewSignal(false)
 	var destination string
 	inputSource := ""
 	if runtime.GOOS == "darwin" {
@@ -19,15 +19,14 @@ func ExampleCommandDialog() {
 	}
 	items := []command.Item{{ID: "settings", Title: "Settings", Keywords: []string{"preferences"}}}
 	view := func() {
-		// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		ui.Shortcut(ui.Cmd, ui.KeyF, func() {
-			open = true
+			open.Set(true)
 		})
-		command.CommandDialog(&open, &state, items, command.Options{
+		command.CommandDialog(open, &state, items, command.Options{
 			// Omit this to show results immediately, even with an empty query.
 			InputSource:    inputSource,
 			ExpandOnSearch: true,
-			OnActivate:     func(id string) { destination = id; open = false },
+			OnActivate:     func(id string) { destination = id; open.Set(false) },
 		}, components.DialogOptions{})
 	}
 	// Also call state.ReleaseInputSource on the UI thread before destroying

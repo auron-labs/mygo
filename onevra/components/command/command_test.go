@@ -43,44 +43,42 @@ func TestFilter(t *testing.T) {
 }
 
 func TestDialogInteraction(t *testing.T) {
-	open := false
+	open := ui.NewSignal(false)
 	state := State{}
 	items := []Item{{ID: "one", Title: "First", Group: "Actions"}, {ID: "disabled", Title: "Unavailable", Disabled: true}, {ID: "two", Title: "Second", Group: "Pages"}}
 	var activations []string
 	tt := ui.NewTester(func() {
-		if components.Button("Open", components.ButtonPrimary).Clicked() {
-			open = true
-		}
-		CommandDialog(&open, &state, items, Options{OnActivate: func(id string) { activations = append(activations, id) }}, components.DialogOptions{})
+		components.Button("Open", components.ButtonPrimary).OnClick(func() { open.Set(true) })
+		CommandDialog(open, &state, items, Options{OnActivate: func(id string) { activations = append(activations, id) }}, components.DialogOptions{})
 	}, 800, 600)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	if err := tt.Click("Open"); err != nil {
 		t.Fatal(err)
 	}
-	if !tt.Focused("Search commands") || state.ActiveID != "one" {
-		t.Fatalf("opening focus/selection: %s", state.ActiveID)
+	if !tt.Focused("Search commands") || state.ActiveID.Peek() != "one" {
+		t.Fatalf("opening focus/selection: %s", state.ActiveID.Peek())
 	}
 	tt.Key(0, ui.KeyDown)
-	if state.ActiveID != "two" || !tt.Focused("Search commands") {
-		t.Fatalf("navigation: %s", state.ActiveID)
+	if state.ActiveID.Peek() != "two" || !tt.Focused("Search commands") {
+		t.Fatalf("navigation: %s", state.ActiveID.Peek())
 	}
 	tt.Key(0, ui.KeyEnter)
 	if !slices.Equal(activations, []string{"two"}) {
 		t.Fatalf("activation: %v", activations)
 	}
 	tt.Type("First")
-	if state.Query != "First" || state.ActiveID != "one" || tt.HasText("Second") {
-		t.Fatalf("filter: %+v", state)
+	if state.Query.Peek() != "First" || state.ActiveID.Peek() != "one" || tt.HasText("Second") {
+		t.Fatalf("filter: %q %q", state.Query.Peek(), state.ActiveID.Peek())
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if open || !tt.Focused("Open") {
-		t.Fatalf("dismissal: open=%v opener=%v search=%v", open, tt.Focused("Open"), tt.Focused("Search commands"))
+	if open.Peek() || !tt.Focused("Open") {
+		t.Fatalf("dismissal: open=%v opener=%v search=%v", open.Peek(), tt.Focused("Open"), tt.Focused("Search commands"))
 	}
 	if err := tt.Click("Open"); err != nil {
 		t.Fatal(err)
 	}
-	if state.Query != "First" || !tt.Focused("Search commands") {
+	if state.Query.Peek() != "First" || !tt.Focused("Search commands") {
 		t.Fatal("reopening lost query or focus")
 	}
 	if err := tt.Click("First"); err != nil {
@@ -94,32 +92,32 @@ func TestDialogInteraction(t *testing.T) {
 
 func TestCompositionAndUnavailableResults(t *testing.T) {
 	state := State{}
-	open, loading, failure := true, false, ""
+	open, loading, failure := ui.NewSignal(true), ui.NewSignal(false), ui.NewSignal("")
+	items := ui.NewSignalFunc([]Item{{ID: "settings", Title: "设置", Keywords: []string{"settings"}}}, nil)
 	activated := 0
-	items := []Item{{ID: "settings", Title: "设置", Keywords: []string{"settings"}}}
 	tt := ui.NewTester(func() {
-		CommandDialog(&open, &state, items, Options{Loading: loading, Error: failure, OnActivate: func(string) { activated++ }}, components.DialogOptions{})
+		CommandDialog(open, &state, items, Options{Loading: loading, Error: failure, OnActivate: func(string) { activated++ }}, components.DialogOptions{})
 	}, 640, 520)
 	tt.Compose("she", 3)
 	tt.Key(0, ui.KeyDown)
-	if activated != 0 || !open || state.Query != "" {
+	if activated != 0 || !open.Peek() || state.Query.Peek() != "" {
 		t.Fatal("composition navigation escaped input")
 	}
 	tt.Key(0, ui.KeyEnter)
-	if activated != 0 || !open {
+	if activated != 0 || !open.Peek() {
 		t.Fatal("composition confirmation activated command")
 	}
 	// The headless editor commits marked text on Enter, just as accepting an
 	// IME candidate does. Start a new composition to test Escape independently.
-	state.Query = ""
+	state.Query.Set("")
 	tt.Frame()
 	tt.Compose("she", 3)
 	tt.Key(0, ui.KeyEscape)
-	if activated != 0 || !open {
+	if activated != 0 || !open.Peek() {
 		t.Fatal("composition cancellation closed dialog")
 	}
 	tt.Compose("", 0)
-	state.Query = ""
+	state.Query.Set("")
 	tt.Frame()
 	tt.Type("设置")
 	tt.Key(0, ui.KeyEnter)
@@ -127,30 +125,32 @@ func TestCompositionAndUnavailableResults(t *testing.T) {
 		t.Fatal("committed Chinese query did not activate")
 	}
 	for _, mode := range []string{"loading", "error", "empty", "disabled"} {
-		loading, failure = mode == "loading", ""
+		loading.Set(mode == "loading")
+		failure.Set("")
 		if mode == "error" {
-			failure = "Search failed"
+			failure.Set("Search failed")
 		}
 		if mode == "empty" {
-			items = nil
+			items.Set(nil)
 		}
 		if mode == "disabled" {
-			items = []Item{{ID: "settings", Title: "设置", Disabled: true}}
+			items.Set([]Item{{ID: "settings", Title: "设置", Disabled: true}})
 		}
 		tt.Frame()
 		tt.Key(0, ui.KeyEnter)
-		if activated != 1 || state.ActiveID != "" {
+		if activated != 1 || state.ActiveID.Peek() != "" {
 			t.Fatalf("%s allowed activation", mode)
 		}
 	}
 }
 
 func TestExternalResultsAndScrolling(t *testing.T) {
-	state := State{Query: "host query"}
-	items := make([]Item, 200)
-	for i := range items {
-		items[i] = Item{ID: fmt.Sprint(i), Title: fmt.Sprintf("Command %03d", i)}
+	state := State{Query: ui.NewSignal("host query")}
+	all := make([]Item, 200)
+	for i := range all {
+		all[i] = Item{ID: fmt.Sprint(i), Title: fmt.Sprintf("Command %03d", i)}
 	}
+	items := ui.NewSignalFunc(all, nil)
 	var activated string
 	tt := ui.NewTester(func() {
 		ui.Column().Style(style.Width(400), style.Height(250)).Children(func() {
@@ -163,30 +163,30 @@ func TestExternalResultsAndScrolling(t *testing.T) {
 	for range 30 {
 		tt.Key(0, ui.KeyDown)
 	}
-	if state.ActiveID != "30" || !tt.HasText("Command 030") {
+	if state.ActiveID.Peek() != "30" || !tt.HasText("Command 030") {
 		t.Fatal("navigation did not reveal active command")
 	}
-	all := items
-	items = all[1:]
+	items.Set(all[1:])
 	tt.Frame()
-	if state.ActiveID != "1" || !tt.HasText("Command 001") || tt.HasText("Command 030") {
-		t.Fatalf("changed results did not return to the top: %s", state.ActiveID)
+	if state.ActiveID.Peek() != "1" || !tt.HasText("Command 001") || tt.HasText("Command 030") {
+		t.Fatalf("changed results did not return to the top: %s", state.ActiveID.Peek())
 	}
 	for range 30 {
 		tt.Key(0, ui.KeyDown)
 	}
-	state.Query = "another host query"
+	state.Query.Set("another host query")
 	tt.Frame()
-	if state.ActiveID != "1" || !tt.HasText("Command 001") {
-		t.Fatalf("query change did not return to the top: %s", state.ActiveID)
+	if state.ActiveID.Peek() != "1" || !tt.HasText("Command 001") {
+		t.Fatalf("query change did not return to the top: %s", state.ActiveID.Peek())
 	}
 	// A host choice made alongside the change wins over the reset.
-	items, state.ActiveID = all, "40"
+	items.Set(all)
+	state.ActiveID.Set("40")
 	tt.Frame()
-	if state.ActiveID != "40" || !tt.HasText("Command 040") {
-		t.Fatalf("host-chosen command was reset: %s", state.ActiveID)
+	if state.ActiveID.Peek() != "40" || !tt.HasText("Command 040") {
+		t.Fatalf("host-chosen command was reset: %s", state.ActiveID.Peek())
 	}
-	items = []Item{all[30], all[1]}
+	items.Set([]Item{all[30], all[1]})
 	tt.Frame()
 	tt.Key(0, ui.KeyEnter)
 	if activated != "30" {
@@ -197,27 +197,41 @@ func TestExternalResultsAndScrolling(t *testing.T) {
 func TestExpandOnSearch(t *testing.T) {
 	for _, dialog := range []bool{false, true} {
 		t.Run(fmt.Sprintf("dialog=%v", dialog), func(t *testing.T) {
-			s := State{ActiveID: "settings"}
-			open, activations := true, 0
-			options := Options{ExpandOnSearch: true, OnActivate: func(string) { activations++ }}
-			items := []Item{{ID: "settings", Title: "设置", Keywords: []string{"settings"}}}
-			var bounds ui.Rect
+			s := State{ActiveID: ui.NewSignal("settings")}
+			open, activations := ui.NewSignal(true), 0
+			loading, failure := ui.NewSignal(false), ui.NewSignal("")
+			items := ui.NewSignalFunc([]Item{{ID: "settings", Title: "设置", Keywords: []string{"settings"}}}, nil)
+			options := Options{ExpandOnSearch: true, PreFiltered: true, Loading: loading, Error: failure, OnActivate: func(string) { activations++ }}
+			var viewBounds ui.Rect
 			tt := ui.NewTester(func() {
-				var surface ui.Element
 				if dialog {
-					surface = CommandDialog(&open, &s, items, options, components.DialogOptions{})
-				} else {
-					ui.Column().Style(style.Width(500), style.Height(440)).Children(func() { surface = CommandView(&s, items, options) })
+					CommandDialog(open, &s, items, options, components.DialogOptions{})
+					return
 				}
-				surface.DrawOver(func(_ *ui.Painter, r ui.Rect) { bounds = r })
+				ui.Column().Style(style.Width(500), style.Height(440)).Children(func() {
+					CommandView(&s, items, options).DrawOver(func(_ *ui.Painter, r ui.Rect) { viewBounds = r })
+				})
 			}, 700, 600)
 			tt.SetPreferences(ui.Preferences{ReduceMotion: true})
+			// The surface is the dialog's panel, or the view in a fixed parent.
+			surface := func() ui.Rect {
+				if !dialog {
+					return viewBounds
+				}
+				for _, n := range tt.AccessAll() {
+					if n.Role == ui.RoleDialog {
+						return n.Bounds
+					}
+				}
+				return ui.Rect{}
+			}
 			if err := tt.Click("Search commands"); err != nil {
 				t.Fatal(err)
 			}
+			bounds := surface()
 			compact := bounds.H
-			if compact <= 0 || compact > 100 || tt.HasText("设置") || tt.HasText("No matching commands") || s.ActiveID != "" {
-				t.Fatalf("not collapsed: bounds=%+v active=%q", bounds, s.ActiveID)
+			if compact <= 0 || compact > 100 || tt.HasText("设置") || tt.HasText("No matching commands") || s.ActiveID.Peek() != "" {
+				t.Fatalf("not collapsed: bounds=%+v active=%q", bounds, s.ActiveID.Peek())
 			}
 			tt.Key(0, ui.KeyDown)
 			tt.Key(0, ui.KeyEnter)
@@ -225,15 +239,15 @@ func TestExpandOnSearch(t *testing.T) {
 				t.Fatal("hidden result activated")
 			}
 			tt.Type("  ")
-			if bounds.H != compact || tt.HasText("设置") {
+			if surface().H != compact || tt.HasText("设置") {
 				t.Fatal("whitespace expanded results")
 			}
 			tt.Compose("she", 3)
-			if bounds.H != compact {
+			if surface().H != compact {
 				t.Fatal("uncommitted composition expanded results")
 			}
 			tt.Type("设置")
-			if bounds.H <= compact || !tt.HasText("设置") || !tt.Focused("Search commands") {
+			if surface().H <= compact || !tt.HasText("设置") || !tt.Focused("Search commands") {
 				t.Fatal("committed query did not expand with retained focus")
 			}
 			tt.Key(0, ui.KeyEnter)
@@ -242,40 +256,44 @@ func TestExpandOnSearch(t *testing.T) {
 			}
 			tt.Command("selectAll")
 			tt.Key(0, ui.KeyBackspace)
-			if bounds.H != compact || s.ActiveID != "" || tt.HasText("设置") {
+			if surface().H != compact || s.ActiveID.Peek() != "" || tt.HasText("设置") {
 				t.Fatal("clearing query did not collapse")
 			}
 			tt.Key(0, ui.KeyEnter)
 			if activations != 1 {
 				t.Fatal("cleared query activated stale result")
 			}
-			options.PreFiltered = true
 			for _, status := range []string{"loading", "error", "empty"} {
-				options.Loading, options.Error = status == "loading", ""
+				loading.Set(status == "loading")
+				failure.Set("")
 				if status == "error" {
-					options.Error = "Search failed"
+					failure.Set("Search failed")
 				}
 				if status == "empty" {
-					items = nil
+					items.Set(nil)
 				}
-				s.Query = ""
+				s.Query.Set("")
 				tt.Frame()
-				if bounds.H != compact {
+				if surface().H != compact {
 					t.Fatalf("%s expanded without query", status)
 				}
-				s.Query = "query"
+				s.Query.Set("query")
 				tt.Frame()
-				if bounds.H <= compact {
+				if surface().H <= compact {
 					t.Fatalf("%s remained collapsed after query", status)
 				}
 			}
-			options = Options{}
-			s.Query = ""
-			tt.Frame()
-			if bounds.H <= compact || !tt.HasText("No matching commands") {
-				t.Fatal("default mode did not expand immediately")
-			}
 		})
+	}
+}
+
+func TestResultsShowWithoutExpandOnSearch(t *testing.T) {
+	state := State{}
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Width(500), style.Height(440)).Children(func() { CommandView(&state, []Item(nil), Options{}) })
+	}, 700, 600)
+	if !tt.HasText("No matching commands") {
+		t.Fatal("default mode did not expand immediately")
 	}
 }
 
@@ -296,7 +314,7 @@ func TestItemSlots(t *testing.T) {
 	if !tt.HasText("Leading content") || !tt.HasText("Trailing content") || !tt.HasText("⌘T") || leadingSize <= 0 {
 		t.Fatalf("slots were not built: leading size %v", leadingSize)
 	}
-	state.Query = "content"
+	state.Query.Set("content")
 	tt.Frame()
 	if tt.HasText("Task") {
 		t.Fatal("slot content took part in filtering")
@@ -330,8 +348,8 @@ func TestViewFilterAndFocus(t *testing.T) {
 		t.Fatal("Focus did not move focus to search")
 	}
 	tt.Type("x")
-	if queries[len(queries)-1] != "x" || tt.HasText("First") || state.ActiveID != "second" {
-		t.Fatalf("custom filter: queries %q active %q", queries, state.ActiveID)
+	if queries[len(queries)-1] != "x" || tt.HasText("First") || state.ActiveID.Peek() != "second" {
+		t.Fatalf("custom filter: queries %q active %q", queries, state.ActiveID.Peek())
 	}
 	// The filter sees the committed query in the same frame, so Enter
 	// immediately after typing activates the filtered result.

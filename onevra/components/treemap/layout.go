@@ -31,6 +31,7 @@ type tile struct {
 // view is the retained presentation of a treemap.
 type view struct {
 	tiles         []tile
+	nodes         []Node
 	width, height float32
 	hovered       int
 	duration      time.Duration
@@ -53,16 +54,9 @@ type view struct {
 	// whose highlights cross-fade from hoverStart.
 	hoverID, hoverOut string
 	hoverStart        time.Time
-	// The tooltip follows the pointer, at tipX, tipY, while it moved since
-	// the keyboard last changed activeID, the active tile as last built.
-	tipPointer, tipOver bool
-	tipX, tipY          float32
-	activeID            string
 	// menuID is the node the context menu was last asked for.
 	menuID         string
-	pressed        bool
 	pressX, pressY float32
-	clicks         []click
 
 	sizes           map[*Node]float64
 	measures        map[*Node]float64
@@ -75,8 +69,6 @@ type view struct {
 	measureLabel    string
 	metrics         metrics
 }
-
-type click struct{ x, y float32 }
 
 type textKey struct {
 	s      string
@@ -104,8 +96,8 @@ const (
 	maxCachedTexts = 4096
 )
 
-// begin prepares the frame's measurements; sizes are recomputed each frame
-// because the data is borrowed.
+// begin prepares the measurements for nodes; sizes are recomputed with each
+// change because the data is borrowed.
 func (v *view) begin(nodes []Node, opts Options) {
 	c := ui.Current()
 	t := c.Theme()
@@ -117,6 +109,7 @@ func (v *view) begin(nodes []Node, opts Options) {
 	if v.texts == nil || len(v.texts) > maxCachedTexts {
 		v.texts = make(map[textKey]textSize)
 	}
+	v.nodes = nodes
 	v.formatValue, v.formatMeasureFn, v.measureLabel = opts.FormatValue, opts.FormatMeasure, opts.MeasureLabel
 	v.duration = opts.AnimationDuration
 	if v.duration == 0 {
@@ -130,10 +123,9 @@ func (v *view) begin(nodes []Node, opts Options) {
 		if m, ok := v.texts[k]; ok {
 			return m.w, m.h
 		}
-		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-		w, h := c.MeasureText(0, ui.Span{Text: s, Style: mygostyle.Of(mygostyle.FontSize(size), mygostyle.FontWeight(mygostyle.Weight(weight)))})
-		v.texts[k] = textSize{w, h}
-		return w, h
+		l := ui.ShapeText(s, mygostyle.Of(mygostyle.FontSize(size), mygostyle.FontWeight(mygostyle.Weight(weight))), 0)
+		v.texts[k] = textSize{l.Width, l.Height}
+		return l.Width, l.Height
 	}
 	m := metrics{
 		gap: t.Space(1.5), pad: t.Space(1.5), padX: t.Space(2.5), padY: t.Space(1.5), rowGap: t.Space(2),

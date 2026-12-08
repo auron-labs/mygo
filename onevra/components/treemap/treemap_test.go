@@ -74,138 +74,137 @@ func TestSizesMeasuresAndPath(t *testing.T) {
 }
 
 // tester shows sample in a 600×400 view at scale, without its header.
-func tester(state *State, data *[]Node, opts Options, scale float32) (*ui.Tester, func(id string) (float32, float32)) {
+func tester(state *State, data *ui.Signal[[]Node], opts Options, scale float32) (*ui.Tester, func(id string) ui.Point) {
 	tt := ui.NewTester(func() {
 		theme.Apply()
-		// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		ui.Column().Style(s.Width(600), s.Height(400)).Scale(scale, scale).TransformOrigin(0, 0).Children(func() {
-			View(state, *data, opts)
+		ui.Column().Style(s.Width(600), s.Height(400), s.Scale(scale), s.Origin(0, 0)).Children(func() {
+			View(state, data, opts)
 		})
-	}, int(600*scale), int(400*scale))
+	}, 600*scale, 400*scale)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Frame()
-	at := func(id string) (float32, float32) {
+	at := func(id string) ui.Point {
 		for _, tl := range state.tiles {
 			if tl.id == id {
-				return (tl.rect.X + tl.rect.W/2) * scale, (tl.rect.Y + tl.rect.H/2) * scale
+				return ui.Point{X: (tl.rect.X + tl.rect.W/2) * scale, Y: (tl.rect.Y + tl.rect.H/2) * scale}
 			}
 		}
-		return -1, -1
+		return ui.Point{X: -1, Y: -1}
 	}
 	return tt, at
 }
 
+func newData(nodes []Node) *ui.Signal[[]Node] { return ui.NewSignalFunc(nodes, nil) }
+
 func TestPointerDrilling(t *testing.T) {
 	for _, scale := range []float32{1, 1.5} {
-		state, data := State{}, sample
+		state, data := State{}, newData(sample)
 		var opened []string
-		tt, at := tester(&state, &data, Options{Label: "Usage", HideHeader: true, Open: func(id string) { opened = append(opened, id) }}, scale)
-		x, y := at("work/app/target")
-		if x < 0 {
+		tt, at := tester(&state, data, Options{Label: "Usage", HideHeader: true, Open: func(id string) { opened = append(opened, id) }}, scale)
+		pos := at("work/app/target")
+		if pos.X < 0 {
 			t.Fatalf("scale %g: no nested tile for target", scale)
 		}
 		// Clicks drill one level at a time into the shown level's tile.
 		for _, want := range []string{"work", "work/app"} {
-			tt.ClickAt(x, y)
-			if state.Root != want {
-				t.Fatalf("scale %g: click drilled to %q, want %q", scale, state.Root, want)
+			tt.ClickAt(pos)
+			if state.Root.Peek() != want {
+				t.Fatalf("scale %g: click drilled to %q, want %q", scale, state.Root.Peek(), want)
 			}
 			tt.Frame()
-			x, y = at("work/app/target")
+			pos = at("work/app/target")
 		}
 		for _, tl := range state.tiles {
 			if tl.id == "work" || tl.id == "cache" {
 				t.Fatalf("scale %g: drilled view still tiles %q", scale, tl.id)
 			}
 		}
-		tt.Move(x, y)
+		tt.MoveTo(pos)
 		if !tt.HasText("work / app") || !tt.HasText("960 · 92%") {
 			t.Fatalf("scale %g: tip lacks the path or share: %q", scale, tt.Texts())
 		}
-		tt.ClickAt(x, y)
-		if len(opened) != 1 || opened[0] != "work/app/target" || state.Active != "work/app/target" {
-			t.Fatalf("scale %g: clicking a leaf opened %v, active %q", scale, opened, state.Active)
+		tt.ClickAt(pos)
+		if len(opened) != 1 || opened[0] != "work/app/target" || state.Active.Peek() != "work/app/target" {
+			t.Fatalf("scale %g: clicking a leaf opened %v, active %q", scale, opened, state.Active.Peek())
 		}
 		tt.Key(0, ui.KeyEscape)
-		if state.Root != "work" || state.Active != "work/app" {
-			t.Fatalf("scale %g: Escape left root %q, active %q", scale, state.Root, state.Active)
+		if state.Root.Peek() != "work" || state.Active.Peek() != "work/app" {
+			t.Fatalf("scale %g: Escape left root %q, active %q", scale, state.Root.Peek(), state.Active.Peek())
 		}
 		tt.Key(0, ui.KeyBackspace)
-		if state.Root != "" || state.Active != "work" {
-			t.Fatalf("scale %g: Backspace left root %q, active %q", scale, state.Root, state.Active)
+		if state.Root.Peek() != "" || state.Active.Peek() != "work" {
+			t.Fatalf("scale %g: Backspace left root %q, active %q", scale, state.Root.Peek(), state.Active.Peek())
 		}
 	}
 }
 
 func TestCanceledPressDrillsNothing(t *testing.T) {
-	state, data := State{}, sample
-	tt, at := tester(&state, &data, Options{Label: "Usage", HideHeader: true}, 1)
-	x, y := at("work/app/target")
-	tt.Press(x, y)
+	state, data := State{}, newData(sample)
+	tt, at := tester(&state, data, Options{Label: "Usage", HideHeader: true}, 1)
+	tt.Press(at("work/app/target"), 0)
 	tt.CancelPress()
 	tt.Frame()
-	if state.Root != "" {
-		t.Fatalf("canceled press drilled to %q", state.Root)
+	if state.Root.Peek() != "" {
+		t.Fatalf("canceled press drilled to %q", state.Root.Peek())
 	}
 }
 
 func TestKeyboard(t *testing.T) {
-	state, data := State{}, sample
-	tt, _ := tester(&state, &data, Options{Label: "Usage", HideHeader: true, MeasureLabel: "Growth"}, 1)
+	state, data := State{}, newData(sample)
+	tt, _ := tester(&state, data, Options{Label: "Usage", HideHeader: true, MeasureLabel: "Growth"}, 1)
 	tt.Key(0, ui.KeyTab)
 	tt.Key(0, ui.KeyHome)
-	if state.Active != "work" {
-		t.Fatalf("Home chose %q", state.Active)
+	if state.Active.Peek() != "work" {
+		t.Fatalf("Home chose %q", state.Active.Peek())
 	}
 	tt.Key(0, ui.KeyRight)
-	right := state.Active
+	right := state.Active.Peek()
 	if right == "work" || right == "" {
 		t.Fatal("Right stayed on the largest tile")
 	}
 	tt.Key(0, ui.KeyLeft)
-	if state.Active != "work" {
-		t.Fatalf("Left went to %q", state.Active)
+	if state.Active.Peek() != "work" {
+		t.Fatalf("Left went to %q", state.Active.Peek())
 	}
 	tt.Key(0, ui.KeyLeft)
-	if state.Active != "work" {
+	if state.Active.Peek() != "work" {
 		t.Fatal("Left passed the edge")
 	}
 	tt.Key(0, ui.KeyEnd)
-	if state.Active != "local" {
-		t.Fatalf("End chose %q", state.Active)
+	if state.Active.Peek() != "local" {
+		t.Fatalf("End chose %q", state.Active.Peek())
 	}
 	tt.Key(0, ui.KeyHome)
 	tt.Key(0, ui.KeyEnter)
-	if state.Root != "work" || state.Active != "work/app" {
-		t.Fatalf("Enter drilled to %q, active %q", state.Root, state.Active)
+	if state.Root.Peek() != "work" || state.Active.Peek() != "work/app" {
+		t.Fatalf("Enter drilled to %q, active %q", state.Root.Peek(), state.Active.Peek())
 	}
 	announced := tt.Announcements()
 	if len(announced) == 0 || !strings.Contains(announced[len(announced)-1], "Growth: ") {
 		t.Fatalf("announcements lack the measure: %q", announced)
 	}
 	tt.Key(0, ui.KeySpace)
-	if state.Root != "work/app" || state.Active != "work/app/target" {
-		t.Fatalf("Space drilled to %q, active %q", state.Root, state.Active)
+	if state.Root.Peek() != "work/app" || state.Active.Peek() != "work/app/target" {
+		t.Fatalf("Space drilled to %q, active %q", state.Root.Peek(), state.Active.Peek())
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Key(0, ui.KeyEscape)
 	tt.Key(0, ui.KeyEscape)
-	if state.Root != "" || state.Active != "" {
-		t.Fatalf("Escape left root %q, active %q", state.Root, state.Active)
+	if state.Root.Peek() != "" || state.Active.Peek() != "" {
+		t.Fatalf("Escape left root %q, active %q", state.Root.Peek(), state.Active.Peek())
 	}
 }
 
 func TestTooltip(t *testing.T) {
-	state, data := State{}, sample
-	tt, at := tester(&state, &data, Options{Label: "Usage", HideHeader: true}, 1)
-	x, y := at("local")
-	tt.Move(x, y)
+	state, data := State{}, newData(sample)
+	tt, at := tester(&state, data, Options{Label: "Usage", HideHeader: true}, 1)
+	pos := at("local")
+	tt.MoveTo(pos)
 	r, ok := tt.Find("local")
-	if !ok || (r.X < x && r.X+r.W > x) || !tt.HasText("900 · 24%") {
+	if !ok || (r.X < pos.X && r.X+r.W > pos.X) || !tt.HasText("900 · 24%") {
 		t.Fatalf("tooltip is not beside the pointer: %+v %q", r, tt.Texts())
 	}
-	tt.Move(x, 900)
+	tt.MoveTo(ui.Point{X: pos.X, Y: 900})
 	if tt.HasText("900 · 24%") {
 		t.Fatal("tooltip stayed after the pointer left")
 	}
@@ -221,35 +220,33 @@ func TestTooltip(t *testing.T) {
 }
 
 func TestContextMenu(t *testing.T) {
-	state, data := State{}, sample
+	state, data := State{}, newData(sample)
 	var chosen []string
 	opts := Options{Label: "Usage", HideHeader: true, Menu: func(id string) func(m *ui.Menu) {
 		if id == "local" {
 			return nil
 		}
 		return func(m *ui.Menu) {
-			// TODO(mygo 1.0): this handler changes chosen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			m.Item("Reveal " + id).OnClick(func() {
 				chosen = append(chosen, id)
 			})
 		}
 	}}
-	tt, at := tester(&state, &data, opts, 1)
-	x, y := at("work/app/target")
-	tt.RightClickAt(x, y)
+	tt, at := tester(&state, data, opts, 1)
+	pos := at("work/app/target")
+	tt.RightClickAt(pos)
 	if menu := tt.Menu(); len(menu) != 1 || menu[0] != "Reveal work/app/target" {
 		t.Fatalf("right-click opened %q", menu)
 	}
-	tt.Move(x+400, y)
+	tt.MoveTo(ui.Point{X: pos.X + 400, Y: pos.Y})
 	if err := tt.ChooseMenuItem("Reveal work/app/target"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if len(chosen) != 1 || chosen[0] != "work/app/target" || state.Root != "" || state.Active != "" {
-		t.Fatalf("chose %v, root %q, active %q", chosen, state.Root, state.Active)
+	if len(chosen) != 1 || chosen[0] != "work/app/target" || state.Root.Peek() != "" || state.Active.Peek() != "" {
+		t.Fatalf("chose %v, root %q, active %q", chosen, state.Root.Peek(), state.Active.Peek())
 	}
-	x, y = at("local")
-	tt.RightClickAt(x, y)
+	tt.RightClickAt(at("local"))
 	if menu := tt.Menu(); menu != nil {
 		t.Fatalf("a node without a menu opened %q", menu)
 	}
@@ -262,13 +259,13 @@ func TestContextMenu(t *testing.T) {
 }
 
 func TestBreadcrumbs(t *testing.T) {
-	state, data := State{Root: "work/app"}, sample
-	tt, _ := tester(&state, &data, Options{Label: "Usage"}, 1)
+	state, data := State{Root: ui.NewSignal("work/app")}, newData(sample)
+	tt, _ := tester(&state, data, Options{Label: "Usage"}, 1)
 	if err := tt.Click("work"); err != nil {
 		t.Fatal(err)
 	}
-	if state.Root != "work" || state.Active != "work/app" {
-		t.Fatalf("crumb left root %q, active %q", state.Root, state.Active)
+	if state.Root.Peek() != "work" || state.Active.Peek() != "work/app" {
+		t.Fatalf("crumb left root %q, active %q", state.Root.Peek(), state.Active.Peek())
 	}
 	if !tt.HasText("1790") {
 		t.Fatal("header lacks the shown level's total")
@@ -276,12 +273,11 @@ func TestBreadcrumbs(t *testing.T) {
 }
 
 func TestTransitions(t *testing.T) {
-	state, data := State{}, sample
-	tt, at := tester(&state, &data, Options{Label: "Usage", HideHeader: true, AnimationDuration: 40 * time.Millisecond}, 1)
+	state, data := State{}, newData(sample)
+	tt, at := tester(&state, data, Options{Label: "Usage", HideHeader: true, AnimationDuration: 40 * time.Millisecond}, 1)
 	tt.SetPreferences(ui.Preferences{})
 	tt.Frame()
-	x, y := at("work")
-	tt.ClickAt(x, y)
+	tt.ClickAt(at("work"))
 	tt.Frame()
 	if !state.zooming || !state.zoomIn || state.zoomRoot != "work" {
 		t.Fatal("drilling did not zoom")
@@ -314,7 +310,7 @@ func TestTransitions(t *testing.T) {
 		t.Fatalf("corners do not follow the tile's size: radius %g for %+v", z.radius, z.b)
 	}
 	tt.Advance(100 * time.Millisecond)
-	if state.zooming || tt.FramePending() {
+	if state.zooming || tt.Animating() {
 		t.Fatal("zoom did not settle")
 	}
 
@@ -326,7 +322,7 @@ func TestTransitions(t *testing.T) {
 		t.Fatalf("zooming out does not shrink the branch from the whole view: %+v, opacity %g", z.b, z.opacity)
 	}
 	tt.Advance(100 * time.Millisecond)
-	data = []Node{sample[0], sample[1], {ID: "local", Label: "local", Value: 2000}}
+	data.Set([]Node{sample[0], sample[1], {ID: "local", Label: "local", Value: 2000}})
 	tt.Frame()
 	if !state.morphing {
 		t.Fatal("changed sizes did not morph")
@@ -338,16 +334,17 @@ func TestTransitions(t *testing.T) {
 }
 
 func TestEmptyAndInvalidRoot(t *testing.T) {
-	state := State{Root: "local"}
-	data := sample
+	var state State
+	state.Root = ui.NewSignal("local")
+	data := newData(sample)
 	tt := ui.NewTester(func() {
 		View(&state, data, Options{Height: 200, EmptyText: "Nothing"})
 	}, 400, 300)
 	tt.Frame()
-	if state.Root != "" {
-		t.Fatalf("a leaf root was kept: %q", state.Root)
+	if state.Root.Peek() != "" {
+		t.Fatalf("a leaf root was kept: %q", state.Root.Peek())
 	}
-	data = []Node{{ID: "zero", Label: "Zero"}, {ID: "nan", Label: "NaN", Value: math.NaN()}}
+	data.Set([]Node{{ID: "zero", Label: "Zero"}, {ID: "nan", Label: "NaN", Value: math.NaN()}})
 	tt.Frame()
 	if !tt.HasText("Nothing") {
 		t.Fatal("empty text not shown")

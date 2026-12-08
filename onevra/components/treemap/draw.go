@@ -1,7 +1,6 @@
 package treemap
 
 import (
-	"math"
 	"slices"
 	"time"
 
@@ -9,47 +8,18 @@ import (
 	"github.com/auron-labs/mygo/ui"
 )
 
-// input records primary clicks for the next build, and the node a context
-// menu is asked for. It takes nothing, so pressing still focuses the view
-// and the menu still opens.
-func (v *view) input(ev ui.InputEvent) bool {
-	switch ev.Kind {
-	case ui.InputPointerDown:
-		switch ev.Button {
-		case 0:
-			v.pressed, v.pressX, v.pressY = true, ev.X, ev.Y
-		case 1:
-			v.menuID = ""
-			if i := v.hit(ev.X, ev.Y); i >= 0 && !v.zooming {
-				v.menuID = v.tiles[i].id
-			}
-		}
-	case ui.InputKeyDown:
-		if ev.Key == ui.KeyContextMenu && ev.Mods == 0 || ev.Key == ui.KeyF10 && ev.Mods == ui.Shift {
-			v.menuID = v.activeID
-		}
-	case ui.InputPointerUp:
-		if v.pressed && ev.Button == 0 {
-			v.pressed = false
-			if !ev.Canceled && math.Hypot(float64(ev.X-v.pressX), float64(ev.Y-v.pressY)) < tapSlop {
-				v.clicks = append(v.clicks, click{v.pressX, v.pressY})
-			}
-		}
-	}
-	return false
-}
-
 // hoverFade is how long tile highlights take to cross-fade, at most the
 // view's transition duration.
 const hoverFade = 160 * time.Millisecond
 
 // draw paints the tiles at the canvas r, through a drill or data transition
-// while one runs.
-func (v *view) draw(p *ui.Painter, r ui.Rect, t *ui.Theme, active int, focused bool) {
+// while one runs. onSettled runs when a drill ends, which only painting finds
+// out.
+func (v *view) draw(p *ui.Painter, r ui.Rect, t *ui.Theme, active int, focused bool, onSettled func()) {
 	if v.zooming {
 		e := float32(p.Now().Sub(v.zoomStart)) / float32(v.duration)
 		if e < 1 {
-			p.AnimationFrame()
+			p.RepaintNext()
 			for _, z := range v.zoomFrame(ui.EaseInOut(max(e, 0))) {
 				b := offset(z.b, r)
 				v.fill(p, t, z.tl, b, z.tl.amount, z.radius, z.opacity, 0)
@@ -58,11 +28,12 @@ func (v *view) draw(p *ui.Painter, r ui.Rect, t *ui.Theme, active int, focused b
 			return
 		}
 		v.zooming, v.old = false, nil
+		onSettled()
 	}
 	e := v.morphProgress(p.Now())
 	if v.morphing {
 		if e < 1 {
-			p.AnimationFrame()
+			p.RepaintNext()
 		} else {
 			v.morphing = false
 		}
@@ -72,7 +43,7 @@ func (v *view) draw(p *ui.Painter, r ui.Rect, t *ui.Theme, active int, focused b
 	if v.duration > 0 {
 		if h = float32(p.Now().Sub(v.hoverStart)) / float32(min(hoverFade, v.duration)); h < 1 {
 			h = ui.EaseInOut(max(h, 0))
-			p.AnimationFrame()
+			p.RepaintNext()
 		} else {
 			h = 1
 		}
@@ -105,8 +76,7 @@ func (v *view) draw(p *ui.Painter, r ui.Rect, t *ui.Theme, active int, focused b
 		b := offset(inset(lerp(tl.from, tl.rect, e), -.5, -.5), r)
 		radius := v.radius(b, tl.depth)
 		if c == (mygostyle.Color{}) {
-			// TODO(mygo 1.0): p.FocusRing takes one radius in 1.0, not four: p.FocusRing(r, radius) (was [4]float32{radius, radius, radius, radius})
-			p.FocusRing(b, [4]float32{radius, radius, radius, radius})
+			p.FocusRing(b, radius)
 			return
 		}
 		p.Border(b, c, width, radius)

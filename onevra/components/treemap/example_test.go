@@ -30,6 +30,6 @@ func ExampleView() {
 	tt.Key(0, ui.KeyTab)
 	tt.Key(0, ui.KeyDown)
 	tt.Key(0, ui.KeyEnter)
-	fmt.Println(state.Root, state.Active)
+	fmt.Println(state.Root.Peek(), state.Active.Peek())
 	// Output: photos photos/2025
 }
