@@ -86,7 +86,7 @@ func Toasts(options ...ToastOptions) {
 	peek := func() float32 { return theme().Space(3.5) }
 	padY, border := func() float32 { return theme().Space(3) }, float32(1)
 	// slots are the toasts showing, the newest last.
-	slots := ui.NewSignalFunc[[]*toastSlot](nil, nil)
+	slots := ui.NewSignalFunc[[]*toastSlot](nil, nil).OwnedWrite()
 	// height is a toast's own height, from its content's last layout, which a
 	// tucked toast's fixed height does not change.
 	height := func(sl *toastSlot) float32 {

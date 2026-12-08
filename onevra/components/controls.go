@@ -8,9 +8,12 @@ import (
 // themed gives style attributes that depend on the theme's concrete colors,
 // which Palette tokens cannot express (Mix and Over blend a token as black),
 // or on its metrics. It makes one binding that runs again when the window's
-// theme or preferences change.
+// theme or preferences change. It keeps the window it was made in, as the
+// binding also runs when a signal its attributes read is set from outside the
+// window, where ui.Current panics.
 func themed(attrs func(t *ui.Theme) s.Attr) s.Attr {
-	return s.Dynamic(func() s.Attr { return attrs(ui.Current().Theme()) })
+	c := ui.Current()
+	return s.Dynamic(func() s.Attr { return attrs(c.Theme()) })
 }
 
 // toolbarFace returns the raised face of a chosen segment or toolbar control,

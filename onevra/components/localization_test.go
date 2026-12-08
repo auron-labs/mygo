@@ -1,6 +1,7 @@
 package components
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -8,12 +9,12 @@ import (
 )
 
 func TestCatalogFollowsWindowLanguage(t *testing.T) {
-	day := time.Date(2026, 10, 9, 12, 30, 0, 0, time.UTC)
-	count := 0.0
+	day := ui.NewSignal(time.Date(2026, 10, 9, 12, 30, 0, 0, time.UTC))
+	count := ui.NewSignal(0.0)
 	tt := ui.NewTester(func() {
 		ui.Column().Children(func() {
-			Calendar(&day)
-			NumberInput(&count, 0, 10, 1).Label("数量")
+			Calendar(day)
+			NumberInput(count, 0, 10, 1).Label("数量")
 		})
 	}, 500, 500)
 	tt.SetLocale("zh-Hans")
@@ -25,5 +26,20 @@ func TestCatalogFollowsWindowLanguage(t *testing.T) {
 	tt.SetLocale("en")
 	if _, ok := tt.Find("Next month"); !ok || !tt.HasText("October 2026") {
 		t.Fatalf("en: %q", tt.Texts())
+	}
+}
+
+func TestLocalizedWidgetsBuildWithoutUntrackedReads(t *testing.T) {
+	tt := ui.NewTester(func() {
+		ui.Column().Children(func() {
+			TagInput(ui.NewSignalFunc([]string{"a"}, slices.Equal))
+			NumberInput(ui.NewSignal(1.0), 0, 10, 1)
+			TimePicker(ui.NewSignal(time.Now()))
+			Calendar(ui.NewSignal(time.Now()))
+			Settings(&SettingsState{}, settingsFixture(), SettingsOptions{})
+		})
+	}, 600, 600)
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Fatalf("untracked reads while building: %v", u)
 	}
 }

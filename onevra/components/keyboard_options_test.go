@@ -6,57 +6,46 @@ import (
 	"github.com/auron-labs/mygo/ui"
 )
 
-// MyGo's headless Tester does not read an editor's keyboard traits back, so
-// the pass-through tests use the one trait it does act on: ReturnNext moves
-// the focus after a single-line input submits.
+// The headless Tester reads back the traits of the focused editor, which
+// reach the on-screen keyboard.
 func TestTextBoxKeyboardOptionsReachEditor(t *testing.T) {
-	for _, tc := range []struct {
-		returnKey ui.ReturnKeyKind
-		moves     bool
-	}{
-		{ui.ReturnDefault, false},
-		{ui.ReturnNext, true},
-	} {
-		email, subject := "", ""
+	for _, returnKey := range []ui.ReturnKeyKind{ui.ReturnDefault, ui.ReturnNext} {
+		email := ui.NewSignal("")
 		tt := ui.NewTester(func() {
-			TextBox(&email, TextBoxOptions{ReturnKey: tc.returnKey}).Label("Email")
-			TextBox(&subject, TextBoxOptions{}).Label("Subject")
+			TextBox(email, TextBoxOptions{ReturnKey: returnKey, Keyboard: ui.KeyboardEmail}).Label("Email")
 		}, 300, 120)
 		if err := tt.Click("Email"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Type("hi")
-		tt.Key(0, ui.KeyEnter)
-		// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-		if moved := tt.Focused(); moved != tc.moves {
-			t.Fatalf("return key %v: focus moved=%v, want %v", tc.returnKey, moved, tc.moves)
+		traits := tt.TextInputState().Traits
+		if traits.ReturnKey != returnKey || traits.Keyboard != ui.KeyboardEmail {
+			t.Fatalf("traits = %+v, want return key %v and the email keyboard", traits, returnKey)
 		}
-		if email != "hi" {
-			t.Fatalf("value = %q", email)
+		if email.Peek() != "hi" {
+			t.Fatalf("value = %q", email.Peek())
 		}
 	}
 }
 
 func TestNumberInputKeyboardOptionsReachEditor(t *testing.T) {
-	amount, subject := 0.0, ""
+	amount := ui.NewSignal(0.0)
 	tt := ui.NewTester(func() {
-		NumberInput(&amount, 0, 10, 0.5, NumberInputOptions{
+		NumberInput(amount, 0, 10, 0.5, NumberInputOptions{
 			HideStepper: true,
 			ReturnKey:   ui.ReturnNext,
 		}).Label("Amount")
-		TextBox(&subject, TextBoxOptions{}).Label("Subject")
 	}, 300, 120)
 	if err := tt.Click("Amount"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("3")
 	tt.Key(0, ui.KeyEnter)
-	// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-	if !tt.Focused() {
-		t.Fatal("number input kept the focus after Enter")
+	if got := tt.TextInputState().Traits; got.ReturnKey != ui.ReturnNext || got.Keyboard != ui.KeyboardDecimal {
+		t.Fatalf("traits = %+v, want the Next return key and the decimal keyboard", got)
 	}
-	if amount != 3 {
-		t.Fatalf("value = %v, want 3", amount)
+	if amount.Peek() != 3 {
+		t.Fatalf("value = %v, want 3", amount.Peek())
 	}
 }
 

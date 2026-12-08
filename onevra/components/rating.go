@@ -29,9 +29,11 @@ func Rating(value *ui.Signal[int], maximum int) *RatingControl {
 		panic("components.Rating: nil value")
 	}
 	maximum = max(0, maximum)
-	if v := min(maximum, max(0, value.Peek())); v != value.Peek() {
-		value.Set(v)
-	}
+	ui.Watch(value.Get, func(v, _ int) {
+		if clamped := min(maximum, max(0, v)); clamped != v {
+			value.Set(clamped)
+		}
+	})
 	r := &RatingControl{Element: ui.Row().Style(s.NoShrink(true), themed(func(t *ui.Theme) s.Attr { return s.Gap(t.Space(.5)) })).Focusable().Role(ui.RoleSlider)}
 	set := func(v int) {
 		v = min(maximum, max(0, v))

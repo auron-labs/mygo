@@ -2,6 +2,7 @@ package components
 
 import (
 	"image/color"
+	"slices"
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
@@ -27,7 +28,6 @@ func TestSidebarLeadingSlot(t *testing.T) {
 						ui.Box().Label("Mark").Style(s.Width(size*2), s.Height(size), s.NoShrink(true), s.Radius(4), s.Background(s.Palette.
 							Accent))
 					}
-					// TODO(mygo 1.0): this handler changes clicks, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					SidebarItemWithLeading("Custom", true, leading).OnClick(func() {
 						clicks++
 					})
@@ -66,7 +66,7 @@ func TestSettingsLeadingSlot(t *testing.T) {
 	red := color.RGBA{R: 255, A: 255}
 	for _, dark := range []bool{false, true} {
 		state := SettingsState{}
-		narrow, calls := false, 0
+		calls := 0
 		catalog := settingsFixture()
 		catalog[1].Icon = lucide.House()
 		catalog[1].Image = solidBitmap(18, 18, red)
@@ -78,17 +78,17 @@ func TestSettingsLeadingSlot(t *testing.T) {
 		if calls != 0 {
 			t.Fatal("metadata search built a slot")
 		}
+		categories := ui.NewSignalFunc(catalog, func(a, b []SettingsCategory) bool { return false })
 		tt := ui.NewTester(func() {
 			c := ui.Current()
 			c.SetTheme(theme.Palette(dark))
-			Settings(&state, catalog, SettingsOptions{Narrow: narrow})
+			Settings(&state, categories, SettingsOptions{})
 		}, 800, 600)
 		mark, ok := tt.Find("Custom mark")
 		if !ok || calls == 0 {
 			t.Fatal("settings did not build the slot")
 		}
 		center := func(r ui.Rect) color.RGBA {
-			// TODO(mygo 1.0): .RGBAAt is not in 1.0: see docs/ui/migration.md
 			return tt.Image().RGBAAt(int(r.X+r.W/2), int(r.Y+r.H/2))
 		}
 		if center(mark) != (color.RGBA{G: 255, A: 255}) {
@@ -97,16 +97,20 @@ func TestSettingsLeadingSlot(t *testing.T) {
 		if err := tt.Click("Custom mark"); err != nil {
 			t.Fatal(err)
 		}
-		if state.Category != "appearance" || !tt.HasText("Theme") {
+		if state.Category.Peek() != "appearance" || !tt.HasText("Theme") {
 			t.Fatal("slot intercepted category activation")
 		}
-		catalog[1].Leading = nil
+		withoutSlot := slices.Clone(catalog)
+		withoutSlot[1].Leading = nil
+		categories.Set(withoutSlot)
 		tt.Frame()
 		if _, ok := tt.Find("Custom mark"); ok || center(mark) != red {
 			t.Fatal("removing the slot did not restore the image")
 		}
 		catalog[1].Leading = func(float32) { t.Fatal("narrow layout built a sidebar slot") }
-		narrow = true
-		tt.Frame()
+		ui.NewTester(func() {
+			ui.Current().SetTheme(theme.Palette(dark))
+			Settings(&SettingsState{}, catalog, SettingsOptions{Narrow: true})
+		}, 800, 600)
 	}
 }

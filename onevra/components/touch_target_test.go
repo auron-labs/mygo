@@ -2,6 +2,7 @@ package components
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -48,21 +49,19 @@ func TestSidebarItemTouchTarget(t *testing.T) {
 }
 
 func TestTagRemoveTouchTarget(t *testing.T) {
-	tags := []string{"alpha", "beta"}
+	tags := ui.NewSignalFunc([]string{"alpha", "beta"}, slices.Equal)
 	changed := false
 	tt := ui.NewTesterWith(func() {
-		if TagInput(&tags).Changed() {
-			changed = true
-		}
+		TagInput(tags).OnChange(func() { changed = true })
 	}, 400, 200, ui.TesterOptions{Preferences: coarse()})
 	r, ok := tt.Find("Remove alpha")
 	if !ok || r.W < 44 || r.H < 44 {
 		t.Fatalf("remove target %+v, want at least a 44×44 square", r)
 	}
-	tt.FingerDown(r.X+r.W/2, r.Y+r.H/2)
-	tt.FingerUp(r.X+r.W/2, r.Y+r.H/2)
-	if !changed || len(tags) != 1 || tags[0] != "beta" {
-		t.Fatalf("tap removed nothing: changed %v, tags %v", changed, tags)
+	tt.FingerDown(r.Center())
+	tt.FingerUp(r.Center())
+	if !changed || !slices.Equal(tags.Peek(), []string{"beta"}) {
+		t.Fatalf("tap removed nothing: changed %v, tags %v", changed, tags.Peek())
 	}
 }
 
@@ -75,8 +74,8 @@ func TestMenuRowTouchTarget(t *testing.T) {
 		})
 	}, 300, 200, ui.TesterOptions{Preferences: coarse()})
 	more, _ := tt.Find("More")
-	tt.FingerDown(more.X+more.W/2, more.Y+more.H/2)
-	tt.FingerUp(more.X+more.W/2, more.Y+more.H/2)
+	tt.FingerDown(more.Center())
+	tt.FingerUp(more.Center())
 	r, ok := tt.Find("Rename")
 	if !ok {
 		t.Fatal("the menu did not open")
@@ -97,8 +96,8 @@ func TestToastCloseTouchTarget(t *testing.T) {
 	if !ok || r.W < 44 || r.H < 44 {
 		t.Fatalf("close target %+v, want at least a 44×44 square", r)
 	}
-	tt.FingerDown(r.X+r.W/2, r.Y+r.H/2)
-	tt.FingerUp(r.X+r.W/2, r.Y+r.H/2)
+	tt.FingerDown(r.Center())
+	tt.FingerUp(r.Center())
 	if !closed {
 		t.Fatal("the tap did not close the toast")
 	}
@@ -112,7 +111,6 @@ func TestContextMenuLongPress(t *testing.T) {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(20)).Children(func() {
 			row := ui.ButtonBase().Key("row").Label("Report").Style(s.Width(200), s.Height(40))
 			ContextMenu(row, func(m *Menu) {
-				// TODO(mygo 1.0): this handler changes chosen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				m.Item("Open").OnClick(func() {
 					chosen = "Open"
 				})
@@ -123,15 +121,15 @@ func TestContextMenuLongPress(t *testing.T) {
 	if !ok {
 		t.Fatal("missing target")
 	}
-	tt.FingerDown(r.X+r.W/2, r.Y+r.H/2)
+	tt.FingerDown(r.Center())
 	tt.Advance(600 * time.Millisecond)
-	tt.FingerUp(r.X+r.W/2, r.Y+r.H/2)
+	tt.FingerUp(r.Center())
 	if !tt.HasText("Open") {
 		t.Fatal("a long press did not open the context menu")
 	}
 	item, _ := tt.Find("Open")
-	tt.FingerDown(item.X+item.W/2, item.Y+item.H/2)
-	tt.FingerUp(item.X+item.W/2, item.Y+item.H/2)
+	tt.FingerDown(item.Center())
+	tt.FingerUp(item.Center())
 	if chosen != "Open" || tt.HasText("Open") {
 		t.Fatalf("a tap chose %q with the menu still %v", chosen, tt.HasText("Open"))
 	}
@@ -153,9 +151,9 @@ func TestContextMenuFitsPhoneWindow(t *testing.T) {
 	tt.SetInsets(47, 0, 34, 0)
 	// The worst case on screen: a long press as far into the window's bottom
 	// corner as the safe area leaves reachable.
-	tt.FingerDown(w-6, h-40)
+	tt.FingerDown(ui.Point{X: w - 6, Y: h - 40})
 	tt.Advance(600 * time.Millisecond)
-	tt.FingerUp(w-6, h-40)
+	tt.FingerUp(ui.Point{X: w - 6, Y: h - 40})
 	for i := range 12 {
 		r, ok := tt.Find(fmt.Sprintf("Item %02d", i))
 		if !ok {
@@ -174,9 +172,9 @@ func TestContextMenuFitsPhoneWindow(t *testing.T) {
 // cells take the coarse pointer's minimum square, and that the grown grid
 // still fits a phone window's width.
 func TestCalendarTouchTarget(t *testing.T) {
-	value := time.Date(2026, time.November, 19, 0, 0, 0, 0, time.UTC)
+	value := ui.NewSignal(time.Date(2026, time.November, 19, 0, 0, 0, 0, time.UTC))
 	tt := ui.NewTesterWith(func() {
-		Calendar(&value)
+		Calendar(value)
 	}, 400, 500, ui.TesterOptions{Preferences: coarse()})
 	for _, label := range []string{"Today", "Previous month", "Next month", "November 19, 2026"} {
 		r, ok := tt.Find(label)
@@ -198,9 +196,9 @@ func TestCalendarTouchTarget(t *testing.T) {
 // TestTimePickerTouchTarget checks that the picker's rows take the coarse
 // pointer's minimum square inside its scrolling columns.
 func TestTimePickerTouchTarget(t *testing.T) {
-	value := time.Date(2026, time.November, 19, 9, 41, 0, 0, time.UTC)
+	value := ui.NewSignal(time.Date(2026, time.November, 19, 9, 41, 0, 0, time.UTC))
 	tt := ui.NewTesterWith(func() {
-		TimePicker(&value).Label("Time")
+		TimePicker(value).Label("Time")
 	}, 400, 300, ui.TesterOptions{Preferences: coarse()})
 	if err := tt.Click("Time"); err != nil {
 		t.Fatal(err)

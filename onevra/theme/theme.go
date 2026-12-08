@@ -74,7 +74,7 @@ func Palette(dark bool) *ui.Theme {
 	return LightPalette()
 }
 
-// Onevra returns the palette matching the frame's light or dark appearance,
+// Onevra returns the palette matching the window's light or dark appearance,
 // which follows mygo.Theme's source. Like MyGo's default theme, it follows the
 // desktop's text scale and higher contrast; it keeps Onevra's own accent
 // rather than the desktop's.
@@ -83,9 +83,11 @@ func Palette(dark bool) *ui.Theme {
 // install it with Apply.
 func Onevra() *ui.Theme {
 	c := ui.Current()
-	t := Palette(c.Theme().Dark)
-	p := c.Preferences()
-	// The same adjustments as MyGo's default theme.
+	return follow(Palette(c.Theme().Dark), c.Preferences())
+}
+
+// follow adjusts t as MyGo's default theme does for the desktop's preferences.
+func follow(t *ui.Theme, p ui.Preferences) *ui.Theme {
 	if p.HighContrast {
 		t.Border = t.Border.Mix(t.Text, 0.45)
 		t.TextMuted = t.TextMuted.Mix(t.Text, 0.4)
@@ -98,8 +100,12 @@ func Onevra() *ui.Theme {
 	return t
 }
 
-// Apply installs Onevra for the current frame. Call it at the start of the
-// root content builder, before creating any widgets: SetTheme only affects
-// the window root and the widgets created after the call. MyGo reruns the
-// frame when the appearance or the desktop's preferences change.
-func Apply() { c := ui.Current(); c.SetTheme(Onevra()) }
+// Apply installs Onevra in the current window: its light and dark palettes
+// follow the system's appearance, and its text scale and higher contrast
+// follow the desktop's preferences as they change.
+func Apply() {
+	c := ui.Current()
+	ui.Watch(c.Preferences, func(p, _ ui.Preferences) {
+		c.SetThemes(follow(LightPalette(), p), follow(DarkPalette(), p))
+	})
+}

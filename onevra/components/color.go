@@ -398,14 +398,14 @@ func colorFormatRow(st *colorViewState, value *ui.Signal[s.Color], words localiz
 		})
 		format.Children(func() {
 			ui.Text(func() string { return labels[st.format.Get()] }).Style(s.SingleLine(true))
-			Icon(lucide.ChevronDown()).Style(colorIconSize, s.TextColor(s.Palette.TextMuted))
+			Icon(lucide.ChevronDown()).Style(colorIconSize(), s.TextColor(s.Palette.TextMuted))
 		})
 		ui.Box().Style(s.Grow(1))
 		copy := Button("", ButtonGhost).Label(words.CopyColor).Style(themed(func(t *ui.Theme) s.Attr {
 			return s.Of(s.Width(t.Space(6)), s.Height(t.Space(6)), s.Padding(t.Space(1.5)))
 		}))
 		copy.Children(func() {
-			Icon(lucide.Copy()).Style(colorIconSize, s.TextColor(s.Palette.TextMuted))
+			Icon(lucide.Copy()).Style(colorIconSize(), s.TextColor(s.Palette.TextMuted))
 		})
 		copy.Menu(func(m *ui.Menu) {
 			for _, format := range []string{"RGBA", "HSBA", "HSLA", "HEX"} {
@@ -417,7 +417,9 @@ func colorFormatRow(st *colorViewState, value *ui.Signal[s.Color], words localiz
 	})
 }
 
-var colorIconSize = themed(func(t *ui.Theme) s.Attr { return s.Of(s.Width(t.Space(3)), s.Height(t.Space(3))) })
+func colorIconSize() s.Attr {
+	return themed(func(t *ui.Theme) s.Attr { return s.Of(s.Width(t.Space(3)), s.Height(t.Space(3))) })
+}
 
 func paintColorPlaneKnob(p *ui.Painter, k ui.Rect, held float32) {
 	rad := k.H / 2

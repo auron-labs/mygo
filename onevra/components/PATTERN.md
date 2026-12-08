@@ -1,7 +1,7 @@
 # Porting a widget to ui 1.0
 
-Ported and tested: `button.go`, `icon_button.go`, `badge.go`, `text.go`, and
-the helpers in `controls.go`. Read them next to this guide.
+Read `button.go`, `icon_button.go`, `badge.go`, `text.go` and the helpers in
+`controls.go` next to this guide.
 
 A widget's constructor runs once. It makes elements, gives them styles and
 handlers, and returns. Nothing in it reads `Hovered()`, `Clicked()` or a
@@ -48,7 +48,7 @@ opacity; `dimmed(e)` sets Onevra's 0.45 that way.
 
 `s.Palette.X.Mix(...)` blends as black. Derive colors from the concrete theme
 inside `themed`, defined in `controls.go`. It is one `s.Dynamic` binding that
-reads `ui.Current().Theme()`, so a theme change restyles the element:
+reads the theme of the window it was made in, so a theme change restyles the element:
 
 ```go
 b.Style(themed(func(t *ui.Theme) s.Attr {

@@ -1,6 +1,7 @@
 package components
 
 import (
+	"slices"
 	"testing"
 
 	s "github.com/auron-labs/mygo/style"
@@ -8,27 +9,34 @@ import (
 )
 
 func TestListKeyedSelectionAndActivation(t *testing.T) {
-	items := []string{"Alpha", "Beta", "Charlie", "Delta"}
-	selected, changes, submits := -1, 0, 0
-	// TODO(mygo 1.0): ui.Selection is gone: a multiple selection is a *ui.Set[K] (ui.NewSet[K]()) given to the collection's .SelectMany, one row a *ui.Signal[K] given to .Select
-	var selection ui.Selection[any]
+	items := ui.NewSignalFunc([]string{"Alpha", "Beta", "Charlie", "Delta"}, slices.Equal)
+	item := func(i int) string {
+		if rows := items.Get(); i < len(rows) {
+			return rows[i]
+		}
+		return ""
+	}
+	selected, selection := ui.NewSignal(-1), ui.NewSet[any]()
+	changes, submits := 0, 0
 	state := ListState{
-		Selected: &selected, Selection: &selection,
-		Key: func(i int) any { return items[i] }, Label: func(i int) string { return items[i] },
+		Selected: selected, Selection: selection,
+		Key: func(i int) any { return item(i) }, Label: item,
 		OnChange: func() { changes++ }, OnSubmit: func(int) { submits++ },
 	}
 	tt := ui.NewTester(func() {
-		List(&state, len(items), func(i int) { Text(items[i]).Padding(8) }).Style(s.Width(200), s.Height(160))
+		List(&state, func() int { return len(items.Get()) }, func(i int) { Text(item(i)).Style(s.Padding(8)) }).Style(s.Width(200), s.Height(160))
 	}, 240, 200)
 	click := func(mods ui.Modifiers, label string) {
 		t.Helper()
-		if err := tt.ClickWith(mods, label); err != nil {
+		tt.HoldModifiers(mods)
+		defer tt.HoldModifiers(0)
+		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
 	}
 	click(0, "Alpha")
 	click(selectionModifier(), "Charlie")
-	if selection.Len() != 2 || !selection.Has("Alpha") || !selection.Has("Charlie") || selected != 2 {
+	if selection.Len() != 2 || !selection.Has("Alpha") || !selection.Has("Charlie") || selected.Peek() != 2 {
 		t.Fatal("additive keyed selection failed")
 	}
 	click(ui.Shift, "Delta")
@@ -36,9 +44,9 @@ func TestListKeyedSelectionAndActivation(t *testing.T) {
 		t.Fatal("range selection failed")
 	}
 	// Reordering keeps both the cursor and the range anchor with their keys.
-	items = []string{"Delta", "Alpha", "Charlie", "Beta"}
+	items.Set([]string{"Delta", "Alpha", "Charlie", "Beta"})
 	tt.Frame()
-	if selected != 0 || !selection.Has("Delta") {
+	if selected.Peek() != 0 || !selection.Has("Delta") {
 		t.Fatal("selection did not follow reordered keys")
 	}
 	click(ui.Shift, "Beta")
@@ -58,32 +66,34 @@ func TestListKeyedSelectionAndActivation(t *testing.T) {
 	if submits != 1 {
 		t.Fatalf("Enter submitted %d times", submits)
 	}
-	click(0, "Alpha")
-	click(0, "Alpha")
+	alpha, _ := tt.Find("Alpha")
+	tt.ClickCount(alpha.Center(), 1)
+	tt.ClickCount(alpha.Center(), 2)
 	if submits != 2 {
 		t.Fatalf("double click submitted %d times", submits)
 	}
 	// Type-to-select still operates on the focused collection, not row widgets.
-	tt.Type("ch")
-	if items[selected] != "Charlie" {
-		t.Fatalf("type-to-select chose %d", selected)
+	tt.Key(0, ui.KeyC)
+	tt.Key(0, ui.KeyH)
+	if item(selected.Peek()) != "Charlie" {
+		t.Fatalf("type-to-select chose %d", selected.Peek())
 	}
-	items = []string{"Delta", "Alpha", "Beta"}
+	items.Set([]string{"Delta", "Alpha", "Beta"})
 	tt.Frame()
-	if selected != -1 {
+	if selected.Peek() != -1 {
 		t.Fatal("removed cursor key selected an unrelated row")
 	}
-	items = nil
+	items.Set(nil)
 	tt.Frame()
 	tt.Key(0, ui.KeyEnd)
-	if selected != -1 {
+	if selected.Peek() != -1 {
 		t.Fatal("empty list changed selection")
 	}
 }
 
 func TestIndependentAndNestedCollections(t *testing.T) {
-	a, b := 0, 0
-	first, second := ListState{Selected: &a}, ListState{Selected: &b}
+	a, b := ui.NewSignal(0), ui.NewSignal(0)
+	first, second := ListState{Selected: a}, ListState{Selected: b}
 	tt := ui.NewTester(func() {
 		ui.Row().Children(func() {
 			List(&first, 3, func(i int) { ui.Textf("A%d", i).Style(s.Padding(8)) }).Style(s.Width(160), s.Height(150))
@@ -94,7 +104,7 @@ func TestIndependentAndNestedCollections(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Key(0, ui.KeyDown)
-	if a != 0 || b != 2 {
+	if a.Peek() != 0 || b.Peek() != 2 {
 		t.Fatal("lists share keyboard or selection state")
 	}
 	var nested ListState
@@ -111,9 +121,9 @@ func TestIndependentAndNestedCollections(t *testing.T) {
 }
 
 func TestTreeVirtualizedCollapseSelectedDescendant(t *testing.T) {
-	selected := 2
-	var state TreeVirtualizedState[string]
-	state.List.Selected = &selected
+	selected := ui.NewSignal(2)
+	state := TreeVirtualizedState[string]{Open: ui.NewSet[string]()}
+	state.List.Selected = selected
 	state.Open.Add("Root")
 	state.Open.Add("Branch")
 	tt := ui.NewTester(func() {
@@ -131,13 +141,13 @@ func TestTreeVirtualizedCollapseSelectedDescendant(t *testing.T) {
 	if !ok {
 		t.Fatal("missing root")
 	}
-	tt.ClickAt(12, r.Y+r.H/2)
-	if state.Open.Has("Root") || selected != 0 || state.Rows() != 2 {
-		t.Fatalf("collapse lost cursor: selected=%d rows=%d", selected, state.Rows())
+	tt.ClickAt(ui.Point{X: 12, Y: r.Y + r.H/2})
+	if state.Open.Has("Root") || selected.Peek() != 0 || state.Rows() != 2 {
+		t.Fatalf("collapse lost cursor: selected=%d rows=%d", selected.Peek(), state.Rows())
 	}
 	tt.Key(0, ui.KeyRight)
 	tt.Key(0, ui.KeyRight)
-	if selected != 1 || state.Item(selected) != "Branch" {
+	if selected.Peek() != 1 || state.Item(selected.Peek()) != "Branch" {
 		t.Fatal("Right did not move into child")
 	}
 	tt.Key(0, ui.KeyLeft)
@@ -145,16 +155,16 @@ func TestTreeVirtualizedCollapseSelectedDescendant(t *testing.T) {
 		t.Fatal("Left did not collapse branch")
 	}
 	tt.Key(0, ui.KeyLeft)
-	if selected != 0 {
+	if selected.Peek() != 0 {
 		t.Fatal("Left did not select parent")
 	}
 }
 
 func TestTreeFocusNavigationAndNesting(t *testing.T) {
-	open := true
+	open := ui.NewSignal(true)
 	tt := ui.NewTester(func() {
 		Tree(func() {
-			TreeItem("Root", &open, false, func() {
+			TreeItem("Root", open, false, func() {
 				TreeItem("Child", nil, false, nil)
 			})
 			TreeItem("Sibling", nil, false, nil)
@@ -176,20 +186,18 @@ func TestTreeFocusNavigationAndNesting(t *testing.T) {
 		{ui.KeyLeft, "Root"},
 	} {
 		tt.Key(0, step.key)
-		// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-		if !tt.Focused() {
+		if !tt.Focused(step.label) {
 			t.Fatalf("key %v did not focus %s", step.key, step.label)
 		}
 	}
 	tt.Key(0, ui.KeyLeft)
-	if open || tt.HasText("Child") {
+	if open.Peek() || tt.HasText("Child") {
 		t.Fatal("keyboard did not collapse")
 	}
 	// Several tree builders in one context must not share their build scope.
 	for i := range 3 {
 		tt.Key(0, ui.KeyDown)
-		// TODO(mygo 1.0): Focused reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-		if !tt.Focused() {
+		if !tt.Focused("Sibling") {
 			t.Fatalf("tree navigation escaped its scope on step %d", i)
 		}
 	}

@@ -133,7 +133,8 @@ func collection(s *ListState, count func() int, role ui.AccessRole, decorate fun
 			row(i)
 		}
 	})
-	l.Role(role).SelectionColor(style.Palette.Text.Alpha(.1)).RowStyle(style.Radius(ui.Current().Theme().Radius))
+	// RowStyle takes constants, so the rows keep the radius the list was built with.
+	l.Role(role).SelectionColor(style.Palette.Text.Alpha(.1)).RowStyle(style.Radius(ui.Untrack(func() float32 { return ui.Current().Theme().Radius })))
 	if s == nil {
 		return l
 	}

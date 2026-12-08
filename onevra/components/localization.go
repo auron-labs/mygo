@@ -127,7 +127,9 @@ func formats() (i18n.Region, string) {
 	if lang == "" {
 		lang = "en"
 	}
-	r := c.Region().Get()
+	// Read once per build: the formats of a built widget do not follow a later
+	// change of the system's region.
+	r := ui.Untrack(func() i18n.Region { return c.Region().Get() })
 	if r.HourCycle != 12 && r.HourCycle != 24 {
 		r = i18n.RegionFor(lang)
 		r.Locale = ""

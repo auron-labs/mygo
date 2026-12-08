@@ -21,34 +21,37 @@ func TestPalettes(t *testing.T) {
 }
 
 func TestApplyFollowsAppearance(t *testing.T) {
-	var got *ui.Theme
+	var c *ui.Context
 	tt := ui.NewTester(func() {
-		c := ui.Current()
+		c = ui.Current()
 		Apply()
-		got = c.Theme()
 	}, 200, 100)
-	if got.Background != LightPalette().Background {
-		t.Fatalf("initial background = %v, want light %v", got.Background, LightPalette().Background)
+	if got := c.Theme().Background; got != LightPalette().Background {
+		t.Fatalf("initial background = %v, want light %v", got, LightPalette().Background)
 	}
 	tt.SetDark(true)
-	if got.Background != DarkPalette().Background {
-		t.Fatalf("after dark, background = %v, want dark %v", got.Background, DarkPalette().Background)
+	if got := c.Theme().Background; got != DarkPalette().Background {
+		t.Fatalf("after dark, background = %v, want dark %v", got, DarkPalette().Background)
 	}
 	tt.SetDark(false)
-	if got.Background != LightPalette().Background {
-		t.Fatalf("after light, background = %v, want light %v", got.Background, LightPalette().Background)
+	if got := c.Theme().Background; got != LightPalette().Background {
+		t.Fatalf("after light, background = %v, want light %v", got, LightPalette().Background)
 	}
 }
 
-func TestOnevraFollowsPreferences(t *testing.T) {
-	var got *ui.Theme
-	tt := ui.NewTester(func() { got = Onevra() }, 200, 100)
+func TestApplyFollowsPreferences(t *testing.T) {
+	var c *ui.Context
+	tt := ui.NewTester(func() {
+		c = ui.Current()
+		Apply()
+	}, 200, 100)
 	base := LightPalette()
-	if *got != *base {
-		t.Fatalf("usual preferences changed the palette: %+v", got)
+	if *c.Theme() != *base {
+		t.Fatalf("usual preferences changed the palette: %+v", c.Theme())
 	}
 	accent := s.Hex("#2563eb")
 	tt.SetPreferences(ui.Preferences{Accent: accent, HighContrast: true, TextScale: 1.5})
+	got := c.Theme()
 	if got.FontSize != base.FontSize*1.5 {
 		t.Errorf("font size = %v, want %v", got.FontSize, base.FontSize*1.5)
 	}

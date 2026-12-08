@@ -647,7 +647,7 @@ func (st *cardStack) card(id string) {
 	interactive := ui.NewMemo(func() bool { return decision.Get() == 0 && depthIndex.Get() == 0 })
 	row := &cardRow{
 		x: ui.NewAnimated(0, cardStackSmooth), y: ui.NewAnimated(0, cardStackSmooth),
-		opacity: ui.NewAnimated(1, cardStackFade), tilt: ui.NewSignal(float32(1)),
+		opacity: ui.NewAnimated(1, cardStackFade), tilt: ui.NewSignal(float32(1)).OwnedWrite(),
 	}
 	st.rows[id] = row
 	ui.OnCleanup(func() {

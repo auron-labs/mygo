@@ -253,9 +253,15 @@ func sliderSnap(v, lo, hi, step float64) float64 {
 // and the keyboard move without crossing.
 func sliderRange(c *SliderControl, low, high *ui.Signal[float64], lo, hi, step float64) {
 	e := c.Element
-	a, b := low.Peek(), high.Peek()
-	low.Set(max(lo, min(hi, min(a, b))))
-	high.Set(max(lo, min(hi, max(a, b))))
+	ui.Watch(func() [2]float64 { return [2]float64{low.Get(), high.Get()} }, func(v, _ [2]float64) {
+		a, b := v[0], v[1]
+		if l := max(lo, min(hi, min(a, b))); l != a {
+			low.Set(l)
+		}
+		if h := max(lo, min(hi, max(a, b))); h != b {
+			high.Set(h)
+		}
+	})
 	values := []*ui.Signal[float64]{low, high}
 	keyStep := step
 	if keyStep <= 0 {
@@ -316,7 +322,9 @@ func sliderRange(c *SliderControl, low, high *ui.Signal[float64], lo, hi, step f
 			if ev.Button != 0 {
 				return
 			}
-			v, ok := at(ev.Window.X - e.LayoutBounds().X)
+			// Local to the track, so a scaled or moved ancestor does not skew it.
+			x, _, _ := e.WindowToLocal(ev.Window.X, ev.Window.Y)
+			v, ok := at(x)
 			switch ev.Kind {
 			case ui.PointerPress:
 				if !ok {

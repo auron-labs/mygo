@@ -24,7 +24,7 @@ func TestIconSources(t *testing.T) {
 							c.SetTheme(theme.Palette(dark))
 							ui.Row().Style(s.FontSize(24), s.TextColor(s.Palette.Accent)).Children(func() {
 								icon().Label("inherited")
-								icon().Size(32, 32).TextColor(s.Palette.TextMuted).Label("explicit")
+								icon().Style(s.Width(32), s.Height(32), s.TextColor(s.Palette.TextMuted)).Label("explicit")
 							})
 						}, 160, 80)
 						tt.SetScale(scale)
@@ -60,8 +60,8 @@ func TestIconAccessor(t *testing.T) {
 		builds++
 		ui.Row().Children(func() {
 			components.Icon(func() *ui.SVG { calls++; return lucide.Search() }).Label("search")
-			components.Icon(empty).Size(20, 20).Label("empty")
-			components.Icon(lucide.Settings).Size(20, 20)
+			components.Icon(empty).Style(s.Width(20), s.Height(20)).Label("empty")
+			components.Icon(lucide.Settings).Style(s.Width(20), s.Height(20))
 		})
 	}, 100, 50)
 	if calls != builds || calls == 0 {
