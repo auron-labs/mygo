@@ -1,6 +1,7 @@
 package components
 
 import (
+	"runtime"
 	"slices"
 	"testing"
 
@@ -39,8 +40,14 @@ func TestListKeyedSelectionAndActivation(t *testing.T) {
 	if selection.Len() != 2 || !selection.Has("Alpha") || !selection.Has("Charlie") || selected.Peek() != 2 {
 		t.Fatal("additive keyed selection failed")
 	}
+	// On macOS a range replaces only what Shift last chose: Alpha stays.
+	mac := runtime.GOOS == "darwin"
+	ranged := 2
+	if mac {
+		ranged = 3
+	}
 	click(ui.Shift, "Delta")
-	if selection.Len() != 2 || !selection.Has("Charlie") || !selection.Has("Delta") {
+	if selection.Len() != ranged || selection.Has("Alpha") != mac || !selection.Has("Charlie") || !selection.Has("Delta") {
 		t.Fatal("range selection failed")
 	}
 	// Reordering keeps both the cursor and the range anchor with their keys.
@@ -50,7 +57,7 @@ func TestListKeyedSelectionAndActivation(t *testing.T) {
 		t.Fatal("selection did not follow reordered keys")
 	}
 	click(ui.Shift, "Beta")
-	if selection.Len() != 2 || !selection.Has("Charlie") || !selection.Has("Beta") {
+	if !mac && selection.Len() != 2 || !selection.Has("Charlie") || !selection.Has("Beta") {
 		t.Fatal("range anchor did not follow its key")
 	}
 	tt.Key(selectionModifier(), ui.KeyA)

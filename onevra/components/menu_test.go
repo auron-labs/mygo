@@ -2,6 +2,7 @@ package components
 
 import (
 	"fmt"
+	"runtime"
 	"slices"
 	"testing"
 
@@ -82,9 +83,13 @@ func TestContextMenu(t *testing.T) {
 	if tt.HasText("Open") || !slices.Equal(chosen, []string{"Documents"}) {
 		t.Fatalf("choosing: %v", chosen)
 	}
-	// The keys move past the disabled item, round, and choose.
+	// The keys go round and choose, moving past the disabled item but on
+	// Windows, whose menus reach it.
 	if err := tt.RightClick("Report"); err != nil {
 		t.Fatal(err)
+	}
+	if runtime.GOOS == "windows" {
+		tt.Key(0, ui.KeyUp)
 	}
 	tt.Key(0, ui.KeyUp)
 	tt.Key(0, ui.KeyUp)

@@ -42,10 +42,13 @@ func TestTagInput(t *testing.T) {
 				if !labelFound || !buttonFound {
 					t.Fatalf("tag %q is missing", tag)
 				}
-				// Limit the scan to the pill so a text caret on the same row
-				// cannot be mistaken for the ring.
-				left, right := accentSpan(tt, theme.Palette(dark).Accent, button.Y+button.H/2, int(label.X)-12, int(button.X+button.W)+8)
-				if left < 0 {
+				// Scan only the pill's edges, beyond its text and button, so
+				// neither a text caret on the same row nor glyphs' tinted
+				// edges (ClearType's on Windows) pass for the ring.
+				accent, y, end := theme.Palette(dark).Accent, button.Y+button.H/2, button.X+button.W
+				left, _ := accentSpan(tt, accent, y, int(label.X)-12, int(label.X))
+				_, right := accentSpan(tt, accent, y, int(end), int(end)+9)
+				if left < 0 && right < 0 {
 					continue
 				}
 				if left < label.X-12 || left > label.X-8 || right < button.X+button.W || right > button.X+button.W+8 {

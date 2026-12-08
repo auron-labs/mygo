@@ -235,6 +235,13 @@ func TestViewRelaysOutWhenDataChanges(t *testing.T) {
 	}
 }
 
+// settled reports whether v shows its camera, which the shown camera holds
+// as float32s.
+func settled(v *view) bool {
+	c := v.camera
+	return v.shown() == camera{float64(float32(c.x)), float64(float32(c.y)), float64(float32(c.zoom))}
+}
+
 func TestViewShownAgainKeepsLayout(t *testing.T) {
 	var state State
 	data := sample()
@@ -258,7 +265,7 @@ func TestViewShownAgainKeepsLayout(t *testing.T) {
 	for _, n := range state.view.nodes {
 		collapsed = collapsed || (state.view.ready && n.width == 0)
 	}
-	if collapsed || state.view.camera != camera || state.view.shown() != camera {
+	if collapsed || state.view.camera != camera || !settled(&state.view) {
 		t.Fatalf("diagram shown again moved: collapsed %v, camera %+v from %+v", collapsed, state.view.camera, camera)
 	}
 }
@@ -281,7 +288,7 @@ func TestViewPlacesSettlingContentAtOnce(t *testing.T) {
 				return true
 			}
 		}
-		return v.shown() != v.camera
+		return !settled(v)
 	}
 	// Content that settles to a new size places the diagram at once.
 	data.Nodes[0].Content = func() { Card(CardOptions{Width: 320, Title: "Plan"}) }

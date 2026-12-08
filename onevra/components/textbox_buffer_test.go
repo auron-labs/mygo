@@ -21,7 +21,7 @@ func TestTextBoxBufferEditing(t *testing.T) {
 			options.Set(o)
 			tt.Frame()
 			tt.ClickAt(ui.Point{X: 18, Y: 15})
-			tt.Key(textShortcutModifier(), ui.KeyEnd)
+			tt.Key(ui.Ctrl, ui.KeyEnd) // the text's end on every platform, as Cmd+Down is on macOS
 		}
 		tt.ClickAt(ui.Point{X: 18, Y: 15})
 		tt.Type("Hello 世界")

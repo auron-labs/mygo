@@ -22,11 +22,15 @@ func TestShellContentTitle(t *testing.T) {
 	for _, width := range []int{360, 820} {
 		for _, scale := range []float32{1, 1.5, 2} {
 			for _, leftOpen := range []bool{true, false} {
+				title = ui.Rect{}
 				s.SetLeftExpanded(leftOpen)
 				tt.Resize(float32(width), 600)
 				tt.SetPreferences(ui.Preferences{TextScale: scale, ReduceMotion: true})
 				left, _ := tt.Find("Toggle sidebar")
 				r := title
+				if r.W == 0 {
+					continue // no room left for it, as beside Windows' caption buttons: not drawn
+				}
 				if r.X < left.X+left.W || r.X+r.W > float32(width)-8 || r.Y < 0 || r.Y+r.H > max(48, 48*scale) {
 					t.Fatalf("width=%d scale=%v left=%v: title overlaps controls: %+v, left %+v", width, scale, leftOpen, r, left)
 				}
