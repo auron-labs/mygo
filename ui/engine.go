@@ -90,8 +90,13 @@ type engine struct {
 	laidW, laidH float32
 	// layClip is the active scroll-viewport clip in the local coordinates
 	// of the node being arranged, when layClipped is set.
+	// layWIndep and layHIndep report whether the node currently being arranged
+	// received a width/height independent of its own content (so stretched or
+	// percentage children can safely act as relayout boundaries).
 	layClip    Rect
 	layClipped bool
+	layWIndep  bool
+	layHIndep  bool
 	// tightDirty holds laid-out fixed-size boxes whose descendants became
 	// layout-dirty without needing their ancestors to re-run flex.
 	tightDirty []nodeID
@@ -102,6 +107,8 @@ type engine struct {
 	// language or theme changes, so plain text nodes can skip ancestor walks.
 	textStyleGen uint32
 	kidsBuf      []kid
+	fkBuf        []fastKid
+	oofBuf       []nodeID
 	// kidsIdle counts frames since flex needed more than 64 entries in
 	// kidsBuf, so an oversized scratch buffer is released once settled.
 	kidsIdle uint8
@@ -1983,6 +1990,14 @@ func Column() Element { return here().add(kindBox) }
 // Row returns an element laying its children out side by side.
 func Row() Element {
 	return here().add(kindBox).baseStyle(style.Direction(style.Horizontal), style.Align(style.Center))
+}
+
+// ZStack returns an element overlaying its children on top of each other along
+// the Z axis, as SwiftUI's ZStack, centered in both axes and sized to its
+// largest child. Justify/JustifySelf align horizontally, Align/AlignSelf
+// vertically.
+func ZStack() Element {
+	return here().add(kindBox).baseStyle(style.Direction(style.Stacked), style.Align(style.Center), style.Justify(style.Center))
 }
 
 // Spacer returns an element taking the room left in its parent.
