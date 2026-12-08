@@ -123,6 +123,9 @@ func Generate(ctx context.Context, config GenerateConfig) (GenerateResult, error
 	if directory == "" {
 		directory = "."
 	}
+	if err := rejectNativeWebGeneration(directory, "framework generate"); err != nil {
+		return GenerateResult{}, err
+	}
 	methods, err := Discover(ctx, DiscoveryConfig{Dir: directory})
 	if err != nil {
 		return GenerateResult{}, err

@@ -100,8 +100,14 @@ export interface Config {
   devUrl?: string;
   /** Runs in the project while `mygo dev` runs, e.g. the dev server; the app starts once `devUrl` answers. */
   devCommand?: string;
-  /** Builds the frontend before `mygo build` compiles the app. */
+  /** Builds the frontend once before `mygo build` compiles the app. */
   buildCommand?: string;
+  /**
+   * Runs before compiling each concrete target, with `GOOS` and `GOARCH`
+   * set for it. A universal macOS build runs it once per architecture, a
+   * browser build as `js/wasm`, and a phone build for each architecture compiled.
+   */
+  buildTargetCommand?: string;
   /**
    * The directory of the built frontend, which `mygo build` embeds into the
    * app; `mygo dev` serves it from disk without `devUrl`.

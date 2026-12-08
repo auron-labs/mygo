@@ -118,3 +118,27 @@ git show --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(?!/releas
 - Paths: `.github/workflows/ci.yml`, `framework/internal/cli/mygo.go`, `ui/api_bench_test.go`, `ui/layout_bench_test.go`, `internal/windows/apps_match_test.go`
 - Check: none
 - Upstream changes: port upstream's changes to `ci.yml` onto the matrix; take upstream's changes to these tests as they come.
+
+## Migration and vetting diagnostics
+
+`mygo vet` always attempts the native-UI checks after `go vet`, in text and JSON modes, so a Go analyzer failure cannot hide independent UI findings; both classes make the command fail. `migrate-ui` treats predecessor module imports (`github.com/egoist/mygo`, `github.com/oneo-me/onevra/source`, and `github.com/auron-labs/mygo-framework`) as an explicit precondition failure instead of reporting `nothing to migrate`, and its syntax migration adds `TODO(mygo 1.0)` notes where `&x` is still passed to a fork Onevra constructor whose parameter is now `*ui.Signal[T]`.
+
+- Paths: `cmd/mygo/vet.go`, `cmd/mygo/vet_test.go`, `cmd/mygo/migrate_ui.go`, `cmd/mygo/migrate_ui_test.go`, `internal/uimigrate/legacy.go`, `internal/uimigrate/legacy_test.go`, `internal/uimigrate/onevra.go`, `internal/uimigrate/onevra_test.go`, `internal/uimigrate/migrate.go`
+- Check: `go test ./internal/uimigrate ./cmd/mygo -run 'TestVet|TestMigrateUI|TestOnevraSignal|TestLegacy'`
+- Upstream changes: prefer upstream implementations that report the same complete diagnostics; keep the fork's legacy-module diagnostic and Onevra TODO table because upstream has neither fork.
+
+## Per-target build preparation command
+
+`buildTargetCommand` is an opt-in configuration key for target-specific command-line tools: unlike `buildCommand`, which still builds the frontend once, it runs before each concrete compile with `GOOS` and `GOARCH` in its environment. Universal macOS expands to `arm64` and `amd64`, browser builds use `js/wasm`, and phone builds use each concrete Go architecture.
+
+- Paths: `cmd/mygo/config.go`, `cmd/mygo/build.go`, `cmd/mygo/proc.go`, `cmd/mygo/web.go`, `cmd/mygo/ios.go`, `cmd/mygo/android.go`, `cmd/mygo/build_target_test.go`, `cmd/mygo/cli_test.go`, `packages/cli/index.d.ts`, `docs/configuration.md`, `docs-zh/configuration.md`
+- Check: `go test ./cmd/mygo -run 'TestBuildTargetCommand|TestConfigTypes'`
+- Upstream changes: port upstream build/config changes without moving frontend work into `buildTargetCommand`; prefer an upstream equivalent if it appears with the same concrete-target semantics.
+
+## Starter and documentation corrections
+
+The native CLI starter declares `linux.webview: false` because it opens no web view, so Linux packaging and doctor do not require WebKitGTK. The embedded-webview example and web-view threading documentation now say bound methods run on goroutines and commit shared native-UI state through the window update queue or another main-thread mechanism. The Linux renderer text says Vulkan, the migration guide notes GTK 4.14/WebKitGTK 6.0, and the web template points to `mygo.config.ts`.
+
+- Paths: `cmd/mygo/template/native/mygo.json.tmpl`, `cmd/mygo/template/web/main.go.tmpl`, `examples/embed-webview/main.go`, `examples/embed-webview/notes.html`, `docs/ui/web-view.md`, `docs-zh/ui/web-view.md`, `docs/ui/README.md`, `docs-zh/ui/README.md`, `docs/ui/migration.md`, `cmd/mygo/cli_test.go`
+- Check: `go test ./examples/embed-webview ./cmd/mygo -run TestBuildLinuxSlug`
+- Upstream changes: take upstream wording or templates where they make the same correction; keep the native starter's `webview: false` unless the starter embeds a web view.

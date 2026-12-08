@@ -13,8 +13,9 @@ Requires Go 1.27.3 or newer. From your application's module:
 go get github.com/auron-labs/mygo@latest
 ```
 
-Onevra shares the framework's release tags and currently uses MyGo v0.11.1.
-Pin a framework tag for reproducible builds. There is no separate Onevra module
+Onevra is part of the `github.com/auron-labs/mygo` module and shares the fork's
+release tags; the current API is the retained, signal-based UI of the v0.13
+line. Pin a fork tag for reproducible builds. There is no separate Onevra module
 or `replace` directive to configure.
 
 ## Usage
@@ -25,10 +26,11 @@ package main
 import (
     "log"
 
+    "github.com/auron-labs/mygo"
     "github.com/auron-labs/mygo/onevra/components"
     "github.com/auron-labs/mygo/onevra/shells/plain"
     "github.com/auron-labs/mygo/onevra/theme"
-    "github.com/auron-labs/mygo"
+    s "github.com/auron-labs/mygo/style"
     "github.com/auron-labs/mygo/ui"
 )
 
@@ -37,9 +39,9 @@ func main() {
         shell := plain.NewShell(plain.ShellOptions{
             Title: "Hello Onevra",
             Theme: theme.Onevra,
-            Content: func(c *ui.Context) {
-                ui.Column(c).Fill().Padding(24).Children(func() {
-                    components.Text(c, "Hello, Onevra!")
+            Content: func() {
+                ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(24)).Children(func() {
+                    components.Text("Hello, Onevra!")
                 })
             },
         })
@@ -55,16 +57,18 @@ Create windows inside `mygo.App.WhenReady`. Applications own mutable state,
 persistence, asynchronous work, and application lifetime. Components compose
 MyGo primitives; MyGo owns rendering, input, and native integration.
 
-Key a control that needs a stable identity, such as one in a list, before
-building it:
+In a dynamic list, use `ui.For` with a stable data key. Where an element itself
+needs an explicit identity, chain `.Key` on the element before using it in
+handlers or lookups:
 
 ```go
-components.Button(c.Key(item.ID), "Open", components.ButtonSecondary)
+ui.For(items, func(item Item) string { return item.ID }, func(item Item) {
+    components.Button("Open", components.ButtonSecondary).Key(item.ID)
+})
 ```
 
-Components read their state while they are built, so `.Key(item.ID)` chained
-on the returned element can come too late: since MyGo 0.11 an app logs it and a
-`ui.Tester` panics.
+Views run once in the retained UI; changing values belong in `ui.Signal`,
+`ui.Memo`, `ui.Show`, `ui.For` or function-valued bindings.
 
 | Package | Purpose |
 | --- | --- |

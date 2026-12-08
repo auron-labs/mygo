@@ -7,6 +7,10 @@ In 1.0, a view (`func()`) **runs once** when the window opens; elements
 last as long as they stay mounted, and only the properties bound to
 changed signals update, lay out and paint.
 
+## Linux platform requirements
+
+Linux now uses GTK 4.14 and WebKitGTK 6.0. Applications that embed web content need WebKitGTK 6.0 installed; purely native UI can opt out of the WebKitGTK dependency with `linux.webview: false`. Run [`mygo doctor`](../getting-started.md) after upgrading for the exact packages your distribution needs.
+
 ## What changed at a glance
 
 | Pre-1.0 (immediate mode) | 1.0 (retained, signal-based) |

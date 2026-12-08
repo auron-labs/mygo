@@ -19,8 +19,8 @@
     document.querySelector("ul").innerHTML = Array.from({length: 40}, (_, i) =>
       '<li>Item ' + (i + 1) + ' — <a href="#' + i + '">a link to hover</a></li>').join("");
     const likes = document.getElementById("likes");
-    document.getElementById("like").onclick = async () => {
-      likes.textContent = await mygo.call("Notes.Like");
+    document.getElementById("like").onclick = () => {
+      mygo.call("Notes.Like"); // the liked event carries the count
     };
     mygo.on("liked", (n) => { likes.textContent = n; });
   </script>

@@ -28,12 +28,22 @@ type Notes struct{ app *app }
 // Liked tells pages how many likes there are.
 var Liked = mygo.NewEvent[int]("liked")
 
-// Like runs on the main thread, as bound methods do.
-func (n *Notes) Like(ctx context.Context) int {
+// Like counts a like. Bound methods run on their own goroutines, so an IPC
+// call commits the signal write through the window's update queue. The menu's
+// direct call has no caller window and already runs on the main thread.
+func (n *Notes) Like(ctx context.Context) {
+	if win := mygo.CallerWindow(ctx); win != nil {
+		win.Update(n.like)
+		return
+	}
+	n.like()
+}
+
+// like runs on the main thread.
+func (n *Notes) like() {
 	likes := n.app.likes.Peek() + 1
 	n.app.likes.Set(likes) // the native badge shows them too
 	Liked.Broadcast(likes)
-	return likes
 }
 
 type tab struct {

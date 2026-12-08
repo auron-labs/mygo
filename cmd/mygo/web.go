@@ -129,7 +129,7 @@ func webIcon(c *Config) ([]byte, error) {
 }
 
 // compileWeb compiles the app for browsers into out.
-func compileWeb(ctx context.Context, c *Config, t *task, out string, debug bool, overlay string) error {
+func compileWeb(ctx context.Context, c *Config, t *task, out string, debug bool, overlay string, targetCommand bool) error {
 	ldflags := "-s -w"
 	if !debug {
 		ldflags += " -X github.com/auron-labs/mygo.production=1"
@@ -139,6 +139,11 @@ func compileWeb(ctx context.Context, c *Config, t *task, out string, debug bool,
 	flags = append(flags, productionTags(debug)...)
 	if overlay != "" {
 		flags = append(flags, "-overlay", overlay)
+	}
+	if targetCommand {
+		if err := runBuildTargetCommand(c, t, "js", "wasm"); err != nil {
+			return err
+		}
 	}
 	return goBuild(ctx, c, t, out, []string{"GOOS=js", "GOARCH=wasm"}, flags...)
 }
@@ -166,7 +171,7 @@ func buildWeb(c *Config, opts buildOptions) ([]string, error) {
 	t := con.start("Compiling " + webPlatform)
 	overlay, err := writeOverlay(filepath.Join(opts.work, "overlay.json"), opts.overlay)
 	if err == nil {
-		err = compileWeb(context.Background(), c, t, wasm, opts.debug, overlay)
+		err = compileWeb(context.Background(), c, t, wasm, opts.debug, overlay, opts.targetCommand)
 	}
 	if err == nil {
 		err = checkSize(wasm, opts.maxSize)
@@ -336,7 +341,7 @@ func (d *webDev) build(ctx context.Context, wasm, why string) bool {
 		}
 		c = c2
 		if icon, err = webIcon(c); err == nil {
-			err = compileWeb(ctx, c, t, wasm, true, "")
+			err = compileWeb(ctx, c, t, wasm, true, "", false)
 		}
 	}
 	var data []byte

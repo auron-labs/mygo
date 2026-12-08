@@ -253,3 +253,27 @@ func (s *Search) Lookup(ctx context.Context, input Input) (SearchOutput, error) 
 	}
 	return directory
 }
+
+func TestGenerateRejectsNativeProjectWithoutWrites(t *testing.T) {
+	t.Parallel()
+	directory := generatorFixture(t)
+	if err := os.WriteFile(filepath.Join(directory, "mygo.json"), []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := Generate(context.Background(), GenerateConfig{Dir: directory})
+	if err == nil || !strings.Contains(err.Error(), "framework generate is for framework web projects") ||
+		!strings.Contains(err.Error(), "go tool mygo generate") {
+		t.Fatalf("native generate error = %v", err)
+	}
+	for _, path := range []string{
+		"app/bootstrap/framework_generated.go",
+		"app/desktop/framework_generated.go",
+		"app/mcp/framework_generated.go",
+		"framework_bindings_generated.go",
+	} {
+		if _, statErr := os.Stat(filepath.Join(directory, filepath.FromSlash(path))); !errors.Is(statErr, os.ErrNotExist) {
+			t.Errorf("native generation wrote %s: %v", path, statErr)
+		}
+	}
+}

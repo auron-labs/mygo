@@ -210,6 +210,11 @@ func (t *androidToolchain) buildGo(ctx context.Context, c, dc *Config, tk *task,
 		return err
 	}
 	tk.set("compiling Go for " + abi)
+	if opts.targetCommand {
+		if err := runBuildTargetCommand(c, tk, "android", a.goarch); err != nil {
+			return err
+		}
+	}
 	if err := goBuild(ctx, c, tk, out, env, flags...); err != nil {
 		return err
 	}

@@ -12,9 +12,9 @@ discover or control running desktop applications.
 Requires **Go 1.27.3 or later** and a client that supports MCP Streamable HTTP.
 Linux headless operation requires neither a desktop session nor CGO.
 
-MyGo is pinned to unmodified upstream v0.11.1 (commit
-`a6b1443931c10e6308c5fec726ec9544ee54bba5`); no fork, patch, internal imports,
-module replacement, reflection, or unsafe access is used.
+MyGo MCP is part of the `github.com/auron-labs/mygo` fork module and uses the
+module's current public UI API; it needs no internal imports, module replacement,
+reflection, or unsafe access.
 
 From your application's Go module:
 
@@ -52,15 +52,16 @@ func main() {
 
     fixture := mygomcp.Fixture{
         Name: "Greeting", Width: 800, Height: 600,
-        Factory: func() (func(*ui.Context), func(), error) {
-            var name, greeting string
-            view := func(c *ui.Context) {
-                ui.Column(c).Children(func() {
-                    ui.TextInput(c, &name).Label("Name")
-                    if ui.Button(c, "Greet").Clicked() {
-                        greeting = "Hello, " + name
-                    }
-                    ui.Text(c, greeting)
+        Factory: func() (func(), func(), error) {
+            name := ui.NewSignal("")
+            greeting := ui.NewSignal("")
+            view := func() {
+                ui.Column().Children(func() {
+                    ui.TextInput(name).Label("Name")
+                    ui.Button("Greet").OnClick(func() {
+                        greeting.Set("Hello, " + name.Peek())
+                    })
+                    ui.Textf("%s", greeting)
                 })
             }
             return view, nil, nil
@@ -102,8 +103,7 @@ Screenshots contain PNG images. Label clicks use exact text or explicit MyGo
 labels; coordinate clicks use image pixels. Actions invalidate the current
 observation, so inspect again before targeting another action, or request
 `inspect: true` with the action for resulting targets and a fresh observation ID.
-Use `screenshot: true` when you also need an image (the `inspect` option is
-available in the development checkout).
+Use `screenshot: true` when you also need an image .
 
 Give your agent the [agent guide](docs/AGENT_GUIDE.md) for tool inputs, a working
 loop, observation rules, error recovery, timing, and integration details.
@@ -188,7 +188,7 @@ Inspect or take a screenshot, then use an entry from its `labels` metadata:
 Pass this to `mygo_click_label`. Matching is exact and case-sensitive. Missing,
 duplicate, empty, and out-of-content targets return tool errors without consuming
 the observation. For controls without useful visible text, give the existing view
-an explicit label, for example `ui.TextInput(c, &text).Label("Message")`.
+an explicit label, for example `ui.TextInput(text).Label("Message")`.
 The demo uses this label for its editable field.
 
 Labels come from MyGo's last rendered frame, including ordinary text and possibly
@@ -219,7 +219,7 @@ coordinates or assume one pixel per DIP. Geometry is fixed until `mygo_set_viewp
 
 ### Inspect after an action without a PNG
 
-In the development checkout, set `inspect: true` on `mygo_click`,
+Set `inspect: true` on `mygo_click`,
 `mygo_click_label`, `mygo_tap`, `mygo_long_press`, `mygo_drag`, `mygo_type`, `mygo_key`, or `mygo_scroll` to receive
 the resulting labels, targets, dimensions, and a fresh `observation_id` in
 the same call, without a PNG:

@@ -75,9 +75,16 @@ type Config struct {
 	// answers.
 	DevCommand string `json:"devCommand"`
 	// BuildCommand builds the frontend before `mygo build` compiles the
-	// app, e.g. "bun run --cwd frontend build". It runs in the project
-	// directory.
+	// app, e.g. "bun run --cwd frontend build". It runs once in the project
+	// directory, whatever platforms the build targets.
 	BuildCommand string `json:"buildCommand"`
+	// BuildTargetCommand runs in the project directory before compiling
+	// each concrete target of `mygo build`, with GOOS and GOARCH set for
+	// it. A universal macOS build runs it once for arm64 and once for
+	// amd64, a browser build as js/wasm, and a phone build for each Go
+	// architecture compiled. It is opt-in: command-line tools it builds can
+	// then be shipped through resources of their platform.
+	BuildTargetCommand string `json:"buildTargetCommand"`
 	// FrontendDist is the directory of the built frontend. `mygo build`
 	// embeds it into the app, which serves it at mygo://localhost/. During
 	// `mygo dev` without DevURL, it is served from disk.

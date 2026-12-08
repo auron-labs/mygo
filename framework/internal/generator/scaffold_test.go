@@ -115,3 +115,32 @@ func TestScaffoldRejectsUnsafeNamesAndKinds(t *testing.T) {
 		t.Fatalf("unsupported kind wrote files: %v", statErr)
 	}
 }
+
+func TestScaffoldRejectsWebKindsInNativeProject(t *testing.T) {
+	t.Parallel()
+	directory := t.TempDir()
+	if err := os.WriteFile(filepath.Join(directory, "mygo.json"), []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, kind := range []string{"service", "request", "model", "command"} {
+		t.Run(kind, func(t *testing.T) {
+			_, err := Scaffold(ScaffoldConfig{Dir: directory, Kind: kind, Name: "AuditLog"})
+			if err == nil || !strings.Contains(err.Error(), "framework make "+kind+" is for framework web projects") ||
+				!strings.Contains(err.Error(), "framework make feature NAME") {
+				t.Fatalf("native %s error = %v", kind, err)
+			}
+		})
+	}
+	if _, err := os.Stat(filepath.Join(directory, "app")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("native scaffold wrote app files: %v", err)
+	}
+
+	result, err := Scaffold(ScaffoldConfig{Dir: directory, Kind: "migration", Name: "add_entries"})
+	if err != nil {
+		t.Fatalf("migration in native project: %v", err)
+	}
+	if result.Path != "database/migrations/00001_add_entries.sql" {
+		t.Fatalf("migration path = %q", result.Path)
+	}
+}

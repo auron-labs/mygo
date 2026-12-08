@@ -52,6 +52,7 @@ export default {
 | `devUrl` | | `mygo dev` 使用的开发服务器地址，须为 `http(s)` URL；窗口使用不带 URL 协议名（scheme）的地址（如 `/`）时，从该服务器加载 |
 | `devCommand` | | `mygo dev` 运行期间在项目目录中运行，例如 Vite 开发服务器；`devUrl` 有响应后应用才启动 |
 | `buildCommand` | | 在 `mygo build` 编译应用之前构建前端 |
+| `buildTargetCommand` | | 在编译每个具体目标之前运行，并为其设置 `GOOS` 和 `GOARCH`；macOS universal 每个架构运行一次，浏览器目标是 `js/wasm`，手机按实际编译的架构运行 |
 | `frontendDist` | | 构建后的前端目录，`mygo build` 把它嵌入应用；没有 `devUrl` 时，`mygo dev` 从磁盘提供它 |
 | `bindings` | `frontend/package.json` 依赖 `mygo-runtime` 时是 `frontend/src/mygo.ts`；否则根目录的 package.json 依赖它时是 `src/mygo.ts`；否则配置中有前端（`devUrl`、`devCommand`、`buildCommand` 或 `frontendDist`）时是 `mygo.ts`；没有前端的应用，例如[原生 UI](ui/README.md) 的应用，则没有 | `mygo generate` 写入 TypeScript 客户端的位置 |
 | `out` | `dist` | `mygo build` 写入构建产物的位置，每个平台一个目录 |

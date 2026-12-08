@@ -24,12 +24,14 @@ type buildOptions struct {
 	pkg           string            // directory of the main package
 	work          string            // for generated files
 	overlay       map[string]string // go build -overlay entries (the frontend)
+	targetCommand bool              // run buildTargetCommand for a production target
 }
 
 func runBuild(args []string) error {
 	flags := newFlags("build", "[flags] [dir]", `Builds a production app for each platform. It runs buildCommand from
-mygo.json, then compiles the app with the frontendDist files embedded, served
-at mygo://localhost/. macOS gets a signed .app bundle and a
+mygo.json once, then compiles the app with the frontendDist files embedded, served
+at mygo://localhost/; buildTargetCommand runs before each concrete compile, with
+GOOS and GOARCH of that target. macOS gets a signed .app bundle and a
 "<slug>-<version>-<arch>.dmg" disk image (slug in mygo.json, by default
 the name in lower case), without the arch for darwin/universal, whose
 window invites dragging the app to Applications; other platforms get an
@@ -107,7 +109,7 @@ WebAssembly, named by its content: a static site, to serve from anywhere.`)
 			return err
 		}
 	}
-	opts := buildOptions{debug: *debug, sign: c.MacOS.SigningIdentity, skipDMG: *skipDMG, skipNotarize: *skipNotarize, skipInstaller: *skipInstaller, maxSize: int64(*maxSize * (1 << 20))}
+	opts := buildOptions{debug: *debug, sign: c.MacOS.SigningIdentity, skipDMG: *skipDMG, skipNotarize: *skipNotarize, skipInstaller: *skipInstaller, maxSize: int64(*maxSize * (1 << 20)), targetCommand: true}
 	if *sign != "" {
 		opts.sign = *sign
 	}
@@ -304,6 +306,11 @@ func buildPlatform(c *Config, goos, goarch string, opts buildOptions) ([]string,
 			flags = append(flags, productionTags(opts.debug)...)
 			if overlay != "" {
 				flags = append(flags, "-overlay", overlay)
+			}
+			if opts.targetCommand {
+				if err := runBuildTargetCommand(c, t, goos, arch); err != nil {
+					return err
+				}
 			}
 			if err := goBuild(context.Background(), c, t, out, []string{"GOOS=" + goos, "GOARCH=" + arch}, flags...); err != nil {
 				return err

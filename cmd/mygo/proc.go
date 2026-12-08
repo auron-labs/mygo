@@ -65,6 +65,15 @@ func run(t *task, label, dir, line string, env ...string) error {
 	return nil
 }
 
+// runBuildTargetCommand runs the opt-in command that prepares what one
+// concrete compile target ships, with the target in its environment.
+func runBuildTargetCommand(c *Config, t *task, goos, goarch string) error {
+	if c.BuildTargetCommand == "" {
+		return nil
+	}
+	return run(t, "target", c.root, c.BuildTargetCommand, "GOOS="+goos, "GOARCH="+goarch)
+}
+
 // labeledOutput labels what cmd prints with label, in colors when the
 // terminal shows them.
 func labeledOutput(cmd *exec.Cmd, label string) (out, errOut *labeled) {

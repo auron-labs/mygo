@@ -35,7 +35,7 @@ returns to the page that was showing (`mygo.KeepState` in `main.go`); MyGo
 restores scroll offsets on its own. Its headless tests and MCP fixture cover
 navigation and the rail. The rest of the starter (preferences, jobs, updates, menu) is the plain starter's.
 
-The starter pins MyGo v0.11.1 and imports the maintained Onevra packages from
+The starter uses the fork's current MyGo API and imports the maintained Onevra packages from
 `github.com/auron-labs/mygo/onevra`, versioned with the framework.
 See [Onevra installation and migration](../../onevra/README.md) for use in existing
 applications. The plain starter includes a Onevra plain shell, retained Go view
@@ -53,8 +53,8 @@ MyGo's directory for the app inside the sandbox. Pass
 `-data-dir DIR` on desktop to use another directory. Startup
 opens the database and applies pending migrations from `database/migrations`
 before the window is created. When an existing database has pending
-migrations, the starter first copies it to `backups/` beside it and keeps the
-newest five copies. Add your own migrations there, numbered after `00001`. The database is closed by the synchronous lifecycle shutdown owner.
+migrations, `database.Open` first copies it to `backups/` beside it and keeps the
+newest five copies; the starter gets this behavior by using that package. Add your own migrations there, numbered after `00001`. The database is closed by the synchronous lifecycle shutdown owner.
 
 The typed keys in `preferences.go` cover compact spacing, time zone, units,
 theme, profile name, and last import folder. The window edits compact spacing,
@@ -936,9 +936,13 @@ Web projects retain generation, except for `framework devices`, which only
 lists devices and generates nothing. Both delegate through `go tool mygo`.
 
 The native starter intentionally uses direct Go calls and typed settings.
-Framework web/MCP adapter generation targets the web starter. `framework make
-feature NAME` detects a native project by its `mygo.json` and writes a native
-feature instead; see [Adding a feature](#adding-a-feature).
+Framework web/MCP adapter generation targets the web starter. In a native
+project, `framework generate` and the web-layout scaffolds `framework make
+service|request|model|command` fail instead of writing web files; use direct Go
+services and views, `framework make feature NAME` for a native feature, and
+`go tool mygo generate` for locale catalogs. `framework make migration NAME`
+remains valid because migrations are not web-specific. `framework make feature
+NAME` detects a native project by its `mygo.json`; see [Adding a feature](#adding-a-feature).
 
 Native dependencies still need their target-platform review. In particular,
 MyGo's packager builds with cgo disabled; an application using a cgo-backed

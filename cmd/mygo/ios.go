@@ -114,6 +114,11 @@ func (t *iosToolchain) buildApp(ctx context.Context, c, dc *Config, tk *task, op
 	}
 	env := []string{"GOOS=ios", "GOARCH=" + t.goarch, "CGO_ENABLED=1", "CC=" + t.clang + " -target " + t.target + " -isysroot " + t.sdk}
 	tk.set("compiling Go")
+	if opts.targetCommand {
+		if err := runBuildTargetCommand(c, tk, "ios", t.goarch); err != nil {
+			return "", err
+		}
+	}
 	if err := goBuild(ctx, c, tk, lib, env, flags...); err != nil {
 		return "", err
 	}

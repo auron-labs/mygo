@@ -279,6 +279,9 @@ func TestNativeTemplate(t *testing.T) {
 	if c.Name != data.Name || c.Identifier != data.Identifier || c.Out != "build" || c.Bindings != "" || c.DevURL != "" || c.FrontendDist != "" {
 		t.Errorf("template configuration: %+v", c)
 	}
+	if c.Linux.WebView == nil || *c.Linux.WebView {
+		t.Errorf("native template does not opt out of WebKitGTK on Linux: %+v", c.Linux.WebView)
+	}
 
 	if testing.Short() {
 		t.Skip("building the app")

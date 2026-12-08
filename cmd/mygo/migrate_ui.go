@@ -104,6 +104,15 @@ func migrateUI(args []string, stdout io.Writer) error {
 	}
 	switch {
 	case changed == 0 && todos == 0:
+		legacy, err := uimigrate.LegacyImports(sources)
+		if err != nil {
+			return err
+		}
+		if len(legacy) != 0 {
+			paths := uimigrate.LegacyImportPaths(legacy)
+			fmt.Fprintf(stdout, "legacy module imports must be rewritten before migrate-ui can migrate the UI API: %s\n", strings.Join(paths, ", "))
+			return fmt.Errorf("legacy module imports: %s", strings.Join(paths, ", "))
+		}
 		fmt.Fprintln(stdout, "nothing to migrate")
 	case !*write && changed > 0:
 		fmt.Fprintf(stdout, "%d file(s) to migrate, %d TODO(s) (the lines are those after the migration): run again with -write\n", changed, todos)

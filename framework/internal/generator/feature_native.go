@@ -8,6 +8,20 @@ import (
 	"strings"
 )
 
+// rejectNativeWebGeneration rejects generation that writes the framework's
+// web adapters or web-layout source files in a native project. Migrations are
+// not web-specific and stay scaffoldable.
+func rejectNativeWebGeneration(directory, operation string) error {
+	native, err := isNativeProject(directory)
+	if err != nil {
+		return err
+	}
+	if !native {
+		return nil
+	}
+	return fmt.Errorf("%s is for framework web projects, but this is a native project (it has mygo.json): write direct Go services and views instead, use framework make feature NAME for a native model, store, view and migration, and run go tool mygo generate for locale catalogs", operation)
+}
+
 // isNativeProject reports whether directory is a native starter, which has
 // mygo.json and no web frontend; the CLI uses the same marker to skip web
 // adapter generation.

@@ -12,8 +12,7 @@ The tool schemas exposed by the running harness are authoritative for its versio
 3. Call `mygo_inspect` for labels and geometry (`mygo_access` for roles, names and states), or `mygo_screenshot` when visual
    context matters. Retain the latest observation ID for that fixture.
 4. Prefer `mygo_click_label` for a unique exact label. Use pixel coordinates from
-   the current image for unlabeled or ambiguous controls. In the development
-   checkout, request `inspect: true` for resulting targets and a fresh observation
+   the current image for unlabeled or ambiguous controls. Request `inspect: true` for resulting targets and a fresh observation
    ID without a PNG; use `screenshot: true` when visual verification matters.
 5. Focus an editable field before `mygo_type`. Use `mygo_key` for chords and
    `mygo_wait_text` for updates driven by tester time.
@@ -25,9 +24,9 @@ Use independent seeded state and test services; ordinary application handlers ru
 
 An opt-in Go package for exercising **isolated, headless MyGo views** using MCP.
 It does not discover or control desktop windows. Importing it starts nothing.
-MyGo is pinned to unmodified upstream v0.11.1 (commit
-`a6b1443931c10e6308c5fec726ec9544ee54bba5`); no fork, patch, internal imports,
-module replacement, reflection, or unsafe access is used.
+MyGo MCP is part of the `github.com/auron-labs/mygo` fork module and uses the
+module's current public UI API; it needs no internal imports, module replacement,
+reflection, or unsafe access.
 
 ## Run the example
 
@@ -90,7 +89,7 @@ fixture := mygomcp.Fixture{
     Name: "Seeded editor",
     Width: 800, Height: 600, // DIPs, not pixels
     Scale: 1.5,             // omitted/zero means 1
-    Factory: func() (func(*ui.Context), func(), error) {
+    Factory: func() (func(), func(), error) {
         state := newTestApplicationState() // project-owned constructor/services
         return state.View, state.Close, nil
     },
@@ -176,7 +175,7 @@ Inspect or take a screenshot, then use an entry from its `labels` metadata:
 Pass this to `mygo_click_label`. Matching is exact and case-sensitive. Missing,
 duplicate, empty, and out-of-content targets return tool errors without consuming
 the observation. For controls without useful visible text, give the existing view
-an explicit label, for example `ui.TextInput(c, &text).Label("Message")`.
+an explicit label, for example `ui.TextInput(text).Label("Message")`.
 The demo uses this label for its editable field.
 
 Labels come from MyGo's last rendered frame, including ordinary text and possibly
@@ -207,7 +206,7 @@ coordinates or assume one pixel per DIP. Geometry is fixed until `mygo_set_viewp
 
 ### Inspect after an action without a PNG
 
-In the development checkout, set `inspect: true` on `mygo_click`,
+Set `inspect: true` on `mygo_click`,
 `mygo_click_label`, `mygo_tap`, `mygo_long_press`, `mygo_drag`, `mygo_type`, `mygo_key`, or `mygo_scroll` to receive
 the resulting labels, targets, dimensions, and a fresh `observation_id` in
 the same call, without a PNG:

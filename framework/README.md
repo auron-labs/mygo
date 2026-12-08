@@ -20,30 +20,26 @@ Update framework imports and any `go.mod` tool directives to
 release workflow injects a Sentry DSN with `MYGO_LDFLAGS`, update the package
 path in that flag to `github.com/auron-labs/mygo/framework/errorreport`.
 
-## Upgrading to MyGo 0.11
+## Current MyGo UI API
 
-The framework now requires MyGo 0.11.1. Update `github.com/auron-labs/mygo`
-and `mygo-runtime` together (apps run the CLI as `go tool mygo`), and check these changes in behavior:
+The framework tracks the fork's v0.13 line: native UI is retained and
+signal-based. Update `github.com/auron-labs/mygo` and `mygo-runtime` together
+(apps run the CLI as `go tool mygo`). In particular:
 
-- **Native UI keys.** Key a control before building it, with `c.Key(id)`.
-  `.Key(id)` chained after something that already read the element's state,
-  such as `components.Button`, `NumberInput`, `Calendar`, `ColorPicker`,
-  `HoldToConfirm` or `Rating`, is logged by an app and panics in `ui.Tester`:
-
-  ```go
-  components.Button(c.Key(item.ID), "Open", components.ButtonSecondary)
-  ```
-
-- **Unfocused selections.** A `ui.List`, `ui.Table` or `ui.Outline` without the
+- Views run once and take no `*ui.Context`; changing state is held in
+  `ui.Signal`, `ui.Memo`, `ui.Show`, `ui.For` or function-valued bindings.
+- Constructors are context-free, as in `components.Button("Open",
+  components.ButtonSecondary)`. In a dynamic list use `ui.For` with a stable
+  data key; where an element itself needs identity, chain `.Key(item.ID)` on
+  the returned element.
+- Bound methods run on goroutines. Apply shared native-UI state through
+  `Window.Update`, `ui.Context.Post`, or the owner of the state.
+- **Unfocused selections.** A `ui.List`, `ui.Table` or `ui.Tree` without the
   keyboard focus shows its chosen rows in gray. Row content that turns
-  `AccentText` when chosen should follow MyGo's
-  [migration guide](https://github.com/auron-labs/mygo/blob/v0.11.1/docs/ui/migration.md#v011).
+  `AccentText` when chosen should follow MyGo's migration guide.
 - **Zoom on Windows.** Pages no longer zoom with Ctrl+wheel or Ctrl+Plus/Minus
   unless the window sets `Page: mygo.PageOptions{ZoomControl: true}`, as the web
-  starter now does.
-- **Plugins.** The `render`, `fetch`, `preferences`, `audio`, `camera` and
-  `i18n` plugins changed behavior; see the breaking changes in the
-  [MyGo 0.11.0 release notes](https://github.com/egoist/mygo/releases/tag/v0.11.0).
+  starter does.
 
 New projects include the two additions below; native starters bind no methods,
 so they need only the first. Existing applications add them by hand.
@@ -84,7 +80,7 @@ mygo.Intercept(reportCallPanics)
 - Git
 - The native libraries required by MyGo on your operating system
 
-The manifests pin MyGo 0.11.1 and the frontend toolchain. Run
+The manifests pin the fork's current MyGo release and the frontend toolchain. Run
 `framework doctor` inside a generated project to check the local MyGo build
 requirements.
 

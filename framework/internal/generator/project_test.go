@@ -50,6 +50,7 @@ func TestCreateProjectWritesPinnedSupportedTemplate(t *testing.T) {
 	for path, expected := range checks {
 		assertFileContainsAll(t, result.Path, path, expected...)
 	}
+	assertReleaseWorkflowRejectsEmptySentryDSN(t, result.Path)
 
 	if _, err := os.Stat(filepath.Join(result.Path, "pdfreport")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("web starter includes the native-only pdfreport package: %v", err)
@@ -131,6 +132,26 @@ func assertFileContainsAll(t *testing.T, directory, path string, expected ...str
 	}
 }
 
+func assertReleaseWorkflowRejectsEmptySentryDSN(t *testing.T, directory string) {
+	t.Helper()
+	// #nosec G304 -- the workflow path is fixed under the temporary project.
+	content, err := os.ReadFile(filepath.Join(directory, ".github", "workflows", "release.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(content)
+	guard := strings.Index(text, "name: Check error reporting configuration")
+	build := strings.Index(text, "name: Build and upload")
+	if guard < 0 || build < 0 || guard > build {
+		t.Errorf("release workflow does not check SENTRY_DSN before the build:\n%s", text)
+	}
+	for _, want := range []string{"SENTRY_DSN: ${{ secrets.SENTRY_DSN }}", "set the SENTRY_DSN repository secret", "framework/errorreport.buildDSN=${{ secrets.SENTRY_DSN }}"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("release workflow lacks %q", want)
+		}
+	}
+}
+
 func TestCreateSidebarNativeProject(t *testing.T) {
 	t.Parallel()
 	result, err := CreateProject(t.Context(), ProjectConfig{Dir: t.TempDir(), Name: "AcmeSide", Native: true, Shell: ShellSidebar})
@@ -152,7 +173,7 @@ func TestCreateSidebarNativeProject(t *testing.T) {
 		"locales/en.json":          {"compactSpacing", "closeToTray", "openAtLogin", "navHome"},
 		"locales/catalog_gen.go":   {"func CompactSpacing()", "func CloseToTray()", "func OpenAtLogin()", "func NavHome()"},
 		// Files the variant does not replace come from the plain starter.
-		"mygo.json":      {`"minimumSystemVersion": "17.0"`, `"minSdk": 26`},
+		"mygo.json":      {`"minimumSystemVersion": "17.0"`, `"minSdk": 26`, `"webview": false`},
 		"desktop.go":     {"support-bundle"},
 		"updates.go":     {"checkForUpdates"},
 		"importjob.go":   {"sampleImport"},
@@ -161,6 +182,7 @@ func TestCreateSidebarNativeProject(t *testing.T) {
 	} {
 		assertFileContainsAll(t, result.Path, path, expected...)
 	}
+	assertReleaseWorkflowRejectsEmptySentryDSN(t, result.Path)
 	// An overlaid file replaces the starter's file instead of being merged with it.
 	main, err := os.ReadFile(filepath.Join(result.Path, "main.go")) // #nosec G304 -- path is under the test's temporary project.
 	if err != nil {
@@ -209,7 +231,7 @@ func TestCreateNativeProject(t *testing.T) {
 	}
 	for path, expected := range map[string][]string{
 		"go.mod":                 {"module acme-native", "go 1.27.3", "github.com/auron-labs/mygo " + Version, "tool (", "github.com/auron-labs/mygo/cmd/mygo", "github.com/auron-labs/mygo/framework/cmd/framework"},
-		"mygo.json":              {`"name": "Acme Native"`, `"identifier": "com.example.acmenative"`, `"urlSchemes": ["acme-native"]`, `"minimumSystemVersion": "17.0"`, `"minSdk": 26`},
+		"mygo.json":              {`"name": "Acme Native"`, `"identifier": "com.example.acmenative"`, `"urlSchemes": ["acme-native"]`, `"minimumSystemVersion": "17.0"`, `"minSdk": 26`, `"webview": false`},
 		"main.go":                {`"github.com/auron-labs/mygo/framework/database"`, `"github.com/auron-labs/mygo/framework/settings/sqlite"`, `"github.com/auron-labs/mygo/onevra/components"`, `"github.com/auron-labs/mygo/onevra/shells/plain"`, `"acme-native"`, "plain.NewShell", "OnClose", "PreventDefault", `"data-dir"`, "RequestSingleInstanceLock", "OnOpenURL", "newLifecycleHelper", "AttachWindow", "WasOpenedAtLogin", "OnActivate", "mygo.App.SetPath(mygo.PathLogs, logDir)"},
 		"main_test.go":           {"TestOpenPreferencesMigratesAndPersists", "TestSaveFailureIsVisibleAndBlocksClose", "TestCloseToTrayPreferenceUpdatesAndPersists", "TestLoginLaunchShowDecision"},
 		"importjob.go":           {`"github.com/auron-labs/mygo/framework/jobs"`, "sampleImport", "OnFileDrop", "Dialog.Open"},
@@ -228,6 +250,7 @@ func TestCreateNativeProject(t *testing.T) {
 	} {
 		assertFileContainsAll(t, result.Path, path, expected...)
 	}
+	assertReleaseWorkflowRejectsEmptySentryDSN(t, result.Path)
 	for _, path := range []string{"package.json", "bun.lock", "src", "mygo.config.ts", "app", "settings/bbolt", "database/migrations/00002_create_mygo_framework_settings.sql", "framework_bindings_generated.go"} {
 		if _, err := os.Stat(filepath.Join(result.Path, path)); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("native starter includes %s: %v", path, err)

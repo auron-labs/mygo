@@ -100,3 +100,28 @@ func quit() {}
 		t.Fatalf("the second run said:\n%s", out.String())
 	}
 }
+
+func TestMigrateUILegacyImports(t *testing.T) {
+	for _, path := range []string{
+		"github.com/egoist/mygo/ui",
+		"github.com/oneo-me/onevra/source/components",
+		"github.com/auron-labs/mygo-framework/framework",
+	} {
+		t.Run(path, func(t *testing.T) {
+			dir := t.TempDir()
+			source := "package main\n\nimport _ \"" + path + "\"\n\nfunc main() {}\n"
+			if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(source), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			var out bytes.Buffer
+			err := migrateUI([]string{dir}, &out)
+			if err == nil || !strings.Contains(err.Error(), path) {
+				t.Fatalf("error = %v", err)
+			}
+			if !strings.Contains(out.String(), "legacy module imports must be rewritten") || !strings.Contains(out.String(), path) ||
+				strings.Contains(out.String(), "nothing to migrate") {
+				t.Fatalf("output:\n%s", out.String())
+			}
+		})
+	}
+}

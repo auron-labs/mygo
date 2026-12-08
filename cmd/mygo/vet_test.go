@@ -48,8 +48,16 @@ func TestVetJSON(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			err := vet([]string{"-json", dir}, &stdout, &stderr)
 			if tc.buildError {
-				if err == nil || stdout.Len() != 0 || !strings.Contains(stderr.String(), "undefined: missing") {
+				if err == nil || !strings.Contains(err.Error(), "go vet:") || !strings.Contains(err.Error(), "checking native UI:") ||
+					!strings.Contains(stderr.String(), "undefined: missing") {
 					t.Fatalf("error = %v, stdout = %q, stderr = %q", err, &stdout, &stderr)
+				}
+				var report vetReport
+				if jsonErr := json.Unmarshal(stdout.Bytes(), &report); jsonErr != nil {
+					t.Fatalf("operational errors must leave stdout machine-readable: %v\n%s", jsonErr, &stdout)
+				}
+				if len(report.Go) != 0 || len(report.NativeUI) != 0 {
+					t.Fatalf("a failed type check invented diagnostics: %s", &stdout)
 				}
 				return
 			}
@@ -179,5 +187,23 @@ func TestVetPGO(t *testing.T) {
 	}
 	if want := "1 native UI issue(s)"; got != want {
 		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+func TestVetPlainReportsGoAndNativeUITogether(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("compiles programs")
+	}
+	dir := testModule(t, map[string]string{
+		"main.go": "package main\nimport (\"fmt\"; \"github.com/auron-labs/mygo/ui\")\nvar saved = ui.Box()\nfunc main() { fmt.Printf(\"%d\", \"text\"); _ = saved }\n",
+	})
+	var stdout, stderr bytes.Buffer
+	err := vet([]string{dir}, &stdout, &stderr)
+	if err == nil || !strings.Contains(err.Error(), "go vet:") || !strings.Contains(err.Error(), "1 native UI issue(s)") {
+		t.Fatalf("error = %v", err)
+	}
+	if !strings.Contains(stderr.String(), "wrong type string") || !strings.Contains(stderr.String(), "ui.Box made in package initialization") {
+		t.Fatalf("stderr lacks one of the checks' diagnostics:\n%s", &stderr)
 	}
 }

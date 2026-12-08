@@ -414,6 +414,9 @@ type migration struct {
 	richtext, glass string
 	// mygo is the name the file imports package mygo with, or "".
 	mygo string
+	// onevra are the names the file imports Onevra's packages with, to
+	// their paths.
+	onevra map[string]string
 }
 
 func newMigration(fs *token.FileSet, f *ast.File, alias string, facts *packageFacts) *migration {
@@ -433,6 +436,7 @@ func newMigration(fs *token.FileSet, f *ast.File, alias string, facts *packageFa
 	m.glass = importName(f, "github.com/auron-labs/mygo/plugins/glass")
 	m.mygo = importName(f, "github.com/auron-labs/mygo")
 	m.style = importName(f, stylePath)
+	m.onevra = onevraImports(f)
 	m.usedBefore = importUses(f)
 	return m
 }
@@ -1489,9 +1493,13 @@ func (m *migration) rewriteSelector(sel *ast.SelectorExpr) ast.Expr {
 
 func (m *migration) rewriteCall(call *ast.CallExpr) (out ast.Expr) {
 	fun := call.Fun
-	if ix, ok := fun.(*ast.IndexExpr); ok {
+	switch ix := fun.(type) {
+	case *ast.IndexExpr:
+		fun = ix.X
+	case *ast.IndexListExpr:
 		fun = ix.X
 	}
+	m.onevraSignalArgs(call, fun)
 	// A function of ui: drop the context argument.
 	if m.isUI(fun, "") && len(call.Args) > 0 {
 		first := call.Args[0]

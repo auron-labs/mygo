@@ -41,6 +41,12 @@ func Scaffold(config ScaffoldConfig) (ScaffoldResult, error) {
 	if directory == "" {
 		directory = "."
 	}
+	switch config.Kind {
+	case "service", "request", "model", "command":
+		if err := rejectNativeWebGeneration(directory, "framework make "+config.Kind); err != nil {
+			return ScaffoldResult{}, err
+		}
+	}
 	name, err := parseScaffoldName(config.Name)
 	if err != nil {
 		return ScaffoldResult{}, err
