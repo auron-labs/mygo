@@ -2,6 +2,7 @@ package flow
 
 import (
 	"math"
+	"slices"
 	"time"
 
 	"github.com/auron-labs/mygo/onevra/components/gesture"
@@ -22,13 +23,9 @@ const (
 	maxZoom          = 2.5
 	zoomStep         = 1.25
 	fitPadding       = 32
-	cameraResponse   = 90 * time.Millisecond
 	// relayoutMotion is how long after a change of topology or spacing
 	// new node sizes still move nodes rather than placing them.
 	relayoutMotion   = 600 * time.Millisecond
-	maxFrameStep     = 48 * time.Millisecond
-	positionEpsilon  = .05
-	zoomEpsilon      = .0005
 	clickTolerance   = 4
 	revealMargin     = 16
 	defaultEdgeWidth = 1.5
@@ -47,8 +44,33 @@ const (
 
 type camera struct{ x, y, zoom float64 }
 
+// cameraMotion is how the camera eases to a target.
+var cameraMotion = ui.Animation{Duration: 200 * time.Millisecond}
+
+// live is what a mounted diagram shows with: the signals its bindings and
+// effects follow, and the animated camera.
+type live struct {
+	c *ui.Context
+	// layout changes with the layout, the nodes' sizes and what shows; paint
+	// with what the edges and the ring show; content when the application's
+	// data runs again; measured when a node takes a new size; options when
+	// the application's options run again.
+	layout, paint, content, measured, options *ui.Signal[int]
+	count                                     *ui.Signal[int]
+	ids                                       *ui.Signal[[]string]
+	height                                    *ui.Signal[float32]
+	label                                     *ui.Signal[string]
+	panning                                   *ui.Signal[bool]
+	x, y, zoom                                *ui.Animated
+}
+
+func bump(s *ui.Signal[int]) { s.Set(s.Peek() + 1) }
+
 type view struct {
 	initialized bool
+	l           *live
+	options     Options
+	data        Data
 	nodes       []renderNode
 	edges       []renderEdge
 	index       map[string]int
@@ -57,22 +79,21 @@ type view struct {
 	layoutKey   uint64
 	result      layoutResult
 	// structureKey hashes the topology and spacing, which last changed at
-	// structureAt; snap repositions this frame's layout at once.
+	// structureAt; snap repositions this layout at once.
 	structureKey uint64
 	structureAt  time.Time
 	snap         bool
 
-	reduceMotion bool
-	selected     string
-	selectFn     func(string)
-	hovered      string
-	focused      string
+	selected string
+	selectFn func(string)
+	hovered  string
+	focused  string
 
 	ready, userMoved bool
-	// camera is where the view is going and shown where it is this frame.
-	camera, shown camera
+	// camera is where the view is going; the animated camera of l is where
+	// it is.
+	camera        camera
 	width, height float64
-	lastFrame     time.Time
 
 	panning, moved bool
 	pressClicks    int
@@ -86,7 +107,100 @@ func (v *view) init() {
 		return
 	}
 	v.initialized = true
-	v.camera, v.shown = camera{zoom: 1}, camera{zoom: 1}
+	v.camera = camera{zoom: 1}
+}
+
+// mount makes what a diagram built now shows with, starting the camera
+// where it was.
+func (v *view) mount(c *ui.Context) *live {
+	v.init()
+	v.l = &live{
+		c:      c,
+		layout: ui.NewSignal(0), paint: ui.NewSignal(0), content: ui.NewSignal(0), measured: ui.NewSignal(0), options: ui.NewSignal(0),
+		count: ui.NewSignal(0), ids: ui.NewSignalFunc([]string(nil), slices.Equal[[]string]),
+		height: ui.NewSignal(float32(0)), label: ui.NewSignal(""), panning: ui.NewSignal(false),
+		x: ui.NewAnimated(float32(v.camera.x), cameraMotion), y: ui.NewAnimated(float32(v.camera.y), cameraMotion),
+		zoom: ui.NewAnimated(float32(v.camera.zoom), cameraMotion),
+	}
+	ui.OnCleanup(func() { v.l = nil })
+	return v.l
+}
+
+// reduceMotion reports whether motion is to be skipped.
+func (v *view) reduceMotion() bool {
+	if v.l == nil {
+		return true
+	}
+	return ui.Untrack(func() bool { return v.l.c.Preferences().ReduceMotion || v.l.c.Instant() })
+}
+
+// shown is where the camera is.
+func (v *view) shown() camera {
+	if v.l == nil {
+		return v.camera
+	}
+	return camera{float64(v.l.x.Peek()), float64(v.l.y.Peek()), float64(v.l.zoom.Peek())}
+}
+
+// moveCamera takes the shown camera to the camera's target, at once or
+// easing.
+func (v *view) moveCamera(immediate bool) {
+	l := v.l
+	if l == nil {
+		return
+	}
+	if immediate || v.reduceMotion() {
+		l.x.Jump(float32(v.camera.x))
+		l.y.Jump(float32(v.camera.y))
+		l.zoom.Jump(float32(v.camera.zoom))
+		return
+	}
+	l.x.Set(float32(v.camera.x))
+	l.y.Set(float32(v.camera.y))
+	l.zoom.Set(float32(v.camera.zoom))
+}
+
+func (v *view) byID(id string) *renderNode { return &v.nodes[v.index[id]] }
+
+// laidOut is where the layout puts node i.
+func (v *view) laidOut(i int) (x, y float64) {
+	if i >= len(v.result.x) {
+		return 0, 0
+	}
+	return v.result.x[i], v.result.y[i]
+}
+
+// nodePos is where node i shows, which leads its laid out place while it
+// moves there.
+func (v *view) nodePos(i int) (x, y float64) {
+	if n := &v.nodes[i]; n.ax != nil {
+		return float64(n.ax.Peek()), float64(n.ay.Peek())
+	}
+	return v.laidOut(i)
+}
+
+// refresh lays the diagram out again if what it depends on changed, and
+// has the nodes and the edges follow.
+func (v *view) refresh() {
+	l := v.l
+	v.prepare(l.c.Now())
+	for i := range v.nodes {
+		n := &v.nodes[i]
+		if n.ax == nil {
+			continue
+		}
+		x, y := v.laidOut(i)
+		switch {
+		case v.ready && n.measured && !v.snap:
+			n.ax.Set(float32(x))
+			n.ay.Set(float32(y))
+		default:
+			n.ax.Jump(float32(x))
+			n.ay.Jump(float32(y))
+		}
+	}
+	bump(l.layout)
+	bump(l.paint)
 }
 
 // resize keeps a diagram the user has not moved fitted to the view, and
@@ -106,25 +220,10 @@ func (v *view) resize(width, height float64) {
 		return
 	}
 	v.camera.x, v.camera.y = v.camera.x+dx, v.camera.y+dy
-	v.shown.x, v.shown.y = v.shown.x+dx, v.shown.y+dy
-}
-
-// advanceCamera eases the shown camera toward its target and reports
-// whether it is still moving.
-func (v *view) advanceCamera(now time.Time) bool {
-	elapsed := 16 * time.Millisecond
-	if !v.lastFrame.IsZero() {
-		elapsed = min(max(0, now.Sub(v.lastFrame)), maxFrameStep)
+	if l := v.l; l != nil {
+		l.x.Jump(l.x.Peek() + float32(dx))
+		l.y.Jump(l.y.Peek() + float32(dy))
 	}
-	v.lastFrame = now
-	dx, dy, dz := v.camera.x-v.shown.x, v.camera.y-v.shown.y, v.camera.zoom-v.shown.zoom
-	if v.reduceMotion || (math.Abs(dx) < positionEpsilon && math.Abs(dy) < positionEpsilon && math.Abs(dz) < zoomEpsilon) {
-		v.shown = v.camera
-		return false
-	}
-	amount := 1 - math.Exp(-float64(elapsed)/float64(cameraResponse))
-	v.shown = camera{v.shown.x + dx*amount, v.shown.y + dy*amount, v.shown.zoom + dz*amount}
-	return true
 }
 
 func (v *view) fit(immediate bool) {
@@ -135,15 +234,13 @@ func (v *view) fit(immediate bool) {
 	zoom := clamp(min(max(1, v.width-2*fitPadding)/w, max(1, v.height-2*fitPadding)/h), minZoom, 1)
 	v.camera = camera{v.width/2 - w/2*zoom, v.height/2 - h/2*zoom, zoom}
 	v.userMoved = false
-	if immediate || v.reduceMotion {
-		v.shown = v.camera
-	}
+	v.moveCamera(immediate)
 }
 
 // zoomAt scales the view around a point of the view, immediately or toward
 // the camera's target.
 func (v *view) zoomAt(x, y, factor float64, animated bool) {
-	from := v.shown
+	from := v.shown()
 	if animated {
 		from = v.camera
 	}
@@ -151,9 +248,7 @@ func (v *view) zoomAt(x, y, factor float64, animated bool) {
 	gx, gy := (x-from.x)/from.zoom, (y-from.y)/from.zoom
 	v.camera = camera{x - gx*zoom, y - gy*zoom, zoom}
 	v.userMoved = true
-	if !animated || v.reduceMotion {
-		v.shown = v.camera
-	}
+	v.moveCamera(!animated)
 }
 
 func (v *view) reveal(id string) {
@@ -165,9 +260,7 @@ func (v *view) reveal(id string) {
 	cx, cy := v.result.x[i]+w/2, v.result.y[i]+h/2
 	v.camera.x, v.camera.y = v.width/2-cx*v.camera.zoom, v.height/2-cy*v.camera.zoom
 	v.userMoved = true
-	if v.reduceMotion {
-		v.shown = v.camera
-	}
+	v.moveCamera(false)
 }
 
 // revealIfHidden reveals a node that is not wholly in view.
@@ -186,63 +279,61 @@ func (v *view) revealIfHidden(id string) {
 
 // hit returns the node shown under a point of the view, or -1.
 func (v *view) hit(x, y float64) int {
-	z := v.shown.zoom
+	shown := v.shown()
+	z := shown.zoom
 	if z <= 0 {
 		return -1
 	}
-	gx, gy := (x-v.shown.x)/z, (y-v.shown.y)/z
+	gx, gy := (x-shown.x)/z, (y-shown.y)/z
 	for i := len(v.nodes) - 1; i >= 0; i-- {
-		n := &v.nodes[i]
-		w, h := n.size()
-		if gx >= n.x && gx <= n.x+w && gy >= n.y && gy <= n.y+h {
+		w, h := v.nodes[i].size()
+		nx, ny := v.nodePos(i)
+		if gx >= nx && gx <= nx+w && gy >= ny && gy <= ny+h {
 			return i
 		}
 	}
 	return -1
 }
 
-func (v *view) cursor() style.CursorShape {
-	if v.panning {
-		return style.CursorGrabbing
-	}
-	return style.CursorGrab
+func (v *view) setPanning(on bool) {
+	v.panning = on
+	v.l.panning.Set(on)
 }
 
-// input pans when empty space is dragged, leaving presses on nodes to
+// pointer pans when empty space is dragged, leaving presses on nodes to
 // them. Clicking empty space clears the selection and double-clicking it
 // zooms.
-func (v *view) input(ev ui.InputEvent) bool {
+func (v *view) pointer(ev ui.PointerEvent) {
 	x, y := float64(ev.X), float64(ev.Y)
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	switch ev.Kind {
-	case ui.InputPointerDown:
+	case ui.PointerPress:
 		// Button 2 is the middle button.
 		if !v.ready || (ev.Button != 0 && ev.Button != 2) || v.hit(x, y) >= 0 {
-			return false
+			return
 		}
-		v.panning, v.moved, v.pressClicks = true, false, ev.Clicks
+		v.setPanning(true)
+		v.moved, v.pressClicks = false, ev.Clicks
 		v.startX, v.startY, v.lastX, v.lastY = x, y, x, y
-		v.camera = v.shown
-		return true
-	case ui.InputPointerMove:
+		v.camera = v.shown()
+	case ui.PointerMove:
 		if !v.panning {
-			return false
+			return
 		}
 		if math.Hypot(x-v.startX, y-v.startY) > clickTolerance {
 			v.moved = true
 		}
 		v.camera.x += x - v.lastX
 		v.camera.y += y - v.lastY
-		v.shown, v.lastX, v.lastY = v.camera, x, y
+		v.lastX, v.lastY = x, y
 		v.userMoved = true
-		return true
-	case ui.InputPointerUp:
+		v.moveCamera(true)
+	case ui.PointerRelease:
 		if !v.panning {
-			return false
+			return
 		}
-		v.panning = false
+		v.setPanning(false)
 		if v.moved || ev.Button != 0 {
-			return true
+			return
 		}
 		if v.pressClicks >= 2 {
 			factor := 2.0
@@ -253,9 +344,11 @@ func (v *view) input(ev ui.InputEvent) bool {
 		} else if v.selectFn != nil && v.selected != "" {
 			v.selectFn("")
 		}
-		return true
+	case ui.PointerCancel:
+		if v.panning {
+			v.setPanning(false)
+		}
 	}
-	return false
 }
 
 // navigate pans and zooms: the wheel and pinches zoom around the pointer,
@@ -266,9 +359,10 @@ func (v *view) navigate(e gesture.Event) {
 	}
 	switch e.Kind {
 	case gesture.Pan:
-		v.camera = camera{v.shown.x + float64(e.DX), v.shown.y + float64(e.DY), v.shown.zoom}
-		v.shown = v.camera
+		shown := v.shown()
+		v.camera = camera{shown.x + float64(e.DX), shown.y + float64(e.DY), shown.zoom}
 		v.userMoved = true
+		v.moveCamera(true)
 	case gesture.Zoom:
 		v.zoomAt(float64(e.X), float64(e.Y), e.Scale, false)
 	}
@@ -317,7 +411,8 @@ func (v *view) route(i int, ox, oy float64) []point {
 	}
 	e := v.edges[i]
 	shift := func(n int) point {
-		return point{v.nodes[n].x - v.result.x[n], v.nodes[n].y - v.result.y[n]}
+		x, y := v.nodePos(n)
+		return point{x - v.result.x[n], y - v.result.y[n]}
 	}
 	s, t := shift(e.source), shift(e.target)
 	total := 0.0
@@ -383,8 +478,8 @@ func (v *view) paintEdges(p *ui.Painter, r ui.Rect, c colors) {
 		}
 		x, y := labelAnchor(points)
 		span := ui.Span{Text: e.label, Style: style.Of(style.FontSize(labelSize), style.FontWeight(500), style.TextColor(c.label.Alpha(alpha)))}
-		// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
-		w, h := p.MeasureText(0, span)
+		l := p.ShapeText(e.label, span.Style, 0)
+		w, h := l.Width, l.Height
 		box := ui.Rect{X: float32(x) - w/2 - labelPadX, Y: float32(y) - h/2 - labelPadY, W: w + 2*labelPadX, H: h + 2*labelPadY}
 		p.Fill(box, c.labelFace.Alpha(alpha), box.H/2)
 		p.Border(box, c.labelBorder.Alpha(alpha), 1, box.H/2)
@@ -398,9 +493,9 @@ func (v *view) paintSelection(p *ui.Painter, r ui.Rect, c colors) {
 	if !ok || !v.nodes[i].measured {
 		return
 	}
-	n := &v.nodes[i]
-	w, h := n.size()
-	box := ui.Rect{X: r.X + float32(n.x) - ringGap, Y: r.Y + float32(n.y) - ringGap, W: float32(w) + 2*ringGap, H: float32(h) + 2*ringGap}
+	w, h := v.nodes[i].size()
+	nx, ny := v.nodePos(i)
+	box := ui.Rect{X: r.X + float32(nx) - ringGap, Y: r.Y + float32(ny) - ringGap, W: float32(w) + 2*ringGap, H: float32(h) + 2*ringGap}
 	p.Border(box, c.ring, ringWidth, CardRadius+ringGap)
 }
 

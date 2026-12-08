@@ -26,9 +26,11 @@ func ExampleView() {
 	}
 	view := func() {
 		theme.Apply()
-		graph.View(&state, data, graph.Options{
-			Label: "Notes graph", Height: 360,
-			Open: func(id string) { opened = id },
+		graph.View(&state, func() graph.Data { return data }, func() graph.Options {
+			return graph.Options{
+				Label: "Notes graph", Height: 360,
+				Open: func(id string) { opened = id },
+			}
 		})
 	}
 	// Supply view to a Onevra Shell, or run it without a window.

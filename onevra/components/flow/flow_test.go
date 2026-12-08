@@ -39,19 +39,24 @@ type harness struct {
 	data             Data
 	opts             Options
 	selected, opened []string
+	// changed makes the view read data and opts again.
+	changed *ui.Signal[int]
 }
+
+// update tells the view that data or opts changed.
+func (h *harness) update() { h.changed.Set(h.changed.Peek() + 1) }
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	h := &harness{data: sample()}
+	h := &harness{data: sample(), changed: ui.NewSignal(0)}
 	h.opts = Options{
 		Label:  "Pipeline",
-		Select: func(id string) { h.selected = append(h.selected, id); h.opts.Selected = id },
+		Select: func(id string) { h.selected = append(h.selected, id); h.opts.Selected = id; h.update() },
 		Open:   func(id string) { h.opened = append(h.opened, id) },
 	}
 	h.tt = ui.NewTester(func() {
 		theme.Apply()
-		View(&h.state, h.data, h.opts)
+		View(&h.state, func() Data { h.changed.Get(); return h.data }, func() Options { h.changed.Get(); return h.opts })
 	}, 900, 700)
 	h.tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	h.settle()
@@ -107,6 +112,9 @@ func TestViewMeasuresAndLaysOut(t *testing.T) {
 	if _, ok := h.tt.Find("Pipeline"); !ok {
 		t.Fatal("diagram has no accessible label")
 	}
+	if w := h.tt.OwnedWrites(); len(w) > 0 {
+		t.Fatalf("view wrote signals while building: %v", w)
+	}
 }
 
 func TestCardSlots(t *testing.T) {
@@ -151,14 +159,15 @@ func TestViewSelectsAndOpens(t *testing.T) {
 		t.Fatal("selection does not emphasize its edges alone")
 	}
 	r, _ := h.tt.Find("Test")
-	h.tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
-	h.tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	at := ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}
+	h.tt.ClickAt(at)
+	h.tt.ClickCount(at, 2)
 	h.settle()
 	if len(h.opened) != 1 || h.opened[0] != "test" {
 		t.Fatalf("opened %v", h.opened)
 	}
 	// Clicking empty space clears the selection without opening anything.
-	h.tt.ClickAt(4, 690)
+	h.tt.ClickAt(ui.Point{X: 4, Y: 690})
 	h.settle()
 	if last := h.selected[len(h.selected)-1]; last != "" || len(h.opened) != 1 {
 		t.Fatalf("empty click selected %q and opened %v", last, h.opened)
@@ -168,14 +177,14 @@ func TestViewSelectsAndOpens(t *testing.T) {
 func TestViewPansAndZooms(t *testing.T) {
 	h := newHarness(t)
 	v := &h.state.view
-	before := v.shown
-	h.tt.Press(4, 690)
-	h.tt.Move(40, 650)
-	h.tt.Move(64, 640)
-	h.tt.Release(64, 640)
+	before := v.shown()
+	h.tt.Press(ui.Point{X: 4, Y: 690}, 0)
+	h.tt.MoveTo(ui.Point{X: 40, Y: 650})
+	h.tt.MoveTo(ui.Point{X: 64, Y: 640})
+	h.tt.Release(ui.Point{X: 64, Y: 640})
 	h.settle()
-	if v.shown.x-before.x != 60 || v.shown.y-before.y != -50 {
-		t.Fatalf("pan moved the camera from %v to %v", before, v.shown)
+	if v.shown().x-before.x != 60 || v.shown().y-before.y != -50 {
+		t.Fatalf("pan moved the camera from %v to %v", before, v.shown())
 	}
 	if len(h.selected) != 0 {
 		t.Fatal("panning selected")
@@ -197,6 +206,7 @@ func TestViewRelaysOutWhenDataChanges(t *testing.T) {
 	h := newHarness(t)
 	h.data.Nodes = append(h.data.Nodes, Node{ID: "docs", Label: "Docs", Content: func() { Card(CardOptions{Title: "Docs"}) }})
 	h.data.Edges = append(h.data.Edges, Edge{Source: "ship", Target: "docs"})
+	h.update()
 	h.settle()
 	_, shipY, _ := h.state.Position("ship")
 	_, docsY, ok := h.state.Position("docs")
@@ -208,6 +218,7 @@ func TestViewRelaysOutWhenDataChanges(t *testing.T) {
 	}
 	// Content that grows is measured and laid out again.
 	h.data.Nodes[0].Content = func() { Card(CardOptions{Width: 320, Title: "Plan"}) }
+	h.update()
 	h.settle()
 	if n := h.state.view.nodes[0]; n.width != 320 {
 		t.Fatalf("resized card measured %v wide", n.width)
@@ -217,6 +228,7 @@ func TestViewRelaysOutWhenDataChanges(t *testing.T) {
 	}
 	h.data = Data{}
 	h.opts.EmptyText = "Nothing planned"
+	h.update()
 	h.settle()
 	if !h.tt.HasText("Nothing planned") {
 		t.Fatal("empty state is missing")
@@ -226,23 +238,27 @@ func TestViewRelaysOutWhenDataChanges(t *testing.T) {
 func TestViewShownAgainKeepsLayout(t *testing.T) {
 	var state State
 	data := sample()
-	shown, collapsed := true, false
+	shown, collapsed := ui.NewSignal(true), false
 	tt := ui.NewTester(func() {
 		theme.Apply()
-		if !shown {
-			return
-		}
-		View(&state, data, Options{Label: "Pipeline"})
-		for _, n := range state.view.nodes {
-			collapsed = collapsed || (state.view.ready && n.width == 0)
-		}
+		ui.Show(shown, func() {
+			View(&state, func() Data { return data }, func() Options { return Options{Label: "Pipeline"} })
+		})
 	}, 900, 700)
+	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
+	tt.Frame()
 	camera := state.view.camera
-	shown = false
+	if !state.Ready() {
+		t.Fatal("diagram did not become ready")
+	}
+	shown.Set(false)
 	tt.Frame()
-	shown = true
+	shown.Set(true)
 	tt.Frame()
-	if collapsed || state.view.camera != camera || state.view.shown != camera {
+	for _, n := range state.view.nodes {
+		collapsed = collapsed || (state.view.ready && n.width == 0)
+	}
+	if collapsed || state.view.camera != camera || state.view.shown() != camera {
 		t.Fatalf("diagram shown again moved: collapsed %v, camera %+v from %+v", collapsed, state.view.camera, camera)
 	}
 }
@@ -250,22 +266,26 @@ func TestViewShownAgainKeepsLayout(t *testing.T) {
 func TestViewPlacesSettlingContentAtOnce(t *testing.T) {
 	var state State
 	data := sample()
+	changed := ui.NewSignal(0)
 	tt := ui.NewTester(func() {
 		theme.Apply()
-		View(&state, data, Options{Label: "Pipeline"})
+		View(&state, func() Data { changed.Get(); return data }, func() Options { return Options{Label: "Pipeline"} })
 	}, 900, 700)
+	tt.Frame()
 	v := &state.view
 	moved := func() bool {
-		for _, n := range v.nodes {
+		for i, n := range v.nodes {
 			x, y, _ := state.Position(n.id)
-			if math.Abs(n.x-float64(x)) > .01 || math.Abs(n.y-float64(y)) > .01 {
+			nx, ny := v.nodePos(i)
+			if math.Abs(nx-float64(x)) > .01 || math.Abs(ny-float64(y)) > .01 {
 				return true
 			}
 		}
-		return v.shown != v.camera
+		return v.shown() != v.camera
 	}
 	// Content that settles to a new size places the diagram at once.
 	data.Nodes[0].Content = func() { Card(CardOptions{Width: 320, Title: "Plan"}) }
+	changed.Set(1)
 	tt.Frame()
 	if moved() {
 		t.Fatal("resized content animated the layout")
@@ -273,6 +293,7 @@ func TestViewPlacesSettlingContentAtOnce(t *testing.T) {
 	// A new topology still moves the nodes.
 	data.Nodes = append(data.Nodes, Node{ID: "docs", Label: "Docs", Width: 120, Height: 40})
 	data.Edges = append(data.Edges, Edge{Source: "plan", Target: "docs"})
+	changed.Set(2)
 	tt.Frame()
 	if !moved() {
 		t.Fatal("new topology did not animate")

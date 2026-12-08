@@ -37,21 +37,28 @@ type harness struct {
 	data   Data
 	opts   Options
 	opened []string
+	c      *ui.Context
+	// changed makes the view read data and opts again.
+	changed *ui.Signal[int]
 }
 
+// update tells the view that data or opts changed.
+func (h *harness) update() { h.changed.Set(h.changed.Peek() + 1) }
+
 func newHarness(t *testing.T) *harness {
-	h := &harness{t: t, state: &State{}, data: sample}
+	h := &harness{t: t, state: &State{}, data: sample, changed: ui.NewSignal(0)}
 	h.opts = Options{Label: "Graph", Height: 400, Open: func(id string) { h.opened = append(h.opened, id) }}
 	h.tt = ui.NewTester(func() {
 		theme.Apply()
-		View(h.state, h.data, h.opts)
+		h.c = ui.Current()
+		View(h.state, func() Data { h.changed.Get(); return h.data }, func() Options { h.changed.Get(); return h.opts })
 	}, 600, 400)
 	// Reduced Motion settles the layout and camera synchronously.
 	h.tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	h.tt.Frame()
 	// The layout settles on the next painted frame, which the tester's
 	// clock must reach.
-	for i := 0; i < 100 && !(h.state.ready && h.state.Settled()) && h.tt.FramePending(); i++ {
+	for i := 0; i < 100 && !(h.state.ready && h.state.Settled()); i++ {
 		h.tt.Advance(20 * time.Millisecond)
 	}
 	if !h.state.ready || !h.state.Settled() {
@@ -83,8 +90,8 @@ func (h *harness) point(id string) (float32, float32) {
 func (h *harness) doubleClick(x, y float32, mods ui.Modifiers) {
 	r := h.canvas()
 	ex, ey := x-r.X, y-r.Y
-	h.state.input(ui.InputEvent{Kind: ui.InputPointerDown, X: ex, Y: ey, Clicks: 2, Mods: mods}, h.opts.Open)
-	h.state.input(ui.InputEvent{Kind: ui.InputPointerUp, X: ex, Y: ey, Clicks: 2, Mods: mods}, h.opts.Open)
+	h.state.pointer(ui.PointerEvent{Kind: ui.PointerPress, X: ex, Y: ey, Clicks: 2, Mods: mods})
+	h.state.pointer(ui.PointerEvent{Kind: ui.PointerRelease, X: ex, Y: ey, Clicks: 2, Mods: mods})
 	h.tt.Frame()
 }
 
@@ -120,7 +127,7 @@ func TestViewFitsAndFiltersData(t *testing.T) {
 func TestHoverOpenAndCursor(t *testing.T) {
 	h := newHarness(t)
 	x, y := h.point("a")
-	h.tt.Move(x, y)
+	h.tt.MoveTo(ui.Point{X: x, Y: y})
 	if h.state.Hovered() != "a" {
 		t.Fatalf("hovered = %q", h.state.Hovered())
 	}
@@ -131,7 +138,7 @@ func TestHoverOpenAndCursor(t *testing.T) {
 	if len(depths) != 4 || depths[h.state.indexOf("b")] != 1 {
 		t.Fatalf("hover neighbourhood = %v", depths)
 	}
-	h.tt.ClickAt(x, y)
+	h.tt.ClickAt(ui.Point{X: x, Y: y})
 	if len(h.opened) != 0 {
 		t.Fatal("a single click opened the node")
 	}
@@ -145,7 +152,7 @@ func TestHoverOpenAndCursor(t *testing.T) {
 		t.Fatal("a node that is not openable opened")
 	}
 	r := h.canvas()
-	h.tt.Move(r.X+2, r.Y+2)
+	h.tt.MoveTo(ui.Point{X: r.X + 2, Y: r.Y + 2})
 	if h.state.Hovered() != "" || h.tt.Cursor() != style.CursorGrab {
 		t.Fatalf("empty space: hovered %q, cursor %v", h.state.Hovered(), h.tt.Cursor())
 	}
@@ -157,7 +164,7 @@ func TestZoomAndPan(t *testing.T) {
 	px, py := r.X+r.W/2, r.Y+r.H/2
 	gx := (float64(px-r.X) - h.state.camera.x) / h.state.camera.zoom
 	before := h.state.Zoom()
-	h.tt.Wheel(px, py, 0, -120)
+	h.tt.Wheel(ui.Point{X: px, Y: py}, 0, -120, false, 0)
 	if got := h.state.Zoom(); math.Abs(float64(got/before)-1.5) > 1e-3 {
 		t.Fatalf("wheel zoom = %g, want ×1.5 of %g", got, before)
 	}
@@ -166,9 +173,7 @@ func TestZoomAndPan(t *testing.T) {
 	}
 	// Tester scrolls carry no modifiers; platforms report them.
 	scroll := func(dx, dy float32, mods ui.Modifiers, precise bool) {
-		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-		e, _ := gesture.Classify(ui.InputEvent{Kind: ui.InputScroll, X: px - r.X, Y: py - r.Y, DX: dx, DY: dy, Mods: mods, Precise: precise})
-		h.state.navigate(e)
+		h.state.navigate(gesture.Classify(ui.ScrollEvent{X: px - r.X, Y: py - r.Y, DX: dx, DY: dy, Mods: mods, Precise: precise}))
 	}
 	zoomed := h.state.Zoom()
 	scroll(0, 48, ui.Ctrl, true)
@@ -176,7 +181,7 @@ func TestZoomAndPan(t *testing.T) {
 		t.Fatalf("touchpad Control-scroll zoom = %g from %g", got, zoomed)
 	}
 	zoomed = h.state.Zoom()
-	h.tt.Pinch(px, py, 2)
+	h.tt.Pinch(ui.Point{X: px, Y: py}, 2)
 	if got := h.state.Zoom(); math.Abs(float64(got/zoomed)-2) > 1e-3 {
 		t.Fatalf("pinch zoom = %g from %g", got, zoomed)
 	}
@@ -196,9 +201,9 @@ func TestZoomAndPan(t *testing.T) {
 
 	// Pan from a corner, which holds no node.
 	cam = h.state.camera
-	h.tt.Press(r.X+3, r.Y+3)
-	h.tt.Move(r.X+43, r.Y+23)
-	h.tt.Release(r.X+43, r.Y+23)
+	h.tt.Press(ui.Point{X: r.X + 3, Y: r.Y + 3}, 0)
+	h.tt.MoveTo(ui.Point{X: r.X + 43, Y: r.Y + 23})
+	h.tt.Release(ui.Point{X: r.X + 43, Y: r.Y + 23})
 	if dx, dy := h.state.camera.x-cam.x, h.state.camera.y-cam.y; dx != 40 || dy != 20 {
 		t.Fatalf("pan moved the camera by (%g,%g)", dx, dy)
 	}
@@ -217,9 +222,9 @@ func TestDragPinsNode(t *testing.T) {
 	h := newHarness(t)
 	x, y := h.point("b")
 	i := h.state.indexOf("b")
-	h.tt.Press(x, y)
-	h.tt.Move(x+30, y+10)
-	h.tt.Move(x+60, y+20)
+	h.tt.Press(ui.Point{X: x, Y: y}, 0)
+	h.tt.MoveTo(ui.Point{X: x + 30, Y: y + 10})
+	h.tt.MoveTo(ui.Point{X: x + 60, Y: y + 20})
 	b := h.state.sim.bodies[i]
 	if !b.pinned || !h.state.sim.running {
 		t.Fatal("dragging did not pin the node")
@@ -227,7 +232,7 @@ func TestDragPinsNode(t *testing.T) {
 	if nx, ny := h.point("b"); math.Abs(float64(nx-x-60)) > .5 || math.Abs(float64(ny-y-20)) > .5 {
 		t.Fatalf("node at (%g,%g), want pointer offset (%g,%g)", nx, ny, x+60, y+20)
 	}
-	h.tt.Release(x+60, y+20)
+	h.tt.Release(ui.Point{X: x + 60, Y: y + 20})
 	if h.state.sim.bodies[i].pinned {
 		t.Fatal("release did not unpin the node")
 	}
@@ -242,7 +247,8 @@ func TestDataUpdatesKeepLayout(t *testing.T) {
 	key := h.state.layoutKey
 
 	// Theme and color changes repaint without moving anything.
-	h.tt.SetDark(true)
+	h.c.SetTheme(theme.DarkPalette())
+	h.tt.Frame()
 	if h.state.layoutKey != key || h.state.sim.bodies[h.state.indexOf("a")].x != ax {
 		t.Fatal("theme change restarted the layout")
 	}
@@ -252,12 +258,12 @@ func TestDataUpdatesKeepLayout(t *testing.T) {
 
 	// A new node starts beside its neighbour; others keep their places.
 	x, y := h.point("a")
-	h.tt.Move(x, y)
+	h.tt.MoveTo(ui.Point{X: x, Y: y})
 	h.data = Data{
 		Nodes: append(append([]Node(nil), sample.Nodes...), Node{ID: "d", Label: "Delta"}),
 		Edges: append(append([]Edge(nil), sample.Edges...), Edge{Source: "a", Target: "d"}),
 	}
-	h.state.reduceMotion = false
+	h.update()
 	h.tt.SetPreferences(ui.Preferences{})
 	h.tt.Frame()
 	d := h.state.sim.bodies[h.state.indexOf("d")]
@@ -270,6 +276,7 @@ func TestDataUpdatesKeepLayout(t *testing.T) {
 
 	// Removing the hovered node clears hover.
 	h.data = Data{Nodes: sample.Nodes[2:], Edges: sample.Edges}
+	h.update()
 	h.tt.Frame()
 	if h.state.Hovered() != "" || len(h.state.nodes) != 4 {
 		t.Fatalf("after removal: hovered %q, %d nodes", h.state.Hovered(), len(h.state.nodes))
@@ -288,16 +295,21 @@ func TestSlotsAndCustomColors(t *testing.T) {
 	}
 	var data Data
 	state := &State{}
-	tt := ui.NewTester(func() { View(state, data, opts) }, 400, 300)
+	changed := ui.NewSignal(0)
+	tt := ui.NewTester(func() {
+		View(state, func() Data { changed.Get(); return data }, func() Options { changed.Get(); return opts })
+	}, 400, 300)
 	if !tt.HasText("Nothing yet") || tt.HasText("Settings") {
 		t.Fatal("empty graph should show only its empty text")
 	}
 	opts.Empty = func() { ui.Text("Custom empty") }
+	changed.Set(1)
 	tt.Frame()
 	if !tt.HasText("Custom empty") {
 		t.Fatal("empty slot missing")
 	}
 	data = sample
+	changed.Set(2)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Frame()
 	if !tt.HasText("Settings") {

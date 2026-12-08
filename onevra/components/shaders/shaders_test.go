@@ -1,6 +1,7 @@
 package shaders
 
 import (
+	"image"
 	"testing"
 	"time"
 
@@ -11,20 +12,20 @@ import (
 )
 
 // The background watches clicks without taking them: content inside still
-// gets its click, and the background records a ripple there.
+// gets its click, and the background records a ripple where nothing else
+// takes the press.
 func TestRippleWithoutTakingClicks(t *testing.T) {
 	var s *state
+	var c *ui.Context
 	clicks := 0
 	tt := ui.NewTester(func() {
 		theme.Apply()
+		c = ui.Current()
 		bg := SignalField(Options{})
-		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-		s = ui.Local(bg, stateKey{}, func() state { return state{} })
+		s = states[bg]
 		bg.Children(func() {
 			ui.Column().Style(style.Padding(40)).Children(func() {
-				if components.Button("Start", components.ButtonPrimary).Clicked() {
-					clicks++
-				}
+				components.Button("Start", components.ButtonPrimary).OnClick(func() { clicks++ })
 			})
 		})
 	}, 400, 300)
@@ -34,15 +35,15 @@ func TestRippleWithoutTakingClicks(t *testing.T) {
 	if clicks != 1 {
 		t.Fatalf("content got %d clicks", clicks)
 	}
-	tt.ClickAt(300, 250)
-	if live := s.liveRipples(tt.Now()); live != 2 {
-		t.Fatalf("%d live ripples, want 2", live)
+	tt.ClickAt(ui.Point{X: 300, Y: 250})
+	if live := s.liveRipples(c.Now()); live != 1 {
+		t.Fatalf("%d live ripples, want 1", live)
 	}
-	if r := s.ripples[1]; r.x != 300 || r.y != 250 {
+	if r := s.ripples[0]; r.x != 300 || r.y != 250 {
 		t.Fatalf("ripple at %v, %v", r.x, r.y)
 	}
 	tt.Advance(rippleLife)
-	if live := s.liveRipples(tt.Now()); live != 0 {
+	if live := s.liveRipples(c.Now()); live != 0 {
 		t.Fatalf("%d ripples outlived their life", live)
 	}
 }
@@ -51,20 +52,22 @@ func TestRippleWithoutTakingClicks(t *testing.T) {
 // the background, and reports them with Ripple.
 func TestRippleForContentTakingItsInput(t *testing.T) {
 	var s *state
-	selected := "a"
+	var c *ui.Context
+	selected := ui.NewSignal("a")
+	bitmap := ui.NewBitmap(image.NewRGBA(image.Rect(0, 0, 8, 8)))
 	tt := ui.NewTester(func() {
 		theme.Apply()
+		c = ui.Current()
 		bg := SignalField(Options{})
-		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-		s = ui.Local(bg, stateKey{}, func() state { return state{} })
+		s = states[bg]
 		bg.Children(func() {
-			items := []components.HoneycombItem{{ID: "a", Label: "A"}, {ID: "b", Label: "B"}}
-			if id := components.Honeycomb(components.HoneycombOptions{
-				Items: items, Selected: selected,
-				OnPress: func() { Ripple(bg) },
-			}); id != "" {
-				selected = id
-			}
+			ui.Column().Style(style.Width(300)).Children(func() {
+				components.Honeycomb(components.HoneycombOptions{
+					Items:    components.NewHoneycombItems(components.HoneycombItem{ID: "a", Label: "A", Image: bitmap}, components.HoneycombItem{ID: "b", Label: "B", Image: bitmap}),
+					Selected: selected,
+					OnPress:  func() { Ripple(bg) },
+				})
+			})
 		})
 	}, 400, 300)
 	tt.Frame()
@@ -73,18 +76,19 @@ func TestRippleForContentTakingItsInput(t *testing.T) {
 		t.Fatal("no item B")
 	}
 	x, y := r.X+r.W/2, r.Y+r.H/2
-	tt.Move(x, y)
-	if err := tt.Click("B"); err != nil {
-		t.Fatal(err)
+	// The honeycomb follows the pointer over itself, so the background learns
+	// where the pointer is from where it passes outside it.
+	at := ui.Point{X: 380, Y: 20}
+	tt.MoveTo(at)
+	tt.ClickAt(ui.Point{X: x, Y: y})
+	if selected.Peek() != "b" {
+		t.Fatalf("honeycomb chose %q", selected.Peek())
 	}
-	if selected != "b" {
-		t.Fatalf("honeycomb chose %q", selected)
-	}
-	if live := s.liveRipples(tt.Now()); live != 1 {
+	if live := s.liveRipples(c.Now()); live != 1 {
 		t.Fatalf("%d live ripples, want 1", live)
 	}
-	if r := s.ripples[0]; r.x != x || r.y != y {
-		t.Fatalf("ripple at %v, %v, want %v, %v", r.x, r.y, x, y)
+	if r := s.ripples[0]; r.x != at.X || r.y != at.Y {
+		t.Fatalf("ripple at %v, %v, want %v, %v", r.x, r.y, at.X, at.Y)
 	}
 }
 
@@ -110,14 +114,15 @@ func TestInertAndReducedMotionSkipRipples(t *testing.T) {
 	}{{"inert", Options{Inert: true}, false}, {"reduce motion", Options{}, true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			var s *state
+			var c *ui.Context
 			tt := ui.NewTester(func() {
+				c = ui.Current()
 				bg := SignalField(tc.o)
-				// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-				s = ui.Local(bg, stateKey{}, func() state { return state{} })
+				s = states[bg]
 			}, 200, 200)
 			tt.SetPreferences(ui.Preferences{ReduceMotion: tc.reduce})
-			tt.ClickAt(100, 100)
-			if live := s.liveRipples(tt.Now()); live != 0 {
+			tt.ClickAt(ui.Point{X: 100, Y: 100})
+			if live := s.liveRipples(c.Now()); live != 0 {
 				t.Fatalf("%d ripples", live)
 			}
 		})

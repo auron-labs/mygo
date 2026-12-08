@@ -59,6 +59,8 @@ type graphView struct {
 	layoutKey   uint64
 	lookKey     uint64
 
+	l            *live
+	options      Options
 	reduceMotion bool
 	hoverDepth   int
 
@@ -86,6 +88,38 @@ type graphView struct {
 	moved, lastDragged bool
 	pressClicks        int
 	navigation         gesture.Navigation
+}
+
+// live is what a mounted graph shows with: the signals its bindings follow.
+type live struct {
+	canvas     ui.Element
+	count      *ui.Signal[int]
+	options    *ui.Signal[int]
+	height     *ui.Signal[float32]
+	label      *ui.Signal[string]
+	background *ui.Signal[style.Color]
+	cursor     *ui.Signal[style.CursorShape]
+}
+
+// mount makes what a graph built now shows with.
+func (g *graphView) mount() *live {
+	g.init()
+	g.l = &live{
+		count: ui.NewSignal(0), options: ui.NewSignal(0), height: ui.NewSignal(float32(0)), label: ui.NewSignal(""),
+		background: ui.NewSignal(style.Color{}), cursor: ui.NewSignal(style.CursorGrab),
+	}
+	ui.OnCleanup(func() { g.l = nil })
+	return g.l
+}
+
+// repaint draws the graph again and shows the cursor it has now: call it
+// from handlers and watches as the graph's state changes.
+func (g *graphView) repaint() {
+	if g.l == nil {
+		return
+	}
+	g.l.cursor.Set(g.cursor())
+	g.l.canvas.Repaint()
 }
 
 func (g *graphView) init() {
@@ -403,14 +437,10 @@ func (g *graphView) paint(p *ui.Painter, r ui.Rect) {
 	})
 }
 
-// measureLabels fits labels that changed while building: measuring text
-// while painting is not supported.
+// measureLabels fits labels that changed, which painting cannot measure.
 func (g *graphView) measureLabels() {
-	c := ui.Current()
 	measure := func(s string) float32 {
-		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-		width, _ := c.MeasureText(0, labelSpan(s, style.Color{}))
-		return width
+		return ui.ShapeRichText([]ui.Span{labelSpan(s, style.Color{})}, style.Of(), 0).Width
 	}
 	for i := range g.nodes {
 		n := &g.nodes[i]
@@ -589,15 +619,14 @@ func (g *graphView) cursor() style.CursorShape {
 	}
 }
 
-// input handles the pointer as it comes: pressing a node drags it once the
+// pointer handles a pressed pointer: pressing a node drags it once the
 // pointer moves past the click tolerance, and pressing empty space pans.
-func (g *graphView) input(ev ui.InputEvent, open func(string)) bool {
+func (g *graphView) pointer(ev ui.PointerEvent) {
 	x, y := float64(ev.X), float64(ev.Y)
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	switch ev.Kind {
-	case ui.InputPointerDown:
+	case ui.PointerPress:
 		if !g.ready {
-			return false
+			return
 		}
 		g.pressClicks = ev.Clicks
 		i := g.hit(x, y)
@@ -612,14 +641,13 @@ func (g *graphView) input(ev ui.InputEvent, open func(string)) bool {
 			g.gesture = gesturePan
 			g.setHovered(-1)
 		default:
-			return false
+			return
 		}
 		g.startX, g.startY, g.lastX, g.lastY = x, y, x, y
 		g.moved, g.lastDragged = false, false
 		g.userInteracted = true
 		g.target = g.camera
-		return true
-	case ui.InputPointerMove:
+	case ui.PointerMove:
 		if g.gesture != gestureNone && math.Hypot(x-g.startX, y-g.startY) > clickTolerance {
 			g.moved = true
 		}
@@ -629,24 +657,18 @@ func (g *graphView) input(ev ui.InputEvent, open func(string)) bool {
 			g.camera.y += y - g.lastY
 			g.target = g.camera
 			g.lastX, g.lastY = x, y
-			return true
 		case gestureNodePending, gestureNode:
 			if !g.moved {
-				return true
+				return
 			}
 			g.gesture = gestureNode
 			gx := (x-g.camera.x)/g.camera.zoom - g.offsetX
 			gy := (y-g.camera.y)/g.camera.zoom - g.offsetY
 			g.sim.pin(g.dragIndex, gx, gy)
-			return true
 		}
-		if g.ready {
-			g.setHovered(g.hit(x, y))
-		}
-		return false
-	case ui.InputPointerUp:
+	case ui.PointerRelease:
 		if g.gesture == gestureNone {
-			return false
+			return
 		}
 		dragged := g.gesture == gestureNode
 		if dragged {
@@ -656,7 +678,7 @@ func (g *graphView) input(ev ui.InputEvent, open func(string)) bool {
 		g.gesture = gestureNone
 		if g.pressClicks >= 2 && ev.Button == 0 && !g.lastDragged {
 			if i := g.hit(x, y); i >= 0 {
-				if g.nodes[i].openable && open != nil {
+				if open := g.options.Open; g.nodes[i].openable && open != nil {
 					open(g.nodes[i].id)
 				}
 			} else {
@@ -668,9 +690,13 @@ func (g *graphView) input(ev ui.InputEvent, open func(string)) bool {
 			}
 		}
 		g.setHovered(g.hit(x, y))
-		return true
+	case ui.PointerCancel:
+		if g.gesture == gestureNode {
+			g.sim.release(g.dragIndex)
+		}
+		g.gesture = gestureNone
 	}
-	return false
+	g.repaint()
 }
 
 // navigate pans and zooms the camera: the wheel and pinches zoom around
@@ -692,6 +718,13 @@ func (g *graphView) navigate(e gesture.Event) {
 	case gesture.Zoom:
 		g.zoomAt(x, y, e.Scale, false)
 	}
+	g.repaint()
+}
+
+// themed gives style attributes that depend on the theme's metrics, which a
+// style made once could not follow.
+func themed(attrs func(t *ui.Theme) style.Attr) style.Attr {
+	return style.Dynamic(func() style.Attr { return attrs(ui.Current().Theme()) })
 }
 
 func clamp(v, lo, hi float64) float64 { return math.Max(lo, math.Min(v, hi)) }

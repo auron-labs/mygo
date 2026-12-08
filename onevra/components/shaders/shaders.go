@@ -61,17 +61,17 @@ type ripple struct {
 	at   time.Time
 }
 
-// stateKey keys a background's state on its element.
-type stateKey struct{}
+// states are the live backgrounds' states, by element, for Ripple.
+var states = map[ui.Element]*state{}
 
-// state is what a background keeps between frames, on its element.
+// state is what a background keeps between frames.
 type state struct {
 	start         time.Time
 	ripples       [MaxRipples]ripple
 	next          int
 	lastX, lastY  float32
 	seenPointer   bool
-	rippling      bool
+	rippling      func() bool
 	values        *shader.Values
 	rippleUniform [MaxRipples * 4]float32
 }
@@ -114,14 +114,17 @@ type effect struct {
 // pointer's input itself, such as components.Honeycomb with its OnPress,
 // hides its presses from the background, and calls Ripple for them. It does
 // nothing where the background skips ripples.
+//
+// TODO(mygo 1.0): needs the pointer's position over content that follows the
+// pointer itself (OnPointerMove reaches only the innermost element): until
+// the pointer has passed over the background outside such content, Ripple has
+// no position and does nothing.
 func Ripple(background ui.Element) {
-	c := ui.Current()
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	s := ui.Local(background, stateKey{}, func() state { return state{} })
-	if s == nil || !s.rippling || !s.seenPointer {
+	s := states[background]
+	if s == nil || s.rippling == nil || !s.rippling() || !s.seenPointer {
 		return
 	}
-	s.press(s.lastX, s.lastY, c.Now())
+	s.press(s.lastX, s.lastY, ui.Current().Now())
 }
 
 func newEffect(key, source string, defaultColor func(ui.Theme) style.Color) *effect {
@@ -135,19 +138,12 @@ func newEffect(key, source string, defaultColor func(ui.Theme) style.Color) *eff
 
 func (fx *effect) build(o Options) ui.Element {
 	c := ui.Current()
-	t := c.Theme()
 	root := ui.Box().Key(fx.key).Style(style.Width(style.Fill), style.Height(style.Fill), style.MinWidth(0), style.MinHeight(0), style.Overflow(style.Clip))
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	s := ui.Local(root, stateKey{}, func() state { return state{values: fx.shader.NewValues()} })
-	reduce := c.Preferences().ReduceMotion
+	s := &state{values: fx.shader.NewValues()}
+	states[root] = s
+	ui.OnCleanup(func() { delete(states, root) })
+	reduced := func() bool { return ui.Untrack(func() bool { return c.Preferences().ReduceMotion }) }
 
-	color, accent := o.Color, o.Accent
-	if color == (style.Color{}) {
-		color = fx.defaultColor(*t)
-	}
-	if accent == (style.Color{}) {
-		accent = style.Palette.Accent
-	}
 	level, scale := o.Intensity, o.Scale
 	if level <= 0 {
 		level = 1
@@ -156,52 +152,67 @@ func (fx *effect) build(o Options) ui.Element {
 		scale = 1
 	}
 
-	var px, py, presence float32
-	s.rippling = !o.Inert && !reduce
+	var px, py, presence *ui.Animated
 	if !o.Inert {
-		// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
-		x, y, over := root.PointerPosition()
-		if over {
+		pos := ui.NewSignal([2]float32{})
+		over := ui.NewSignal(false)
+		spring := ui.SpringOptions{Duration: 450 * time.Millisecond}
+		px = ui.Spring(func() float32 { return pos.Get()[0] }, spring)
+		py = ui.Spring(func() float32 { return pos.Get()[1] }, spring)
+		presence = ui.AnimateTo(func() float32 {
+			if over.Get() {
+				return 1
+			}
+			return 0
+		}, ui.Animation{Duration: 600 * time.Millisecond})
+		ui.Effect(func() {
+			px.Get()
+			py.Get()
+			presence.Get()
+			root.Repaint()
+		})
+		root.OnHover(func(in bool) { over.Set(in) })
+		root.OnPointerMove(func(x, y float32) {
 			s.lastX, s.lastY = x, y
 			if !s.seenPointer {
 				// The glow appears where the pointer enters rather than
 				// gliding in from the corner.
 				s.seenPointer = true
-				// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
-				root.Jump(fx.key+".x", x)
-				root.Jump(fx.key+".y", y)
+				px.Jump(x)
+				py.Jump(y)
 			}
-		}
-		spring := ui.SpringOptions{Duration: 450 * time.Millisecond}
-		px, py = s.lastX, s.lastY
-		if !reduce {
-			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.Spring) or animate the element's style with ui.Animate(…)
-			px = root.Spring(fx.key+".x", s.lastX, spring)
-			py = root.Spring(fx.key+".y", s.lastY, spring)
-		}
-		target := float32(0)
-		if over {
-			target = 1
-		}
-		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		presence = root.Animate(fx.key+".presence", target, 600*time.Millisecond)
-		if s.rippling {
-			// Clicks on content pass through: the handler only watches.
-			// Content taking its own input hides its presses from it, so
-			// such content reports them with Ripple.
-			// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-			root.HandleInput(func(ev ui.InputEvent) bool {
-				if ev.Kind == ui.InputPointerDown && ev.Button == 0 {
-					s.press(ev.X, ev.Y, ev.Time)
-				}
-				return false
-			})
-		}
+			pos.Set([2]float32{x, y})
+		})
+		s.rippling = func() bool { return !reduced() }
+		// Clicks on content pass through: the handler only watches.
+		// Content taking its own input hides its presses from it, so
+		// such content reports them with Ripple.
+		root.OnPointer(func(ev ui.PointerEvent) {
+			if ev.Kind == ui.PointerPress && ev.Button == 0 && s.rippling() {
+				s.press(ev.X, ev.Y, c.Now())
+			}
+		})
 	}
 
 	return root.Draw(func(p *ui.Painter, r ui.Rect) {
 		if !p.Accelerated() {
 			return
+		}
+		t := ui.Current().Theme()
+		color, accent := o.Color, o.Accent
+		if color == (style.Color{}) {
+			color = fx.defaultColor(*t)
+		}
+		if accent == (style.Color{}) {
+			accent = style.Palette.Accent
+		}
+		reduce := reduced()
+		var pointerX, pointerY, glow float32
+		if px != nil {
+			pointerX, pointerY, glow = s.lastX, s.lastY, presence.Peek()
+			if !reduce {
+				pointerX, pointerY = px.Peek(), py.Peek()
+			}
 		}
 		now := p.Now()
 		if s.start.IsZero() {
@@ -214,7 +225,7 @@ func (fx *effect) build(o Options) ui.Element {
 		live := s.liveRipples(now)
 		s.values.
 			Float(fx.time, elapsed).
-			Vec3(fx.pointer, px, py, presence).
+			Vec3(fx.pointer, pointerX, pointerY, glow).
 			Floats(fx.ripples, s.rippleUniform[:]...).
 			Color(fx.color, color).
 			Color(fx.accent, accent).

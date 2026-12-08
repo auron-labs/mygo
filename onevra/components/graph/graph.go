@@ -123,7 +123,7 @@ type Options struct {
 }
 
 // State retains layout, camera and hover between frames. Keep one per graph;
-// its zero value is ready to use. Nil state uses element-local storage.
+// its zero value is ready to use. Nil state makes one for the view.
 type State struct {
 	graphView
 }
@@ -143,78 +143,112 @@ func (s *State) Settled() bool { return s.sim == nil || !s.sim.running }
 func (s *State) Zoom() float32 { return float32(s.camera.zoom) }
 
 // Fit moves the camera to show the whole graph.
-func (s *State) Fit() { s.fit(false) }
+func (s *State) Fit() {
+	s.fit(false)
+	s.repaint()
+}
 
-// View builds the graph. Drag empty space or two fingers on a touchpad to
+// View builds the graph. data and opts are read as the graph builds and
+// again whenever the signals they read change; data is borrowed and never
+// modified by the view. Drag empty space or two fingers on a touchpad to
 // pan, drag nodes to move them, and use the wheel or a pinch to zoom around
 // the pointer; double-clicking empty space zooms in, or out with Shift.
-func View(state *State, data Data, opts Options) ui.Element {
-	c := ui.Current()
-	t := c.Theme()
-	root := ui.Box().Style(style.Overflow(style.Clip), style.MinWidth(0))
-	if opts.Height > 0 {
-		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .FillWidth is an attribute now: put s.Width(s.Fill) in the element's Style, given a signal or a function of the state
-		root.FillWidth().Height(opts.Height)
-	} else {
-		// TODO(mygo 1.0): .Fill is an attribute now: put s.Width(s.Fill), s.Height(s.Fill) in the element's Style, given a signal or a function of the state
-		root.Fill()
-	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+func View(state *State, data func() Data, opts func() Options) ui.Element {
 	if state == nil {
-		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-		state = ui.Local(root, "onevra.graph", func() State { return State{} })
+		state = &State{}
 	}
-	palette := DefaultPalette(t.Dark)
-	if opts.Palette != nil {
-		palette = *opts.Palette
-	}
-	if palette.Background != (style.Color{}) {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		root.Background(palette.Background)
-	}
-	reduce := c.Preferences().ReduceMotion || c.Instant()
+	c := ui.Current()
 	g := &state.graphView
-	g.update(data, opts, palette, t.Dark, reduce)
-	g.measureLabels()
+	l := g.mount()
+	type input struct {
+		data   Data
+		opts   Options
+		dark   bool
+		reduce bool
+	}
+	ui.WatchFunc(func() input {
+		return input{data(), opts(), c.Theme().Dark, c.Preferences().ReduceMotion || c.Instant()}
+	}, func(in, _ input) {
+		palette := DefaultPalette(in.dark)
+		if in.opts.Palette != nil {
+			palette = *in.opts.Palette
+		}
+		g.options = in.opts
+		g.update(in.data, in.opts, palette, in.dark, in.reduce)
+		g.measureLabels()
+		l.height.Set(in.opts.Height)
+		l.label.Set(in.opts.Label)
+		l.background.Set(palette.Background)
+		l.count.Set(len(g.nodes))
+		l.options.Set(l.options.Peek() + 1)
+		g.repaint()
+	}, nil)
+	root := ui.Box().Style(style.Overflow(style.Clip), style.MinWidth(0), style.Dynamic(func() style.Attr {
+		attrs := []style.Attr{style.Width(style.Fill)}
+		if h := l.height.Get(); h > 0 {
+			attrs = append(attrs, style.Height(h))
+		} else {
+			attrs = append(attrs, style.Height(style.Fill))
+		}
+		if bg := l.background.Get(); bg != (style.Color{}) {
+			attrs = append(attrs, style.Background(bg))
+		}
+		return style.Of(attrs...)
+	}))
 	root.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if len(g.nodes) == 0 {
-			// TODO(mygo 1.0): .Padding(t.Space(6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.Padding(t.Space(6))).Children(func() {
-				if opts.Empty != nil {
-					opts.Empty()
-					return
-				}
-				text := opts.EmptyText
-				if text == "" {
-					text = "—"
-				}
-				components.Text(text).TextColor(style.Palette.TextMuted)
-			})
-			return
-		}
-		label := opts.Label
-		if label == "" {
-			label = fmt.Sprintf("%d nodes, %d edges", len(g.nodes), len(g.edges))
-		}
-		// TODO(mygo 1.0): .Cursor(g.cursor()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Cursor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		canvas := ui.Box().Key("onevra.graph.canvas").Style(style.Width(style.Fill), style.Height(style.Fill), style.Cursor(g.cursor())).Role(ui.RoleImage).Label(label)
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if !canvas.Hovered() && g.gesture == gestureNone {
-			g.setHovered(-1)
-		}
-		open := opts.Open
-		g.navigation.Handle(canvas, g.navigate, func(ev ui.InputEvent) bool { return g.input(ev, open) })
-		canvas.Draw(func(p *ui.Painter, r ui.Rect) { g.draw(p, r) })
-		if opts.Overlay != nil {
-			inset := t.Space(2)
-			// TODO(mygo 1.0): .Top(inset) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Right(inset) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Right(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Style(style.Position(style.Absolute), style.Top(inset), style.Right(inset)).Children(func() { opts.Overlay() })
-		}
+		ui.Show(func() bool { return l.count.Get() == 0 },
+			func() { ui.DynamicOn(l.options.Get, func(int) { g.buildEmpty() }) }, g.buildCanvas)
 	})
 	return root
+}
+
+func (g *graphView) buildEmpty() {
+	o := g.options
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center),
+		themed(func(t *ui.Theme) style.Attr { return style.Padding(t.Space(6)) })).Children(func() {
+		if o.Empty != nil {
+			o.Empty()
+			return
+		}
+		text := o.EmptyText
+		if text == "" {
+			text = "—"
+		}
+		components.Text(text).Style(style.TextColor(style.Palette.TextMuted))
+	})
+}
+
+func (g *graphView) buildCanvas() {
+	l := g.l
+	canvas := ui.Box().Key("onevra.graph.canvas").Style(style.Width(style.Fill), style.Height(style.Fill),
+		style.Dynamic(func() style.Attr { return style.Cursor(l.cursor.Get()) })).Role(ui.RoleImage).Label(func() string {
+		if label := l.label.Get(); label != "" {
+			return label
+		}
+		return fmt.Sprintf("%d nodes, %d edges", l.count.Get(), len(g.edges))
+	})
+	l.canvas = canvas
+	canvas.OnHover(func(in bool) {
+		if !in && g.gesture == gestureNone {
+			g.setHovered(-1)
+			g.repaint()
+		}
+	}).OnPointerMove(func(x, y float32) {
+		if g.ready && g.gesture == gestureNone {
+			g.setHovered(g.hit(float64(x), float64(y)))
+			g.repaint()
+		}
+	})
+	g.navigation.Handle(canvas, g.navigate).OnPointer(g.pointer)
+	canvas.Draw(func(p *ui.Painter, r ui.Rect) { g.draw(p, r) })
+	ui.Box().Style(style.Position(style.Absolute),
+		themed(func(t *ui.Theme) style.Attr { return style.Of(style.Top(t.Space(2)), style.Right(t.Space(2))) })).Children(func() {
+		ui.DynamicOn(l.options.Get, func(int) {
+			if overlay := g.options.Overlay; overlay != nil {
+				overlay()
+			}
+		})
+	})
 }
 
 type renderNode struct {

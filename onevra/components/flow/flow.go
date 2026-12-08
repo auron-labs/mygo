@@ -116,193 +116,229 @@ func (s *State) Position(id string) (x, y float32, ok bool) {
 	return float32(s.result.x[i]), float32(s.result.y[i]), true
 }
 
-// View builds the diagram. Drag empty space or two fingers on a touchpad to
+// View builds the diagram. data and opts are read as the diagram builds and
+// again whenever the signals they read change; data is borrowed and never
+// modified by the view. Drag empty space or two fingers on a touchpad to
 // pan, use the wheel or a pinch to zoom around the pointer, and
 // double-click empty space to zoom in, or out with Shift. Nodes take the
 // keyboard focus in data order when the application can select or open
-// them, and the camera follows the focused node.
-func View(state *State, data Data, opts Options) ui.Element {
-	c := ui.Current()
-	t := c.Theme()
-	root := ui.Box().Style(style.Overflow(style.Clip), style.MinWidth(0))
-	if opts.Height > 0 {
-		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .FillWidth is an attribute now: put s.Width(s.Fill) in the element's Style, given a signal or a function of the state
-		root.FillWidth().Height(opts.Height)
-	} else {
-		// TODO(mygo 1.0): .Fill is an attribute now: put s.Width(s.Fill), s.Height(s.Fill) in the element's Style, given a signal or a function of the state
-		root.Fill()
-	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+// them, and the camera follows the focused node. Node content is built
+// again each time data runs; whether nodes can be selected or opened is
+// decided as they are first built.
+func View(state *State, data func() Data, opts func() Options) ui.Element {
 	if state == nil {
-		// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-		state = ui.Local(root, "onevra.flow", func() State { return State{} })
+		state = &State{}
 	}
 	v := &state.view
-	v.update(data, opts, c.Preferences().ReduceMotion || c.Instant())
+	l := v.mount(ui.Current())
+	// Options come first: the data's layout uses their gaps and direction.
+	ui.WatchFunc(opts, func(o, _ Options) {
+		v.setOptions(o)
+		l.height.Set(o.Height)
+		l.label.Set(o.Label)
+		bump(l.options)
+		v.refresh()
+	}, nil)
+	ui.WatchFunc(data, func(d, _ Data) {
+		v.setData(d)
+		ids := make([]string, len(v.nodes))
+		for i, n := range v.nodes {
+			ids[i] = n.id
+		}
+		if !slices.Equal(ids, l.ids.Peek()) {
+			l.ids.Set(ids)
+		}
+		l.count.Set(len(ids))
+		bump(l.content)
+		v.refresh()
+	}, nil)
+	ui.Watch(l.measured.Get, func(n, _ int) {
+		if n > 0 {
+			v.refresh()
+		}
+	})
+	root := ui.Box().Style(style.Overflow(style.Clip), style.MinWidth(0), style.Dynamic(func() style.Attr {
+		if h := l.height.Get(); h > 0 {
+			return style.Of(style.Width(style.Fill), style.Height(h))
+		}
+		return style.Of(style.Width(style.Fill), style.Height(style.Fill))
+	}))
 	root.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if len(v.nodes) == 0 {
-			// TODO(mygo 1.0): .Padding(t.Space(6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.Padding(t.Space(6))).Children(func() {
-				if opts.Empty != nil {
-					opts.Empty()
-					return
-				}
-				text := opts.EmptyText
-				if text == "" {
-					text = "—"
-				}
-				components.Text(text).TextColor(style.Palette.TextMuted)
-			})
-			return
-		}
-		label := opts.Label
-		if label == "" {
-			label = fmt.Sprintf("%d nodes, %d edges", len(v.nodes), len(v.edges))
-		}
-		// TODO(mygo 1.0): .Cursor(v.cursor()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Cursor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		canvas := ui.Box().Key("onevra.flow.canvas").Style(style.Width(style.Fill), style.Height(style.Fill), style.Cursor(v.cursor())).Role(ui.RoleGroup).Label(label)
-		bounds := canvas.LayoutBounds()
-		v.resize(float64(bounds.W), float64(bounds.H))
-		v.navigation.Handle(canvas, v.navigate, v.input)
-		v.build(canvas, data, opts)
-		if opts.Overlay != nil {
-			inset := t.Space(2)
-			// TODO(mygo 1.0): .Top(inset) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Right(inset) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Right(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Style(style.Position(style.Absolute), style.Top(inset), style.Right(inset)).Children(func() { opts.Overlay() })
-		}
+		ui.Show(func() bool { return l.count.Get() == 0 },
+			func() { ui.DynamicOn(l.options.Get, func(int) { v.buildEmpty() }) }, func() { v.buildDiagram(root) })
 	})
 	return root
 }
 
+func (v *view) buildEmpty() {
+	o := v.options
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center),
+		themed(func(t *ui.Theme) style.Attr { return style.Padding(t.Space(6)) })).Children(func() {
+		if o.Empty != nil {
+			o.Empty()
+			return
+		}
+		text := o.EmptyText
+		if text == "" {
+			text = "—"
+		}
+		components.Text(text).Style(style.TextColor(style.Palette.TextMuted))
+	})
+}
+
+func (v *view) buildDiagram(root ui.Element) {
+	l := v.l
+	canvas := ui.Box().Key("onevra.flow.canvas").Style(style.Width(style.Fill), style.Height(style.Fill),
+		style.Dynamic(func() style.Attr {
+			if l.panning.Get() {
+				return style.Cursor(style.CursorGrabbing)
+			}
+			return style.Cursor(style.CursorGrab)
+		})).Role(ui.RoleGroup).Label(func() string {
+		if label := l.label.Get(); label != "" {
+			return label
+		}
+		return fmt.Sprintf("%d nodes, %d edges", l.count.Get(), len(v.edges))
+	})
+	size := canvas.Size()
+	ui.Watch(size.Get, func(sz, _ ui.Size) {
+		v.resize(float64(sz.Width), float64(sz.Height))
+		v.refresh()
+	})
+	v.navigation.Handle(canvas, v.navigate).OnPointer(v.pointer)
+	v.build(canvas)
+	ui.Box().Style(style.Position(style.Absolute),
+		themed(func(t *ui.Theme) style.Attr { return style.Of(style.Top(t.Space(2)), style.Right(t.Space(2))) })).Children(func() {
+		ui.DynamicOn(l.options.Get, func(int) {
+			if o := v.options; o.Overlay != nil {
+				o.Overlay()
+			}
+		})
+	})
+}
+
 // build places the nodes on the camera's plane and measures them for the
 // next layout; edges paint beneath them.
-func (v *view) build(canvas ui.Element, data Data, opts Options) {
-	c := ui.Current()
-	t := c.Theme()
-	// A diagram shown again builds its nodes anew; they keep their last
-	// size, rather than the empty one of their first frame, until measured.
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if mounted := ui.Local(canvas, "onevra.flow.mounted", func() bool { return false }); !*mounted {
-		*mounted = true
-		for i := range v.nodes {
-			v.nodes[i].built = false
-		}
-	}
-	v.prepare(c.Now())
-	moving := v.advanceCamera(c.Now())
-	resized := false
-	// TODO(mygo 1.0): c.Services is gone: take c := ui.Current() before a goroutine starts and change signals in c.Post
-	services := c.Services()
-	interactive := opts.Select != nil || opts.Open != nil
+func (v *view) build(canvas ui.Element) {
+	l := v.l
 	canvas.Children(func() {
 		// Absolute nodes size to their content within their parent, so the
 		// plane leaves them room to the right and below.
-		// TODO(mygo 1.0): .Size(float32(v.result.width) + planeRoom) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): an element's transform is attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate, s.Skew…, or s.Pose(s.Transform{…}), or ui.Transforms([]s.Transform{…}) in the order given); painting takes a ui.Matrix (p.Transform)
-		// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
-		plane := ui.Box().Key("onevra.flow.plane").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(float32(v.result.width)+planeRoom), style.Height(float32(v.result.height)+planeRoom)).
-			TransformOrigin(0, 0).
-			Transform(ui.Scaling(float32(v.shown.zoom), float32(v.shown.zoom)).Then(ui.Translation(float32(v.shown.x), float32(v.shown.y))))
-		if !v.ready {
-			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-			plane.Style(ui.LiveOpacity(0))
-		}
-		colors := v.palette(t)
-		plane.Draw(func(p *ui.Painter, r ui.Rect) { v.paintEdges(p, r, colors) })
-		plane.DrawOver(func(p *ui.Painter, r ui.Rect) { v.paintSelection(p, r, colors) })
-		plane.Children(func() {
-			hovered := ""
-			focused := ""
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		plane := ui.Box().Key("onevra.flow.plane").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Origin(0, 0),
+			style.Width(func() float32 { l.layout.Get(); return float32(v.result.width) + planeRoom }),
+			style.Height(func() float32 { l.layout.Get(); return float32(v.result.height) + planeRoom }),
+			style.Opacity(func() float32 {
+				l.layout.Get()
+				if v.ready {
+					return 1
+				}
+				return 0
+			}),
+			ui.LivePose(ui.AnimatedPose{X: l.x, Y: l.y, Scale: l.zoom}))
+		plane.Draw(func(p *ui.Painter, r ui.Rect) { v.paintEdges(p, r, v.palette(ui.Current().Theme())) })
+		plane.DrawOver(func(p *ui.Painter, r ui.Rect) { v.paintSelection(p, r, v.palette(ui.Current().Theme())) })
+		ui.Effect(func() {
+			l.paint.Get()
+			ui.Current().Theme()
 			for i := range v.nodes {
-				n := &v.nodes[i]
-				src := data.Nodes[n.source]
-				el := ui.Box().Key(n.id).Style(style.Position(style.Absolute), style.Left(0), style.Top(0)).Label(n.label)
-				if src.Width > 0 {
-					// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-					el.Width(src.Width)
-				}
-				if src.Height > 0 {
-					// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-					el.Height(src.Height)
-				}
-				x, y := float32(v.result.x[i]), float32(v.result.y[i])
-				switch {
-				case v.ready && n.measured && v.snap:
-					// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
-					x, y = el.Jump("x", x), el.Jump("y", y)
-				case v.ready && n.measured:
-					// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-					x, y = el.AnimateTo("x", x, ui.Smooth), el.AnimateTo("y", y, ui.Smooth)
-				}
-				n.x, n.y = float64(x), float64(y)
-				// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-				el.Translate(x, y)
-				switch {
-				case !n.measured:
-					// Unmeasured nodes take their size before showing.
-					// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-					el.Style(ui.LiveOpacity(0))
-				case n.muted:
-					// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-					el.Style(ui.LiveOpacity(mutedNodeOpacity))
-				}
-				if interactive {
-					// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-					el.Focusable().Role(ui.RoleButton).Cursor(style.CursorPointer)
-					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-					if el.Clicked() && opts.Select != nil {
-						v.selected = n.id
-						opts.Select(n.id)
-					}
-					// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
-					if el.DoubleClicked() && opts.Open != nil {
-						opts.Open(n.id)
-					}
-					if el.Focused() && el.FocusVisible() {
-						focused = n.id
-					}
-				}
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-				if el.Hovered() {
-					hovered = n.id
-				}
-				if src.Content != nil {
-					el.Children(func() { src.Content() })
-				}
-				if n.built {
-					b := el.LayoutBounds()
-					resized = n.measure(float64(b.W), float64(b.H)) || resized
-				}
-				n.built = true
-				if n.measured {
-					// Content may change size in a frame nothing else
-					// follows; the next one measures it.
-					w, h := float32(n.width), float32(n.height)
-					el.Draw(func(_ *ui.Painter, r ui.Rect) {
-						if math.Abs(float64(r.W-w)) > .25 || math.Abs(float64(r.H-h)) > .25 {
-							services.Invalidate()
-						}
-					})
+				if n := &v.nodes[i]; n.ax != nil {
+					n.ax.Get()
+					n.ay.Get()
 				}
 			}
-			v.hovered = hovered
-			if focused != "" && focused != v.focused {
-				v.revealIfHidden(focused)
-			}
-			v.focused = focused
+			plane.Repaint()
+		})
+		plane.Children(func() {
+			ui.For(l.ids, func(id string) string { return id }, v.buildNode)
 		})
 	})
-	// Nodes built for the first time are measured on the next frame, and
-	// resized ones laid out again.
-	if !v.ready || moving || resized || slices.ContainsFunc(v.nodes, func(n renderNode) bool { return !n.measured }) {
-		// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
-		c.AnimationFrame()
+}
+
+// buildNode makes the element of the node with id: placed at its animated
+// position, sized to its content, selectable and openable.
+func (v *view) buildNode(id string) {
+	l := v.l
+	i := v.index[id]
+	n := &v.nodes[i]
+	x, y := v.laidOut(i)
+	n.ax, n.ay = ui.NewAnimated(float32(x), ui.Smooth), ui.NewAnimated(float32(y), ui.Smooth)
+	o := v.options
+	interactive := o.Select != nil || o.Open != nil
+	el := ui.Box().Key(id).Style(style.Position(style.Absolute), style.Left(0), style.Top(0),
+		ui.LivePose(ui.AnimatedPose{X: n.ax, Y: n.ay}),
+		style.Dynamic(func() style.Attr {
+			l.content.Get()
+			n := v.byID(id)
+			attrs := []style.Attr{}
+			if n.fixedW > 0 {
+				attrs = append(attrs, style.Width(float32(n.fixedW)))
+			}
+			if n.fixedH > 0 {
+				attrs = append(attrs, style.Height(float32(n.fixedH)))
+			}
+			return style.Of(attrs...)
+		}),
+		style.Opacity(func() float32 {
+			l.layout.Get()
+			switch n := v.byID(id); {
+			case !n.measured:
+				// Unmeasured nodes take their size before showing.
+				return 0
+			case n.muted:
+				return mutedNodeOpacity
+			}
+			return 1
+		})).Label(func() string { l.content.Get(); return v.byID(id).label })
+	if interactive {
+		el.Focusable().Role(ui.RoleButton).Style(style.Cursor(style.CursorPointer))
+		el.OnClick(func() {
+			if sel := v.options.Select; sel != nil {
+				v.selected = id
+				sel(id)
+			}
+		}).OnPointer(func(ev ui.PointerEvent) {
+			if open := v.options.Open; open != nil && ev.Kind == ui.PointerPress && ev.Clicks == 2 {
+				open(id)
+			}
+		})
+		ui.Watch(func() bool { return el.Focused() && el.FocusVisible() }, func(on, _ bool) {
+			switch {
+			case on:
+				v.focused = id
+				v.revealIfHidden(id)
+			case v.focused == id:
+				v.focused = ""
+			}
+		})
 	}
+	el.OnHover(func(in bool) {
+		switch {
+		case in:
+			v.hovered = id
+		case v.hovered == id:
+			v.hovered = ""
+		default:
+			return
+		}
+		bump(l.paint)
+	})
+	size := el.Size()
+	ui.Watch(size.Get, func(sz, _ ui.Size) {
+		if sz.Width <= 0 && sz.Height <= 0 {
+			return
+		}
+		if n := v.byID(id); n.measure(float64(sz.Width), float64(sz.Height)) {
+			bump(l.measured)
+		}
+	})
+	el.Children(func() {
+		ui.Dynamic(func() {
+			l.content.Get()
+			if src := v.data.Nodes[v.byID(id).source]; src.Content != nil {
+				src.Content()
+			}
+		})
+	})
 }
 
 type renderNode struct {
@@ -311,13 +347,12 @@ type renderNode struct {
 	muted     bool
 	fixedW    float64
 	fixedH    float64
-	// width and height are the measured size, valid once measured; built
-	// nodes have a layout box from the previous frame to measure.
-	width, height   float64
-	measured, built bool
-	// x and y are where the node shows this frame, which leads its laid
-	// out place while it moves there.
-	x, y float64
+	// width and height are the measured size, valid once measured.
+	width, height float64
+	measured      bool
+	// ax and ay are where the node shows, which lead its laid out place
+	// while it moves there; nil until the node is built.
+	ax, ay *ui.Animated
 }
 
 // measure records the node's size and reports whether it changed.
@@ -357,11 +392,11 @@ type renderEdge struct {
 	width          float32
 }
 
-// update reconciles application data with the retained nodes, keeping
-// measured sizes by ID; layout follows in prepare, once sizes are known.
-func (v *view) update(data Data, opts Options, reduce bool) {
+// setOptions takes the application's options, which lay the diagram out and
+// say what is selected.
+func (v *view) setOptions(opts Options) {
 	v.init()
-	v.reduceMotion = reduce
+	v.options = opts
 	v.selected, v.selectFn, v.direction = opts.Selected, opts.Select, opts.Direction
 	v.gaps = spacing{node: defaultNodeGap, rank: defaultRankGap, edge: edgeGap}
 	if opts.NodeGap > 0 {
@@ -370,6 +405,13 @@ func (v *view) update(data Data, opts Options, reduce bool) {
 	if opts.RankGap > 0 {
 		v.gaps.rank = float64(opts.RankGap)
 	}
+}
+
+// setData reconciles application data with the retained nodes, keeping
+// measured sizes by ID; layout follows in prepare, once sizes are known.
+func (v *view) setData(data Data) {
+	v.init()
+	v.data = data
 	previous := make(map[string]renderNode, len(v.nodes))
 	for _, n := range v.nodes {
 		previous[n.id] = n
@@ -383,7 +425,7 @@ func (v *view) update(data Data, opts Options, reduce bool) {
 		index[n.ID] = len(nodes)
 		rn := renderNode{id: n.ID, label: n.Label, source: i, muted: n.Muted, fixedW: float64(max(0, n.Width)), fixedH: float64(max(0, n.Height))}
 		if old, ok := previous[n.ID]; ok {
-			rn.width, rn.height, rn.measured, rn.built, rn.x, rn.y = old.width, old.height, old.measured, old.built, old.x, old.y
+			rn.width, rn.height, rn.measured, rn.ax, rn.ay = old.width, old.height, old.measured, old.ax, old.ay
 			if old.fixedW != rn.fixedW || old.fixedH != rn.fixedH {
 				rn.measured = false
 			}
