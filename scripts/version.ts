@@ -28,7 +28,7 @@ const cliDocs = [
   "docs-zh/cli.md",
   "docs-zh/getting-started.md",
 ];
-const cliDocVersion = /(github\.com\/egoist\/mygo\/cmd\/mygo@)(latest|v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]*[0-9A-Za-z])?)/g;
+const cliDocVersion = /(github\.com\/auron-labs\/mygo\/cmd\/mygo@)(latest|v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]*[0-9A-Za-z])?)/g;
 
 /** The official plugins' JavaScript packages, whose peer mygo-runtime is. */
 export const pluginPackages = ["plugins/fetch", "plugins/websocket", "plugins/sqlite", "plugins/watch"];

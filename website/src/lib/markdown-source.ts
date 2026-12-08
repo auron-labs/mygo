@@ -31,7 +31,7 @@ export function omitRepositoryOnly(tree: Root) {
   })
 }
 
-const cliCommandVersion = /(github\.com\/egoist\/mygo\/cmd\/mygo@)v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]*[0-9A-Za-z])?/g
+const cliCommandVersion = /(github\.com\/auron-labs\/mygo\/cmd\/mygo@)v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]*[0-9A-Za-z])?/g
 
 /** Rewrites pinned `cmd/mygo@v...` commands in docs to the given version. */
 export function rewriteCliVersion(source: string, version?: string): string {
