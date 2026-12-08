@@ -63,6 +63,8 @@ func Breadcrumbs[V BreadcrumbItems](items V, chosen *ui.Signal[int]) *Breadcrumb
 		}
 		return 1
 	}))
+	// Only a change of width builds the path again, not one of height.
+	fits := ui.NewMemo(func() float32 { return width.Get().Width })
 	activate := func(i int) {
 		chosen.Set(i)
 		if b.changed != nil {
@@ -77,7 +79,7 @@ func Breadcrumbs[V BreadcrumbItems](items V, chosen *ui.Signal[int]) *Breadcrumb
 		ui.Dynamic(func() {
 			list := path()
 			hidden := 0
-			if w := width.Get().Width; len(list) > 2 && w > 0 {
+			if w := fits.Get(); len(list) > 2 && w > 0 {
 				hidden = breadcrumbsHidden(list, w)
 			}
 			for i, item := range list {
