@@ -143,6 +143,14 @@ When `migrate-ui` changes nothing and a file imports a module the fork's package
 - Check: `go test -run Onevra ./internal/uimigrate`
 - Upstream changes: port upstream's changes to `leftovers` and keep the call.
 
+## Bound methods in the web view docs
+
+The web view page and `examples/embed-webview` say that bound methods run on goroutines, and change signals through `Window.Update`.
+
+- Paths: `docs/ui/web-view.md`, `docs-zh/ui/web-view.md`, `examples/embed-webview/`
+- Check: `go vet ./examples/embed-webview`
+- Upstream changes: prefer upstream's text and example once they say the same.
+
 ## CI
 
 `ci.yml` runs the cross-platform builds and vets as a matrix with Go's caches kept per job, and the framework's commands delegate to `go tool mygo`, web projects included. A few tests that only checked constants or logged numbers are gone or benchmarks (`BenchmarkValueFrameRetainedHeap`).
