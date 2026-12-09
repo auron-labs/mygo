@@ -48,11 +48,15 @@ fi
 [[ -o interactive ]] || return
 
 typeset -gi __p9k_force_term_shell_integration=1
+typeset -gi __p9k_use_osc133_c_cmdline=1
 
 _mygo_mark_prompt() {
   local code=$?
   emulate -L zsh
-  if ! zle; then
+  if (( ${+_p9k__iterm_cmd} && _p9k__iterm_cmd == 1 )) && ! zle; then
+    typeset -gi _p9k__iterm_cmd=0
+  fi
+  if (( ! ${+_p9k__iterm_cmd} )) && ! zle; then
     printf '\e]133;D;%d\a' $code
   fi
   [[ -o promptpercent ]] || return
@@ -64,6 +68,7 @@ _mygo_mark_prompt() {
   [[ $PS2 == *$'\e]133;'* ]] || PS2=$continuation$PS2$input
 }
 _mygo_command_start() {
+  (( ${+_p9k__iterm_cmd} )) && return
   printf '\e]133;C;cmdline=%q\a' "$1"
 }
 _mygo_install_marks() {

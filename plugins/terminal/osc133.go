@@ -142,8 +142,14 @@ func (p *promptTracker) finish(events *[]commandEvent) {
 	switch mark[0] {
 	case 'C':
 		line := ""
+		bare := false
 		if !overlong {
-			line = decodeCommandLine(rest)
+			var hasLineParameter bool
+			line, hasLineParameter = decodeCommandLine(rest)
+			bare = !hasLineParameter
+		}
+		if bare && p.running {
+			line = p.line
 		}
 		p.running, p.line = true, line
 		*events = append(*events, commandEvent{running: true, line: line})
@@ -200,31 +206,33 @@ func commandExitCode(rest string) int {
 }
 
 // decodeCommandLine decodes the first cmdline_url or cmdline parameter of
-// a C mark. Its value runs to the end of the OSC, as kitty reads it.
-func decodeCommandLine(rest string) string {
+// a C mark. Its value runs to the end of the OSC, as kitty reads it. The
+// second result reports whether the mark had such a parameter, even one
+// whose malformed or oversized value decodes to no line.
+func decodeCommandLine(rest string) (string, bool) {
 	kind, value, ok := commandLineValue(rest)
 	if !ok {
-		return ""
+		return "", false
 	}
 	var line string
 	switch kind {
 	case "cmdline_url":
 		decoded, err := url.PathUnescape(value)
 		if err != nil {
-			return ""
+			return "", true
 		}
 		line = decoded
 	case "cmdline":
 		decoded, ok := firstShellWord(value)
 		if !ok {
-			return ""
+			return "", true
 		}
 		line = decoded
 	}
 	if len(line) > maxCommandLine || !utf8.ValidString(line) {
-		return ""
+		return "", true
 	}
-	return line
+	return line, true
 }
 
 func commandLineValue(rest string) (kind, value string, ok bool) {

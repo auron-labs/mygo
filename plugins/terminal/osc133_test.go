@@ -69,6 +69,24 @@ func TestOSC133Commands(t *testing.T) {
 			},
 		},
 		{
+			name:  "a bare repeated start keeps the command line",
+			parts: []string{osc133("C;cmdline=one") + osc133("C") + osc133("D;5")},
+			want: []commandEvent{
+				{running: true, line: "one"},
+				{running: true, line: "one"},
+				{line: "one", exitCode: 5},
+			},
+		},
+		{
+			name:  "a malformed repeated start does not keep the command line",
+			parts: []string{osc133("C;cmdline=one") + osc133("C;cmdline_url=%2") + osc133("D;5")},
+			want: []commandEvent{
+				{running: true, line: "one"},
+				{running: true},
+				{exitCode: 5},
+			},
+		},
+		{
 			name:  "unmatched and repeated finishes are ignored",
 			parts: []string{osc133("D;3") + osc133("C") + osc133("D;0") + osc133("D;2")},
 			want: []commandEvent{

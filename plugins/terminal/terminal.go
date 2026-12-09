@@ -218,7 +218,9 @@ type Options struct {
 	// cmdline_url=...), and exitCode is the exit status on finish: -1 when
 	// the shell omits it or reports one malformed. It is zero on start.
 	// A C starts or replaces the current command; the first D after it
-	// finishes it, and unmatched D markers are ignored. The shell exiting is
+	// finishes it, and unmatched D markers are ignored. A repeated C without
+	// a command-line parameter keeps the current line, so a prompt theme's
+	// bare duplicate does not erase it. The shell exiting is
 	// not a command finishing: OnExit covers that, and Close does not finish
 	// one either. Shell integration emits these markers, but Conn sources
 	// that emit them are understood whether ShellIntegration is on or not.
