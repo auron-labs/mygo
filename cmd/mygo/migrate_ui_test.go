@@ -100,3 +100,28 @@ func quit() {}
 		t.Fatalf("the second run said:\n%s", out.String())
 	}
 }
+
+func TestMigrateUIOldImportPaths(t *testing.T) {
+	for path, old := range map[string]bool{
+		"github.com/egoist/mygo/ui":                     true,
+		"github.com/oneo-me/onevra/source/components":   true,
+		"github.com/auron-labs/mygo-framework/settings": true,
+		"github.com/egoist/mygo-showcase":               false,
+		"github.com/auron-labs/mygo/framework/settings": false,
+	} {
+		dir := t.TempDir()
+		source := "package main\n\nimport _ \"" + path + "\"\n"
+		if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(source), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		err := migrateUI([]string{dir}, &out)
+		if old {
+			if err == nil || !strings.Contains(err.Error(), "rewrite the import paths") || strings.Contains(out.String(), "nothing to migrate") {
+				t.Errorf("%s: error = %v, output = %q", path, err, &out)
+			}
+		} else if err != nil || !strings.Contains(out.String(), "nothing to migrate") {
+			t.Errorf("%s: error = %v, output = %q", path, err, &out)
+		}
+	}
+}

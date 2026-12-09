@@ -92,7 +92,7 @@ git show --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(?!/releas
 ```
 
 - Paths: `go.mod` and every Go import, `cmd/mygo` (the `-X github.com/auron-labs/mygo.production=1` flag), `packages/cli/index.js`, the Kotlin of `native/internal/roundtrip` and `plugins/sqlite/internal/sqlitecore`
-- Check: `git grep -nI 'egoist/mygo' -- ':!.fork'` lists only `/releases/` URLs, other repositories and the credit; `go build ./... && go test ./internal/nativegen`
+- Check: `git grep -nI 'egoist/mygo' -- ':!.fork'` lists only `/releases/` URLs, other repositories, the credit and the old paths `migrate-ui` recognises (`cmd/mygo/migrate_ui.go` and its test, which are never rewritten); `go build ./... && go test ./internal/nativegen`
 - Upstream changes: use the pipeline above instead of `upstream apply`'s plain cherry-pick; when `git apply --3way` leaves conflicts, resolve them on the rewritten text. Skip no part of an upstream change for this rule.
 
 ## Fork-only trees
@@ -118,6 +118,14 @@ git show --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(?!/releas
 - Paths: `cmd/mygo/vet.go`, `cmd/mygo/vet_test.go`
 - Check: `go test -run Vet ./cmd/mygo`
 - Upstream changes: port upstream's changes to `vet` and keep both checks running; prefer upstream's implementation where it does the same.
+
+## `migrate-ui` on old module paths
+
+When `migrate-ui` changes nothing and a file imports a module the fork's packages came from (`github.com/egoist/mygo`, `github.com/oneo-me/onevra/source`, `github.com/auron-labs/mygo-framework`), it says the import paths must be rewritten first and fails, instead of printing `nothing to migrate`.
+
+- Paths: `cmd/mygo/migrate_ui.go` (`oldModulePaths`, `oldModuleImport`), `cmd/mygo/migrate_ui_test.go`
+- Check: `go test -run MigrateUI ./cmd/mygo`
+- Upstream changes: port upstream's changes to the command and keep this case.
 
 ## CI
 
