@@ -146,10 +146,11 @@ type Backend interface {
 	// NewTray makes a tray icon. id is TrayOptions.ID, which Linux needs
 	// as the icon is made; the other backends take it through Tray.SetID.
 	NewTray(id string, h TrayHandler) (Tray, error)
-	// RegisterHotkey makes accelerator a global shortcut. description says
-	// what it does, for desktops that show the app's shortcuts to the
-	// user; such desktops tell the keys they bound with HotkeyBound.
-	RegisterHotkey(id int, accelerator, description string) error
+	// RegisterHotkey makes accelerator a global shortcut. o names it and
+	// says what it does, for desktops that bind the app's shortcuts and
+	// show them to the user; such desktops tell the keys they bound with
+	// HotkeyBound.
+	RegisterHotkey(id int, accelerator string, o HotkeyOptions) error
 	UnregisterHotkey(id int)
 
 	NotificationsSupported() bool
@@ -1823,4 +1824,11 @@ type SheetHandler interface {
 // of its window's thumbnail toolbar, by its ID (Windows).
 type ThumbBarHandler interface {
 	ThumbButtonClicked(id int)
+}
+
+// HotkeyOptions are what desktops that bind an app's global shortcuts
+// (the GlobalShortcuts portal) know of one: Name, the id they keep it by,
+// the accelerator when empty, and Description, what it does.
+type HotkeyOptions struct {
+	Name, Description string
 }
