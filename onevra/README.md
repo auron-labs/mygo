@@ -13,8 +13,8 @@ Requires Go 1.27.3 or newer. From your application's module:
 go get github.com/auron-labs/mygo@latest
 ```
 
-Onevra shares the framework's release tags and currently uses MyGo v0.11.1.
-Pin a framework tag for reproducible builds. There is no separate Onevra module
+Onevra shares the module's release tags and builds on its `ui` package.
+Pin a release tag for reproducible builds. There is no separate Onevra module
 or `replace` directive to configure.
 
 ## Usage
@@ -29,6 +29,7 @@ import (
     "github.com/auron-labs/mygo/onevra/shells/plain"
     "github.com/auron-labs/mygo/onevra/theme"
     "github.com/auron-labs/mygo"
+    "github.com/auron-labs/mygo/style"
     "github.com/auron-labs/mygo/ui"
 )
 
@@ -37,9 +38,9 @@ func main() {
         shell := plain.NewShell(plain.ShellOptions{
             Title: "Hello Onevra",
             Theme: theme.Onevra,
-            Content: func(c *ui.Context) {
-                ui.Column(c).Fill().Padding(24).Children(func() {
-                    components.Text(c, "Hello, Onevra!")
+            Content: func() {
+                ui.Column().Style(style.Padding(24)).Children(func() {
+                    components.Text("Hello, Onevra!")
                 })
             },
         })
@@ -55,16 +56,16 @@ Create windows inside `mygo.App.WhenReady`. Applications own mutable state,
 persistence, asynchronous work, and application lifetime. Components compose
 MyGo primitives; MyGo owns rendering, input, and native integration.
 
-Key a control that needs a stable identity, such as one in a list, before
-building it:
+A view runs once. It holds changing state in signals, answers input with
+handlers such as `OnClick`, and builds lists with `ui.For`, whose key function
+gives each row its identity:
 
 ```go
-components.Button(c.Key(item.ID), "Open", components.ButtonSecondary)
+ui.For(items, func(item Item) string { return item.ID }, func(item Item) {
+    components.Button("Open "+item.Name, components.ButtonSecondary).
+        OnClick(func() { open(item) })
+})
 ```
-
-Components read their state while they are built, so `.Key(item.ID)` chained
-on the returned element can come too late: since MyGo 0.11 an app logs it and a
-`ui.Tester` panics.
 
 | Package | Purpose |
 | --- | --- |
@@ -131,8 +132,9 @@ Desktop-only on phones, or compact:
 
 Replace the import prefix `github.com/oneo-me/onevra/source` with
 `github.com/auron-labs/mygo/onevra` throughout your application,
-then run `go mod tidy`. Package names and exported APIs are preserved from
-upstream release 0.2026.19. Update all imports together: named types from the
+then run `go mod tidy`. Package names are preserved, but the APIs follow MyGo's
+signal-based `ui`: run `go tool mygo migrate-ui` and see the
+[migration guide](../docs/ui/migration.md). Update all imports together: named types from the
 old and new paths are distinct Go types. Dependencies exposing upstream Onevra
 types must migrate too.
 

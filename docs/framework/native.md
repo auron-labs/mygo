@@ -35,8 +35,8 @@ returns to the page that was showing (`mygo.KeepState` in `main.go`); MyGo
 restores scroll offsets on its own. Its headless tests and MCP fixture cover
 navigation and the rail. The rest of the starter (preferences, jobs, updates, menu) is the plain starter's.
 
-The starter pins MyGo v0.11.1 and imports the maintained Onevra packages from
-`github.com/auron-labs/mygo/onevra`, versioned with the framework.
+The starter imports the maintained Onevra packages from
+`github.com/auron-labs/mygo/onevra`, versioned with the framework and MyGo.
 See [Onevra installation and migration](../../onevra/README.md) for use in existing
 applications. The plain starter includes a Onevra plain shell, retained Go view
 state, and typed settings in SQLite.
