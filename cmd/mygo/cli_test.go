@@ -276,7 +276,7 @@ func TestNativeTemplate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Name != data.Name || c.Identifier != data.Identifier || c.Out != "build" || c.Bindings != "" || c.DevURL != "" || c.FrontendDist != "" {
+	if c.Name != data.Name || c.Identifier != data.Identifier || c.Out != "build" || c.Bindings != "" || c.DevURL != "" || c.FrontendDist != "" || c.Linux.webView() {
 		t.Errorf("template configuration: %+v", c)
 	}
 

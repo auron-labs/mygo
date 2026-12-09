@@ -127,6 +127,14 @@ When `migrate-ui` changes nothing and a file imports a module the fork's package
 - Check: `go test -run MigrateUI ./cmd/mygo`
 - Upstream changes: port upstream's changes to the command and keep this case.
 
+## The native template needs no web view
+
+`mygo init`'s native project sets `linux.webview` to false, so `mygo doctor` and its Linux packages do not ask for WebKitGTK.
+
+- Paths: `cmd/mygo/template/native/mygo.json.tmpl`, `cmd/mygo/cli_test.go` (`TestNativeTemplate`)
+- Check: `go test -run TestNativeTemplate ./cmd/mygo`
+- Upstream changes: take upstream's changes to the template and keep this setting.
+
 ## CI
 
 `ci.yml` runs the cross-platform builds and vets as a matrix with Go's caches kept per job, and the framework's commands delegate to `go tool mygo`, web projects included. A few tests that only checked constants or logged numbers are gone or benchmarks (`BenchmarkValueFrameRetainedHeap`).
