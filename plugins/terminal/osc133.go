@@ -61,7 +61,6 @@ func (p *promptTracker) feed(data []byte) []commandEvent {
 		case trackEscape:
 			p.escape(b)
 		case trackOSC:
-			p.length++
 			switch b {
 			case 7:
 				p.finish(&events)
@@ -69,6 +68,7 @@ func (p *promptTracker) feed(data []byte) []commandEvent {
 			case 0x1b:
 				p.state = trackOSCEscape
 			default:
+				p.length++
 				if p.length <= maxOSCPayload {
 					p.body = append(p.body, b)
 				}
