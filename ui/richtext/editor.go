@@ -4,6 +4,7 @@ import (
 	"slices"
 	"time"
 
+	sa "github.com/auron-labs/mygo/internal/styleattr"
 	"github.com/auron-labs/mygo/internal/text"
 	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
@@ -215,7 +216,7 @@ const editorBorder = 1
 var (
 	baseEditorStyle = style.Of(style.Overflow(style.Scroll), style.Grow(1), style.Padding(0), style.Cursor(style.CursorText), style.MinHeight(40))
 	editorStyle     = style.Of(baseEditorStyle,
-		style.Background(style.Palette.Surface), style.BorderWidth(editorBorder), style.BorderColor(style.Palette.Border), style.Radius(6), style.MinHeight(120),
+		style.Background(style.Palette.Surface), style.BorderWidth(editorBorder), style.BorderColor(style.Palette.Border), style.Radius(6), sa.ThemeRadius(), style.MinHeight(120),
 		style.Focused(style.BorderColor(style.Palette.Accent)))
 	rowStyle = style.Of(style.Direction(style.Vertical), style.Align(style.Stretch), style.Padding(0))
 )
