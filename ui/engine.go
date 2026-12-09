@@ -1055,11 +1055,11 @@ func (e *engine) frame(now time.Time) {
 	}
 	e.host.present(e.prev)
 	e.fstats.lap(phasePresent)
-	for _, fn := range e.framed {
-		fn()
-	}
-	if e.tracks != nil {
-		e.tracks.sync(true)
+	if len(e.framed) > 0 || e.tracks != nil {
+		// What the frame showed, as sizes (Element.Size) and scroll
+		// places (ScrollState), is written in one batch: what reads
+		// several of them runs once, seeing them all as shown.
+		e.handle(e.afterPresent)
 	}
 	e.recycle()
 	e.trimKidsBuf()
@@ -2025,3 +2025,14 @@ func ZStack() Element {
 
 // Spacer returns an element taking the room left in its parent.
 func Spacer() Element { return here().add(kindBox).baseStyle(style.Grow(1)) }
+
+// afterPresent runs what waited for the frame to be shown, and writes
+// where the tracked scroll containers are.
+func (e *engine) afterPresent() {
+	for _, fn := range e.framed {
+		fn()
+	}
+	if e.tracks != nil {
+		e.tracks.sync(true)
+	}
+}
