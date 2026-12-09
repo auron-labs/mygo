@@ -83,7 +83,7 @@ The native starter's `mygo.json` sets `ios.minimumSystemVersion` 17.0 and
 `ios` and `android` examples, and MyGo applies the same defaults when the
 fields are unset; `package.json` in web projects also has the `dev:ios` and
 `dev:android` scripts. Adjust the other `ios` and `android` fields as MyGo's
-[configuration reference](https://github.com/auron-labs/mygo/blob/v0.11.1/docs/configuration.md)
+[configuration reference](../configuration.md)
 describes.
 
 ## Publishing

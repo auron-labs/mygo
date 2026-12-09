@@ -98,7 +98,7 @@ err := mygomcp.Run(ctx, "127.0.0.1:8080", []mygomcp.Fixture{fixture})
 ```
 
 The constructor and cleanup in that snippet are project-specific, not package
-APIs. A complete compilable example is in [`examples/headless`](../mygomcp/examples/headless/main.go).
+APIs. A complete compilable example is in [`examples/headless`](../examples/headless/main.go).
 It and the tests share the same [application view](../internal/demo/view.go).
 It includes navigation, an editable field, button and primary+Enter submission,
 and a delayed visible update using tester time.
@@ -382,49 +382,22 @@ blocking callbacks. Typed text is not logged by this package.
 
 ## Development
 
-[mise](https://mise.jdx.dev/) pins the contributor toolchain and linters in
-[`mise.toml`](../mise.toml). From a trusted checkout (all commands in this guide
-run from the repository root):
+From the repository root:
 
 ```sh
-mise trust
-mise install
-mise exec -- hk install --mise
-mise run check
-mise run test
-mise run build
+go test ./mygomcp/...
+go test -race ./mygomcp/...
+CGO_ENABLED=0 go test ./mygomcp/...
+go vet ./mygomcp/...
 ```
-
-`mise run check` checks all tracked files with the existing hk linters and
-validates GitHub Actions syntax. Use `mise run format` to apply formatting and
-lint fixes. The local hooks check staged changes and require Conventional Commit
-messages, such as `fix: reject stale screenshots`.
-
-CI runs on pull requests and pushes to `main`: the module's minimum Go version
-owns tests/builds, while mise supplies the pinned lint toolchain. The Linux checks
-include race detection and CGO-disabled tests/builds. Dependabot checks Go modules
-and GitHub Actions weekly; the verified MyGo release is updated manually.
 
 The headless command is an example harness; integrate the library into your own
 development entry point.
-
-### Verification
-
-```sh
-go test ./...
-go test -race ./...
-CGO_ENABLED=0 go test ./...
-go vet ./...
-go build ./...
-CGO_ENABLED=0 go build ./...
-go mod verify
-```
 
 Tests use real public testers and SDK clients over `httptest` HTTP, decode PNGs,
 exercise UI state/visible output, and check isolation, restart IDs, scale/rounding,
 validation, stale screenshots, queue ordering/full queues, cancellation,
 shutdown/cleanup, panics, timers, continuous frames and endpoint restrictions.
-See [`VERIFICATION.md`](../VERIFICATION.md) for the recorded delivery checks.
 
 ## Not supported
 
