@@ -1403,8 +1403,7 @@ func (w *window) Show() {
 		return
 	}
 	if w.surface != nil && w.surface.cloaked && w.surface.drawn && !w.IsVisible() {
-		w.surface.uncloak()
-		defer w.surface.fillUnder()
+		defer w.surface.showDrawn()()
 	}
 	if w.showMaximized {
 		w.showMaximized = false
@@ -1417,8 +1416,7 @@ func (w *window) Show() {
 
 func (w *window) ShowInactive() {
 	if w.surface != nil && w.surface.cloaked && w.surface.drawn && !w.IsVisible() {
-		w.surface.uncloak()
-		defer w.surface.fillUnder()
+		defer w.surface.showDrawn()()
 	}
 	if w.showMaximized {
 		w.showMaximized = false
