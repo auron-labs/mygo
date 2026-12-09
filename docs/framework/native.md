@@ -53,8 +53,8 @@ MyGo's directory for the app inside the sandbox. Pass
 `-data-dir DIR` on desktop to use another directory. Startup
 opens the database and applies pending migrations from `database/migrations`
 before the window is created. When an existing database has pending
-migrations, the starter first copies it to `backups/` beside it and keeps the
-newest five copies. Add your own migrations there, numbered after `00001`. The database is closed by the synchronous lifecycle shutdown owner.
+migrations, `database.Open` first copies it to `backups/` beside it and keeps
+the newest five copies. Add your own migrations there, numbered after `00001`. The database is closed by the synchronous lifecycle shutdown owner.
 
 The typed keys in `preferences.go` cover compact spacing, time zone, units,
 theme, profile name, and last import folder. The window edits compact spacing,
