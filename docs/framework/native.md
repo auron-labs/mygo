@@ -653,7 +653,7 @@ SENTRY_DSN=https://<key>@<host>/<project> go run .
 ```
 
 Compile the DSN in with `MYGO_LDFLAGS`; the release workflow does this from a
-`SENTRY_DSN` repository secret. A build with a compiled-in DSN always reports
+`SENTRY_DSN` repository secret and fails when it is not set. A build with a compiled-in DSN always reports
 to it, whatever `SENTRY_DSN` says at run time.
 
 ```sh
