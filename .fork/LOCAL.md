@@ -135,6 +135,14 @@ When `migrate-ui` changes nothing and a file imports a module the fork's package
 - Check: `go test -run TestNativeTemplate ./cmd/mygo`
 - Upstream changes: take upstream's changes to the template and keep this setting.
 
+## `migrate-ui` notes pointers given to Onevra
+
+`migrate-ui` leaves a TODO where old code passes `&x` to a function of `onevra/components` (and its `chat` and `command` packages) that now takes a `*ui.Signal`.
+
+- Paths: `internal/uimigrate/onevra.go` (`onevraSignals`), `internal/uimigrate/onevra_test.go`, `internal/uimigrate/migrate.go` (the call of `onevraArgs` in `leftovers`)
+- Check: `go test -run Onevra ./internal/uimigrate`
+- Upstream changes: port upstream's changes to `leftovers` and keep the call.
+
 ## CI
 
 `ci.yml` runs the cross-platform builds and vets as a matrix with Go's caches kept per job, and the framework's commands delegate to `go tool mygo`, web projects included. A few tests that only checked constants or logged numbers are gone or benchmarks (`BenchmarkValueFrameRetainedHeap`).
