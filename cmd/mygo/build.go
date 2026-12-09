@@ -29,7 +29,9 @@ type buildOptions struct {
 func runBuild(args []string) error {
 	flags := newFlags("build", "[flags] [dir]", `Builds a production app for each platform. It runs buildCommand from
 mygo.json, then compiles the app with the frontendDist files embedded, served
-at mygo://localhost/. macOS gets a signed .app bundle and a
+at mygo://localhost/. Before packaging each
+macOS, Linux or Windows target, it runs targetBuildCommand with GOOS and
+GOARCH set to the target. macOS gets a signed .app bundle and a
 "<slug>-<version>-<arch>.dmg" disk image (slug in mygo.json, by default
 the name in lower case), without the arch for darwin/universal, whose
 window invites dragging the app to Applications; other platforms get an
@@ -179,6 +181,20 @@ WebAssembly, named by its content: a static site, to serve from anywhere.`)
 			continue
 		}
 		goos, goarch, _ := strings.Cut(p, "/")
+		if c.TargetBuildCommand != "" {
+			arches := []string{goarch}
+			if goarch == "universal" {
+				arches = []string{"arm64", "amd64"}
+			}
+			// Before buildPlatform collects the resources it may write.
+			for _, arch := range arches {
+				t := con.start("Running targetBuildCommand for " + goos + "/" + arch)
+				err := run(t, "target", c.root, c.TargetBuildCommand, "GOOS="+goos, "GOARCH="+arch)
+				if err := t.end(err, "Ran targetBuildCommand for "+goos+"/"+arch); err != nil {
+					return err
+				}
+			}
+		}
 		paths, err := buildPlatform(c, goos, goarch, opts)
 		built = append(built, paths...)
 		if err != nil {

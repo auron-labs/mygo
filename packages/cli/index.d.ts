@@ -103,6 +103,13 @@ export interface Config {
   /** Builds the frontend before `mygo build` compiles the app. */
   buildCommand?: string;
   /**
+   * Runs before `mygo build` packages each desktop target, with `GOOS` and
+   * `GOARCH` set to it, e.g. to build helper programs into
+   * `resources/<goos>-<goarch>`; for `darwin/universal`, once for `arm64`
+   * and once for `amd64`.
+   */
+  targetBuildCommand?: string;
+  /**
    * The directory of the built frontend, which `mygo build` embeds into the
    * app; `mygo dev` serves it from disk without `devUrl`.
    */

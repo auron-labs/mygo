@@ -159,6 +159,14 @@ The native UI docs say Linux draws with Vulkan, the migration guide mentions the
 - Check: none
 - Upstream changes: prefer upstream's text once it says the same.
 
+## A build command per target
+
+`targetBuildCommand` runs before `mygo build` packages each desktop target, with `GOOS` and `GOARCH` set, so an app can build helper programs into its platform resources. `buildCommand` still runs once per build.
+
+- Paths: `cmd/mygo/config.go` (`TargetBuildCommand`), `cmd/mygo/build.go` (`runBuild`), `cmd/mygo/target_command_test.go`, `packages/cli/index.d.ts`, `docs/configuration.md`, `docs/cli.md` ("mygo build"), `docs/distribution.md` ("Building programs per target"), and the same passages of `docs-zh/`
+- Check: `go test -run 'TestTargetBuildCommand|TestConfigTypes' ./cmd/mygo`
+- Upstream changes: port upstream's changes to the build around the command; prefer upstream's option if it adds the same, and keep apps' configurations working.
+
 ## CI
 
 `ci.yml` runs the cross-platform builds and vets as a matrix with Go's caches kept per job, and the framework's commands delegate to `go tool mygo`, web projects included. A few tests that only checked constants or logged numbers are gone or benchmarks (`BenchmarkValueFrameRetainedHeap`).

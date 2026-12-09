@@ -115,7 +115,7 @@ mygo dev [flags] [dir]
 mygo build [flags] [dir]
 ```
 
-构建生产应用：运行 `buildCommand`，编译应用并嵌入 `frontendDist`，然后为每个平台打包到 `<out>/<os>-<arch>`。见[构建与分发](distribution.md)。
+构建生产应用：运行 `buildCommand`，编译应用并嵌入 `frontendDist`，然后为每个平台打包到 `<out>/<os>-<arch>`。在每个 macOS、Linux 或 Windows 目标之前运行 [`targetBuildCommand`](distribution.md#按目标构建程序)。见[构建与分发](distribution.md)。
 
 平台 `web`（或 `js/wasm`）把面向浏览器的原生 UI 应用构建到 `<out>/web`，得到一个可在任何地方提供的静态站点：负责加载应用的 `index.html`、Go 的 `wasm_exec.js`、应用的 WebAssembly（按内容命名，因而可以永久缓存），以及图标。见[浏览器](ui/browsers.md)。
 

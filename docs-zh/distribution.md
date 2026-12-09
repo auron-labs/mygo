@@ -126,6 +126,18 @@ resources/
 
 `mygo dev` 只带上它所在机器的平台目录。在 `go run` 和 `go test` 下，`PathResources` 就是 `resources` 目录本身，包括平台目录。
 
+### 按目标构建程序
+
+`buildCommand` 在每次 `mygo build` 中只运行一次，因此它编译的程序只适用于本机。`targetBuildCommand` 在每个 macOS、Linux 或 Windows 目标收集资源之前运行一次，`GOOS` 和 `GOARCH` 设为该目标：
+
+```json
+{
+  "targetBuildCommand": "go build -o resources/$GOOS-$GOARCH/bin/ ./cmd/appctl"
+}
+```
+
+当 `-o` 指向目录时，`go build` 会为 Windows 加上 `.exe`。命令在项目目录中用系统的 shell 运行；Windows 上是 `cmd`，变量写作 `%GOOS%` 和 `%GOARCH%`。也可以改用 `package.json` 的脚本作为命令，如 `bun run build:cli`。对于 `darwin/universal`，它先用 `arm64` 再用 `amd64` 各运行一次，构建会合并两者的程序。它不会为 `web`、`ios` 或 `android` 运行，也不会在 `mygo dev` 中运行，`-skip-build-command` 不会跳过它。不要把它写出的文件提交到版本控制。
+
 ### 辅助可执行文件
 
 应用运行的程序也是资源，例如用其他语言写的服务器，或 `ffmpeg` 这样的工具：把每个平台的构建产物放进它的[平台目录](#平台资源)，并从那里运行。

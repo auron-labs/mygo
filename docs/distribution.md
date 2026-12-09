@@ -215,6 +215,28 @@ that already are universal binaries, in `darwin`.
 Under `go run` and `go test`, `PathResources` is the `resources`
 directory as it is, platform directories included.
 
+### Building programs per target
+
+`buildCommand` runs once per `mygo build`, so a program it compiles is for
+this machine alone. `targetBuildCommand` runs once for each macOS, Linux
+or Windows target, before its resources are collected, with `GOOS` and
+`GOARCH` set to the target:
+
+```json
+{
+  "targetBuildCommand": "go build -o resources/$GOOS-$GOARCH/bin/ ./cmd/appctl"
+}
+```
+
+`go build` adds `.exe` for Windows when `-o` names a directory. The
+command runs in the project directory with the system's shell, which on
+Windows is `cmd`, where the variables are `%GOOS%` and `%GOARCH%`; a
+script of `package.json`, as `bun run build:cli`, can be the command
+instead. For `darwin/universal` it runs with `arm64` and then `amd64`,
+whose programs the build combines. It does not run for `web`, `ios` or
+`android`, nor during `mygo dev`, and `-skip-build-command` does not skip
+it. Keep what it writes out of version control.
+
 ### Helper executables
 
 Programs the app runs, such as a server written in another language or a

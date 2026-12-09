@@ -55,7 +55,8 @@ the fields of [the frontend](#development-and-the-frontend).
 |---|---|---|
 | `devUrl` | | the dev server that `mygo dev` points the app at, an `http(s)` URL; windows load it for URLs without a scheme, such as `/` |
 | `devCommand` | | runs in the project directory while `mygo dev` runs, e.g. a Vite dev server; the app starts once `devUrl` answers |
-| `buildCommand` | | builds the frontend before `mygo build` compiles the app |
+| `buildCommand` | | builds the frontend before `mygo build` compiles the app, once per build, in this machine's environment |
+| `targetBuildCommand` | | runs before `mygo build` packages each macOS, Linux or Windows target, with `GOOS` and `GOARCH` set to it; see [building programs per target](distribution.md#building-programs-per-target) |
 | `frontendDist` | | the directory of the built frontend, which `mygo build` embeds into the app; `mygo dev` serves it from disk when there is no `devUrl` |
 | `bindings` | `frontend/src/mygo.ts` when `frontend/package.json` depends on `mygo-runtime`, else `src/mygo.ts` when package.json at the root does, else `mygo.ts` when the configuration has a frontend (`devUrl`, `devCommand`, `buildCommand` or `frontendDist`); none for an app without one, such as one of [native UI](ui/README.md) | where `mygo generate` writes the TypeScript client |
 | `out` | `dist` | where `mygo build` writes the builds, one directory per platform |
