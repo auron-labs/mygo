@@ -148,8 +148,8 @@ func TestShellIntegrationPromptTracker(t *testing.T) {
 	if p.atPrompt {
 		t.Fatal("command output was marked as a prompt")
 	}
-	p.feed([]byte("\x1b]133;A;" + strings.Repeat("x", 1024) + "\a"))
-	if p.atPrompt || len(p.body) > 64 {
+	p.feed([]byte("\x1b]133;A;" + strings.Repeat("x", maxOSCPayload) + "\a"))
+	if p.atPrompt || len(p.body) > maxOSCPayload {
 		t.Fatal("oversized OSC was retained or accepted")
 	}
 	p.feed([]byte("\x1b]133;A\x18ignored\a"))
@@ -163,6 +163,51 @@ func TestShellIntegrationPromptTracker(t *testing.T) {
 	p.feed([]byte("\x1b]133;N\a"))
 	if !p.atPrompt {
 		t.Fatal("a new command's prompt was missed")
+	}
+}
+
+func TestShellIntegrationZshCommand(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("requires a Unix zsh PTY")
+	}
+	zsh, err := exec.LookPath("zsh")
+	if err != nil {
+		t.Skip("zsh is not installed")
+	}
+	loadLib(t)
+	config := t.TempDir()
+	if err := os.WriteFile(filepath.Join(config, ".zshrc"), []byte("PROMPT='ready> '\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SHELL", zsh)
+	commands := make(chan commandEvent, 8)
+	term, err := New(Options{
+		ShellIntegration: true,
+		Env:              []string{"ZDOTDIR=" + config},
+		OnCommand: func(running bool, line string, exitCode int) {
+			commands <- commandEvent{running: running, line: line, exitCode: exitCode}
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer term.Close()
+	term.Resize(80, 24)
+	wait.Until(t, "the zsh prompt", func() bool { return strings.Contains(term.Text(), "ready>") })
+	const line = "printf x | cat; sh -c 'exit 7'"
+	term.Send([]byte(line + "\r"))
+	started := wait.For(t, "the command to start", commands)
+	if started != (commandEvent{running: true, line: line}) {
+		t.Fatalf("start = %#v, want the command line", started)
+	}
+	finished := wait.For(t, "the command to finish", commands)
+	if finished != (commandEvent{line: line, exitCode: 7}) {
+		t.Fatalf("finish = %#v, want the command line and exit 7", finished)
+	}
+	select {
+	case extra := <-commands:
+		t.Fatalf("the compound command fired another event: %#v", extra)
+	default:
 	}
 }
 

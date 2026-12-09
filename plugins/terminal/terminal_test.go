@@ -773,6 +773,33 @@ func TestForeground(t *testing.T) {
 	waitFor(t, tt, "the shell back in the foreground", func() bool { return term.Foreground() == "" })
 }
 
+func TestOnCommand(t *testing.T) {
+	loadLib(t)
+	conn := newPipe()
+	var got []commandEvent
+	var term *Terminal
+	var err error
+	term, err = New(Options{Conn: conn, OnCommand: func(running bool, line string, exitCode int) {
+		got = append(got, commandEvent{running: running, line: line, exitCode: exitCode})
+		// Callbacks run outside the emulator's lock, as OnTitle's do.
+		_ = term.Text()
+		term.Resize(80, 24)
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	term.Feed([]byte(osc133("C;cmdline_url=echo%20hi") + "out\r\n" + osc133("D;7")))
+	want := []commandEvent{{running: true, line: "echo hi"}, {line: "echo hi", exitCode: 7}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("commands = %#v, want %#v", got, want)
+	}
+	term.Close()
+	wait.For(t, "the connection to end", term.Done())
+	if !slices.Equal(got, want) {
+		t.Fatalf("closing finished the command synthetically: %#v", got)
+	}
+}
+
 func TestExit(t *testing.T) {
 	loadLib(t)
 	exited := make(chan int, 1)

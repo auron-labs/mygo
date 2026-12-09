@@ -203,15 +203,29 @@ type Options struct {
 	// something else.
 	ImageLimit int64
 
-	// OnTitle, OnExit, OnBell and OnNotify run on a goroutine of the
-	// terminal when a program sets the title, when the program (or Conn)
-	// ends, when it rings the bell, and when it asks for a desktop
-	// notification (OSC 9, OSC 777). Calls to the terminal are safe in
-	// them.
+	// OnTitle, OnExit, OnBell, OnNotify and OnCommand run on a goroutine of
+	// the terminal when a program sets the title, when the program (or Conn)
+	// ends, when it rings the bell, when it asks for a desktop notification
+	// (OSC 9, OSC 777), and when the shell starts or finishes a command
+	// (OSC 133 C and D). Calls to the terminal are safe in them.
 	OnTitle  func(title string)
 	OnExit   func(code int)
 	OnBell   func()
 	OnNotify func(title, body string)
+	// OnCommand is called when the shell starts (running true) or finishes
+	// (running false) a command, as marked by OSC 133 C and D. line is the
+	// command line when the shell reports it (OSC 133;C;cmdline=... or
+	// cmdline_url=...), and exitCode is the exit status on finish: -1 when
+	// the shell omits it or reports one malformed. It is zero on start.
+	// A C starts or replaces the current command; the first D after it
+	// finishes it, and unmatched D markers are ignored. The shell exiting is
+	// not a command finishing: OnExit covers that, and Close does not finish
+	// one either. Shell integration emits these markers, but Conn sources
+	// that emit them are understood whether ShellIntegration is on or not.
+	// The markers are shell-reported hints, not proof that a command runs:
+	// any program can write them, and nested shells and multiplexers can
+	// interleave them.
+	OnCommand func(running bool, line string, exitCode int)
 	// OnPasteStatus tells how a paste goes that a program reads itself
 	// (mode 5522, see PasteData), on a goroutine of the terminal: offered,
 	// then sending as the program reads, then sent; or not taken when the
@@ -604,9 +618,10 @@ type gridSize struct{ cols, rows, cellW, cellH int }
 // events are what a program did while the reader wrote its output, for
 // the callbacks, which run once the lock is released.
 type events struct {
-	title  bool
-	bells  int
-	notify [][2]string
+	title    bool
+	bells    int
+	notify   [][2]string
+	commands []commandEvent
 }
 
 // New makes a terminal running opts.Command, or connected to opts.Conn.
@@ -857,12 +872,14 @@ func (t *Terminal) write(p []byte) {
 	var ev events
 	var title string
 	if t.term != nil {
-		if t.opts.ShellIntegration {
-			t.prompt.feed(p)
+		var commands []commandEvent
+		if t.opts.ShellIntegration || t.opts.OnCommand != nil {
+			commands = t.prompt.feed(p)
 		}
 		t.resetLeftModes()
 		t.term.Write(p)
 		ev, t.events = t.events, events{}
+		ev.commands = commands
 		if ev.title {
 			title = t.term.Title()
 		}
@@ -910,6 +927,11 @@ func (t *Terminal) fire(ev events, title string) {
 	for _, n := range ev.notify {
 		if o.OnNotify != nil {
 			o.OnNotify(n[0], n[1])
+		}
+	}
+	for _, c := range ev.commands {
+		if o.OnCommand != nil {
+			o.OnCommand(c.running, c.line, c.exitCode)
 		}
 	}
 }

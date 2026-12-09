@@ -518,6 +518,48 @@ func TestMirrorRandom(t *testing.T) {
 	}
 }
 
+func TestMirrorNoCommandEvents(t *testing.T) {
+	loadLib(t)
+	src, err := New(Options{Conn: newPipe()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []commandEvent
+	dst, err := New(Options{Conn: newPipe(), OnCommand: func(running bool, line string, exitCode int) {
+		got = append(got, commandEvent{running: running, line: line, exitCode: exitCode})
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src.Resize(20, 5)
+	dst.Resize(20, 5)
+	m, err := src.NewMirror()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { m.Close(); src.Close(); dst.Close() }()
+	frame := func() {
+		t.Helper()
+		f, due := m.Frame()
+		if due {
+			t.Fatal("a synchronized update held the frame")
+		}
+		dst.Feed(f)
+	}
+	frame()
+	src.Feed([]byte("\x1b]133;A\a$ \x1b]133;B\aecho hi"))
+	frame()
+	if len(got) != 0 {
+		t.Fatalf("mirror frames reported commands: %#v", got)
+	}
+	dst.mu.Lock()
+	prompt, _ := dst.term.Row(0)
+	dst.mu.Unlock()
+	if prompt != vt.PromptStart {
+		t.Fatalf("the mirrored prompt row is %d, want %d", prompt, vt.PromptStart)
+	}
+}
+
 // The other terminal's rows are marked as the source's are as a shell's
 // prompt (OSC 133), for Alt+click to move the shell's cursor there too:
 // the prompt's first row, the rows its input wraps onto or that a prompt
