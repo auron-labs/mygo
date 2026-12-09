@@ -378,6 +378,9 @@ type Android struct {
 	// Splash is the color of the screen the system shows while the app
 	// starts, as "#102030" (default: the theme's).
 	Splash string `json:"splash"`
+	// SplashDark is Splash's color while the system is in dark mode
+	// (default: Splash).
+	SplashDark string `json:"splashDark"`
 	// HideSplashIcon shows the splash of Android 12 and later without the
 	// app's icon, which it has by default: its color alone, as an iOS launch
 	// screen without an image, for an app whose first screen shows its own
@@ -689,6 +692,14 @@ func (c *Config) validateMobile() error {
 	if c.Android.Splash != "" {
 		if _, err := parseHexColor(c.Android.Splash); err != nil {
 			return fmt.Errorf("android.splash: %w", err)
+		}
+	}
+	if c.Android.SplashDark != "" {
+		if c.Android.Splash == "" {
+			return errors.New("android.splashDark needs android.splash")
+		}
+		if _, err := parseHexColor(c.Android.SplashDark); err != nil {
+			return fmt.Errorf("android.splashDark: %w", err)
 		}
 	}
 	for _, a := range c.Android.ABIs {

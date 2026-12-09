@@ -226,6 +226,38 @@ func TestAndroidSplashWithoutIcon(t *testing.T) {
 	}
 }
 
+// android.splashDark is the splash screen's color in dark mode, a color
+// of values-night; without it, dark mode shows android.splash too.
+func TestAndroidSplashDark(t *testing.T) {
+	res := t.TempDir()
+	if err := writeAndroidSplash(res, Android{Splash: "#f0f0f0", SplashDark: "#101010"}); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"values": "#f0f0f0", "values-night": "#101010"} {
+		data, err := os.ReadFile(filepath.Join(res, name, "mygo_splash_color.xml"))
+		if err != nil || !strings.Contains(string(data), `<color name="mygo_splash">`+want+`</color>`) {
+			t.Errorf("%s: %s, %v", name, data, err)
+		}
+	}
+	res = t.TempDir()
+	if err := writeAndroidSplash(res, Android{Splash: "#f0f0f0"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(res, "values-night")); err == nil {
+		t.Error("without android.splashDark, a color for dark mode")
+	}
+	dir := t.TempDir()
+	for cfg, want := range map[string]string{
+		`{"android": {"splash": "#f0f0f0", "splashDark": "dark"}}`: "android.splashDark",
+		`{"android": {"splashDark": "#101010"}}`:                   "android.splashDark needs android.splash",
+	} {
+		writeBytes(t, filepath.Join(dir, jsonConfig), []byte(cfg))
+		if _, err := loadConfig(dir); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", cfg, err)
+		}
+	}
+}
+
 func TestLaunchScreen(t *testing.T) {
 	dir := t.TempDir()
 	writeBytes(t, filepath.Join(dir, "logo.png"), solidPNG(t, 30, color.White))

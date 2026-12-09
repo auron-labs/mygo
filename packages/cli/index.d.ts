@@ -417,6 +417,8 @@ export interface AndroidConfig {
   adaptiveIcon?: AndroidAdaptiveIcon;
   /** The color of the screen the system shows while the app starts, as `#102030` (default: the theme's). */
   splash?: string;
+  /** The color of that screen while the system is in dark mode (default: `splash`). */
+  splashDark?: string;
   /**
    * Shows the splash of Android 12 and later without the app's icon, its
    * color alone, for an app whose first screen shows its own logo
