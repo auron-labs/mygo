@@ -208,7 +208,9 @@ mygo build [flags] [dir]
 
 Builds production apps: runs `buildCommand`, compiles the app with
 `frontendDist` embedded, and packages it for each platform in
-`<out>/<os>-<arch>`. See [Building and distributing](distribution.md).
+`<out>/<os>-<arch>`. Before each macOS, Linux or Windows target it runs
+[`targetBuildCommand`](distribution.md#building-programs-per-target). See
+[Building and distributing](distribution.md).
 
 The platform `web` (or `js/wasm`) builds an app of native UI for browsers
 into `<out>/web`, a static site to serve from anywhere: `index.html`, which

@@ -230,28 +230,28 @@ the host window open. Content rules apply through
 To use the generated TypeScript client (`mygo generate`) from embedded
 web views, configure your frontend fields in `mygo.json`
 ([configuration](../configuration.md#development-and-the-frontend)) and
-load `"/"` in the web view. Bound Go methods run on the main thread, so
-they can update signals directly:
+load `"/"` in the web view. Bound Go methods run on goroutines, so they
+change signals through `Window.Update`, which runs a function on the main
+thread without waiting for it:
 
 ```go
 type Notes struct{ likes *ui.Signal[int] }
 
 var Liked = mygo.NewEvent[int]("liked")
 
-func (n *Notes) Like() int {
-	likes := n.likes.Peek() + 1
-	n.likes.Set(likes)
-	Liked.Broadcast(likes)
-	return likes
+func (n *Notes) Like(ctx context.Context) {
+	mygo.CallerWindow(ctx).Update(func() {
+		likes := n.likes.Peek() + 1
+		n.likes.Set(likes)
+		Liked.Broadcast(likes)
+	})
 }
 ```
 
 ```ts
 import { Notes, events } from "./mygo";
 
-likeButton.onclick = async () => {
-  count.textContent = String(await Notes.like());
-};
+likeButton.onclick = () => Notes.like();
 events.liked.on((likes) => (count.textContent = String(likes)));
 ```
 

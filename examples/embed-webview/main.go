@@ -28,12 +28,17 @@ type Notes struct{ app *app }
 // Liked tells pages how many likes there are.
 var Liked = mygo.NewEvent[int]("liked")
 
-// Like runs on the main thread, as bound methods do.
-func (n *Notes) Like(ctx context.Context) int {
-	likes := n.app.likes.Peek() + 1
-	n.app.likes.Set(likes) // the native badge shows them too
+// Like runs on a goroutine, as bound methods do: it changes the signal on
+// the main thread, and the pages hear the new count from Liked.
+func (n *Notes) Like(ctx context.Context) {
+	mygo.CallerWindow(ctx).Update(n.app.like)
+}
+
+// like counts a like, on the main thread.
+func (a *app) like() {
+	likes := a.likes.Peek() + 1
+	a.likes.Set(likes) // the native badge shows them too
 	Liked.Broadcast(likes)
-	return likes
 }
 
 type tab struct {
@@ -132,7 +137,7 @@ func (a *app) view() {
 				ui.Button("Reload").OnClick(a.do((*mygo.Page).Reload))
 				// The menu shows over the page.
 				ui.PopoverMenuButton("Menu", func(m *ui.Menu) {
-					m.Item("Like the note").OnClick(func() { (&Notes{a}).Like(context.Background()) })
+					m.Item("Like the note").OnClick(func() { a.like() })
 					m.Item("Open the dialog").OnClick(func() { a.dialog.Set(true) })
 					m.Item("Show a toast").OnClick(func() { c.Toast("Toasts show over the page too") })
 				})

@@ -2,11 +2,14 @@ package main
 
 import (
 	"fmt"
+	"go/parser"
+	"go/token"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/auron-labs/mygo/internal/uimigrate"
@@ -102,6 +105,13 @@ func migrateUI(args []string, stdout io.Writer) error {
 			todos++
 		}
 	}
+	if changed == 0 {
+		for _, path := range paths {
+			if old := oldModuleImport(sources[path]); old != "" {
+				return fmt.Errorf("%s imports %s, which migrate-ui does not recognise: rewrite the import paths to github.com/auron-labs/mygo first, then run it again", path, old)
+			}
+		}
+	}
 	switch {
 	case changed == 0 && todos == 0:
 		fmt.Fprintln(stdout, "nothing to migrate")
@@ -111,4 +121,30 @@ func migrateUI(args []string, stdout io.Writer) error {
 		fmt.Fprintf(stdout, "%d file(s) migrated, %d TODO(s) left: see docs/ui/migration.md, then run mygo vet\n", changed, todos)
 	}
 	return nil
+}
+
+// oldModulePaths are the modules the fork's packages came from, whose
+// imports migrate-ui does not recognise.
+var oldModulePaths = []string{
+	"github.com/egoist/mygo",
+	"github.com/oneo-me/onevra/source",
+	"github.com/auron-labs/mygo-framework",
+}
+
+// oldModuleImport returns the first import of source from an old module, or "".
+func oldModuleImport(source []byte) string {
+	// uimigrate.Files has parsed every source already.
+	f, err := parser.ParseFile(token.NewFileSet(), "", source, parser.ImportsOnly)
+	if err != nil {
+		return ""
+	}
+	for _, im := range f.Imports {
+		path, _ := strconv.Unquote(im.Path.Value)
+		for _, old := range oldModulePaths {
+			if path == old || strings.HasPrefix(path, old+"/") {
+				return path
+			}
+		}
+	}
+	return ""
 }

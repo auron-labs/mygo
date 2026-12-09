@@ -22,22 +22,21 @@ path in that flag to `github.com/auron-labs/mygo/framework/errorreport`.
 
 ## Upgrading to MyGo 0.11
 
-The framework now requires MyGo 0.11.1. Update `github.com/auron-labs/mygo`
-and `mygo-runtime` together (apps run the CLI as `go tool mygo`), and check these changes in behavior:
+For applications coming from a release before MyGo 0.11: update
+`github.com/auron-labs/mygo` and `mygo-runtime` together (apps run the CLI as
+`go tool mygo`), and check these changes in behavior. Native UI also needs the
+[migration to the signal-based `ui`](../docs/ui/migration.md).
 
-- **Native UI keys.** Key a control before building it, with `c.Key(id)`.
-  `.Key(id)` chained after something that already read the element's state,
-  such as `components.Button`, `NumberInput`, `Calendar`, `ColorPicker`,
-  `HoldToConfirm` or `Rating`, is logged by an app and panics in `ui.Tester`:
+- **Native UI keys.** Give a control its key on the element, or build keyed
+  rows with `ui.For`:
 
   ```go
-  components.Button(c.Key(item.ID), "Open", components.ButtonSecondary)
+  components.Button("Open", components.ButtonSecondary).Key(item.ID)
   ```
 
 - **Unfocused selections.** A `ui.List`, `ui.Table` or `ui.Outline` without the
   keyboard focus shows its chosen rows in gray. Row content that turns
-  `AccentText` when chosen should follow MyGo's
-  [migration guide](https://github.com/auron-labs/mygo/blob/v0.11.1/docs/ui/migration.md#v011).
+  `AccentText` when chosen should take the focus into account.
 - **Zoom on Windows.** Pages no longer zoom with Ctrl+wheel or Ctrl+Plus/Minus
   unless the window sets `Page: mygo.PageOptions{ZoomControl: true}`, as the web
   starter now does.
@@ -84,7 +83,8 @@ mygo.Intercept(reportCallPanics)
 - Git
 - The native libraries required by MyGo on your operating system
 
-The manifests pin MyGo 0.11.1 and the frontend toolchain. Run
+Generated manifests pin the framework's release, which carries MyGo, and the
+frontend toolchain. Run
 `framework doctor` inside a generated project to check the local MyGo build
 requirements.
 

@@ -12,9 +12,9 @@ The tool schemas exposed by the running harness are authoritative for its versio
 3. Call `mygo_inspect` for labels and geometry (`mygo_access` for roles, names and states), or `mygo_screenshot` when visual
    context matters. Retain the latest observation ID for that fixture.
 4. Prefer `mygo_click_label` for a unique exact label. Use pixel coordinates from
-   the current image for unlabeled or ambiguous controls. In the development
-   checkout, request `inspect: true` for resulting targets and a fresh observation
-   ID without a PNG; use `screenshot: true` when visual verification matters.
+   the current image for unlabeled or ambiguous controls. Request `inspect: true`
+   for resulting targets and a fresh observation ID without a PNG; use
+   `screenshot: true` when visual verification matters.
 5. Focus an editable field before `mygo_type`. Use `mygo_key` for chords and
    `mygo_wait_text` for updates driven by tester time.
 6. Verify the resulting state. Input delivery, a text match, and application
@@ -25,13 +25,12 @@ Use independent seeded state and test services; ordinary application handlers ru
 
 An opt-in Go package for exercising **isolated, headless MyGo views** using MCP.
 It does not discover or control desktop windows. Importing it starts nothing.
-MyGo is pinned to unmodified upstream v0.11.1 (commit
-`a6b1443931c10e6308c5fec726ec9544ee54bba5`); no fork, patch, internal imports,
-module replacement, reflection, or unsafe access is used.
+It drives views of the same module's `ui` package through its public
+`ui.Tester`, without reflection or unsafe access.
 
 ## Run the example
 
-Requires Go 1.27.3 or later (the pinned MyGo requirement). Go's automatic
+Requires Go 1.27.3 or later (the module's requirement). Go's automatic
 toolchain selection can download it. No desktop session or CGO is required on Linux.
 
 ```sh
@@ -90,7 +89,7 @@ fixture := mygomcp.Fixture{
     Name: "Seeded editor",
     Width: 800, Height: 600, // DIPs, not pixels
     Scale: 1.5,             // omitted/zero means 1
-    Factory: func() (func(*ui.Context), func(), error) {
+    Factory: func() (func(), func(), error) {
         state := newTestApplicationState() // project-owned constructor/services
         return state.View, state.Close, nil
     },
@@ -99,7 +98,7 @@ err := mygomcp.Run(ctx, "127.0.0.1:8080", []mygomcp.Fixture{fixture})
 ```
 
 The constructor and cleanup in that snippet are project-specific, not package
-APIs. A complete compilable example is in [`examples/headless`](../mygomcp/examples/headless/main.go).
+APIs. A complete compilable example is in [`examples/headless`](../examples/headless/main.go).
 It and the tests share the same [application view](../internal/demo/view.go).
 It includes navigation, an editable field, button and primary+Enter submission,
 and a delayed visible update using tester time.
@@ -176,7 +175,7 @@ Inspect or take a screenshot, then use an entry from its `labels` metadata:
 Pass this to `mygo_click_label`. Matching is exact and case-sensitive. Missing,
 duplicate, empty, and out-of-content targets return tool errors without consuming
 the observation. For controls without useful visible text, give the existing view
-an explicit label, for example `ui.TextInput(c, &text).Label("Message")`.
+an explicit label, for example `ui.TextInput(text).Label("Message")`.
 The demo uses this label for its editable field.
 
 Labels come from MyGo's last rendered frame, including ordinary text and possibly
@@ -207,7 +206,7 @@ coordinates or assume one pixel per DIP. Geometry is fixed until `mygo_set_viewp
 
 ### Inspect after an action without a PNG
 
-In the development checkout, set `inspect: true` on `mygo_click`,
+Set `inspect: true` on `mygo_click`,
 `mygo_click_label`, `mygo_tap`, `mygo_long_press`, `mygo_drag`, `mygo_type`, `mygo_key`, or `mygo_scroll` to receive
 the resulting labels, targets, dimensions, and a fresh `observation_id` in
 the same call, without a PNG:
@@ -383,49 +382,22 @@ blocking callbacks. Typed text is not logged by this package.
 
 ## Development
 
-[mise](https://mise.jdx.dev/) pins the contributor toolchain and linters in
-[`mise.toml`](../mise.toml). From a trusted checkout (all commands in this guide
-run from the repository root):
+From the repository root:
 
 ```sh
-mise trust
-mise install
-mise exec -- hk install --mise
-mise run check
-mise run test
-mise run build
+go test ./mygomcp/...
+go test -race ./mygomcp/...
+CGO_ENABLED=0 go test ./mygomcp/...
+go vet ./mygomcp/...
 ```
-
-`mise run check` checks all tracked files with the existing hk linters and
-validates GitHub Actions syntax. Use `mise run format` to apply formatting and
-lint fixes. The local hooks check staged changes and require Conventional Commit
-messages, such as `fix: reject stale screenshots`.
-
-CI runs on pull requests and pushes to `main`: the module's minimum Go version
-owns tests/builds, while mise supplies the pinned lint toolchain. The Linux checks
-include race detection and CGO-disabled tests/builds. Dependabot checks Go modules
-and GitHub Actions weekly; the verified MyGo release is updated manually.
 
 The headless command is an example harness; integrate the library into your own
 development entry point.
-
-### Verification
-
-```sh
-go test ./...
-go test -race ./...
-CGO_ENABLED=0 go test ./...
-go vet ./...
-go build ./...
-CGO_ENABLED=0 go build ./...
-go mod verify
-```
 
 Tests use real public testers and SDK clients over `httptest` HTTP, decode PNGs,
 exercise UI state/visible output, and check isolation, restart IDs, scale/rounding,
 validation, stale screenshots, queue ordering/full queues, cancellation,
 shutdown/cleanup, panics, timers, continuous frames and endpoint restrictions.
-See [`VERIFICATION.md`](../VERIFICATION.md) for the recorded delivery checks.
 
 ## Not supported
 

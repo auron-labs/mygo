@@ -40,7 +40,7 @@ func TestCreateProjectWritesPinnedSupportedTemplate(t *testing.T) {
 		"database/migrations/00001_create_notes.sql": {"-- +goose Up", "CREATE TABLE notes"},
 		"database/migrations/00002_create_mygo_framework_settings.sql": {"-- +goose Up", "CREATE TABLE mygo_framework_settings"},
 		"src/framework/form.ts":           {"export const createForm"},
-		".github/workflows/release.yml":   {"go tool mygo build", "framework/errorreport.buildDSN"},
+		".github/workflows/release.yml":   {"go tool mygo build", "framework/errorreport.buildDSN", `if [ -z "$SENTRY_DSN" ]`},
 		"internal/appctl/support.go":      {"support-bundle"},
 		"src/main.ts":                     {"events.notesChanged.on", "stopNoteChanges"},
 		"AGENTS.md":                       {"go tool framework make feature NAME", "Never hand-edit"},
@@ -152,7 +152,7 @@ func TestCreateSidebarNativeProject(t *testing.T) {
 		"locales/en.json":          {"compactSpacing", "closeToTray", "openAtLogin", "navHome"},
 		"locales/catalog_gen.go":   {"func CompactSpacing()", "func CloseToTray()", "func OpenAtLogin()", "func NavHome()"},
 		// Files the variant does not replace come from the plain starter.
-		"mygo.json":      {`"minimumSystemVersion": "17.0"`, `"minSdk": 26`},
+		"mygo.json":      {`"minimumSystemVersion": "17.0"`, `"minSdk": 26`, `"webview": false`},
 		"desktop.go":     {"support-bundle"},
 		"updates.go":     {"checkForUpdates"},
 		"importjob.go":   {"sampleImport"},
@@ -209,7 +209,7 @@ func TestCreateNativeProject(t *testing.T) {
 	}
 	for path, expected := range map[string][]string{
 		"go.mod":                 {"module acme-native", "go 1.27.3", "github.com/auron-labs/mygo " + Version, "tool (", "github.com/auron-labs/mygo/cmd/mygo", "github.com/auron-labs/mygo/framework/cmd/framework"},
-		"mygo.json":              {`"name": "Acme Native"`, `"identifier": "com.example.acmenative"`, `"urlSchemes": ["acme-native"]`, `"minimumSystemVersion": "17.0"`, `"minSdk": 26`},
+		"mygo.json":              {`"name": "Acme Native"`, `"identifier": "com.example.acmenative"`, `"urlSchemes": ["acme-native"]`, `"minimumSystemVersion": "17.0"`, `"minSdk": 26`, `"webview": false`},
 		"main.go":                {`"github.com/auron-labs/mygo/framework/database"`, `"github.com/auron-labs/mygo/framework/settings/sqlite"`, `"github.com/auron-labs/mygo/onevra/components"`, `"github.com/auron-labs/mygo/onevra/shells/plain"`, `"acme-native"`, "plain.NewShell", "OnClose", "PreventDefault", `"data-dir"`, "RequestSingleInstanceLock", "OnOpenURL", "newLifecycleHelper", "AttachWindow", "WasOpenedAtLogin", "OnActivate", "mygo.App.SetPath(mygo.PathLogs, logDir)"},
 		"main_test.go":           {"TestOpenPreferencesMigratesAndPersists", "TestSaveFailureIsVisibleAndBlocksClose", "TestCloseToTrayPreferenceUpdatesAndPersists", "TestLoginLaunchShowDecision"},
 		"importjob.go":           {`"github.com/auron-labs/mygo/framework/jobs"`, "sampleImport", "OnFileDrop", "Dialog.Open"},
@@ -219,7 +219,7 @@ func TestCreateNativeProject(t *testing.T) {
 		"mcp.go":                 {"nativeFixture", "theme.Apply(); s.view()"},
 		"mcp_test.go":            {"TestNativeMCP"},
 		"database/migrations/00001_create_mygo_framework_settings.sql": {"mygo_framework_settings"},
-		".github/workflows/release.yml":                                {"go tool mygo build", "buildDSN"},
+		".github/workflows/release.yml":                                {"go tool mygo build", "buildDSN", `if [ -z "$SENTRY_DSN" ]`},
 		".github/workflows/ci.yml":                                     {"ubuntu-latest", "windows-latest", "golangci-lint run", "go tool mygo generate", "CGO_ENABLED", "git diff --exit-code"},
 		"mise.toml":                                                    {`go = "1.27.3"`, "golangci-lint"},
 		".golangci.yml":                                                {"version: \"2\"", "gosec"},

@@ -22,6 +22,10 @@ MyGo 1.0 用一个保留式、基于信号的引擎取代了即时模式的 `ui`
 | `ui.Text(c, fmt.Sprintf("%d items", app.n))` | `ui.Textf("%d items", count)` 或 `ui.Text(func() string { ... })` |
 | `Draw` 在每帧重建时运行 | `Draw` 不跟踪信号；用 `Peek` 读取，并从 `Effect` 或处理器中调用 `el.Repaint()` |
 
+## Linux：GTK 4 和 WebKitGTK 6.0
+
+1.0 把 Linux 从 GTK 3 和 WebKitGTK 4.1 换成了 GTK 4.14 或更高版本和 WebKitGTK 6.0，因此构建和运行应用的机器需要它们。所有窗口都显示原生 UI 的应用只需要 GTK：在配置中把 `linux.webview` 设为 `false`。
+
 ## 静默的变化
 
 1.0 的大多数变化会让构建失败，编译器会指出它们。下面这些不会，或者编译器的错误指错了方向：名称还在，意思却变了；或者调用保留了签名，做的却是别的事。逐一检查你的应用用到的每一项。

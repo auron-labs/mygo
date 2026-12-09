@@ -166,27 +166,26 @@ ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 
 Web 视图的页面和窗口的页面一样工作（见[绑定](../bindings.md)）。`mygo.CallerPage(ctx)` 返回发起调用的 `*mygo.Page`，`Page.WebView` 返回它的 `*mygo.WebView`，`mygo.CallerWindow(ctx)` 则返回宿主窗口。`Event.Emit` 到达该窗口中的所有 Web 视图，`Event.EmitPage` 针对一个页面，`Broadcast` 到达每个页面。Web 视图中的 `window.close()` 不会关闭宿主窗口。内容规则通过 `WebViewOptions.Page.ContentRules` 或 `Page.SetContentRules` 生效。
 
-要在嵌入的 Web 视图中使用生成的 TypeScript 客户端（`mygo generate`），在 `mygo.json` 中配置前端字段（[配置](../configuration.md#开发与前端)），并在 Web 视图中加载 `"/"`。绑定的 Go 方法在主线程上运行，因此可以直接更新信号：
+要在嵌入的 Web 视图中使用生成的 TypeScript 客户端（`mygo generate`），在 `mygo.json` 中配置前端字段（[配置](../configuration.md#开发与前端)），并在 Web 视图中加载 `"/"`。绑定的 Go 方法在 goroutine 中运行，因此要通过 `Window.Update` 修改信号，它在主线程上运行函数，且不等待其完成：
 
 ```go
 type Notes struct{ likes *ui.Signal[int] }
 
 var Liked = mygo.NewEvent[int]("liked")
 
-func (n *Notes) Like() int {
-	likes := n.likes.Peek() + 1
-	n.likes.Set(likes)
-	Liked.Broadcast(likes)
-	return likes
+func (n *Notes) Like(ctx context.Context) {
+	mygo.CallerWindow(ctx).Update(func() {
+		likes := n.likes.Peek() + 1
+		n.likes.Set(likes)
+		Liked.Broadcast(likes)
+	})
 }
 ```
 
 ```ts
 import { Notes, events } from "./mygo";
 
-likeButton.onclick = async () => {
-  count.textContent = String(await Notes.like());
-};
+likeButton.onclick = () => Notes.like();
 events.liked.on((likes) => (count.textContent = String(likes)));
 ```
 

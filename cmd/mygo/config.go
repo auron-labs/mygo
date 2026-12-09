@@ -78,6 +78,11 @@ type Config struct {
 	// app, e.g. "bun run --cwd frontend build". It runs in the project
 	// directory.
 	BuildCommand string `json:"buildCommand"`
+	// TargetBuildCommand runs in the project directory before `mygo build`
+	// packages each desktop target, with GOOS and GOARCH set to it, e.g. to
+	// build helper programs into resources/<goos>-<goarch>. For
+	// darwin/universal it runs for arm64 and for amd64.
+	TargetBuildCommand string `json:"targetBuildCommand"`
 	// FrontendDist is the directory of the built frontend. `mygo build`
 	// embeds it into the app, which serves it at mygo://localhost/. During
 	// `mygo dev` without DevURL, it is served from disk.

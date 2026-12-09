@@ -115,6 +115,31 @@ func TestVetJSON(t *testing.T) {
 	}
 }
 
+// TestVetGoFailure checks that the native UI is still checked and reported
+// when go vet fails.
+func TestVetGoFailure(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("compiles programs")
+	}
+	const main = "package main\nimport \"github.com/auron-labs/mygo/ui\"\nvar saved = ui.Box()\nfunc main() { _ = saved }\n"
+	// A test file that does not build fails go vet alone.
+	dir := testModule(t, map[string]string{
+		"main.go":      main,
+		"main_test.go": "package main\nfunc broken() { missing() }\n",
+	})
+	for _, args := range [][]string{{dir}, {"-json", dir}} {
+		var stdout, stderr bytes.Buffer
+		err := vet(args, &stdout, &stderr)
+		if err == nil || !strings.Contains(err.Error(), "go vet") {
+			t.Errorf("%v: error = %v", args, err)
+		}
+		if out := stdout.String() + stderr.String(); !strings.Contains(out, "ui.Box made in package initialization") {
+			t.Errorf("%v: no native UI finding:\n%s", args, out)
+		}
+	}
+}
+
 // TestVetCgo checks the native UI of packages with cgo files (#378):
 // what those files declare is defined, and they are checked too.
 func TestVetCgo(t *testing.T) {

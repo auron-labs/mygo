@@ -92,7 +92,7 @@ git show --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(?!/releas
 ```
 
 - Paths: `go.mod` and every Go import, `cmd/mygo` (the `-X github.com/auron-labs/mygo.production=1` flag), `packages/cli/index.js`, the Kotlin of `native/internal/roundtrip` and `plugins/sqlite/internal/sqlitecore`
-- Check: `git grep -nI 'egoist/mygo' -- ':!.fork'` lists only `/releases/` URLs, other repositories and the credit; `go build ./... && go test ./internal/nativegen`
+- Check: `git grep -nI 'egoist/mygo' -- ':!.fork'` lists only `/releases/` URLs, other repositories, the credit and the old paths `migrate-ui` recognises (`cmd/mygo/migrate_ui.go` and its test, which are never rewritten); `go build ./... && go test ./internal/nativegen`
 - Upstream changes: use the pipeline above instead of `upstream apply`'s plain cherry-pick; when `git apply --3way` leaves conflicts, resolve them on the rewritten text. Skip no part of an upstream change for this rule.
 
 ## Fork-only trees
@@ -110,6 +110,62 @@ git show --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(?!/releas
 - Paths: `plugins/terminal/terminal.go` (`Foreground`, `ForegroundArgs`, `foreground`), `plugins/terminal/internal/pty/`, `plugins/terminal/terminal_test.go`, `go.mod` (`golang.org/x/sys` direct)
 - Check: `go test ./plugins/terminal/...`
 - Upstream changes: take upstream's changes to the terminal and its pty, keeping these methods; prefer upstream's API if it adds the same.
+
+## `mygo vet` reports both checks
+
+`mygo vet` runs its native UI checks when `go vet` fails too, reports both and exits non-zero if either does.
+
+- Paths: `cmd/mygo/vet.go`, `cmd/mygo/vet_test.go`
+- Check: `go test -run Vet ./cmd/mygo`
+- Upstream changes: port upstream's changes to `vet` and keep both checks running; prefer upstream's implementation where it does the same.
+
+## `migrate-ui` on old module paths
+
+When `migrate-ui` changes nothing and a file imports a module the fork's packages came from (`github.com/egoist/mygo`, `github.com/oneo-me/onevra/source`, `github.com/auron-labs/mygo-framework`), it says the import paths must be rewritten first and fails, instead of printing `nothing to migrate`.
+
+- Paths: `cmd/mygo/migrate_ui.go` (`oldModulePaths`, `oldModuleImport`), `cmd/mygo/migrate_ui_test.go`
+- Check: `go test -run MigrateUI ./cmd/mygo`
+- Upstream changes: port upstream's changes to the command and keep this case.
+
+## The native template needs no web view
+
+`mygo init`'s native project sets `linux.webview` to false, so `mygo doctor` and its Linux packages do not ask for WebKitGTK.
+
+- Paths: `cmd/mygo/template/native/mygo.json.tmpl`, `cmd/mygo/cli_test.go` (`TestNativeTemplate`)
+- Check: `go test -run TestNativeTemplate ./cmd/mygo`
+- Upstream changes: take upstream's changes to the template and keep this setting.
+
+## `migrate-ui` notes pointers given to Onevra
+
+`migrate-ui` leaves a TODO where old code passes `&x` to a function of `onevra/components` (and its `chat` and `command` packages) that now takes a `*ui.Signal`.
+
+- Paths: `internal/uimigrate/onevra.go` (`onevraSignals`), `internal/uimigrate/onevra_test.go`, `internal/uimigrate/migrate.go` (the call of `onevraArgs` in `leftovers`)
+- Check: `go test -run Onevra ./internal/uimigrate`
+- Upstream changes: port upstream's changes to `leftovers` and keep the call.
+
+## Bound methods in the web view docs
+
+The web view page and `examples/embed-webview` say that bound methods run on goroutines, and change signals through `Window.Update`.
+
+- Paths: `docs/ui/web-view.md`, `docs-zh/ui/web-view.md`, `examples/embed-webview/`
+- Check: `go vet ./examples/embed-webview`
+- Upstream changes: prefer upstream's text and example once they say the same.
+
+## Corrections to upstream's text
+
+The native UI docs say Linux draws with Vulkan, the migration guide mentions the move to GTK 4.14 and WebKitGTK 6.0, and the web template's `main.go` points to `mygo.config.ts`.
+
+- Paths: `docs/ui/README.md`, `docs/ui/migration.md`, `docs-zh/ui/README.md`, `docs-zh/ui/migration.md`, `cmd/mygo/template/web/main.go.tmpl`
+- Check: none
+- Upstream changes: prefer upstream's text once it says the same.
+
+## A build command per target
+
+`targetBuildCommand` runs before `mygo build` packages each desktop target, with `GOOS` and `GOARCH` set, so an app can build helper programs into its platform resources. `buildCommand` still runs once per build.
+
+- Paths: `cmd/mygo/config.go` (`TargetBuildCommand`), `cmd/mygo/build.go` (`runBuild`), `cmd/mygo/target_command_test.go`, `packages/cli/index.d.ts`, `docs/configuration.md`, `docs/cli.md` ("mygo build"), `docs/distribution.md` ("Building programs per target"), and the same passages of `docs-zh/`
+- Check: `go test -run 'TestTargetBuildCommand|TestConfigTypes' ./cmd/mygo`
+- Upstream changes: port upstream's changes to the build around the command; prefer upstream's option if it adds the same, and keep apps' configurations working.
 
 ## CI
 

@@ -1896,6 +1896,9 @@ func (m *migration) leftovers() {
 			}
 		case *ast.CallExpr:
 			m.changedCall(x)
+			if m.old {
+				m.onevraArgs(x)
+			}
 			sel, ok := x.Fun.(*ast.SelectorExpr)
 			if !ok {
 				return true

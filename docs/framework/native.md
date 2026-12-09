@@ -35,8 +35,8 @@ returns to the page that was showing (`mygo.KeepState` in `main.go`); MyGo
 restores scroll offsets on its own. Its headless tests and MCP fixture cover
 navigation and the rail. The rest of the starter (preferences, jobs, updates, menu) is the plain starter's.
 
-The starter pins MyGo v0.11.1 and imports the maintained Onevra packages from
-`github.com/auron-labs/mygo/onevra`, versioned with the framework.
+The starter imports the maintained Onevra packages from
+`github.com/auron-labs/mygo/onevra`, versioned with the framework and MyGo.
 See [Onevra installation and migration](../../onevra/README.md) for use in existing
 applications. The plain starter includes a Onevra plain shell, retained Go view
 state, and typed settings in SQLite.
@@ -53,8 +53,8 @@ MyGo's directory for the app inside the sandbox. Pass
 `-data-dir DIR` on desktop to use another directory. Startup
 opens the database and applies pending migrations from `database/migrations`
 before the window is created. When an existing database has pending
-migrations, the starter first copies it to `backups/` beside it and keeps the
-newest five copies. Add your own migrations there, numbered after `00001`. The database is closed by the synchronous lifecycle shutdown owner.
+migrations, `database.Open` first copies it to `backups/` beside it and keeps
+the newest five copies. Add your own migrations there, numbered after `00001`. The database is closed by the synchronous lifecycle shutdown owner.
 
 The typed keys in `preferences.go` cover compact spacing, time zone, units,
 theme, profile name, and last import folder. The window edits compact spacing,
@@ -653,7 +653,7 @@ SENTRY_DSN=https://<key>@<host>/<project> go run .
 ```
 
 Compile the DSN in with `MYGO_LDFLAGS`; the release workflow does this from a
-`SENTRY_DSN` repository secret. A build with a compiled-in DSN always reports
+`SENTRY_DSN` repository secret and fails when it is not set. A build with a compiled-in DSN always reports
 to it, whatever `SENTRY_DSN` says at run time.
 
 ```sh
@@ -936,7 +936,10 @@ Web projects retain generation, except for `framework devices`, which only
 lists devices and generates nothing. Both delegate through `go tool mygo`.
 
 The native starter intentionally uses direct Go calls and typed settings.
-Framework web/MCP adapter generation targets the web starter. `framework make
+Framework web/MCP adapter generation targets the web starter, so in a native
+project `framework generate` and `framework make service`, `request`, `model`
+and `command` stop with an error and write nothing. Generate locales with `go
+tool mygo generate`. `framework make migration` works in both. `framework make
 feature NAME` detects a native project by its `mygo.json` and writes a native
 feature instead; see [Adding a feature](#adding-a-feature).
 

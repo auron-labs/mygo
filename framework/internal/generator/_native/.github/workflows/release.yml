@@ -1,8 +1,9 @@
 # Builds the app for macOS, Windows and Linux when a version tag is pushed and
 # uploads it, with its signed updates, to a draft release for you to publish.
 # It needs `updates.github` in mygo.json, and the update signing key as the
-# MYGO_UPDATER_PRIVATE_KEY secret (`go tool mygo keygen` makes the pair). Set a
-# SENTRY_DSN secret to compile an error-reporting DSN into the build.
+# MYGO_UPDATER_PRIVATE_KEY secret (`go tool mygo keygen` makes the pair), and
+# the error-reporting DSN as the SENTRY_DSN secret, which is compiled into the
+# build.
 # Phones need their own signing: iOS builds run on a macOS runner with the
 # Apple team as `ios.team` in mygo.json, and the identifier's provisioning
 # profile and signing certificate installed; Android builds sign with
@@ -51,6 +52,14 @@ jobs:
       - name: Install NSIS, for the Windows installers
         if: matrix.name == 'Windows'
         run: sudo apt-get update && sudo apt-get install -y nsis
+      - name: Check the error-reporting DSN
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+        run: |
+          if [ -z "$SENTRY_DSN" ]; then
+            echo "::error::The SENTRY_DSN secret is not set, so the build would ship without error reporting. Add it in the repository's Actions secrets."
+            exit 1
+          fi
       - name: Build and upload
         env:
           GH_TOKEN: ${{ github.token }}

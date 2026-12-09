@@ -1,6 +1,7 @@
 package generator
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -113,5 +114,29 @@ func TestScaffoldRejectsUnsafeNamesAndKinds(t *testing.T) {
 	}
 	if _, statErr := os.Stat(filepath.Join(directory, "app")); !errors.Is(statErr, os.ErrNotExist) {
 		t.Fatalf("unsupported kind wrote files: %v", statErr)
+	}
+}
+
+func TestNativeProjectRefusesWebLayoutGenerators(t *testing.T) {
+	t.Parallel()
+	directory := t.TempDir()
+	if err := os.WriteFile(filepath.Join(directory, "mygo.json"), []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Generate(context.Background(), GenerateConfig{Dir: directory})
+	if err == nil || !strings.Contains(err.Error(), "go tool mygo generate") {
+		t.Fatalf("generate error = %v", err)
+	}
+	for _, kind := range []string{"service", "request", "model", "command"} {
+		_, err := Scaffold(ScaffoldConfig{Dir: directory, Kind: kind, Name: "Entry"})
+		if err == nil || !strings.Contains(err.Error(), "native project") {
+			t.Fatalf("make %s error = %v", kind, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(directory, "app")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("app directory written: %v", err)
+	}
+	if _, err := Scaffold(ScaffoldConfig{Dir: directory, Kind: "migration", Name: "add_entries"}); err != nil {
+		t.Fatalf("make migration: %v", err)
 	}
 }
