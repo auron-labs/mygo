@@ -936,7 +936,10 @@ Web projects retain generation, except for `framework devices`, which only
 lists devices and generates nothing. Both delegate through `go tool mygo`.
 
 The native starter intentionally uses direct Go calls and typed settings.
-Framework web/MCP adapter generation targets the web starter. `framework make
+Framework web/MCP adapter generation targets the web starter, so in a native
+project `framework generate` and `framework make service`, `request`, `model`
+and `command` stop with an error and write nothing. Generate locales with `go
+tool mygo generate`. `framework make migration` works in both. `framework make
 feature NAME` detects a native project by its `mygo.json` and writes a native
 feature instead; see [Adding a feature](#adding-a-feature).
 

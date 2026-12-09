@@ -46,6 +46,13 @@ func Scaffold(config ScaffoldConfig) (ScaffoldResult, error) {
 		return ScaffoldResult{}, err
 	}
 
+	// Native projects keep their migrations where the web starter does.
+	if config.Kind != "migration" {
+		if err := rejectNativeProject(directory, "framework make "+config.Kind); err != nil {
+			return ScaffoldResult{}, err
+		}
+	}
+
 	path, content, err := scaffoldContent(directory, config.Kind, name)
 	if err != nil {
 		return ScaffoldResult{}, err

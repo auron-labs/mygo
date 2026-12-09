@@ -22,6 +22,18 @@ func isNativeProject(directory string) (bool, error) {
 	return true, nil
 }
 
+// rejectNativeProject refuses what only the web starter's layout can hold.
+func rejectNativeProject(directory, what string) error {
+	native, err := isNativeProject(directory)
+	if err != nil {
+		return err
+	}
+	if native {
+		return fmt.Errorf("%s writes the web starter's layout and does not apply to a native project: add features with `go tool framework make feature NAME` and generate locales with `go tool mygo generate`", what)
+	}
+	return nil
+}
+
 func renderNativeFeatureFiles(directory string, data featureData) ([]generatedFile, error) {
 	migrationPath, err := nextMigrationPath(directory, "create_"+data.Snake+"_records")
 	if err != nil {
