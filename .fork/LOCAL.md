@@ -151,6 +151,14 @@ The web view page and `examples/embed-webview` say that bound methods run on gor
 - Check: `go vet ./examples/embed-webview`
 - Upstream changes: prefer upstream's text and example once they say the same.
 
+## Corrections to upstream's text
+
+The native UI docs say Linux draws with Vulkan, the migration guide mentions the move to GTK 4.14 and WebKitGTK 6.0, and the web template's `main.go` points to `mygo.config.ts`.
+
+- Paths: `docs/ui/README.md`, `docs/ui/migration.md`, `docs-zh/ui/README.md`, `docs-zh/ui/migration.md`, `cmd/mygo/template/web/main.go.tmpl`
+- Check: none
+- Upstream changes: prefer upstream's text once it says the same.
+
 ## CI
 
 `ci.yml` runs the cross-platform builds and vets as a matrix with Go's caches kept per job, and the framework's commands delegate to `go tool mygo`, web projects included. A few tests that only checked constants or logged numbers are gone or benchmarks (`BenchmarkValueFrameRetainedHeap`).

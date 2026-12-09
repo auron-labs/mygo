@@ -27,6 +27,14 @@ changed signals update, lay out and paint.
 | `ui.Text(c, fmt.Sprintf("%d items", app.n))` | `ui.Textf("%d items", count)` or `ui.Text(func() string { ... })` |
 | `Draw` ran on every frame rebuild | `Draw` does not track signals; read with `Peek` and call `el.Repaint()` from an `Effect` or handler |
 
+## Linux: GTK 4 and WebKitGTK 6.0
+
+1.0 moves Linux from GTK 3 and WebKitGTK 4.1 to GTK 4.14 or later and
+WebKitGTK 6.0, so the machines that build and run your app need them. An app
+whose windows all show native UI needs GTK alone: set `linux.webview` to
+`false` in its configuration. See
+[what apps need to run](../README.md#requirements).
+
 ## Silent changes
 
 Most of 1.0's changes stop the build, and the compiler points at them.
