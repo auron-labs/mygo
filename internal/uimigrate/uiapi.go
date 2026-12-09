@@ -210,9 +210,9 @@ var uiMethods = set(
 	"ContextMenu", "Control", "Controls", "CopyData", "Current", "Debug", "DescribedBy",
 	"Description", "DimDisabled", "Direction", "Disabled", "Dividers", "Drag", "DragAxis",
 	"DragData", "DragDataFrom", "DragFrom", "DragLabel", "DragRows", "DragSelect",
-	"DragSelecting", "DragWindow", "Draggable", "Draw", "DrawOver", "Effect", "EndReached",
-	"Error", "ErrorMessage", "EstimatedRowHeight", "Expanded", "ExtendTo", "FillEqually",
-	"Fit", "Focus", "FocusBind", "FocusGroup", "FocusRing", "FocusRingColor",
+	"DragSelecting", "DragWindow", "Draggable", "Draw", "DrawOver", "EditChosen", "Effect",
+	"EndReached", "Error", "ErrorMessage", "EstimatedRowHeight", "Expanded", "ExtendTo",
+	"FillEqually", "Fit", "Focus", "FocusBind", "FocusGroup", "FocusRing", "FocusRingColor",
 	"FocusRingOffset", "FocusVisible", "FocusWithin", "Focusable", "Focused",
 	"FollowAnimation", "FollowEnd", "Gap", "Grayscale", "Group", "Groups", "HasPopup",
 	"Header", "HeaderCell", "HeaderMenu", "Hidden", "HitTest", "HoldPlace", "HoldRow", "ID",
@@ -242,7 +242,7 @@ var uiMethods = set(
 	"Size", "Sort", "SortBy", "Step", "Style", "TabStop", "TextClient", "TextInputClient",
 	"TextRanges", "TextSelection", "Tooltip", "TooltipTruncated", "TrackLines",
 	"TrackScroll", "Transitioning", "TruncateMiddle", "TruncateStart", "Truncated",
-	"Unselectable", "Valid", "Validate", "Value", "VirtualColumns", "Visible",
+	"TypeToEdit", "Unselectable", "Valid", "Validate", "Value", "VirtualColumns", "Visible",
 	"WindowToLocal",
 )
 
