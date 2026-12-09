@@ -118,3 +118,11 @@ git show --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(?!/releas
 - Paths: `.github/workflows/ci.yml`, `framework/internal/cli/mygo.go`, `ui/api_bench_test.go`, `ui/layout_bench_test.go`, `internal/windows/apps_match_test.go`
 - Check: none
 - Upstream changes: port upstream's changes to `ci.yml` onto the matrix (upstream's `build` job is the fork's `vet` job); take upstream's changes to these tests as they come.
+
+## Scroll containers keep to their axes
+
+A box scrolls only the axes its overflow names: a vertical `ScrollView` with content wider than itself has `ScrollState.MaxX` 0, and `ScrollTo` leaves its `X` at 0. Onevra's `ScrollView` depends on it.
+
+- Paths: `ui/layout.go` (`arrange`, where it records `contentW` and `contentH`), `ui/scroll_axes_test.go`
+- Check: `go test -run TestScrollViewKeepsToItsAxis ./ui && go test -run TestScrollViewAxes ./onevra/components`
+- Upstream changes: prefer upstream's implementation where the check passes; drop the local one then.

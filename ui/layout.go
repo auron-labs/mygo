@@ -542,6 +542,13 @@ func (e *engine) arrange(id nodeID, w, h float32) {
 		x := e.x(id)
 		was := x.contentW
 		x.contentW, x.contentH = extentW+l+r, extentH+t+b
+		// Only the axes the overflow names scroll, from code too.
+		if !sx {
+			x.contentW = w
+		}
+		if !sy {
+			x.contentH = h
+		}
 		switch {
 		case rtl && sx:
 			// Right to left, scrolling sideways starts at the right, and
