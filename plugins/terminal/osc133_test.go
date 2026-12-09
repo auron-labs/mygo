@@ -84,6 +84,22 @@ func TestOSC133Commands(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("byte at a time", func(t *testing.T) {
+		data := osc133("C;cmdline_url=echo%20hi") + "out" + osc133("D;7")
+		var p promptTracker
+		var got []commandEvent
+		for i := range len(data) {
+			got = append(got, p.feed([]byte{data[i]})...)
+		}
+		want := []commandEvent{
+			{running: true, line: "echo hi"},
+			{line: "echo hi", exitCode: 7},
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("events = %#v, want %#v", got, want)
+		}
+	})
 }
 
 func TestOSC133ExitCodes(t *testing.T) {
@@ -150,6 +166,7 @@ func TestOSC133CommandLineShellQuoting(t *testing.T) {
 		{`"echo hi"`, "echo hi"},
 		{`echo\ 'hi there'`, "echo hi there"},
 		{`$'line\nbreak'`, "line\nbreak"},
+		{`line$'\n'break`, "line\nbreak"},
 		{`$'tab\tbell\aescape\e'`, "tab\tbell\aescape\x1b"},
 		{`$'hex\x41 unicode\u4e16 wide\U0001f600'`, "hexA unicode世 wide😀"},
 		{`$'octal\101\0'`, "octalA\x00"},
@@ -163,6 +180,7 @@ func TestOSC133CommandLineShellQuoting(t *testing.T) {
 		{`trailing\`, ""},
 		{`$'trailing\'`, ""},
 		{`$'trailing\x'`, ""},
+		{"invalid\xffutf8", ""},
 	} {
 		t.Run(tc.quoted, func(t *testing.T) {
 			var p promptTracker
@@ -204,6 +222,29 @@ func TestOSC133Bounds(t *testing.T) {
 			t.Fatal("overlong prompt mark was accepted")
 		}
 	})
+
+	t.Run("the payload cap is exact", func(t *testing.T) {
+		payload := "A;" + strings.Repeat("x", maxOSCPayload-len("133;A;"))
+		var p promptTracker
+		p.feed([]byte(osc133(payload)))
+		if !p.atPrompt {
+			t.Fatal("a payload at the cap was ignored")
+		}
+		p.atPrompt = false
+		p.feed([]byte(osc133(payload + "x")))
+		if p.atPrompt {
+			t.Fatal("a payload past the cap was accepted")
+		}
+	})
+
+	t.Run("a command line at the decoded cap is kept", func(t *testing.T) {
+		line := strings.Repeat("a", maxCommandLine)
+		var p promptTracker
+		got := feedOSC133(&p, osc133("C;cmdline_url="+line))
+		if len(got) != 1 || got[0].line != line {
+			t.Fatalf("events = %#v, want the full line", got)
+		}
+	})
 }
 
 func TestOSC133OpaqueAndCancellation(t *testing.T) {
@@ -226,7 +267,7 @@ func TestOSC133OpaqueAndCancellation(t *testing.T) {
 func TestOSC133MirrorAid(t *testing.T) {
 	var p promptTracker
 	p.atPrompt = true
-	got := feedOSC133(&p, osc133("C;"+mirrorAID)+osc133("D;"+mirrorAID))
+	got := feedOSC133(&p, osc133("C;redraw=1;"+mirrorAID)+osc133("D;0;"+mirrorAID))
 	if len(got) != 0 {
 		t.Fatalf("mirror marks produced %#v", got)
 	}
