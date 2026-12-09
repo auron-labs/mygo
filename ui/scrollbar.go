@@ -699,6 +699,7 @@ func (e *engine) barPress(p Point) bool {
 	if id == 0 {
 		return false
 	}
+	e.stopWheel(id)
 	xe := e.ext[id]
 	vertical := axis == 1
 	thumb, along, view, content, off := g.h, p.X, g.viewW, g.contentW, g.offX
