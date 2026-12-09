@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -35,20 +36,21 @@ func vet(args []string, stdout, stderr io.Writer) error {
 	cmd := exec.Command("go", "vet", "./...")
 	cmd.Dir = dir
 	cmd.Stdout, cmd.Stderr = stdout, stderr
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("go vet: %w", err)
+	vetErr := cmd.Run()
+	if vetErr != nil {
+		vetErr = fmt.Errorf("go vet: %w", vetErr)
 	}
 	failures := 0
 	if err := uivet.Check(dir, []string{"./..."}, stderr, func(_ string, d uivet.Diagnostic) {
 		fmt.Fprintln(stderr, d.String())
 		failures++
 	}); err != nil {
-		return err
+		return errors.Join(vetErr, err)
 	}
 	if failures > 0 {
-		return fmt.Errorf("%d native UI issue(s)", failures)
+		return errors.Join(vetErr, fmt.Errorf("%d native UI issue(s)", failures))
 	}
-	return nil
+	return vetErr
 }
 
 // goVetReport keeps Go's analyzer payloads intact, including suggested
@@ -74,9 +76,9 @@ func vetJSON(dir string, stdout, stderr io.Writer) error {
 	cmd := exec.Command("go", "vet", "-json", "./...")
 	cmd.Dir = dir
 	cmd.Stderr = stderr
-	data, err := cmd.Output()
-	if err != nil {
-		return fmt.Errorf("go vet: %w", err)
+	data, vetErr := cmd.Output()
+	if vetErr != nil {
+		vetErr = fmt.Errorf("go vet: %w", vetErr)
 	}
 	report := vetReport{SchemaVersion: 1, Go: []goVetReport{}, NativeUI: []vetDiagnostic{}}
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -85,7 +87,7 @@ func vetJSON(dir string, stdout, stderr io.Writer) error {
 		if err := decoder.Decode(&pkg); err == io.EOF {
 			break
 		} else if err != nil {
-			return fmt.Errorf("read go vet JSON: %w", err)
+			return errors.Join(vetErr, fmt.Errorf("read go vet JSON: %w", err))
 		}
 		if len(pkg) != 0 {
 			report.Go = append(report.Go, pkg)
@@ -100,12 +102,15 @@ func vetJSON(dir string, stdout, stderr io.Writer) error {
 			Message: d.Message,
 		})
 	}); err != nil {
-		return err
+		return errors.Join(vetErr, err)
 	}
 	enc := json.NewEncoder(stdout)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(report); err != nil {
-		return fmt.Errorf("write vet report: %w", err)
+		return errors.Join(vetErr, fmt.Errorf("write vet report: %w", err))
+	}
+	if vetErr != nil {
+		return vetErr
 	}
 	// go vet -json can succeed even when it emits diagnostics.
 	if len(report.Go) != 0 || len(report.NativeUI) != 0 {

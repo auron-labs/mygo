@@ -111,6 +111,14 @@ git show --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(?!/releas
 - Check: `go test ./plugins/terminal/...`
 - Upstream changes: take upstream's changes to the terminal and its pty, keeping these methods; prefer upstream's API if it adds the same.
 
+## `mygo vet` reports both checks
+
+`mygo vet` runs its native UI checks when `go vet` fails too, reports both and exits non-zero if either does.
+
+- Paths: `cmd/mygo/vet.go`, `cmd/mygo/vet_test.go`
+- Check: `go test -run Vet ./cmd/mygo`
+- Upstream changes: port upstream's changes to `vet` and keep both checks running; prefer upstream's implementation where it does the same.
+
 ## CI
 
 `ci.yml` runs the cross-platform builds and vets as a matrix with Go's caches kept per job, and the framework's commands delegate to `go tool mygo`, web projects included. A few tests that only checked constants or logged numbers are gone or benchmarks (`BenchmarkValueFrameRetainedHeap`).
