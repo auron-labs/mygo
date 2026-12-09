@@ -117,4 +117,4 @@ git show --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(?!/releas
 
 - Paths: `.github/workflows/ci.yml`, `framework/internal/cli/mygo.go`, `ui/api_bench_test.go`, `ui/layout_bench_test.go`, `internal/windows/apps_match_test.go`
 - Check: none
-- Upstream changes: port upstream's changes to `ci.yml` onto the matrix; take upstream's changes to these tests as they come.
+- Upstream changes: port upstream's changes to `ci.yml` onto the matrix (upstream's `build` job is the fork's `vet` job); take upstream's changes to these tests as they come.

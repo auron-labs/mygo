@@ -409,69 +409,6 @@ jobs:
             ${{ runner.os == 'Windows' && '~/AppData/Local' || runner.os == 'macOS' && '~/Library/Caches' || '~/.cache' }}/go-build
           key: go-${{ github.job }}-${{ matrix.name }}-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
-  # Every platform builds and vets from Linux. In the Linux job above
-  # this took 10 to 16 of its 30 minutes (December 2026), before its
-  # tests: in jobs of their own, one per target, it runs beside them.
-  build:
-    name: Build for ${{ matrix.name }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: macOS, goos: darwin }
-          - { name: Linux, goos: linux }
-          - { name: Windows, goos: windows }
-          - { name: browsers, goos: js }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
-      - name: Build and vet
-        if: matrix.goos != 'js'
-        env:
-          GOOS: ${{ matrix.goos }}
-        run: |
-          go build ./...
-          go vet ./...
-          # Production builds leave the inspector of native UI out.
-          go vet -tags mygo_noinspector ./...
-      # Native-UI-only Windows apps can leave WebView2 out, with the
-      # strings antivirus heuristics flag.
-      - name: Build without WebView2
-        if: matrix.goos == 'windows'
-        env:
-          GOOS: windows
-        run: |
-          go vet -tags mygo_nowebview ./...
-          go build -tags mygo_nowebview -o "$RUNNER_TEMP/nowebview.exe" ./examples/counter-native
-          if grep -qaE 'WebView2Loader\.dll|msedgewebview2\.exe|CreateCoreWebView2EnvironmentWithOptions|WEBVIEW2_USER_DATA_FOLDER|internal/webview2' "$RUNNER_TEMP/nowebview.exe"; then
-            echo "a mygo_nowebview build still links WebView2" >&2
-            exit 1
-          fi
-      # Other platforms have no backend, but compile: FreeBSD through
-      # internal/unsupported, and 32-bit Windows and Linux.
-      - name: Build for FreeBSD
-        if: matrix.goos == 'darwin'
-        run: GOOS=freebsd go build ./...
-      - name: Build for 32-bit
-        if: matrix.goos == 'windows' || matrix.goos == 'linux'
-        run: GOOS=${{ matrix.goos }} GOARCH=386 go build ./...
-      # Browsers run native UI; the CLI is for desktops.
-      - name: Build, vet and test for browsers
-        if: matrix.goos == 'js'
-        env:
-          GOOS: js
-          GOARCH: wasm
-        run: |
-          go build $(go list -f '{{if .GoFiles}}{{.ImportPath}}{{end}}' ./... | grep -v /cmd/mygo)
-          go vet $(go list ./... | grep -v /cmd/mygo)
-          go test -exec "$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./internal/web ./internal/gpu/gl
-          # The canvas engine's line breaking, with a canvas of its test's.
-          go test -exec "$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -run 'TestCanvas|TestKeepWords|TestClusterRunHost' ./internal/text
-
   # Windows on ARM64, which no machine of the maintainers runs: DirectWrite's
   # methods taking floats go through purego, which sets the floating point
   # registers syscall leaves alone there, and Direct3D 11 draws native UI.
