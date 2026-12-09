@@ -73,8 +73,11 @@ type Rect struct{ X, Y, Width, Height int }
 // with a hidden title bar, in DIPs: they sit in a band of Height along the
 // top edge, Left wide from the left edge and Right wide from the right,
 // and end Bottom below the top edge, which is Height where they fill the
-// band.
-type TitleBar struct{ Height, Left, Right, Bottom int }
+// band. ControlsLeft is how far from the left edge the controls on the
+// left start, as the traffic lights' close button on macOS, and
+// ControlsRight how far from the right edge those on the right end: the
+// room before them, part of Left and Right.
+type TitleBar struct{ Height, Left, Right, Bottom, ControlsLeft, ControlsRight int }
 
 // Color is an 8-bit RGBA color.
 type Color struct{ R, G, B, A uint8 }
