@@ -261,6 +261,19 @@ export interface MacOSConfig {
   infoPlist?: Record<string, unknown>;
   /** The volume name of the disk image (default: the name). */
   dmgTitle?: string;
+  /**
+   * What `mygo build` packages the app in besides its bundle: `dmg`, a disk
+   * image to drag it from, and `pkg`, an installer package that installs it
+   * in /Applications, which the Mac App Store takes and device management
+   * services install (default: `["dmg"]`).
+   */
+  formats?: ("dmg" | "pkg")[];
+  /**
+   * Signs the installer package: `Developer ID Installer: …` outside the Mac
+   * App Store, `3rd Party Mac Developer Installer: …` for it (default:
+   * unsigned).
+   */
+  installerIdentity?: string;
   /** Notarizes the app and the disk image of production builds. */
   notarize?: NotarizeConfig;
   /**

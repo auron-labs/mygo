@@ -248,6 +248,15 @@ type MacOS struct {
 	InfoPlist map[string]any `json:"infoPlist"`
 	// DMGTitle is the volume name of the disk image (default: name).
 	DMGTitle string `json:"dmgTitle"`
+	// Formats lists what mygo build packages the app in besides its
+	// bundle: "dmg", a disk image to drag it from, and "pkg", an installer
+	// package that installs it in /Applications, which the Mac App Store
+	// takes and device management services install (default: "dmg").
+	Formats []string `json:"formats"`
+	// InstallerIdentity signs the installer package: "Developer ID
+	// Installer: …" outside the Mac App Store, "3rd Party Mac Developer
+	// Installer: …" for it. Without one the package is unsigned.
+	InstallerIdentity string `json:"installerIdentity"`
 	// Notarize submits the app, then the disk image holding it, to Apple's
 	// notary service and staples the tickets to both. It needs a Developer
 	// ID signing identity.
@@ -584,6 +593,11 @@ func (c *Config) validate() error {
 		}
 		if slices.Contains(c.Linux.Command[:i], cmd) {
 			return fmt.Errorf("linux.command names %q twice", cmd)
+		}
+	}
+	for _, f := range c.MacOS.Formats {
+		if !slices.Contains(macOSFormats, f) {
+			return fmt.Errorf("macos.formats %q is not a macOS package format, which are %s", f, strings.Join(macOSFormats, ", "))
 		}
 	}
 	for _, f := range c.Linux.Formats {
