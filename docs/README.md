@@ -104,7 +104,7 @@ What every app has, whether its windows show native UI or web pages.
   forms, MyGo's own strings, and pseudo locales to test layouts.
 - [Desktop APIs](native.md): dialogs, notifications, the clipboard, the
   shell, displays, dark mode, power, the network status, secrets, watching
-  files and global shortcuts.
+  files and global shortcuts, and testing the app's calls of them.
 - [Native modules](native-modules.md) (experimental): Go interfaces implemented in
   Swift, Kotlin, Rust or Zig, without cgo, for the frameworks and views of
   macOS, iOS and Android, Rust crates and Zig and C libraries, which the

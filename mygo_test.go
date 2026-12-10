@@ -27,6 +27,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/auron-labs/mygo/internal/appbackend"
 	"github.com/auron-labs/mygo/internal/fake"
 	"github.com/auron-labs/mygo/internal/platform"
 	"github.com/auron-labs/mygo/internal/tsgen"
@@ -55,7 +56,7 @@ func TestMain(m *testing.M) {
 		// Helper process for TestSingleInstance. Only an instance that
 		// hands over passes the foreground on (Windows).
 		helper := fake.New()
-		backendOnce.Do(func() { theBackend = helper })
+		appbackend.Once.Do(func() { appbackend.Backend = helper })
 		packageIdentifier = os.Getenv("MYGO_TEST_IDENTIFIER")
 		App.SetName(cmp.Or(os.Getenv("MYGO_TEST_INSTANCE_NAME"), "MyGoTest"))
 		singleInstanceTestHelper(helper)
@@ -74,7 +75,7 @@ func TestMain(m *testing.M) {
 		panic("mygo test crash")
 	}
 	fb = fake.New()
-	backendOnce.Do(func() { theBackend = fb })
+	appbackend.Once.Do(func() { appbackend.Backend = fb })
 	// The fake backend's download controls, which record what they do.
 	linkNativeDownloadControls = func(platform.DownloadProgress) func(platform.Page, string, string, platform.DownloadAction) error {
 		return func(p platform.Page, url, path string, action platform.DownloadAction) error {
@@ -2922,6 +2923,20 @@ func TestSingleInstance(t *testing.T) {
 		}
 	case <-time.After(wait.Guard):
 		t.Fatal("OnOpenURL not called for the forwarded URL")
+	}
+}
+
+// TestBadgeCount: the count reaches the backend as the Dock's badge, which
+// the fake keeps so that an app's tests can read it, and zero clears it.
+func TestBadgeCount(t *testing.T) {
+	t.Cleanup(func() { App.Dock.SetBadge("") })
+	App.SetBadgeCount(3)
+	if got := App.Dock.Badge(); got != "3" {
+		t.Errorf("badge %q after SetBadgeCount(3)", got)
+	}
+	App.SetBadgeCount(0)
+	if got := App.Dock.Badge(); got != "" {
+		t.Errorf("badge %q after SetBadgeCount(0)", got)
 	}
 }
 
