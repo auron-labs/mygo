@@ -161,21 +161,43 @@ term, err := terminal.New(terminal.Options{
   shell (`-zsh`), as terminal apps start it, so that it reads the user's
   profile: `$SHELL`, else `/bin/zsh` on macOS and `/bin/sh` elsewhere, and
   PowerShell on Windows.
-- `ShellIntegration: true` enables zsh prompt and command integration. A
-  temporary `.zshenv` restores the original `ZDOTDIR` before sourcing the
-  user's startup files and installs OSC 133 prompt and command markers after
-  the user's prompt theme. Powerlevel10k is asked to emit its own markers for
-  asynchronous redraws and command lines; the empty prompt's marker pair is
-  suppressed, so pressing Enter alone is not a command. When columns change,
-  the marked prompt is cleared at its old width before reflow, and zsh
-  redraws it after `SIGWINCH`; right and
-  multiline prompts therefore do not accumulate in the scrollback. Command
-  output and alternate screens retain their normal resize behavior. The
-  user's files are never modified, temporary files are removed when the
-  terminal exits or closes, and other local shells are unchanged. With
-  `Conn`, the source must provide OSC 133 markers and redraw its prompt on
-  resize; the plugin does not inject shell startup configuration into remote
-  sessions. Integration is off by default.
+- `ShellIntegration: true` makes a local shell report its working
+  directory (OSC 7, which `Dir` returns) at every prompt, mark its prompt
+  (OSC 133 A and B), and mark each command's start and end with its status
+  (C and D, which `OnCommand` reports). It covers zsh, bash, fish,
+  PowerShell (`pwsh` and Windows PowerShell), Git Bash and `cmd.exe`:
+
+  | Shell | How it is set up |
+  |---|---|
+  | zsh | A temporary `.zshenv` restores the original `ZDOTDIR`, sources the user's files, and installs the hooks at the first prompt, after the user's prompt theme. Powerlevel10k is asked to emit its own markers for asynchronous redraws and command lines. |
+  | bash | A login shell starts in POSIX mode with a temporary `ENV` script, which leaves POSIX mode and sources `/etc/profile` and the first of `~/.bash_profile`, `~/.bash_login` and `~/.profile`; any other bash gets it as `--rcfile`, which sources `~/.bashrc`. Apple's `/bin/bash`, which ignores `ENV` there, starts the second way and sources the login files. Markers come from `PROMPT_COMMAND` (chained, not replaced) and `PS0`, or a `DEBUG` trap before bash 4.4. |
+  | Git Bash | As bash. Its MSYS directories (`/c/Users/x`) are reported as Windows paths, through `cygpath`. |
+  | fish | A temporary vendor configuration directory, through `XDG_DATA_DIRS`, which it restores. fish 4 reports its directory and marks prompts and commands itself: only the prompt's end is added. |
+  | PowerShell | `-NoExit -EncodedCommand`, which runs after the profiles: it wraps the `prompt` function they define, and PSReadLine's `PSConsoleHostReadLine` to mark a command as it is accepted. The exit status comes from `$?` and `$LASTEXITCODE`. A profile sourced again that defines `prompt` replaces the wrapped one until the shell restarts. |
+  | `cmd.exe` | `PROMPT`, which reports the directory as Windows Terminal's OSC 9;9 and marks the prompt. cmd runs nothing before a command and cannot read its status at the prompt, so it marks no commands. |
+
+  The user's startup files are sourced normally and never modified, the
+  user's prompt is wrapped rather than replaced, so prompt themes keep
+  working, and temporary files are removed when the terminal exits or
+  closes. Nested shells start without the integration, and re-sourcing a
+  profile does not install it twice. bash and PowerShell
+  are integrated through their arguments, so they are left unchanged when
+  `Command` gives them arguments of its own; other programs are always
+  unchanged. `ShellIntegrationExcept` names shells to leave alone (`"zsh"`,
+  `"bash"`, `"fish"`, `"pwsh"`, `"powershell"`, `"cmd"`), for users who
+  source an integration of their own, such as Ghostty's, iTerm2's or VS
+  Code's. On Windows, ConPTY passes these sequences on from Windows 11
+  24H2 and Windows Server 2025 (build 26100); older builds may drop them,
+  leaving `Dir` and `OnCommand` silent.
+
+  The empty prompt's marker pair is suppressed, so pressing Enter alone is
+  not a command. When columns change, zsh's marked prompt is cleared at its
+  old width before reflow, and zsh redraws it after `SIGWINCH`; right and
+  multiline prompts therefore do not accumulate in the scrollback. Other
+  shells' prompts reflow with the rest of the screen. With `Conn`, the
+  source must provide OSC 133 markers and redraw its prompt on resize; the
+  plugin does not inject shell startup configuration into remote sessions.
+  Integration is off by default.
 - `Env` adds to the environment, which has `TERM=xterm-256color`,
   `COLORTERM=truecolor`, and `LANG=en_US.UTF-8` when no locale is set, as
   for apps started from the Finder.
@@ -316,8 +338,9 @@ term, err := terminal.New(terminal.Options{
   the shell's `cmdline_url` or `cmdline` parameter when it sends one, and
   empty when it does not or when the parameter is malformed or too long. On
   finish, `exitCode` is the shell-reported status, or -1 when D omits it or
-  reports one malformed; it is zero on start. The zsh integration sends the
-  typed command line and a real status. A C starts or replaces the current
+  reports one malformed; it is zero on start. The integrations of zsh, fish
+  and PowerShell send the typed command line, bash's none; all send a real
+  status. A C starts or replaces the current
   command, the first D after it finishes that command, and unmatched or
   repeated D markers are ignored. A repeated C without a command-line
   parameter keeps the current line, so prompt themes that add bare duplicate

@@ -85,12 +85,28 @@ type Options struct {
 	// to a UTF-8 locale when no locale is set, as when the app starts from
 	// the Finder.
 	Env []string
-	// ShellIntegration marks a local zsh's prompt so resizing can clear its
-	// old layout before zsh redraws it, including right and multiline prompts.
-	// User startup files are sourced normally and are never modified. Other
-	// local shells are unchanged. With Conn, the source must supply OSC 133
-	// prompt markers and redraw its prompt on resize.
+	// ShellIntegration makes a local shell report its working directory
+	// (OSC 7, which Dir returns) at every prompt, mark its prompt (OSC 133
+	// A and B), and mark each command's start and end with its status (C
+	// and D, which OnCommand reports): zsh, bash (Git Bash's directories as
+	// Windows paths), fish, PowerShell (pwsh and Windows PowerShell), and
+	// cmd.exe, which reports its directory as OSC 9;9 and can mark no
+	// commands. The user's startup files are sourced normally and are never
+	// modified; the user's prompt is wrapped, not replaced, and nested
+	// shells start without the integration. bash and PowerShell are left
+	// unchanged when Command gives them arguments, which the integration's
+	// would replace. On Windows, ConPTY passes these sequences on from
+	// Windows 11 24H2 and Windows Server 2025 (build 26100); older builds
+	// may drop them. zsh's prompt is cleared on a resize, before zsh
+	// redraws it, so that right and multiline prompts don't pile up. With
+	// Conn, the source must supply OSC 133 prompt markers and redraw its
+	// prompt on resize.
 	ShellIntegration bool
+	// ShellIntegrationExcept names shells ShellIntegration leaves unchanged,
+	// as their program is named without ".exe": "zsh", "bash", "fish",
+	// "pwsh", "powershell" or "cmd", for users who source an integration of
+	// their own, such as Ghostty's, iTerm2's or VS Code's.
+	ShellIntegrationExcept []string
 	// Conn connects the terminal to something other than a program, such
 	// as a remote shell: what the terminal reads from it shows, and what
 	// is typed is written to it. Command, Dir and Env are then ignored. A
@@ -549,8 +565,11 @@ type Terminal struct {
 	clipOut []string // what programs copied, for the view to write
 	// prompt is guarded by mu too; shellDir is immutable after New and removed
 	// once the program exits, including a terminal closed before it starts.
-	prompt   promptTracker
-	shellDir string
+	// promptRedraws tells that the shell redraws its marked prompt on a
+	// resize, which then clears it first.
+	prompt        promptTracker
+	shellDir      string
+	promptRedraws bool
 
 	// clipForward are reads of the clipboard for a Mirror to pass on, with
 	// ClipboardForward: whether each is of the primary selection. The
@@ -701,6 +720,7 @@ func New(opts Options) (*Terminal, error) {
 		t.src = opts.Conn
 		t.quoting = quotingFor(runtime.GOOS, "")
 		if opts.ShellIntegration {
+			t.promptRedraws = true
 			t.term.Write([]byte(promptRedraw))
 		}
 		t.run()
@@ -718,17 +738,17 @@ func New(opts Options) (*Terminal, error) {
 		dir, _ = os.UserHomeDir()
 	}
 	t.launch = &pty.Options{Path: path, Args: args, Dir: dir, Env: environment(opts.Env)}
-	if opts.ShellIntegration && filepath.Base(path) == "zsh" {
-		t.launch.Env, t.shellDir, err = zshEnvironment(t.launch.Env)
+	if opts.ShellIntegration {
+		t.shellDir, t.promptRedraws, err = integrate(t.launch, opts.ShellIntegrationExcept)
 		if err != nil {
 			t.rs.Free()
 			t.term.Free()
 			return nil, err
 		}
-		t.term.Write([]byte(promptRedraw))
-	} else {
 		// Other shells may not redraw their prompts: theirs stay.
-		t.opts.ShellIntegration = false
+		if t.promptRedraws {
+			t.term.Write([]byte(promptRedraw))
+		}
 	}
 	if runtime.GOOS == "windows" {
 		// ConPTY keeps a screen of its own, which a resize pulling rows
@@ -832,23 +852,13 @@ func command(cmd []string) (path string, args []string, err error) {
 // the terminal's variables and extra.
 func environment(extra []string) []string {
 	env := os.Environ()
-	set := func(kv string) {
-		k, _, _ := strings.Cut(kv, "=")
-		for i, e := range env {
-			if strings.HasPrefix(e, k+"=") {
-				env[i] = kv
-				return
-			}
-		}
-		env = append(env, kv)
-	}
-	set("TERM=xterm-256color")
-	set("COLORTERM=truecolor")
+	env = setenv(env, "TERM=xterm-256color")
+	env = setenv(env, "COLORTERM=truecolor")
 	if runtime.GOOS != "windows" && os.Getenv("LANG") == "" && os.Getenv("LC_ALL") == "" && os.Getenv("LC_CTYPE") == "" {
-		set("LANG=en_US.UTF-8")
+		env = setenv(env, "LANG=en_US.UTF-8")
 	}
 	for _, kv := range extra {
-		set(kv)
+		env = setenv(env, kv)
 	}
 	return env
 }
@@ -996,8 +1006,8 @@ func (t *Terminal) Title() string {
 	return t.term.Title()
 }
 
-// Dir returns the working directory the shell reported (OSC 7, which the
-// shells of macOS report), or "".
+// Dir returns the working directory the shell reported (OSC 7, or
+// Windows Terminal's OSC 9;9), or "".
 func (t *Terminal) Dir() string {
 	t.mu.Lock()
 	pwd := ""
@@ -1399,7 +1409,7 @@ func (t *Terminal) resize(s gridSize) {
 	// that zsh's cursor movements cannot erase. Command output still reflows.
 	// Ghostty clears it on a resize, which to the same size does nothing:
 	// the rows change first, or grow by one when they stay.
-	if t.opts.ShellIntegration && t.prompt.atPrompt && !t.term.AltScreen() && s.cols != t.size.cols {
+	if t.promptRedraws && t.prompt.atPrompt && !t.term.AltScreen() && s.cols != t.size.cols {
 		rows := s.rows
 		if rows == t.size.rows {
 			rows++
@@ -1461,7 +1471,8 @@ func (t *Terminal) redraw() {
 }
 
 // fileURLPath returns the path of a file URL, as shells report their
-// directory (file://host/path), or s when it is not one.
+// directory (file://host/path), or s when it is not one. A Windows path's
+// URL has a slash before its drive (file:///C:/x), which it drops.
 func fileURLPath(s string) string {
 	rest, ok := strings.CutPrefix(s, "file://")
 	if !ok {
@@ -1470,7 +1481,11 @@ func fileURLPath(s string) string {
 	if i := strings.IndexByte(rest, '/'); i >= 0 {
 		rest = rest[i:]
 	}
-	return unescapePath(rest)
+	path := unescapePath(rest)
+	if len(path) >= 3 && path[0] == '/' && path[2] == ':' && ('A' <= path[1]&^0x20 && path[1]&^0x20 <= 'Z') {
+		return filepath.FromSlash(path[1:])
+	}
+	return path
 }
 
 func unescapePath(s string) string {

@@ -5,11 +5,15 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/auron-labs/mygo/internal/wait"
+	"github.com/auron-labs/mygo/plugins/terminal/internal/pty"
 )
 
 func TestShellIntegrationMarkedPromptResize(t *testing.T) {
@@ -386,4 +390,327 @@ func TestShellIntegrationCloseBeforeStart(t *testing.T) {
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
 		t.Fatalf("temporary configuration leaked before start: %v", err)
 	}
+}
+
+func TestShellIntegrationLaunch(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		path   string
+		args   []string
+		except []string
+		check  func(t *testing.T, o pty.Options, dir string)
+	}{
+		{"zsh", "/bin/zsh", []string{"-zsh"}, nil, func(t *testing.T, o pty.Options, dir string) {
+			if getenv(o.Env, "ZDOTDIR") != dir || o.Args[0] != "-zsh" || len(o.Args) != 1 {
+				t.Errorf("zsh: %q %q", o.Args, o.Env)
+			}
+		}},
+		{"bash login", "/usr/local/bin/bash", []string{"-bash"}, nil, func(t *testing.T, o pty.Options, dir string) {
+			if !slices.Equal(o.Args, []string{"-bash", "--posix"}) || getenv(o.Env, "ENV") != filepath.Join(dir, "integration.bash") ||
+				getenv(o.Env, "MYGO_TERMINAL_ENV") != "user-env" || getenv(o.Env, "MYGO_TERMINAL_BASH") != "login" {
+				t.Errorf("login bash: %q %q", o.Args, o.Env)
+			}
+		}},
+		{"bash", "/usr/local/bin/bash", []string{"bash"}, nil, func(t *testing.T, o pty.Options, dir string) {
+			if !slices.Equal(o.Args, []string{"bash", "--rcfile", filepath.ToSlash(filepath.Join(dir, "integration.bash"))}) ||
+				getenv(o.Env, "ENV") != "user-env" || getenv(o.Env, "MYGO_TERMINAL_BASH") != "" {
+				t.Errorf("bash: %q %q", o.Args, o.Env)
+			}
+		}},
+		{"bash with arguments", "/usr/local/bin/bash", []string{"bash", "--norc"}, nil, nil},
+		{"fish", "/usr/bin/fish", []string{"-fish"}, nil, func(t *testing.T, o pty.Options, dir string) {
+			if getenv(o.Env, "XDG_DATA_DIRS") != dir+":/usr/local/share:/usr/share" || getenv(o.Env, "MYGO_TERMINAL_XDG_DATA_DIRS") != "" {
+				t.Errorf("fish: %q", o.Env)
+			}
+		}},
+		{"pwsh", "pwsh.exe", []string{"pwsh.exe"}, nil, func(t *testing.T, o pty.Options, dir string) {
+			if len(o.Args) != 4 || !slices.Equal(o.Args[:3], []string{"pwsh.exe", "-NoExit", "-EncodedCommand"}) || o.Args[3] != powerShellEncode(pwshIntegration) {
+				t.Errorf("pwsh: %q", o.Args)
+			}
+		}},
+		{"powershell with arguments", "powershell.exe", []string{"powershell.exe", "-NoProfile"}, nil, nil},
+		{"cmd", "cmd.exe", []string{"cmd.exe"}, nil, func(t *testing.T, o pty.Options, dir string) {
+			if getenv(o.Env, "PROMPT") != `$E]9;9;$P$E\$E]133;A$E\$P$G$E]133;B$E\` {
+				t.Errorf("cmd: %q", o.Env)
+			}
+		}},
+		{"excepted", "/bin/zsh", []string{"-zsh"}, []string{"bash", "zsh"}, nil},
+		{"another program", "/bin/sleep", []string{"sleep"}, nil, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			env := []string{"ENV=user-env", "PATH=/bin"}
+			o := pty.Options{Path: tt.path, Args: slices.Clone(tt.args), Env: slices.Clone(env)}
+			dir, _, err := integrate(&o, tt.except)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if dir != "" {
+				defer os.RemoveAll(dir)
+			}
+			if tt.check == nil {
+				if dir != "" || !slices.Equal(o.Args, tt.args) || !slices.Equal(o.Env, env) {
+					t.Errorf("changed: %q %q", o.Args, o.Env)
+				}
+				return
+			}
+			tt.check(t, o, dir)
+		})
+	}
+}
+
+func TestShellIntegrationWindowsDir(t *testing.T) {
+	loadLib(t)
+	term, err := New(Options{Conn: newPipe()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer term.Close()
+	for _, tt := range []struct{ osc, want string }{
+		{"7;file:///C:/Users/a%20b", filepath.FromSlash("C:/Users/a b")},
+		{"7;file://host/d:/x", filepath.FromSlash("d:/x")},
+		{"7;file://host/home/a%20b", "/home/a b"},
+		{`9;9;C:\Users\a b`, `C:\Users\a b`},
+	} {
+		term.Feed([]byte("\x1b]" + tt.osc + "\x1b\\"))
+		if got := term.Dir(); got != tt.want {
+			t.Errorf("OSC %s: Dir() = %q, want %q", tt.osc, got, tt.want)
+		}
+	}
+}
+
+// shellCase is a shell to run with the integration, in a home of its
+// startup files, which print "startup-ok" and set a prompt that shows
+// the shell's level.
+type shellCase struct {
+	name  string
+	path  string
+	args  []string
+	files map[string]string
+	fail  string // a command that exits with 7
+	// resource sources the startup files again, nested starts the shell
+	// within itself, and nestedPrompt is the nested shell's prompt.
+	resource, nested, nestedPrompt string
+	commands                       bool // marks commands (C, D)
+}
+
+func shellCases() []shellCase {
+	var cases []shellCase
+	look := func(name string) string {
+		if p, err := exec.LookPath(name); err == nil {
+			return p
+		}
+		return ""
+	}
+	bashrc := "echo startup-ok\nPS1='[$SHLVL]\\$ '\n"
+	if runtime.GOOS == "windows" {
+		if p := look("pwsh"); p != "" {
+			cases = append(cases, shellCase{name: "pwsh", path: p, args: []string{"pwsh.exe"}, fail: "cmd /c exit 7", commands: true})
+		}
+		if p := look("powershell"); p != "" {
+			cases = append(cases, shellCase{name: "powershell", path: p, args: []string{"powershell.exe"}, fail: "cmd /c exit 7", commands: true})
+		}
+		cases = append(cases, shellCase{name: "cmd", path: os.Getenv("COMSPEC"), args: []string{"cmd.exe"}})
+		if p := filepath.Join(os.Getenv("ProgramFiles"), "Git", "bin", "bash.exe"); look(p) != "" {
+			cases = append(cases, shellCase{name: "git bash", path: p, args: []string{"bash.exe"}, files: map[string]string{".bashrc": bashrc}, fail: "(exit 7)", resource: "source ~/.bashrc", commands: true})
+		}
+		return cases
+	}
+	if p := look("bash"); p != "" {
+		cases = append(cases,
+			shellCase{name: "bash login", path: p, args: []string{"-bash"}, files: map[string]string{".bash_profile": bashrc, ".bashrc": "PS1='[$SHLVL]\\$ '\n"}, fail: "(exit 7)", resource: "source ~/.bash_profile", nested: "bash", nestedPrompt: "[2]$ ", commands: true},
+			shellCase{name: "bash", path: p, args: []string{"bash"}, files: map[string]string{".bashrc": bashrc}, fail: "(exit 7)", resource: "source ~/.bashrc", nested: "bash", nestedPrompt: "[2]$ ", commands: true})
+	}
+	if runtime.GOOS == "darwin" && look("bash") != "/bin/bash" {
+		// Apple's bash 3.2, which starts otherwise and marks commands with a DEBUG trap.
+		cases = append(cases, shellCase{name: "apple bash login", path: "/bin/bash", args: []string{"-bash"}, files: map[string]string{".bash_profile": bashrc, ".bashrc": "PS1='[$SHLVL]\\$ '\n"}, fail: "(exit 7)", resource: "source ~/.bash_profile", nested: "/bin/bash", nestedPrompt: "[2]$ ", commands: true})
+	}
+	if p := look("zsh"); p != "" {
+		cases = append(cases, shellCase{name: "zsh", path: p, args: []string{"-zsh"}, files: map[string]string{".zshrc": "echo startup-ok\nPROMPT='[%L]%# '\n"}, fail: "(exit 7)", resource: "source ~/.zshrc", nested: "zsh", nestedPrompt: "[2]% ", commands: true})
+	}
+	if p := look("fish"); p != "" {
+		config := "echo startup-ok\nfunction fish_prompt; echo -n \"[$SHLVL]> \"; end\n"
+		cases = append(cases, shellCase{name: "fish", path: p, args: []string{"-fish"}, files: map[string]string{".config/fish/config.fish": config}, fail: "sh -c 'exit 7'", resource: "source ~/.config/fish/config.fish", nested: "fish", nestedPrompt: "[2]> ", commands: true})
+	}
+	if p := look("pwsh"); p != "" {
+		cases = append(cases, shellCase{name: "pwsh", path: p, args: []string{"pwsh"}, fail: "sh -c 'exit 7'", commands: true})
+	}
+	return cases
+}
+
+// shellRun is a shell running with the integration in a pseudo-terminal.
+type shellRun struct {
+	p   *pty.PTY
+	mu  sync.Mutex
+	out []byte
+}
+
+func (s *shellRun) output() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return string(s.out)
+}
+
+var shellMarkRE = regexp.MustCompile(`\x1b\](7;[^\x07\x1b]*|9;9;[^\x07\x1b]*|133;[A-Z][^\x07\x1b]*)(?:\x07|\x1b\\)`)
+
+// marks returns the prompt and command marks of out in order: "A", "B",
+// "C" and "D;status".
+func marks(out string) []string {
+	var marks []string
+	for _, m := range shellMarkRE.FindAllStringSubmatch(out, -1) {
+		mark, ok := strings.CutPrefix(m[1], "133;")
+		if !ok || mark[0] == 'P' {
+			continue
+		}
+		if mark[0] == 'D' {
+			code, _, _ := strings.Cut(strings.TrimPrefix(mark, "D;"), ";")
+			marks = append(marks, "D;"+code)
+		} else {
+			marks = append(marks, mark[:1])
+		}
+	}
+	return marks
+}
+
+// enter types line and waits for the next prompt's end.
+func (s *shellRun) enter(t *testing.T, line string) {
+	t.Helper()
+	n := strings.Count(s.output(), "\x1b]133;B")
+	if _, err := s.p.Write([]byte(line + "\r")); err != nil {
+		t.Fatal(err)
+	}
+	wait.Until(t, "the prompt after "+line, func() bool { return strings.Count(s.output(), "\x1b]133;B") > n })
+}
+
+func TestShellIntegrationShells(t *testing.T) {
+	cases := shellCases()
+	if len(cases) == 0 {
+		t.Skip("no shell to integrate is installed")
+	}
+	loadLib(t)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			home := t.TempDir()
+			for name, content := range c.files {
+				path := filepath.Join(home, name)
+				if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			sub := filepath.Join(home, "a b")
+			if err := os.Mkdir(sub, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			env := []string{"HOME=" + home, "SHLVL=0"}
+			for _, key := range []string{"ZDOTDIR", "ENV", "BASH_ENV", "PROMPT_COMMAND", "XDG_CONFIG_HOME", "XDG_DATA_HOME"} {
+				env = append(env, key+"=")
+			}
+			o := pty.Options{Path: c.path, Args: c.args, Dir: home, Env: environment(env), Cols: 200, Rows: 50}
+			o.Env = slices.DeleteFunc(o.Env, func(kv string) bool { return strings.HasSuffix(kv, "=") && !strings.HasPrefix(kv, "HOME=") })
+			dir, _, err := integrate(&o, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if dir != "" {
+				defer os.RemoveAll(dir)
+			}
+			p, err := pty.Start(o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := &shellRun{p: p}
+			read := make(chan struct{})
+			go func() {
+				defer close(read)
+				buf := make([]byte, 4096)
+				asked := 0
+				for {
+					n, err := p.Read(buf)
+					s.mu.Lock()
+					s.out = append(s.out, buf[:n]...)
+					// PSReadLine asks where the cursor is, as a terminal would answer.
+					for ; strings.Count(string(s.out), "\x1b[6n") > asked; asked++ {
+						p.Write([]byte("\x1b[1;1R"))
+					}
+					s.mu.Unlock()
+					if err != nil {
+						return
+					}
+				}
+			}()
+			defer func() {
+				p.Close()
+				<-read
+				if t.Failed() {
+					t.Logf("output: %q", s.output())
+				}
+			}()
+			wait.Until(t, "the first prompt", func() bool { return slices.Contains(marks(s.output()), "B") })
+			if c.files != nil && strings.Count(s.output(), "startup-ok") != 1 {
+				t.Fatal("the startup files did not run exactly once")
+			}
+			s.enter(t, `cd "a b"`)
+			cdDir := lastDir(t, s.output())
+			if c.fail != "" {
+				s.enter(t, c.fail)
+			}
+			want := []string{"A", "B", "C", "D;0", "A", "B", "C", "D;7", "A", "B"}
+			if c.resource != "" {
+				s.enter(t, c.resource)
+				s.enter(t, "cd ..")
+				want = append(want, "C", "D;0", "A", "B", "C", "D;0", "A", "B")
+			}
+			if !c.commands {
+				want = []string{"A", "B", "A", "B"}
+			}
+			got := marks(s.output())
+			// zsh ends a command at its first prompt, which none started.
+			if i := slices.Index(got, "C"); i > 0 {
+				head := slices.DeleteFunc(slices.Clone(got[:i]), func(m string) bool { return strings.HasPrefix(m, "D") })
+				got = append(head, got[i:]...)
+			}
+			if !slices.Equal(got, want) {
+				t.Fatalf("marks = %q, want %q", got, want)
+			}
+			if !sameDir(cdDir, sub) {
+				t.Fatalf("after cd, Dir() = %q, want %q", cdDir, sub)
+			}
+			if c.nested == "" {
+				return
+			}
+			before := len(marks(s.output()))
+			if _, err := p.Write([]byte(c.nested + "\r")); err != nil {
+				t.Fatal(err)
+			}
+			wait.Until(t, "the nested prompt", func() bool { return strings.Contains(s.output(), c.nestedPrompt) })
+			s.enter(t, "exit")
+			nested := marks(s.output())[before:]
+			if len(nested) == 0 || nested[0] != "C" || slices.Index(nested, "B") != len(nested)-1 {
+				t.Fatalf("the nested shell's marks = %q, want the outer command's alone", nested)
+			}
+		})
+	}
+}
+
+// lastDir returns the directory the shell's output reported last, as Dir
+// reads it.
+func lastDir(t *testing.T, out string) string {
+	term, err := New(Options{Conn: newPipe()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer term.Close()
+	term.Feed([]byte(out))
+	return term.Dir()
+}
+
+func sameDir(a, b string) bool {
+	sa, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	sb, err := os.Stat(b)
+	return err == nil && os.SameFile(sa, sb)
 }
