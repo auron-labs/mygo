@@ -644,8 +644,8 @@ rebuilt.
 The Go side reports unexpected errors and panics to Sentry when a DSN is
 configured: a DSN compiled into the build, or else `SENTRY_DSN` in the
 environment the app is launched from. With no DSN the SDK is not initialised
-and nothing is sent. Only errors are reported, with stack traces: no tracing,
-profiling, session replay or breadcrumbs. `github.com/auron-labs/mygo/framework/errorreport` wraps
+and nothing is sent. Only errors are reported, with stack traces, unless the app
+asks for tracing: no profiling or session replay. `github.com/auron-labs/mygo/framework/errorreport` wraps
 `sentry-go` and is shared with the web starter.
 
 ```sh
@@ -659,6 +659,11 @@ to it, whatever `SENTRY_DSN` says at run time.
 ```sh
 MYGO_LDFLAGS="-X github.com/auron-labs/mygo/framework/errorreport.buildDSN=https://<key>@<host>/<project>" go tool mygo build
 ```
+
+`errorreport.Init(release, errorreport.Tracing(0.1))` also samples a tenth of the
+transactions the app starts with `sentry.StartTransaction`. Home and app data
+directories are redacted from their names and their spans' descriptions and data,
+and none are sent while reporting is turned off.
 
 When a DSN is configured, the native starter shows **Send error reports** in the
 window, on by default and saved with the other preferences.

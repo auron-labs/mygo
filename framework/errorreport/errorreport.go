@@ -6,8 +6,11 @@
 package errorreport
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
+	"reflect"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -36,10 +39,28 @@ var disabled atomic.Bool
 // sets HOME and the XDG directories after package init.
 var redactor = sync.OnceValue(datadir.Redactor)
 
+// Option changes what Init starts.
+type Option func(*options)
+
+type options struct {
+	tracing    bool
+	sampleRate float64
+}
+
+// Tracing enables Sentry performance tracing, sampling transactions at
+// sampleRate (0–1).
+func Tracing(sampleRate float64) Option {
+	return func(o *options) { o.tracing, o.sampleRate = true, sampleRate }
+}
+
 // Init starts error reporting for release when a DSN is configured. It does
 // nothing without one, and leaves reporting off with an error when the DSN is
 // invalid.
-func Init(release string) error {
+func Init(release string, opts ...Option) error {
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
 	value := buildDSN
 	if value == "" {
 		value = os.Getenv(dsnEnvironment)
@@ -51,8 +72,11 @@ func Init(release string) error {
 		Dsn:     value,
 		Release: release,
 		// The SDK defaults to sending the machine's host name, which identifies the user's computer.
-		ServerName: "desktop",
-		BeforeSend: redactPaths,
+		ServerName:            "desktop",
+		BeforeSend:            redactPaths,
+		EnableTracing:         o.tracing,
+		TracesSampleRate:      o.sampleRate,
+		BeforeSendTransaction: redactTransaction,
 		// Errors get a stack trace from the SDK; this adds one to panics with a
 		// string or other non-error value, which are sent as messages.
 		AttachStacktrace: true,
@@ -69,15 +93,77 @@ func Init(release string) error {
 func redactPaths(event *sentry.Event, _ *sentry.EventHint) *sentry.Event {
 	redact := redactor()
 	event.Message = redact(event.Message)
+	event.Transaction = redact(event.Transaction)
 	for i := range event.Exception {
 		event.Exception[i].Value = redact(event.Exception[i].Value)
+	}
+	// A transaction's own description and data, or those of the span an
+	// error happened in.
+	if trace := event.Contexts["trace"]; trace != nil {
+		event.Contexts["trace"] = redactData(redact, trace)
+	}
+	for _, span := range event.Spans {
+		span.Name, span.Description = redact(span.Name), redact(span.Description)
+		span.Data = redactData(redact, span.Data)
+	}
+	// The envelope header repeats the transaction's name where it cannot be
+	// edited: a copy of the exported fields leaves the header behind.
+	if name := event.GetDynamicSamplingContext()["transaction"]; redact(name) != name {
+		clean := &sentry.Event{}
+		from, to := reflect.ValueOf(event).Elem(), reflect.ValueOf(clean).Elem()
+		for i := range from.NumField() {
+			if to.Field(i).CanSet() {
+				to.Field(i).Set(from.Field(i))
+			}
+		}
+		return clean
 	}
 	return event
 }
 
+func redactTransaction(event *sentry.Event, hint *sentry.EventHint) *sentry.Event {
+	if disabled.Load() {
+		return nil
+	}
+	return redactPaths(event, hint)
+}
+
+// redactData returns a redacted copy of a span's data, whatever its values'
+// types. Data that cannot be encoded is dropped rather than sent unredacted.
+func redactData(redact func(string) string, data map[string]any) map[string]any {
+	encoded, err := json.Marshal(data)
+	if err != nil {
+		return nil
+	}
+	var decoded map[string]any
+	decoder := json.NewDecoder(bytes.NewReader(encoded))
+	decoder.UseNumber()
+	if err := decoder.Decode(&decoded); err != nil {
+		return nil
+	}
+	redactValue(redact, decoded)
+	return decoded
+}
+
+func redactValue(redact func(string) string, value any) any {
+	switch value := value.(type) {
+	case string:
+		return redact(value)
+	case []any:
+		for i := range value {
+			value[i] = redactValue(redact, value[i])
+		}
+	case map[string]any:
+		for key := range value {
+			value[key] = redactValue(redact, value[key])
+		}
+	}
+	return value
+}
+
 // SetEnabled lets the user turn reporting off and on. Reports are on by
-// default when a DSN is configured; a disabled client sends nothing, and DSN
-// returns "" so the frontend stops too.
+// default when a DSN is configured; a disabled client sends neither errors
+// nor transactions, and DSN returns "" so the frontend stops too.
 func SetEnabled(enabled bool) { disabled.Store(!enabled) }
 
 // Configured reports whether a DSN is set, whatever the user's choice, so an
