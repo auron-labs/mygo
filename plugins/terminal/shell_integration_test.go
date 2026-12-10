@@ -464,10 +464,7 @@ func TestShellIntegrationLaunch(t *testing.T) {
 
 func TestShellIntegrationWindowsDir(t *testing.T) {
 	loadLib(t)
-	share := "/share/a b" // the host is the shell's machine
-	if runtime.GOOS == "windows" {
-		share = `\\server\share\a b`
-	}
+	share := filepath.FromSlash("//server/share/a b")
 	term, err := New(Options{Conn: newPipe()})
 	if err != nil {
 		t.Fatal(err)
@@ -478,7 +475,7 @@ func TestShellIntegrationWindowsDir(t *testing.T) {
 		{"7;file://host/d:/x", filepath.FromSlash("d:/x")},
 		{"7;file://host/home/a%20b", "/home/a b"},
 		{`9;9;C:\Users\a b`, `C:\Users\a b`},
-		{"7;file://server/share/a%20b", share},
+		{"7;file:////server/share/a%20b", share},
 	} {
 		term.Feed([]byte("\x1b]" + tt.osc + "\x1b\\"))
 		if got := term.Dir(); got != tt.want {

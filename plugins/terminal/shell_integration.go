@@ -256,7 +256,7 @@ __mygo_report_dir() {
   if [[ -n $__mygo_cygpath ]]; then
     # A drive's path (C:/x), or a share's (//server/x).
     dir=$(cygpath -m "$PWD")
-    [[ $dir == //* ]] && url=file: || url=file:///
+    [[ $dir == //* ]] && url=file:// || url=file:///
   fi
   for (( i = 0; i < ${#dir}; i++ )); do
     c=${dir:i:1}
@@ -406,7 +406,10 @@ function global:prompt {
 	}
 	$loc = $ExecutionContext.SessionState.Path.CurrentLocation
 	if ($loc.Provider.Name -eq 'FileSystem') {
-		$marks += "$e]7;$([Uri]::new($loc.ProviderPath).AbsoluteUri)$bel"
+		# A share's server goes in the path: the host is the shell's machine.
+		$uri = [Uri]::new($loc.ProviderPath)
+		$url = if ($uri.IsUnc) { 'file:////' + $uri.AbsoluteUri.Substring(7) } else { $uri.AbsoluteUri }
+		$marks += "$e]7;$url$bel"
 	}
 	if (-not $ok) { Write-Error failure -ErrorAction Ignore }
 	$user = $global:__mygo_prompt.Invoke()

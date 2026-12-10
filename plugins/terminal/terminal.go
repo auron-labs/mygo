@@ -1472,25 +1472,24 @@ func (t *Terminal) redraw() {
 }
 
 // fileURLPath returns the path of a file URL, as shells report their
-// directory (file://host/path), or s when it is not one. A Windows path's
-// URL has a slash before its drive (file:///C:/x), which it drops; on
-// Windows, one with a host and no drive is a share's (\\server\share).
-// Elsewhere the host is the shell's machine.
+// directory (file://host/path), or s when it is not one. The host is the
+// shell's machine, which may be another than this one. A Windows path's
+// URL has a slash before its drive (file:///C:/x), which it drops; a
+// share's has its server in the path (file:////server/share).
 func fileURLPath(s string) string {
 	rest, ok := strings.CutPrefix(s, "file://")
 	if !ok {
 		return s
 	}
-	var host string
 	if i := strings.IndexByte(rest, '/'); i >= 0 {
-		host, rest = rest[:i], rest[i:]
+		rest = rest[i:]
 	}
 	path := unescapePath(rest)
 	switch {
 	case len(path) >= 3 && path[0] == '/' && path[2] == ':' && ('A' <= path[1]&^0x20 && path[1]&^0x20 <= 'Z'):
 		return filepath.FromSlash(path[1:])
-	case runtime.GOOS == "windows" && host != "" && !strings.EqualFold(host, "localhost"):
-		return `\\` + host + filepath.FromSlash(path)
+	case strings.HasPrefix(path, "//"):
+		return filepath.FromSlash(path)
 	}
 	return path
 }
