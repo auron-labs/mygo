@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"image/color"
+	"math"
 	"testing"
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
@@ -34,7 +35,12 @@ func TestSidebarAppearance(t *testing.T) {
 		files, _ := tt.Find("Files")
 		heading, _ := tt.Find("Locations")
 		account, _ := tt.Find("Account")
-		if heading.Y != 0 || home.X != 12 || home.W != 196 || files.Y-home.Y-home.H != 4 || account.Y-files.Y-files.H != 12 {
+		// Native font metrics yield fractional coordinates, so allow for float32 rounding in the gaps.
+		const gapTolerance = .001
+		itemGap := files.Y - home.Y - home.H
+		sectionGap := account.Y - files.Y - files.H
+		if heading.Y != 0 || home.X != 12 || home.W != 196 ||
+			math.Abs(float64(itemGap-4)) > gapTolerance || math.Abs(float64(sectionGap-12)) > gapTolerance {
 			t.Fatalf("unexpected sidebar spacing: %v %v %v %v", heading, home, files, account)
 		}
 		blank := ui.NewTester(func() { c := ui.Current(); c.SetTheme(theme.Palette(dark)) }, 220, 300)
