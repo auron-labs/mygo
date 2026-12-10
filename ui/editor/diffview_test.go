@@ -532,8 +532,10 @@ func TestDiffViewerActiveSide(t *testing.T) {
 		t.Fatal("Run(Find) did nothing")
 	}
 	tt.Frame()
-	if !d.eds[0].find.open || d.eds[1].find.open {
-		t.Fatalf("find bars open: old %v, new %v", d.eds[0].find.open, d.eds[1].find.open)
+	// A split search lights matches on both sides, but only the new side's
+	// bar is visible. The old side is its peer, not a second visible bar.
+	if !d.eds[1].find.open || d.eds[0].find.master != &d.eds[1].find {
+		t.Fatalf("split find does not have one new-side bar: old master %p, new find %p", d.eds[0].find.master, &d.eds[1].find)
 	}
 	// Back in the new side, between the changes, Find selects the match
 	// after the caret.
@@ -786,8 +788,15 @@ func TestDiffFindQuery(t *testing.T) {
 	if got := d.FindQuery(); got != q {
 		t.Fatalf("old side FindQuery = %+v, want %+v", got, q)
 	}
+	// From the old side's caret, through the one search of both sides:
+	// its match, then on past its last to the new side's.
+	d.eds[0].setSels([]sel{d.eds[0].newSel(0, 0)}, revealNone)
 	if !d.Run(FindNext) || d.eds[0].selectedText() != "Alpha" {
 		t.Fatalf("old side FindNext selected %q, want \"Alpha\"", d.eds[0].selectedText())
+	}
+	d.eds[1].setSels([]sel{d.eds[1].newSel(0, 0)}, revealNone)
+	if !d.Run(FindNext) || d.eds[1].primary().start() != 6 || d.eds[1].selectedText() != "Alpha" {
+		t.Fatalf("old side's second FindNext selected %q on the new side, want its \"Alpha\"", d.eds[1].selectedText())
 	}
 
 	// UseSelectionForFind updates the active side's query and can be read back.
