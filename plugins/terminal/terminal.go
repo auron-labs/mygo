@@ -153,6 +153,9 @@ type Options struct {
 	// NoBlink keeps it from blinking unless a program asks it to.
 	Cursor  CursorStyle
 	NoBlink bool
+	// CursorPainter, when set, paints the cursor in place of the view's
+	// own, as an animated one does (SetCursorPainter changes it).
+	CursorPainter CursorPainter
 	// Scrollback is about how many bytes of output the terminal keeps above
 	// the screen: 10 MB when zero, none when negative.
 	Scrollback int
@@ -179,6 +182,10 @@ type Options struct {
 	// right-click-action: show the context menu when zero. A program that
 	// takes the mouse gets the click instead, unless Shift is held.
 	RightClick RightClickAction
+	// MiddleClickPaste pastes the clipboard on a middle-button press
+	// through the same path as the paste keys and clears the selection.
+	// A program that takes the mouse gets the click unless Shift is held.
+	MiddleClickPaste bool
 	// NoClipboardWrite keeps programs from writing to the clipboard (OSC
 	// 52, OSC 5522), as Ghostty's clipboard-write = deny. Writes go
 	// through unless it is set; reads are governed by ClipboardRead.
@@ -556,6 +563,9 @@ type Terminal struct {
 	// shell.
 	quoting quoting
 
+	// painterGen counts the changes of Options.CursorPainter (t.mu).
+	painterGen int
+
 	// mu guards the emulator, which the reader changes and frames read.
 	mu      sync.Mutex
 	term    *vt.Terminal
@@ -564,6 +574,10 @@ type Terminal struct {
 	events  events
 	closed  bool
 	clipOut []string // what programs copied, for the view to write
+
+	// input follows ConPTY's win32-input-mode (DEC private mode 9001),
+	// which keys are sent in while it is on (encodeWin32Key).
+	input win32InputMode
 	// prompt is guarded by mu too; shellDir is immutable after New and removed
 	// once the program exits, including a terminal closed before it starts.
 	// promptRedraws tells that the shell redraws its marked prompt on a
@@ -890,6 +904,9 @@ func (t *Terminal) write(p []byte) {
 			commands = t.prompt.feed(p)
 		}
 		t.resetLeftModes()
+		if runtime.GOOS == "windows" {
+			t.input.track(p)
+		}
 		t.term.Write(p)
 		ev, t.events = t.events, events{}
 		ev.commands = commands

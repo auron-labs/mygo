@@ -190,3 +190,19 @@ A box scrolls only the axes its overflow names: a vertical `ScrollView` with con
 - Paths: `ui/layout.go` (`arrange`, where it records `contentW` and `contentH`), `ui/scroll_axes_test.go`
 - Check: `go test -run TestScrollViewKeepsToItsAxis ./ui && go test -run TestScrollViewAxes ./onevra/components`
 - Upstream changes: prefer upstream's implementation where the check passes; drop the local one then.
+
+## Shell integration for every major shell
+
+`terminal.Options.ShellIntegration` makes zsh, bash, Git Bash, fish, PowerShell and `cmd.exe` report their directory (OSC 7, or OSC 9;9 for cmd) and mark prompts and commands (OSC 133 A–D), without modifying the user's startup files and surviving a profile sourced again; `ShellIntegrationExcept` leaves chosen shells alone, and `Dir` gives Windows paths (drives and shares) without a leading slash. Upstream integrates zsh alone.
+
+- Paths: `plugins/terminal/shell_integration.go`, `plugins/terminal/shell_integration_test.go`, `plugins/terminal/terminal.go` (`Options.ShellIntegrationExcept`, `Dir`), `docs/plugins/terminal.md`, `docs-zh/plugins/terminal.md` ("ShellIntegration")
+- Check: `go test ./plugins/terminal`
+- Upstream changes: take upstream's changes to zsh's integration into the per-shell setup and keep the other shells; prefer upstream's implementation for a shell it integrates the same way.
+
+## Slow frame reports
+
+`ui.OnSlowFrame(threshold, fn)` calls `fn` with a `ui.FrameTiming` (total and per-phase times, draw path) after any window's frame that took at least `threshold`, without `MYGO_FRAME_STATS`; frames of `ui.Render` and `ui.Recorder` are not reported. Apps report slow frames from the field with it (the framework's `errorreport`).
+
+- Paths: `ui/framestats.go` (`FrameTiming`, `OnSlowFrame`, `frameStats.quiet`, `drawPath`), `ui/engine.go` (`engine.offscreen`, `frame`), `ui/render.go`, `ui/recorder.go`, `ui/framestats_test.go`, `docs/ui/rendering.md`, `internal/uimigrate/uiapi.go` (generated: `go test ./internal/uimigrate -update`)
+- Check: `go test -run SlowFrame ./ui`
+- Upstream changes: take upstream's changes to frame stats and keep the hook; regenerate `uiapi.go` instead of resolving conflicts in it.

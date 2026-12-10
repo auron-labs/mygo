@@ -258,7 +258,8 @@ func (e *engine) popLayer(l *layer) {
 func (c *Context) showLayer(show func() bool, l *layer, fn func(root Element)) {
 	e := c.e
 	if l.from == 0 && c.parent != 0 {
-		l.from, l.fromGen = c.parent, e.n(c.parent).gen
+		from := e.kept(c.parent)
+		l.from, l.fromGen = from, e.n(from).gen
 	}
 	reactive.NewWatch(show, func(on, _ bool) {
 		if on {
@@ -650,11 +651,12 @@ func (e *engine) pressOutside(p Point) bool {
 
 // escapeLayer dismisses the topmost layer that Escape closes, and
 // reports whether there was one. A modal layer holds Escape from the
-// layers below it.
+// layers below it. An inert one (inertTree), as a popover an app still
+// draws as it closes, leaves it to the one under it.
 func (e *engine) escapeLayer() bool {
 	for i := len(e.layers) - 1; i >= 0; i-- {
 		l := e.layers[i]
-		if l.flags&layerEscape != 0 && l.dismiss != nil {
+		if l.flags&layerEscape != 0 && l.dismiss != nil && !e.inertTree(l.root) {
 			e.handle(l.dismiss)
 			return true
 		}

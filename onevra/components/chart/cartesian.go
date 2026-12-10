@@ -215,7 +215,7 @@ func plot(state *State, opts Options, kind kind, target, shown *ui.Memo[cartesia
 					return order
 				},
 				func(x, _ float32) int {
-					w := area.Bounds().W // the pointer's x is in the same, posed, units
+					w := area.LayoutBounds().W
 					if xs := geo.Peek().xs; w > 0 && len(xs) > 0 {
 						return base.Nearest(xs, x/w)
 					}
