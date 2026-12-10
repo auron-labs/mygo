@@ -292,4 +292,9 @@ func TestOSC133MirrorAid(t *testing.T) {
 	if p.atPrompt {
 		t.Fatal("mirror marks lost their prompt semantics")
 	}
+	got = feedOSC133(&p, osc133("C;cmdline=echo\\ hi")+osc133("C;"+mirrorAID)+osc133("D;0;"+mirrorAID))
+	want := []commandEvent{{running: true, line: "echo hi"}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("mirror marks during a command produced %#v, want %#v", got, want)
+	}
 }

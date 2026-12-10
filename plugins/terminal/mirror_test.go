@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"bytes"
 	"encoding/base64"
 	"fmt"
 	"math/rand/v2"
@@ -538,25 +539,38 @@ func TestMirrorNoCommandEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { m.Close(); src.Close(); dst.Close() }()
-	frame := func() {
+	frame := func() []byte {
 		t.Helper()
 		f, due := m.Frame()
 		if due {
 			t.Fatal("a synchronized update held the frame")
 		}
 		dst.Feed(f)
+		return f
 	}
 	frame()
-	src.Feed([]byte("\x1b]133;A\a$ \x1b]133;B\aecho hi"))
-	frame()
+	src.Feed([]byte("\x1b]133;A\aprompt\r\n$ \x1b]133;B\aecho hi"))
+	promptFrame := frame()
+	if !bytes.Contains(promptFrame, []byte(markEnd)) {
+		t.Fatalf("the prompt frame lacks the mirror's finish mark: %q", promptFrame)
+	}
+	src.Feed([]byte("\r\x1b]133;C;cmdline=echo\\ hi\aoutput\r\n\x1b]133;D;0\a"))
+	f := frame()
+	if !bytes.Contains(f, []byte(markOutput)) {
+		t.Fatalf("the output frame lacks the mirror's start mark: %q", f)
+	}
 	if len(got) != 0 {
 		t.Fatalf("mirror frames reported commands: %#v", got)
 	}
 	dst.mu.Lock()
 	prompt, _ := dst.term.Row(0)
+	output, _ := dst.term.Row(1)
 	dst.mu.Unlock()
 	if prompt != vt.PromptStart {
 		t.Fatalf("the mirrored prompt row is %d, want %d", prompt, vt.PromptStart)
+	}
+	if output != vt.NoPrompt {
+		t.Fatalf("the mirrored output row is %d, want %d", output, vt.NoPrompt)
 	}
 }
 
