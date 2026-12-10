@@ -76,3 +76,53 @@ func TestFrameStats(t *testing.T) {
 		t.Errorf("a fast frame logged %q", logged)
 	}
 }
+
+// OnSlowFrame tells of a frame over the threshold, by phase, with or
+// without MYGO_FRAME_STATS, which alone logs.
+func TestOnSlowFrame(t *testing.T) {
+	var logged int
+	defer func(f func(...any)) { frameLog = f }(frameLog)
+	frameLog = func(...any) { logged++ }
+	defer OnSlowFrame(0, nil)
+
+	var sleep time.Duration
+	var measured Element
+	tt := NewTester(func() {
+		measured = Box().Measure(func(_, _ float32) (float32, float32) {
+			time.Sleep(sleep)
+			return 10, 10
+		})
+	}, 200, 100)
+	tt.e.fstats = nil
+
+	var got []FrameTiming
+	record := func(f FrameTiming) { got = append(got, f) }
+	OnSlowFrame(time.Hour, record)
+	measured.Relayout()
+	tt.Frame()
+	if len(got) != 0 {
+		t.Fatalf("a fast frame called the hook: %+v", got)
+	}
+
+	sleep = 60 * time.Millisecond
+	OnSlowFrame(50*time.Millisecond, record)
+	measured.Relayout()
+	tt.Frame()
+	OnSlowFrame(0, nil)
+	if len(got) != 1 {
+		t.Fatalf("the hook was called %d times, want once", len(got))
+	}
+	f := got[0]
+	if f.Layout < sleep || f.Total < f.Animate+f.Layout+f.Paint+f.Present || f.Start.IsZero() || f.Path != "drawn in memory" {
+		t.Errorf("frame timing %+v", f)
+	}
+	if logged != 0 {
+		t.Errorf("%d frames logged without MYGO_FRAME_STATS", logged)
+	}
+
+	measured.Relayout()
+	tt.Frame()
+	if len(got) != 1 {
+		t.Error("a removed hook was called")
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/auron-labs/mygo/internal/pacing"
@@ -55,8 +56,37 @@ const (
 	phases
 )
 
-// frameStats measures a frame for MYGO_FRAME_STATS.
+// FrameTiming is how long one frame took, by phase.
+type FrameTiming struct {
+	Start                           time.Time
+	Total                           time.Duration
+	Animate, Layout, Paint, Present time.Duration
+	Path                            string // the draw path, as MYGO_FRAME_STATS reports it
+}
+
+type slowFrameHook struct {
+	threshold time.Duration
+	fn        func(FrameTiming)
+}
+
+var slowFrame atomic.Pointer[slowFrameHook]
+
+// OnSlowFrame calls fn on the UI thread after any window's frame that took
+// at least threshold. A later call replaces the earlier one; nil removes it.
+// fn should not block: it holds up the next frame.
+func OnSlowFrame(threshold time.Duration, fn func(FrameTiming)) {
+	if fn == nil {
+		slowFrame.Store(nil)
+		return
+	}
+	slowFrame.Store(&slowFrameHook{threshold, fn})
+}
+
+// frameStats measures a frame for MYGO_FRAME_STATS and OnSlowFrame.
 type frameStats struct {
+	// quiet measures the phases for OnSlowFrame alone: nothing is logged,
+	// and nothing is read that stops the world.
+	quiet       bool
 	threshold   time.Duration
 	start, last time.Time
 	laps        [phases]time.Duration
@@ -84,13 +114,16 @@ func newFrameStats(threshold time.Duration) *frameStats {
 }
 
 // begin starts measuring a frame. The methods of a nil frameStats do
-// nothing, as frames go while MYGO_FRAME_STATS is unset.
+// nothing, as frames go while MYGO_FRAME_STATS is unset and OnSlowFrame
+// never had a hook.
 func (f *frameStats) begin(e *engine) {
 	if f == nil {
 		return
 	}
-	runtime.ReadMemStats(&f.before)
-	f.layouts, f.counts = e.text.LayoutsMade(), e.stats
+	if !f.quiet {
+		runtime.ReadMemStats(&f.before)
+		f.layouts, f.counts = e.text.LayoutsMade(), e.stats
+	}
 	f.laps = [phases]time.Duration{}
 	f.start = time.Now()
 	f.last = f.start
@@ -106,13 +139,41 @@ func (f *frameStats) lap(phase int) {
 	f.last = now
 }
 
-// end logs the frame if it took longer than the threshold.
+// drawPath tells which path drew the last frame.
+func (e *engine) drawPath() string {
+	path := "not shown"
+	if p, ok := e.host.(interface{ framePath() string }); ok {
+		if fp := p.framePath(); fp != "" {
+			path = fp
+		}
+	}
+	if pacing.Uncapped {
+		// Its present waited for no refresh.
+		path += ", uncapped"
+	}
+	return path
+}
+
+// end tells OnSlowFrame's hook of a slow frame, and logs the frame if it
+// took longer than MYGO_FRAME_STATS's threshold.
 func (f *frameStats) end(e *engine) {
 	if f == nil {
 		return
 	}
 	end := time.Now()
 	total := end.Sub(f.start)
+	if h := slowFrame.Load(); h != nil && total >= h.threshold && !e.offscreen {
+		// Deferred past the log, whose counts are the frame's alone.
+		defer h.fn(FrameTiming{
+			Start: f.start, Total: total,
+			Animate: f.laps[phaseAnimate], Layout: f.laps[phaseLayout],
+			Paint: f.laps[phasePaint], Present: f.laps[phasePresent],
+			Path: e.drawPath(),
+		})
+	}
+	if f.quiet {
+		return
+	}
 	c := e.stats
 	bindings := c.Bindings - f.bindings
 	f.bindings = c.Bindings
@@ -129,16 +190,7 @@ func (f *frameStats) end(e *engine) {
 	for _, t := range f.laps {
 		other -= t
 	}
-	path := "not shown"
-	if p, ok := e.host.(interface{ framePath() string }); ok {
-		if fp := p.framePath(); fp != "" {
-			path = fp
-		}
-	}
-	if pacing.Uncapped {
-		// Its present waited for no refresh.
-		path += ", uncapped"
-	}
+	path := e.drawPath()
 	gc := "no GC"
 	if n.NumGC > m.NumGC {
 		gc = fmt.Sprintf("GC: %d cycles ended", n.NumGC-m.NumGC)

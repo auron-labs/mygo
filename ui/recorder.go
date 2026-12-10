@@ -241,6 +241,7 @@ func NewRecorder(view func(), o RecorderOptions) *Recorder {
 	}
 	h := &recordHost{clock: recordEpoch, lang: o.Locale, hz: hz}
 	e := newEngine(h)
+	e.offscreen = true
 	// A text system of its own: Recorders draw at once, each with its
 	// glyph atlases.
 	e.text = text.New()

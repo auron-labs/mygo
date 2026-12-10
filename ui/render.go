@@ -16,6 +16,7 @@ func Render(view func(), width, height int, scale float32) *image.RGBA {
 	h := &testHost{native: true, clock: time.Now()}
 	e := newEngine(h)
 	defer e.close()
+	e.offscreen = true
 	e.width, e.height, e.scale = float32(width), float32(height), scale
 	e.mount(view)
 	e.frame(h.clock)

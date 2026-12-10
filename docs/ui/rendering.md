@@ -81,6 +81,19 @@ Frames that follow each other wait for the display's next refresh, and
 present may wait for it too; to see how fast frames could come, set
 `MYGO_UNCAPPED=1` as well ([Frame pacing](#frame-pacing)).
 
+To report slow frames from an app in the field, register a hook:
+
+```go
+ui.OnSlowFrame(50*time.Millisecond, func(f ui.FrameTiming) {
+	go report(f) // f.Total, f.Animate, f.Layout, f.Paint, f.Present, f.Path
+})
+```
+
+It runs on the UI thread after any window's frame that took at least the
+threshold, with or without `MYGO_FRAME_STATS`, and measures only the time of
+each phase. A later call replaces the hook, and `nil` removes it. Frames of
+`ui.Render` and `ui.Recorder` are not reported.
+
 ## Headless and video rendering
 
 - `ui.Render(view, width, height, scale)` mounts a view, renders one frame
