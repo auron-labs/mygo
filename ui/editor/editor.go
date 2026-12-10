@@ -40,6 +40,7 @@ type options struct {
 	scrollPastEnd       bool
 	scrollMargin        int
 	autoClose           bool
+	noCommentAtEnd      bool
 	folding             bool
 	activeLine          bool
 	cursorShape         CursorShape
