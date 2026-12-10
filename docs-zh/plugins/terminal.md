@@ -76,7 +76,20 @@ term, err := terminal.New(terminal.Options{
 ```
 
 - `Command` 运行程序而不是 shell。shell 作为登录 shell（`-zsh`）运行，如同终端应用启动它，以便读取用户的配置文件：`$SHELL`，否则 macOS 上是 `/bin/zsh`，其他地方是 `/bin/sh`，Windows 上是 PowerShell。
-- `ShellIntegration: true` 启用 zsh 提示符和命令集成。临时的 `.zshenv` 会在加载用户的启动文件之前恢复原来的 `ZDOTDIR`，并在用户的提示符主题之后安装 OSC 133 提示符和命令标记。Powerlevel10k 会被要求为异步重绘和命令行发出自己的标记；空提示符的标记对会被抑制，因此只按 Enter 不是命令。当列数改变时，在重排之前按原宽度清除已标记的提示符，zsh 在 `SIGWINCH` 之后重绘它；因此右侧和多行提示符不会在回滚缓冲区中累积。命令输出和备用屏幕保留其正常的调整大小行为。用户的文件从不会被修改，临时文件在终端退出或关闭时删除，其他本地 shell 不变。使用 `Conn` 时，数据源必须提供 OSC 133 标记并在调整大小时重绘其提示符；插件不会向远程会话注入 shell 启动配置。集成默认关闭。
+- `ShellIntegration: true` 让本地 shell 在每个提示符处报告其工作目录（OSC 7，由 `Dir` 返回），标记提示符（OSC 133 A 和 B），并以退出状态标记每条命令的开始和结束（C 和 D，由 `OnCommand` 报告）。支持 zsh、bash、fish、PowerShell（`pwsh` 和 Windows PowerShell）、Git Bash 和 `cmd.exe`：
+
+  | Shell | 设置方式 |
+  |---|---|
+  | zsh | 临时的 `.zshenv` 恢复原来的 `ZDOTDIR`，加载用户的文件，并在第一个提示符处、用户的提示符主题之后安装钩子。Powerlevel10k 会被要求为异步重绘和命令行发出自己的标记。 |
+  | bash | 登录 shell 以 POSIX 模式启动，带有临时的 `ENV` 脚本，脚本退出 POSIX 模式并加载 `/etc/profile` 以及 `~/.bash_profile`、`~/.bash_login`、`~/.profile` 中第一个存在的文件；其他 bash 通过 `--rcfile` 获得该脚本，脚本加载 `~/.bashrc`。Apple 的 `/bin/bash` 在该模式下忽略 `ENV`，因此以第二种方式启动并加载登录文件。标记来自 `PROMPT_COMMAND`（串联而非替换）和 `PS0`，bash 4.4 之前则来自与用户的 trap 串联的 `DEBUG` trap。再次加载的启动文件若直接赋值 `PROMPT_COMMAND` 而非追加，会移除这些钩子：此后命令只有开始而没有结束，直到 shell 重启。 |
+  | Git Bash | 与 bash 相同。其 MSYS 目录（`/c/Users/x`）通过 `cygpath` 报告为 Windows 路径。 |
+  | fish | 通过 `XDG_DATA_DIRS` 指向临时的 vendor 配置目录，随后恢复该变量。fish 4 自己报告目录并标记提示符和命令：只补上提示符的结束。 |
+  | PowerShell | `-NoExit -EncodedCommand`，在配置文件之后运行：它包装配置文件定义的 `prompt` 函数，以及 PSReadLine 的 `PSConsoleHostReadLine`，在命令被接受时标记它。失败命令的状态在原生命令设置了 `$LASTEXITCODE` 时取该值，否则为 1。再次加载的配置文件若定义 `prompt`，会替换被包装的函数，直到 shell 重启。 |
+  | `cmd.exe` | `PROMPT`，以 Windows Terminal 的 OSC 9;9 报告目录并标记提示符。cmd 在命令之前不运行任何东西，也无法在提示符处读取状态，因此不标记命令。 |
+
+  用户的启动文件照常加载且从不被修改，用户的提示符被包装而非替换，因此提示符主题继续有效；临时文件在终端退出或关闭时删除。嵌套 shell 启动时不带集成，但 `cmd.exe` 会继承 `PROMPT`，fish 4 无论在哪里运行都会标记自己的提示符和命令；重新加载配置文件也不会安装两次。bash 和 PowerShell 通过参数集成，因此当 `Command` 自带参数时保持不变；其他程序始终不变。`ShellIntegrationExcept` 列出要保持不变的 shell（`"zsh"`、`"bash"`、`"fish"`、`"pwsh"`、`"powershell"`、`"cmd"`），供自行加载 Ghostty、iTerm2 或 VS Code 等集成的用户使用。在 Windows 上，ConPTY 从 Windows 11 24H2 和 Windows Server 2025（build 26100）起会传递这些序列；更早的版本可能丢弃它们，使 `Dir` 和 `OnCommand` 没有输出。
+
+  空提示符的标记对会被抑制，因此只按 Enter 不是命令。当列数改变时，zsh 已标记的提示符在重排之前按原宽度清除，zsh 在 `SIGWINCH` 之后重绘它；因此右侧和多行提示符不会在回滚缓冲区中累积。其他 shell 的提示符随屏幕其余部分一起重排。使用 `Conn` 时，数据源必须提供 OSC 133 标记并在调整大小时重绘其提示符；插件不会向远程会话注入 shell 启动配置。集成默认关闭。
 - `Env` 添加到环境，环境中已有 `TERM=xterm-256color`、`COLORTERM=truecolor`，在没有设置区域设置时有 `LANG=en_US.UTF-8`，如同从 Finder 启动的应用。
 - `Font` 设置字体：默认是 13 DIP 的系统等宽字体（见[字体](#字体)）。
 - `Theme` 设置颜色：前景、背景、光标及其下方文本、选择及选中文本，以及 16 色调色板；如果也设置了 `DarkTheme`，它会设置深色窗口的对应颜色（见[主题](#主题)）。`terminal.DarkTheme()` 和 `terminal.LightTheme()` 使用窗口的背景和文本颜色，配上 Visual Studio Code 的调色板；没有主题时，终端会采用窗口当前外观的主题，并随外观变化而更新。程序可以更改颜色（OSC 4、10、11、12）。
@@ -127,7 +140,7 @@ term, err := terminal.New(terminal.Options{
   ```
 - `OnClear` 在终端执行用户的清除操作前于主线程上调用：绑定到 `ActionClearScreen` 的按键和上下文菜单中的清除操作都会传入 `ClearScreen`。返回值表示是否接管操作；若接管，本地终端便不执行清除。显示服务器终端的窗口可接管操作，交由服务器端清除（见[在别处显示服务器的终端](#在别处显示服务器的终端)）。在全屏程序的屏幕上不会调用此回调。
 - `OnTitle`、`OnExit`、`OnBell`、`OnNotify` 和 `OnCommand` 在程序设置标题、结束、响铃、请求桌面通知，或 shell 开始或结束命令时，于终端的 goroutine 上运行。它们可能在显示终端的窗口存在之前运行，而窗口由 `NewWindow` 在 `New` 之后创建：使用窗口的回调会等待它，如同终端示例所做（在 `win` 之前 `<-ready`，`NewWindow` 设置 `win` 后 `close(ready)`）。`Done` 在程序退出后关闭，`ExitCode` 返回其代码（无法启动的程序为 -1）；终端随后显示“[Process exited]”（使用 `Conn` 时为“[Disconnected]”）。
-- `OnCommand` 报告 OSC 133 C 和 D：命令开始时 `running` 为 true，结束时为 false。`line` 是 shell 发送 `cmdline_url` 或 `cmdline` 参数时解码出的命令行；未发送、格式损坏或过长时为空。结束时，`exitCode` 是 shell 报告的状态；D 省略状态或状态格式损坏时为 -1；开始事件恒为 0。zsh 集成会发送输入的命令行和真实状态。C 开始或替换当前命令，其后的第一个 D 结束该命令；没有匹配或重复的 D 会被忽略。没有命令行参数的重复 C 保留当前命令行，因此提示符主题的这类重复标记不会抹掉它；格式损坏的参数不会保留。shell 退出或 `Close` 都不会合成结束事件。无论 `ShellIntegration` 是否开启，`Conn` 数据源中的标记都会被理解，因此 SSH 和终端服务器也能报告命令。这些标记只是 shell 报告的提示，不是安全边界，也不能作为关闭确认的证明：任何程序都可以写出它们。嵌套 shell、本地 shell 中的 SSH 以及 tmux 等多路复用器可能交错产生标记，单一的当前命令无法精确表示；回调报告的是上述“最新 C、第一个 D”规则的结果。
+- `OnCommand` 报告 OSC 133 C 和 D：命令开始时 `running` 为 true，结束时为 false。`line` 是 shell 发送 `cmdline_url` 或 `cmdline` 参数时解码出的命令行；未发送、格式损坏或过长时为空。结束时，`exitCode` 是 shell 报告的状态；D 省略状态或状态格式损坏时为 -1；开始事件恒为 0。zsh、fish 和 PowerShell 的集成会发送输入的命令行，bash 的不发送；它们都发送真实状态。C 开始或替换当前命令，其后的第一个 D 结束该命令；没有匹配或重复的 D 会被忽略。没有命令行参数的重复 C 保留当前命令行，因此提示符主题的这类重复标记不会抹掉它；格式损坏的参数不会保留。shell 退出或 `Close` 都不会合成结束事件。无论 `ShellIntegration` 是否开启，`Conn` 数据源中的标记都会被理解，因此 SSH 和终端服务器也能报告命令。这些标记只是 shell 报告的提示，不是安全边界，也不能作为关闭确认的证明：任何程序都可以写出它们。嵌套 shell、本地 shell 中的 SSH 以及 tmux 等多路复用器可能交错产生标记，单一的当前命令无法精确表示；回调报告的是上述“最新 C、第一个 D”规则的结果。
 - `NoExitMessage` 不写这一行，适用于自己提示程序已结束或直接关闭视图的应用：`OnExit`、`Done` 和 `ExitCode` 不受影响。
 - `OpenLink` 在主线程上接收 Command+click 打开的链接；有了它，也能接收作为文本打印的文件路径（`/abs/path`、`~/notes.md`、`./a.go`、`src/app.go:12:3`、`main.go:250`、`app.ts(12,3)`、从盘符开始的 `D:\dev\main.go` 与 `C:/Users/me/a.png`、`app.go#L12C3`、带空格且用引号括起的路径、中文行文中两侧没有空格的路径），无论文件中的位置原本怎样打印，都会以 `path:line:col` 给出，并去掉引号；相对路径相对于程序的 `Dir`。它报告是否打开了链接；它留下的超链接或 URL 会用系统打开，如同没有 `OpenLink` 时每个链接都会那样。应用可以用这种方式在自己的预览中打开远程 shell 的路径，而不是让系统在本地打开它们。
 - `OnPaste` 在按键、粘贴菜单项或次要点击触发剪贴板粘贴时于主线程上调用，参数为包含剪贴板所有格式的 `transfer.Data`。返回 true 表示接管操作，终端不再自行粘贴。驱动远程 shell 的应用可借此上传剪贴板中的文件（`d.Files()`）或图像（`d.Read(transfer.PNG)`），改用 `Paste` 粘贴远程路径：
