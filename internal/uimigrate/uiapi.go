@@ -139,12 +139,13 @@ var uiNames = set(
 	"TextUpstream", "Textf", "Theme", "ThemeValue", "Themed", "TimeInput", "Timeline",
 	"TimelineOptions", "TitleBar", "Toast", "ToastParts", "ToastViewport",
 	"ToastViewportBase", "Toggle", "ToggleBase", "ToggleGroup", "TokenField",
-	"TokenFieldElement", "Toolbar", "TooltipBase", "Touch", "TouchBegan", "TouchCanceled",
-	"TouchEnded", "TouchMoved", "TouchPhase", "Transforms", "TransformsValue", "Transition",
-	"TransitionValue", "Translation", "Tree", "TreeBase", "TreeElement", "TreeRow", "Tween",
-	"TweenPlacement", "UTF16ByteOffset", "UTF16Len", "Untrack", "Vertical", "Video",
-	"VideoDecoder", "VideoFrame", "VideoPlayer", "VideoSeeker", "View", "Watch", "WatchFunc",
-	"WebView", "WithPrevious", "YUVFormat", "YUVImage", "YUVMatrix", "ZStack",
+	"TokenFieldElement", "Toolbar", "ToolbarOverflow", "TooltipBase", "Touch", "TouchBegan",
+	"TouchCanceled", "TouchEnded", "TouchMoved", "TouchPhase", "Transforms",
+	"TransformsValue", "Transition", "TransitionValue", "Translation", "Tree", "TreeBase",
+	"TreeElement", "TreeRow", "Tween", "TweenPlacement", "UTF16ByteOffset", "UTF16Len",
+	"Untrack", "Vertical", "Video", "VideoDecoder", "VideoFrame", "VideoPlayer",
+	"VideoSeeker", "View", "Watch", "WatchFunc", "WebView", "WithPrevious", "YUVFormat",
+	"YUVImage", "YUVMatrix", "ZStack",
 )
 
 // styleNames are the names package style exports.
