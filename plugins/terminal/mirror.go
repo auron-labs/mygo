@@ -468,8 +468,8 @@ func (m *Mirror) row(out *bytes.Buffer, l line, next *line, cont bool, was vt.Ro
 const (
 	markPrompt       = "\x1b]133;A\a"
 	markContinuation = "\x1b]133;A;k=c\a"
-	markOutput       = "\x1b]133;C\a" // clears the row's mark at its first column
-	markEnd          = "\x1b]133;D\a" // out of the prompt, the row's mark kept
+	markOutput       = "\x1b]133;C;" + mirrorAID + "\a" // clears the row's mark at its first column
+	markEnd          = "\x1b]133;D;" + mirrorAID + "\a" // out of the prompt, the row's mark kept
 )
 
 // markAfter are the marks of a row from a column after its first, where

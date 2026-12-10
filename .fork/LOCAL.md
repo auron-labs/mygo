@@ -111,6 +111,14 @@ git show --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(?!/releas
 - Check: `go test ./plugins/terminal/...`
 - Upstream changes: take upstream's changes to the terminal and its pty, keeping these methods; prefer upstream's API if it adds the same.
 
+## Terminal command events
+
+`terminal.Options.OnCommand` reports shell commands from OSC 133 C and D markers, with their command lines (`cmdline` or `cmdline_url`) and finish statuses, for local shells and `Conn` sources. The zsh shell integration emits the typed command line; when Powerlevel10k emits its own integration marks, the integration uses those and suppresses only its empty-prompt C/D pair. `Mirror`'s synthetic C and D row marks carry `aid=mygo-mirror`, which the tracker suppresses as command events while retaining their prompt-row semantics.
+
+- Paths: `plugins/terminal/terminal.go` (`Options.OnCommand`, `events`, `write`, `fire`), `plugins/terminal/osc133.go`, `plugins/terminal/shell_integration.go`, `plugins/terminal/mirror.go`, their tests, `docs/plugins/terminal.md`, `docs-zh/plugins/terminal.md`
+- Check: `go test ./plugins/terminal`
+- Upstream changes: take upstream's changes to the terminal, shell integration and mirror, keeping this callback and the mirror's marker suppression; prefer upstream's API if it adds the same.
+
 ## `mygo vet` reports both checks
 
 `mygo vet` runs its native UI checks when `go vet` fails too, reports both and exits non-zero if either does.

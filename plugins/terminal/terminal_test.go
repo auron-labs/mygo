@@ -773,6 +773,60 @@ func TestForeground(t *testing.T) {
 	waitFor(t, tt, "the shell back in the foreground", func() bool { return term.Foreground() == "" })
 }
 
+func TestOnCommand(t *testing.T) {
+	loadLib(t)
+	conn := newPipe()
+	var got []commandEvent
+	var term *Terminal
+	var err error
+	term, err = New(Options{Conn: conn, OnCommand: func(running bool, line string, exitCode int) {
+		got = append(got, commandEvent{running: running, line: line, exitCode: exitCode})
+		// Callbacks run outside the emulator's lock, as OnTitle's do.
+		_ = term.Text()
+		term.Resize(80, 24)
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	term.Feed([]byte(osc133("C;cmdline_url=echo%20hi") + "out\r\n" + osc133("D;7")))
+	want := []commandEvent{{running: true, line: "echo hi"}, {line: "echo hi", exitCode: 7}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("commands = %#v, want %#v", got, want)
+	}
+	term.Close()
+	wait.For(t, "the connection to end", term.Done())
+	if !slices.Equal(got, want) {
+		t.Fatalf("closing finished the command synthetically: %#v", got)
+	}
+}
+
+func TestOnCommandProcessExitDoesNotFinish(t *testing.T) {
+	loadLib(t)
+	commands := make(chan commandEvent, 4)
+	term := shell(t, Options{
+		Command: []string{"/bin/sh", "-c", "printf '\033]133;C\a'; exit 3"},
+		OnCommand: func(running bool, line string, exitCode int) {
+			commands <- commandEvent{running: running, line: line, exitCode: exitCode}
+		},
+	})
+	wait.For(t, "the process to exit", term.Done())
+	if term.ExitCode() != 3 {
+		t.Fatalf("ExitCode = %d", term.ExitCode())
+	}
+	var got []commandEvent
+	for {
+		select {
+		case ev := <-commands:
+			got = append(got, ev)
+		default:
+			if want := []commandEvent{{running: true}}; !slices.Equal(got, want) {
+				t.Fatalf("commands = %#v, want only the start %#v", got, want)
+			}
+			return
+		}
+	}
+}
+
 func TestExit(t *testing.T) {
 	loadLib(t)
 	exited := make(chan int, 1)

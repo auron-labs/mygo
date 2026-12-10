@@ -161,18 +161,21 @@ term, err := terminal.New(terminal.Options{
   shell (`-zsh`), as terminal apps start it, so that it reads the user's
   profile: `$SHELL`, else `/bin/zsh` on macOS and `/bin/sh` elsewhere, and
   PowerShell on Windows.
-- `ShellIntegration: true` enables zsh prompt integration. A temporary
-  `.zshenv` restores the original `ZDOTDIR` before sourcing the user's startup
-  files and installs OSC 133 prompt markers after the user's prompt theme.
-  Powerlevel10k is asked to emit its own markers for asynchronous redraws.
-  When columns change, the marked prompt is cleared at its old width before
-  reflow, and zsh redraws it after `SIGWINCH`; right and multiline prompts
-  therefore do not accumulate in the scrollback. Command output and alternate
-  screens retain their normal resize behavior. The user's files are never
-  modified, temporary files are removed when the terminal exits or closes,
-  and other local shells are unchanged. With `Conn`, the source must provide
-  OSC 133 markers and redraw its prompt on resize; the plugin does not inject
-  shell startup configuration into remote sessions. Integration is off by default.
+- `ShellIntegration: true` enables zsh prompt and command integration. A
+  temporary `.zshenv` restores the original `ZDOTDIR` before sourcing the
+  user's startup files and installs OSC 133 prompt and command markers after
+  the user's prompt theme. Powerlevel10k is asked to emit its own markers for
+  asynchronous redraws and command lines; the empty prompt's marker pair is
+  suppressed, so pressing Enter alone is not a command. When columns change,
+  the marked prompt is cleared at its old width before reflow, and zsh
+  redraws it after `SIGWINCH`; right and
+  multiline prompts therefore do not accumulate in the scrollback. Command
+  output and alternate screens retain their normal resize behavior. The
+  user's files are never modified, temporary files are removed when the
+  terminal exits or closes, and other local shells are unchanged. With
+  `Conn`, the source must provide OSC 133 markers and redraw its prompt on
+  resize; the plugin does not inject shell startup configuration into remote
+  sessions. Integration is off by default.
 - `Env` adds to the environment, which has `TERM=xterm-256color`,
   `COLORTERM=truecolor`, and `LANG=en_US.UTF-8` when no locale is set, as
   for apps started from the Finder.
@@ -298,15 +301,35 @@ term, err := terminal.New(terminal.Options{
   terminal takes it, for the server's terminal to clear (see
   [A server's terminal, shown elsewhere](#a-servers-terminal-shown-elsewhere)).
   It is not asked on a full-screen program's screen.
-- `OnTitle`, `OnExit`, `OnBell` and `OnNotify` run on a goroutine of the
-  terminal when the program sets the title, ends, rings the bell or asks
-  for a desktop notification. They may run before the window that shows
-  the terminal exists, which `NewWindow` makes after `New`: callbacks
-  that use the window wait for it, as the terminal example's do (`<-ready`
-  before `win`, and `close(ready)` once `NewWindow` set `win`). `Done` is
-  closed once the program exited, and `ExitCode` returns its code (-1 for
-  a program that could not start); the terminal then shows "[Process
-  exited]" ("[Disconnected]" with `Conn`).
+- `OnTitle`, `OnExit`, `OnBell`, `OnNotify` and `OnCommand` run on a
+  goroutine of the terminal when the program sets the title, ends, rings the
+  bell, asks for a desktop notification, or the shell starts or finishes a
+  command. They may run before the window that shows the terminal exists,
+  which `NewWindow` makes after `New`: callbacks that use the window wait for
+  it, as the terminal example's do (`<-ready` before `win`, and
+  `close(ready)` once `NewWindow` set `win`). `Done` is closed once the
+  program exited, and `ExitCode` returns its code (-1 for a program that
+  could not start); the terminal then shows "[Process exited]"
+  ("[Disconnected]" with `Conn`).
+- `OnCommand` reports OSC 133 C and D: `running` is true when a command
+  starts and false when it finishes. `line` is the command line decoded from
+  the shell's `cmdline_url` or `cmdline` parameter when it sends one, and
+  empty when it does not or when the parameter is malformed or too long. On
+  finish, `exitCode` is the shell-reported status, or -1 when D omits it or
+  reports one malformed; it is zero on start. The zsh integration sends the
+  typed command line and a real status. A C starts or replaces the current
+  command, the first D after it finishes that command, and unmatched or
+  repeated D markers are ignored. A repeated C without a command-line
+  parameter keeps the current line, so prompt themes that add bare duplicate
+  markers do not erase it; a malformed parameter does not. Neither the shell
+  exiting nor `Close` synthesizes a finish. A `Conn` source's markers are
+  understood whether
+  `ShellIntegration` is on or not, so SSH and terminal servers can report
+  commands too. These markers are shell-reported hints, not a security
+  boundary or proof for close confirmation: any program can write them.
+  Nested shells, SSH inside a local shell and multiplexers such as tmux can
+  interleave markers that one current command cannot represent exactly; the
+  latest C and first D rule above is what the callback reports.
 - `NoExitMessage` leaves that line out, for an app that tells of the end
   in its own way, or closes the view: `OnExit`, `Done` and `ExitCode` are
   the same either way.
