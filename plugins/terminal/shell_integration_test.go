@@ -509,13 +509,16 @@ func shellCases() []shellCase {
 		}
 		return ""
 	}
-	bashrc := "echo startup-ok\nPS1='[$SHLVL]\\$ '\n"
+	// Sourced again, it assigns PROMPT_COMMAND over the integration's hooks.
+	bashrc := "echo startup-ok\nPS1='[$SHLVL]\\$ '\nPROMPT_COMMAND='user_prompt=1'\n"
+	// Defined again, the prompt function stays wrapped.
+	pwshPrompt := "function prompt { 'PS> ' }"
 	if runtime.GOOS == "windows" {
 		if p := look("pwsh"); p != "" {
-			cases = append(cases, shellCase{name: "pwsh", path: p, args: []string{"pwsh.exe"}, fail: "cmd /c exit 7", failAlone: "Get-Item missing", commands: true})
+			cases = append(cases, shellCase{name: "pwsh", path: p, args: []string{"pwsh.exe"}, fail: "cmd /c exit 7", failAlone: "Get-Item missing", resource: pwshPrompt, commands: true})
 		}
 		if p := look("powershell"); p != "" {
-			cases = append(cases, shellCase{name: "powershell", path: p, args: []string{"powershell.exe"}, fail: "cmd /c exit 7", failAlone: "Get-Item missing", commands: true})
+			cases = append(cases, shellCase{name: "powershell", path: p, args: []string{"powershell.exe"}, fail: "cmd /c exit 7", failAlone: "Get-Item missing", resource: pwshPrompt, commands: true})
 		}
 		cases = append(cases, shellCase{name: "cmd", path: os.Getenv("COMSPEC"), args: []string{"cmd.exe"}})
 		if p := filepath.Join(os.Getenv("ProgramFiles"), "Git", "bin", "bash.exe"); look(p) != "" {
@@ -540,7 +543,7 @@ func shellCases() []shellCase {
 		cases = append(cases, shellCase{name: "fish", path: p, args: []string{"-fish"}, files: map[string]string{".config/fish/config.fish": config}, fail: "sh -c 'exit 7'", resource: "source ~/.config/fish/config.fish", commands: true})
 	}
 	if p := look("pwsh"); p != "" {
-		cases = append(cases, shellCase{name: "pwsh", path: p, args: []string{"pwsh"}, fail: "sh -c 'exit 7'", failAlone: "Get-Item missing", commands: true})
+		cases = append(cases, shellCase{name: "pwsh", path: p, args: []string{"pwsh"}, fail: "sh -c 'exit 7'", failAlone: "Get-Item missing", resource: pwshPrompt, commands: true})
 	}
 	return cases
 }

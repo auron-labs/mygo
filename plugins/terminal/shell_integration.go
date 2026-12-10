@@ -219,9 +219,11 @@ func bashLaunch(o *pty.Options) (string, error) {
 // (D) first in PROMPT_COMMAND, so as to read its status, and the start of
 // one (C) in PS0, or a DEBUG trap before bash 4.4, which has none,
 // chained to the user's. PS1 and PS0 are marked again whenever the user's
-// PROMPT_COMMAND or files set them. Like zsh's, it ends a command at every
-// prompt: the terminal ignores an end that follows no start, as after an
-// empty line. Git Bash reports its MSYS directories as Windows paths.
+// PROMPT_COMMAND or files set them, and PROMPT_COMMAND's hooks are added
+// again when a file sourced at the prompt, such as a startup file, assigns
+// it outright. Like zsh's, it ends a command at every prompt: the terminal
+// ignores an end that follows no start, as after an empty line. Git Bash
+// reports its MSYS directories as Windows paths.
 const bashIntegration = `__mygo_login=${MYGO_TERMINAL_BASH-}
 builtin unset MYGO_TERMINAL_BASH
 if builtin shopt -oq posix; then
@@ -308,11 +310,22 @@ if (( BASH_VERSINFO[0] < 4 || BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4 )); 
   builtin eval "builtin trap -- '__mygo_preexec; $__mygo_trap"
   builtin unset __mygo_trap
 fi
-if (( BASH_VERSINFO[0] > 5 || BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] >= 1 )); then
-  PROMPT_COMMAND=(__mygo_precmd "${PROMPT_COMMAND[@]}" __mygo_prompt)
-else
-  PROMPT_COMMAND=__mygo_precmd$'\n'${PROMPT_COMMAND:+$PROMPT_COMMAND$'\n'}__mygo_prompt
-fi
+__mygo_hook() {
+  [[ ${PROMPT_COMMAND[*]-} != *__mygo_precmd* ]] || return 0
+  if (( BASH_VERSINFO[0] > 5 || BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] >= 1 )); then
+    # Assigning a string to the array replaces only its first command.
+    local cmd cmds=()
+    for cmd in "${PROMPT_COMMAND[@]}"; do
+      [[ $cmd == __mygo_prompt ]] || cmds+=("$cmd")
+    done
+    PROMPT_COMMAND=(__mygo_precmd "${cmds[@]}" __mygo_prompt)
+  else
+    PROMPT_COMMAND=__mygo_precmd$'\n'${PROMPT_COMMAND:+$PROMPT_COMMAND$'\n'}__mygo_prompt
+  fi
+}
+__mygo_hook
+# Runs as each sourced file returns; functions don't inherit it.
+[[ -n $(builtin trap -p RETURN) ]] || builtin trap __mygo_hook RETURN
 `
 
 // fishEnvironment adds fishIntegration to the vendor configuration fish
@@ -380,18 +393,18 @@ func powerShellEncode(script string) string {
 	return base64.StdEncoding.EncodeToString(b)
 }
 
-// pwshIntegration wraps the prompt function the profiles defined, to
-// report the directory (OSC 7) and the end of the last command (D), and to
-// mark the prompt (A, B); and PSReadLine's PSConsoleHostReadLine, to mark
-// a command's start (C) as it is accepted. A failed command's status is
-// $LASTEXITCODE unless it added an error record, which a native command
-// doesn't but a cmdlet does, leaving $LASTEXITCODE as it was: then 1.
-// The user's prompt sees $? as it was; a profile's strict mode would make
-// an unset $LASTEXITCODE an error. Windows PowerShell has no ` + "`e" + `.
+// pwshIntegration wraps the prompt function, to report the directory (OSC
+// 7) and the end of the last command (D), and to mark the prompt (A, B),
+// with an alias, which PowerShell runs before a function of the same name:
+// a prompt that a profile sourced again defines stays wrapped. It wraps
+// PSReadLine's PSConsoleHostReadLine to mark a command's start (C) as it
+// is accepted. A failed command's status is $LASTEXITCODE unless it added
+// an error record, which a native command doesn't but a cmdlet does,
+// leaving $LASTEXITCODE as it was: then 1. The user's prompt sees $? as it
+// was; a profile's strict mode would make an unset $LASTEXITCODE an error. Windows PowerShell has no ` + "`e" + `.
 const pwshIntegration = `$global:__mygo_running = $false
 $global:__mygo_error = $null
-$global:__mygo_prompt = $function:prompt
-function global:prompt {
+function global:__mygo_prompt {
 	$ok = $global:?
 	Set-StrictMode -Off
 	$code = $global:LASTEXITCODE
@@ -412,9 +425,10 @@ function global:prompt {
 		$marks += "$e]7;$url$bel"
 	}
 	if (-not $ok) { Write-Error failure -ErrorAction Ignore }
-	$user = $global:__mygo_prompt.Invoke()
+	$user = $function:prompt.Invoke()
 	"$marks$e]133;A$bel$user$e]133;B$bel"
 }
+Set-Alias prompt __mygo_prompt -Scope Global
 if (Test-Path Function:\PSConsoleHostReadLine) {
 	$global:__mygo_readline = $function:PSConsoleHostReadLine
 	function global:PSConsoleHostReadLine {
