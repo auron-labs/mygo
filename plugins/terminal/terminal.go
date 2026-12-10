@@ -93,7 +93,8 @@ type Options struct {
 	// cmd.exe, which reports its directory as OSC 9;9 and can mark no
 	// commands. The user's startup files are sourced normally and are never
 	// modified; the user's prompt is wrapped, not replaced, and nested
-	// shells start without the integration. bash and PowerShell are left
+	// shells start without the integration (but cmd.exe, which inherits
+	// PROMPT, and fish 4, which marks its own). bash and PowerShell are left
 	// unchanged when Command gives them arguments, which the integration's
 	// would replace. On Windows, ConPTY passes these sequences on from
 	// Windows 11 24H2 and Windows Server 2025 (build 26100); older builds
@@ -1472,18 +1473,24 @@ func (t *Terminal) redraw() {
 
 // fileURLPath returns the path of a file URL, as shells report their
 // directory (file://host/path), or s when it is not one. A Windows path's
-// URL has a slash before its drive (file:///C:/x), which it drops.
+// URL has a slash before its drive (file:///C:/x), which it drops; on
+// Windows, one with a host and no drive is a share's (\\server\share).
+// Elsewhere the host is the shell's machine.
 func fileURLPath(s string) string {
 	rest, ok := strings.CutPrefix(s, "file://")
 	if !ok {
 		return s
 	}
+	var host string
 	if i := strings.IndexByte(rest, '/'); i >= 0 {
-		rest = rest[i:]
+		host, rest = rest[:i], rest[i:]
 	}
 	path := unescapePath(rest)
-	if len(path) >= 3 && path[0] == '/' && path[2] == ':' && ('A' <= path[1]&^0x20 && path[1]&^0x20 <= 'Z') {
+	switch {
+	case len(path) >= 3 && path[0] == '/' && path[2] == ':' && ('A' <= path[1]&^0x20 && path[1]&^0x20 <= 'Z'):
 		return filepath.FromSlash(path[1:])
+	case runtime.GOOS == "windows" && host != "" && !strings.EqualFold(host, "localhost"):
+		return `\\` + host + filepath.FromSlash(path)
 	}
 	return path
 }

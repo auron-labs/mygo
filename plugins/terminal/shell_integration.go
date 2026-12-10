@@ -75,14 +75,14 @@ func writeScript(name, content string) (string, error) {
 	return dir, nil
 }
 
-// getenv returns the value of key in env, "" when it is not set.
-func getenv(env []string, key string) string {
+// lookupEnv returns the value of key in env, and whether it is set.
+func lookupEnv(env []string, key string) (string, bool) {
 	for _, kv := range slices.Backward(env) {
 		if k, v, _ := strings.Cut(kv, "="); sameEnvKey(k, key) {
-			return v
+			return v, true
 		}
 	}
-	return ""
+	return "", false
 }
 
 // setenv sets kv ("KEY=value") in env.
@@ -196,7 +196,9 @@ func bashLaunch(o *pty.Options) (string, error) {
 	script := filepath.Join(dir, "integration.bash")
 	login := strings.HasPrefix(o.Args[0], "-")
 	if login && !(runtime.GOOS == "darwin" && o.Path == "/bin/bash") {
-		o.Env = setenv(o.Env, "MYGO_TERMINAL_ENV="+getenv(o.Env, "ENV"))
+		if env, ok := lookupEnv(o.Env, "ENV"); ok {
+			o.Env = setenv(o.Env, "MYGO_TERMINAL_ENV="+env)
+		}
 		o.Env = setenv(o.Env, "ENV="+script)
 		o.Args = []string{o.Args[0], "--posix"}
 	} else {
@@ -213,16 +215,20 @@ func bashLaunch(o *pty.Options) (string, error) {
 
 // bashIntegration restores what starting bash this way changed and reads
 // the user's startup files as bash would have, then marks the prompt (A,
-// B) in PS1, reports the directory (OSC 7) and the end of a command (D)
-// first in PROMPT_COMMAND, so as to read its status, and the start of one
-// (C) in PS0, or a DEBUG trap before bash 4.4, which has none. PS1 and PS0
-// are marked again whenever the user's PROMPT_COMMAND or files set them.
-// Git Bash reports its MSYS directories as Windows paths.
-const bashIntegration = `__mygo_login=$MYGO_TERMINAL_BASH
-builtin unset MYGO_TERMINAL_BASH ENV
-[[ -z $MYGO_TERMINAL_ENV ]] || builtin export ENV=$MYGO_TERMINAL_ENV
-builtin unset MYGO_TERMINAL_ENV
+// B) in PS1, reports the directory (OSC 7) and the end of the last command
+// (D) first in PROMPT_COMMAND, so as to read its status, and the start of
+// one (C) in PS0, or a DEBUG trap before bash 4.4, which has none,
+// chained to the user's. PS1 and PS0 are marked again whenever the user's
+// PROMPT_COMMAND or files set them. Like zsh's, it ends a command at every
+// prompt: the terminal ignores an end that follows no start, as after an
+// empty line. Git Bash reports its MSYS directories as Windows paths.
+const bashIntegration = `__mygo_login=${MYGO_TERMINAL_BASH-}
+builtin unset MYGO_TERMINAL_BASH
 if builtin shopt -oq posix; then
+  # Started in POSIX mode to read this file as ENV.
+  builtin unset ENV
+  [[ -z ${MYGO_TERMINAL_ENV+x} ]] || builtin export ENV=$MYGO_TERMINAL_ENV
+  builtin unset MYGO_TERMINAL_ENV
   builtin set +o posix
   builtin shopt -u inherit_errexit 2>/dev/null
   [[ $HISTFILE != "$HOME/.sh_history" ]] || HISTFILE=$HOME/.bash_history
@@ -237,58 +243,70 @@ else
 fi
 builtin unset __mygo_login __mygo_file
 
-__mygo_running=
+__mygo_started=
 __mygo_ready=
 __mygo_dir=
 __mygo_url=
 __mygo_cygpath=
 [[ $OSTYPE != msys && $OSTYPE != cygwin ]] || ! builtin type -P cygpath >/dev/null || __mygo_cygpath=1
-__mygo_ps0=$'\e]133;C\a''${__mygo_running:0:$((__mygo_running=1,0))}'
+__mygo_ps0=$'\e]133;C\a'
 
 __mygo_report_dir() {
-  local LC_ALL=C dir=$PWD c i
-  [[ -z $__mygo_cygpath ]] || dir=/$(cygpath -m "$PWD")
-  __mygo_url=
+  local LC_ALL=C dir=$PWD url=file://$HOSTNAME c i
+  if [[ -n $__mygo_cygpath ]]; then
+    # A drive's path (C:/x), or a share's (//server/x).
+    dir=$(cygpath -m "$PWD")
+    [[ $dir == //* ]] && url=file: || url=file:///
+  fi
   for (( i = 0; i < ${#dir}; i++ )); do
     c=${dir:i:1}
     case $c in
-      [-/._~:A-Za-z0-9]) __mygo_url+=$c ;;
-      *) builtin printf -v c '%%%02X' "'$c"; __mygo_url+=$c ;;
+      [-/._~:A-Za-z0-9]) url+=$c ;;
+      *) builtin printf -v c '%%%02X' "'$c"; url+=$c ;;
     esac
   done
+  __mygo_url=$url
 }
 __mygo_precmd() {
   local code=$?
-  if [[ -n $__mygo_running ]]; then
-    __mygo_running=
-    builtin printf '\e]133;D;%d\a' "$code"
-  fi
+  [[ -z $__mygo_started ]] || builtin printf '\e]133;D;%d\a' "$code"
+  __mygo_started=1
   if [[ $PWD != "$__mygo_dir" ]]; then
     __mygo_dir=$PWD
     __mygo_report_dir
   fi
-  builtin printf '\e]7;file://%s%s\a' "$HOSTNAME" "$__mygo_url"
+  builtin printf '\e]7;%s\a' "$__mygo_url"
   return $code
 }
 __mygo_prompt() {
   local code=$?
-  [[ $PS1 == *'133;A'* ]] || PS1='\[\e]133;A\a\]'$PS1'\[\e]133;B\a\]'
+  [[ ${PS1-} == *'133;A'* ]] || PS1='\[\e]133;A\a\]'${PS1-}'\[\e]133;B\a\]'
   if [[ -n $__mygo_ps0 ]]; then
-    [[ $PS0 == *'133;C'* ]] || PS0=$__mygo_ps0$PS0
+    [[ ${PS0-} == *'133;C'* ]] || PS0=$__mygo_ps0${PS0-}
   else
     __mygo_ready=1
   fi
   return $code
 }
+# The status it returns is the one the user's trap sees; the trap's is its
+# last command's, which with extdebug skips the command when not 0. With
+# functrace (set -T, extdebug) the trap runs in functions and subshells
+# too: only the command line's own commands start one.
 __mygo_preexec() {
-  [[ -n $__mygo_ready && -z ${COMP_LINE-} ]] || return
-  __mygo_ready=
-  __mygo_running=1
-  builtin printf '\e]133;C\a'
+  local code=$?
+  if [[ -n $__mygo_ready && -z ${COMP_LINE-} ]] && (( ${#FUNCNAME[@]} == 1 && BASH_SUBSHELL == 0 )); then
+    __mygo_ready=
+    builtin printf '\e]133;C\a'
+  fi
+  return $code
 }
 if (( BASH_VERSINFO[0] < 4 || BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4 )); then
   __mygo_ps0=
-  [[ -n $(builtin trap -p DEBUG) ]] || builtin trap __mygo_preexec DEBUG
+  __mygo_trap=$(builtin trap -p DEBUG)
+  __mygo_trap=${__mygo_trap:-"trap -- ':' DEBUG"}
+  __mygo_trap=${__mygo_trap#"trap -- '"}
+  builtin eval "builtin trap -- '__mygo_preexec; $__mygo_trap"
+  builtin unset __mygo_trap
 fi
 if (( BASH_VERSINFO[0] > 5 || BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] >= 1 )); then
   PROMPT_COMMAND=(__mygo_precmd "${PROMPT_COMMAND[@]}" __mygo_prompt)
@@ -304,7 +322,7 @@ func fishEnvironment(env []string) ([]string, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	dirs := getenv(env, "XDG_DATA_DIRS")
+	dirs, _ := lookupEnv(env, "XDG_DATA_DIRS")
 	env = setenv(env, "MYGO_TERMINAL_XDG_DATA_DIRS="+dirs)
 	if dirs == "" {
 		dirs = "/usr/local/share:/usr/share" // the default, which setting it replaces
@@ -363,12 +381,15 @@ func powerShellEncode(script string) string {
 }
 
 // pwshIntegration wraps the prompt function the profiles defined, to
-// report the directory (OSC 7) and the end of the last command (D), from
-// $? and $LASTEXITCODE, and to mark the prompt (A, B); and PSReadLine's
-// PSConsoleHostReadLine, to mark a command's start (C) as it is accepted.
+// report the directory (OSC 7) and the end of the last command (D), and to
+// mark the prompt (A, B); and PSReadLine's PSConsoleHostReadLine, to mark
+// a command's start (C) as it is accepted. A failed command's status is
+// $LASTEXITCODE unless it added an error record, which a native command
+// doesn't but a cmdlet does, leaving $LASTEXITCODE as it was: then 1.
 // The user's prompt sees $? as it was; a profile's strict mode would make
 // an unset $LASTEXITCODE an error. Windows PowerShell has no ` + "`e" + `.
 const pwshIntegration = `$global:__mygo_running = $false
+$global:__mygo_error = $null
 $global:__mygo_prompt = $function:prompt
 function global:prompt {
 	$ok = $global:?
@@ -379,7 +400,8 @@ function global:prompt {
 	$marks = ''
 	if ($global:__mygo_running) {
 		$global:__mygo_running = $false
-		$exit = if ($ok) { 0 } elseif ($code) { $code } else { 1 }
+		$failed = $Error.Count -and -not [object]::ReferenceEquals($Error[0], $global:__mygo_error)
+		$exit = if ($ok) { 0 } elseif ($code -and -not $failed) { $code } else { 1 }
 		$marks += "$e]133;D;$exit$bel"
 	}
 	$loc = $ExecutionContext.SessionState.Path.CurrentLocation
@@ -396,6 +418,7 @@ if (Test-Path Function:\PSConsoleHostReadLine) {
 		$line = [string]$global:__mygo_readline.Invoke()
 		if ($line.Trim()) {
 			$global:__mygo_running = $true
+			$global:__mygo_error = if ($Error.Count) { $Error[0] }
 			$cmdline = if ($line.Length -le 4096) { ';cmdline_url=' + [Uri]::EscapeDataString($line) } else { '' }
 			[Console]::Write("$([char]27)]133;C$cmdline$([char]7)")
 		}
@@ -409,7 +432,7 @@ if (Test-Path Function:\PSConsoleHostReadLine) {
 // cannot be made of) and mark the prompt (A, B). cmd runs nothing before
 // a command nor reads its status at the prompt: it marks no commands.
 func cmdEnvironment(env []string) []string {
-	prompt := getenv(env, "PROMPT")
+	prompt, _ := lookupEnv(env, "PROMPT")
 	if strings.Contains(prompt, "133;A") {
 		return env
 	}

@@ -170,17 +170,19 @@ term, err := terminal.New(terminal.Options{
   | Shell | How it is set up |
   |---|---|
   | zsh | A temporary `.zshenv` restores the original `ZDOTDIR`, sources the user's files, and installs the hooks at the first prompt, after the user's prompt theme. Powerlevel10k is asked to emit its own markers for asynchronous redraws and command lines. |
-  | bash | A login shell starts in POSIX mode with a temporary `ENV` script, which leaves POSIX mode and sources `/etc/profile` and the first of `~/.bash_profile`, `~/.bash_login` and `~/.profile`; any other bash gets it as `--rcfile`, which sources `~/.bashrc`. Apple's `/bin/bash`, which ignores `ENV` there, starts the second way and sources the login files. Markers come from `PROMPT_COMMAND` (chained, not replaced) and `PS0`, or a `DEBUG` trap before bash 4.4. |
+  | bash | A login shell starts in POSIX mode with a temporary `ENV` script, which leaves POSIX mode and sources `/etc/profile` and the first of `~/.bash_profile`, `~/.bash_login` and `~/.profile`; any other bash gets it as `--rcfile`, which sources `~/.bashrc`. Apple's `/bin/bash`, which ignores `ENV` there, starts the second way and sources the login files. Markers come from `PROMPT_COMMAND` (chained, not replaced) and `PS0`, or before bash 4.4 a `DEBUG` trap, chained to the user's. A startup file sourced again that assigns `PROMPT_COMMAND` outright, rather than adding to it, drops the hooks: commands then start without finishing until the shell restarts. |
   | Git Bash | As bash. Its MSYS directories (`/c/Users/x`) are reported as Windows paths, through `cygpath`. |
   | fish | A temporary vendor configuration directory, through `XDG_DATA_DIRS`, which it restores. fish 4 reports its directory and marks prompts and commands itself: only the prompt's end is added. |
-  | PowerShell | `-NoExit -EncodedCommand`, which runs after the profiles: it wraps the `prompt` function they define, and PSReadLine's `PSConsoleHostReadLine` to mark a command as it is accepted. The exit status comes from `$?` and `$LASTEXITCODE`. A profile sourced again that defines `prompt` replaces the wrapped one until the shell restarts. |
+  | PowerShell | `-NoExit -EncodedCommand`, which runs after the profiles: it wraps the `prompt` function they define, and PSReadLine's `PSConsoleHostReadLine` to mark a command as it is accepted. A failed command's status is `$LASTEXITCODE` when a native command set it, else 1. A profile sourced again that defines `prompt` replaces the wrapped one until the shell restarts. |
   | `cmd.exe` | `PROMPT`, which reports the directory as Windows Terminal's OSC 9;9 and marks the prompt. cmd runs nothing before a command and cannot read its status at the prompt, so it marks no commands. |
 
   The user's startup files are sourced normally and never modified, the
   user's prompt is wrapped rather than replaced, so prompt themes keep
   working, and temporary files are removed when the terminal exits or
-  closes. Nested shells start without the integration, and re-sourcing a
-  profile does not install it twice. bash and PowerShell
+  closes. Nested shells start without the integration, except `cmd.exe`,
+  which inherits `PROMPT`, and fish 4, which marks its own prompts and
+  commands wherever it runs; re-sourcing a profile does not install it
+  twice. bash and PowerShell
   are integrated through their arguments, so they are left unchanged when
   `Command` gives them arguments of its own; other programs are always
   unchanged. `ShellIntegrationExcept` names shells to leave alone (`"zsh"`,

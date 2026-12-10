@@ -81,13 +81,13 @@ term, err := terminal.New(terminal.Options{
   | Shell | 设置方式 |
   |---|---|
   | zsh | 临时的 `.zshenv` 恢复原来的 `ZDOTDIR`，加载用户的文件，并在第一个提示符处、用户的提示符主题之后安装钩子。Powerlevel10k 会被要求为异步重绘和命令行发出自己的标记。 |
-  | bash | 登录 shell 以 POSIX 模式启动，带有临时的 `ENV` 脚本，脚本退出 POSIX 模式并加载 `/etc/profile` 以及 `~/.bash_profile`、`~/.bash_login`、`~/.profile` 中第一个存在的文件；其他 bash 通过 `--rcfile` 获得该脚本，脚本加载 `~/.bashrc`。Apple 的 `/bin/bash` 在该模式下忽略 `ENV`，因此以第二种方式启动并加载登录文件。标记来自 `PROMPT_COMMAND`（串联而非替换）和 `PS0`，bash 4.4 之前则来自 `DEBUG` trap。 |
+  | bash | 登录 shell 以 POSIX 模式启动，带有临时的 `ENV` 脚本，脚本退出 POSIX 模式并加载 `/etc/profile` 以及 `~/.bash_profile`、`~/.bash_login`、`~/.profile` 中第一个存在的文件；其他 bash 通过 `--rcfile` 获得该脚本，脚本加载 `~/.bashrc`。Apple 的 `/bin/bash` 在该模式下忽略 `ENV`，因此以第二种方式启动并加载登录文件。标记来自 `PROMPT_COMMAND`（串联而非替换）和 `PS0`，bash 4.4 之前则来自与用户的 trap 串联的 `DEBUG` trap。再次加载的启动文件若直接赋值 `PROMPT_COMMAND` 而非追加，会移除这些钩子：此后命令只有开始而没有结束，直到 shell 重启。 |
   | Git Bash | 与 bash 相同。其 MSYS 目录（`/c/Users/x`）通过 `cygpath` 报告为 Windows 路径。 |
   | fish | 通过 `XDG_DATA_DIRS` 指向临时的 vendor 配置目录，随后恢复该变量。fish 4 自己报告目录并标记提示符和命令：只补上提示符的结束。 |
-  | PowerShell | `-NoExit -EncodedCommand`，在配置文件之后运行：它包装配置文件定义的 `prompt` 函数，以及 PSReadLine 的 `PSConsoleHostReadLine`，在命令被接受时标记它。退出状态来自 `$?` 和 `$LASTEXITCODE`。再次加载的配置文件若定义 `prompt`，会替换被包装的函数，直到 shell 重启。 |
+  | PowerShell | `-NoExit -EncodedCommand`，在配置文件之后运行：它包装配置文件定义的 `prompt` 函数，以及 PSReadLine 的 `PSConsoleHostReadLine`，在命令被接受时标记它。失败命令的状态在原生命令设置了 `$LASTEXITCODE` 时取该值，否则为 1。再次加载的配置文件若定义 `prompt`，会替换被包装的函数，直到 shell 重启。 |
   | `cmd.exe` | `PROMPT`，以 Windows Terminal 的 OSC 9;9 报告目录并标记提示符。cmd 在命令之前不运行任何东西，也无法在提示符处读取状态，因此不标记命令。 |
 
-  用户的启动文件照常加载且从不被修改，用户的提示符被包装而非替换，因此提示符主题继续有效；临时文件在终端退出或关闭时删除。嵌套 shell 启动时不带集成，重新加载配置文件也不会安装两次。bash 和 PowerShell 通过参数集成，因此当 `Command` 自带参数时保持不变；其他程序始终不变。`ShellIntegrationExcept` 列出要保持不变的 shell（`"zsh"`、`"bash"`、`"fish"`、`"pwsh"`、`"powershell"`、`"cmd"`），供自行加载 Ghostty、iTerm2 或 VS Code 等集成的用户使用。在 Windows 上，ConPTY 从 Windows 11 24H2 和 Windows Server 2025（build 26100）起会传递这些序列；更早的版本可能丢弃它们，使 `Dir` 和 `OnCommand` 没有输出。
+  用户的启动文件照常加载且从不被修改，用户的提示符被包装而非替换，因此提示符主题继续有效；临时文件在终端退出或关闭时删除。嵌套 shell 启动时不带集成，但 `cmd.exe` 会继承 `PROMPT`，fish 4 无论在哪里运行都会标记自己的提示符和命令；重新加载配置文件也不会安装两次。bash 和 PowerShell 通过参数集成，因此当 `Command` 自带参数时保持不变；其他程序始终不变。`ShellIntegrationExcept` 列出要保持不变的 shell（`"zsh"`、`"bash"`、`"fish"`、`"pwsh"`、`"powershell"`、`"cmd"`），供自行加载 Ghostty、iTerm2 或 VS Code 等集成的用户使用。在 Windows 上，ConPTY 从 Windows 11 24H2 和 Windows Server 2025（build 26100）起会传递这些序列；更早的版本可能丢弃它们，使 `Dir` 和 `OnCommand` 没有输出。
 
   空提示符的标记对会被抑制，因此只按 Enter 不是命令。当列数改变时，zsh 已标记的提示符在重排之前按原宽度清除，zsh 在 `SIGWINCH` 之后重绘它；因此右侧和多行提示符不会在回滚缓冲区中累积。其他 shell 的提示符随屏幕其余部分一起重排。使用 `Conn` 时，数据源必须提供 OSC 133 标记并在调整大小时重绘其提示符；插件不会向远程会话注入 shell 启动配置。集成默认关闭。
 - `Env` 添加到环境，环境中已有 `TERM=xterm-256color`、`COLORTERM=truecolor`，在没有设置区域设置时有 `LANG=en_US.UTF-8`，如同从 Finder 启动的应用。

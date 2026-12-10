@@ -393,6 +393,7 @@ func TestShellIntegrationCloseBeforeStart(t *testing.T) {
 }
 
 func TestShellIntegrationLaunch(t *testing.T) {
+	getenv := func(env []string, key string) string { v, _ := lookupEnv(env, key); return v }
 	for _, tt := range []struct {
 		name   string
 		path   string
@@ -415,6 +416,9 @@ func TestShellIntegrationLaunch(t *testing.T) {
 			if !slices.Equal(o.Args, []string{"bash", "--rcfile", filepath.ToSlash(filepath.Join(dir, "integration.bash"))}) ||
 				getenv(o.Env, "ENV") != "user-env" || getenv(o.Env, "MYGO_TERMINAL_BASH") != "" {
 				t.Errorf("bash: %q %q", o.Args, o.Env)
+			}
+			if _, ok := lookupEnv(o.Env, "MYGO_TERMINAL_ENV"); ok {
+				t.Errorf("bash saved an ENV it keeps: %q", o.Env)
 			}
 		}},
 		{"bash with arguments", "/usr/local/bin/bash", []string{"bash", "--norc"}, nil, nil},
@@ -460,6 +464,10 @@ func TestShellIntegrationLaunch(t *testing.T) {
 
 func TestShellIntegrationWindowsDir(t *testing.T) {
 	loadLib(t)
+	share := "/share/a b" // the host is the shell's machine
+	if runtime.GOOS == "windows" {
+		share = `\\server\share\a b`
+	}
 	term, err := New(Options{Conn: newPipe()})
 	if err != nil {
 		t.Fatal(err)
@@ -470,6 +478,7 @@ func TestShellIntegrationWindowsDir(t *testing.T) {
 		{"7;file://host/d:/x", filepath.FromSlash("d:/x")},
 		{"7;file://host/home/a%20b", "/home/a b"},
 		{`9;9;C:\Users\a b`, `C:\Users\a b`},
+		{"7;file://server/share/a%20b", share},
 	} {
 		term.Feed([]byte("\x1b]" + tt.osc + "\x1b\\"))
 		if got := term.Dir(); got != tt.want {
@@ -487,6 +496,8 @@ type shellCase struct {
 	args  []string
 	files map[string]string
 	fail  string // a command that exits with 7
+	// failAlone fails without a status of its own, after fail.
+	failAlone string
 	// resource sources the startup files again, nested starts the shell
 	// within itself, and nestedPrompt is the nested shell's prompt.
 	resource, nested, nestedPrompt string
@@ -504,10 +515,10 @@ func shellCases() []shellCase {
 	bashrc := "echo startup-ok\nPS1='[$SHLVL]\\$ '\n"
 	if runtime.GOOS == "windows" {
 		if p := look("pwsh"); p != "" {
-			cases = append(cases, shellCase{name: "pwsh", path: p, args: []string{"pwsh.exe"}, fail: "cmd /c exit 7", commands: true})
+			cases = append(cases, shellCase{name: "pwsh", path: p, args: []string{"pwsh.exe"}, fail: "cmd /c exit 7", failAlone: "Get-Item missing", commands: true})
 		}
 		if p := look("powershell"); p != "" {
-			cases = append(cases, shellCase{name: "powershell", path: p, args: []string{"powershell.exe"}, fail: "cmd /c exit 7", commands: true})
+			cases = append(cases, shellCase{name: "powershell", path: p, args: []string{"powershell.exe"}, fail: "cmd /c exit 7", failAlone: "Get-Item missing", commands: true})
 		}
 		cases = append(cases, shellCase{name: "cmd", path: os.Getenv("COMSPEC"), args: []string{"cmd.exe"}})
 		if p := filepath.Join(os.Getenv("ProgramFiles"), "Git", "bin", "bash.exe"); look(p) != "" {
@@ -518,21 +529,21 @@ func shellCases() []shellCase {
 	if p := look("bash"); p != "" {
 		cases = append(cases,
 			shellCase{name: "bash login", path: p, args: []string{"-bash"}, files: map[string]string{".bash_profile": bashrc, ".bashrc": "PS1='[$SHLVL]\\$ '\n"}, fail: "(exit 7)", resource: "source ~/.bash_profile", nested: "bash", nestedPrompt: "[2]$ ", commands: true},
-			shellCase{name: "bash", path: p, args: []string{"bash"}, files: map[string]string{".bashrc": bashrc}, fail: "(exit 7)", resource: "source ~/.bashrc", nested: "bash", nestedPrompt: "[2]$ ", commands: true})
+			shellCase{name: "bash", path: p, args: []string{"bash"}, files: map[string]string{".bashrc": "set -u\n" + bashrc}, fail: "(exit 7)", resource: "source ~/.bashrc", nested: "bash", nestedPrompt: "[2]$ ", commands: true})
 	}
 	if runtime.GOOS == "darwin" && look("bash") != "/bin/bash" {
 		// Apple's bash 3.2, which starts otherwise and marks commands with a DEBUG trap.
-		cases = append(cases, shellCase{name: "apple bash login", path: "/bin/bash", args: []string{"-bash"}, files: map[string]string{".bash_profile": bashrc, ".bashrc": "PS1='[$SHLVL]\\$ '\n"}, fail: "(exit 7)", resource: "source ~/.bash_profile", nested: "/bin/bash", nestedPrompt: "[2]$ ", commands: true})
+		cases = append(cases, shellCase{name: "apple bash login", path: "/bin/bash", args: []string{"-bash"}, files: map[string]string{".bash_profile": bashrc + "trap 'user_trap=1' DEBUG\n", ".bashrc": "PS1='[$SHLVL]\\$ '\n"}, fail: "(exit 7)", resource: "source ~/.bash_profile", nested: "/bin/bash", nestedPrompt: "[2]$ ", commands: true})
 	}
 	if p := look("zsh"); p != "" {
 		cases = append(cases, shellCase{name: "zsh", path: p, args: []string{"-zsh"}, files: map[string]string{".zshrc": "echo startup-ok\nPROMPT='[%L]%# '\n"}, fail: "(exit 7)", resource: "source ~/.zshrc", nested: "zsh", nestedPrompt: "[2]% ", commands: true})
 	}
 	if p := look("fish"); p != "" {
 		config := "echo startup-ok\nfunction fish_prompt; echo -n \"[$SHLVL]> \"; end\n"
-		cases = append(cases, shellCase{name: "fish", path: p, args: []string{"-fish"}, files: map[string]string{".config/fish/config.fish": config}, fail: "sh -c 'exit 7'", resource: "source ~/.config/fish/config.fish", nested: "fish", nestedPrompt: "[2]> ", commands: true})
+		cases = append(cases, shellCase{name: "fish", path: p, args: []string{"-fish"}, files: map[string]string{".config/fish/config.fish": config}, fail: "sh -c 'exit 7'", resource: "source ~/.config/fish/config.fish", commands: true})
 	}
 	if p := look("pwsh"); p != "" {
-		cases = append(cases, shellCase{name: "pwsh", path: p, args: []string{"pwsh"}, fail: "sh -c 'exit 7'", commands: true})
+		cases = append(cases, shellCase{name: "pwsh", path: p, args: []string{"pwsh"}, fail: "sh -c 'exit 7'", failAlone: "Get-Item missing", commands: true})
 	}
 	return cases
 }
@@ -648,6 +659,9 @@ func TestShellIntegrationShells(t *testing.T) {
 				}
 			}()
 			wait.Until(t, "the first prompt", func() bool { return slices.Contains(marks(s.output()), "B") })
+			if strings.Contains(s.output(), "unbound variable") {
+				t.Fatal("the integration read an unset variable")
+			}
 			if c.files != nil && strings.Count(s.output(), "startup-ok") != 1 {
 				t.Fatal("the startup files did not run exactly once")
 			}
@@ -657,6 +671,10 @@ func TestShellIntegrationShells(t *testing.T) {
 				s.enter(t, c.fail)
 			}
 			want := []string{"A", "B", "C", "D;0", "A", "B", "C", "D;7", "A", "B"}
+			if c.failAlone != "" {
+				s.enter(t, c.failAlone)
+				want = append(want, "C", "D;1", "A", "B")
+			}
 			if c.resource != "" {
 				s.enter(t, c.resource)
 				s.enter(t, "cd ..")
@@ -686,8 +704,7 @@ func TestShellIntegrationShells(t *testing.T) {
 			}
 			wait.Until(t, "the nested prompt", func() bool { return strings.Contains(s.output(), c.nestedPrompt) })
 			s.enter(t, "exit")
-			nested := marks(s.output())[before:]
-			if len(nested) == 0 || nested[0] != "C" || slices.Index(nested, "B") != len(nested)-1 {
+			if nested := marks(s.output())[before:]; !slices.Equal(nested, []string{"C", "D;0", "A", "B"}) {
 				t.Fatalf("the nested shell's marks = %q, want the outer command's alone", nested)
 			}
 		})
