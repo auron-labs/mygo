@@ -818,11 +818,13 @@ func (h *windowHost) mount() {
 // capture renders the last frame in memory.
 func (h *windowHost) capture() (int, int, []byte) {
 	h.mount()
-	if h.last != nil && (h.e.atlasesMoved() || h.e.n(h.e.root).fleeting) {
+	if h.last != nil && (h.e.atlasesMoved() || h.e.atlasesWritten() || h.e.n(h.e.root).fleeting) {
 		// Another window made room in the glyph atlases since the last
-		// frame painted: its glyphs are elsewhere now (#1920). Or the
-		// frame drew masks for itself alone, which the next frame of any
-		// window draws over.
+		// frame painted, so its glyphs are elsewhere now (#1920), or drew
+		// in them, maybe over the masks the frame drew for the first time
+		// (#750). Or the frame drew masks for itself alone, which the next
+		// frame of any window draws over. A capture is rare: paint the
+		// frame again.
 		h.e.markAll(dirtyPaint)
 	}
 	if h.last == nil || h.e.dirty() {
