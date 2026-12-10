@@ -1,6 +1,7 @@
 package errorreport
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -291,5 +292,52 @@ func TestDisabledReportingSendsNothing(t *testing.T) {
 	Flush()
 	if sent := events.all(); !strings.Contains(sent, "while on") || strings.Contains(sent, "while off") {
 		t.Fatalf("after re-enabling, sent = %q", sent)
+	}
+}
+
+func TestTracingDeliversRedactedTransactions(t *testing.T) {
+	reset(t)
+	events := &collector{}
+	server := httptest.NewServer(events)
+	t.Cleanup(server.Close)
+	t.Setenv(dsnEnvironment, fmt.Sprintf("http://public@%s/42", server.Listener.Addr()))
+	if err := Init("1.2.3", Tracing(1)); err != nil {
+		t.Fatal(err)
+	}
+	// The transaction stays on the hub's scope after it finishes.
+	sentry.PushScope()
+	t.Cleanup(sentry.PopScope)
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	private := filepath.Join(home, "data", "app.db")
+
+	transaction := sentry.StartTransaction(context.Background(), "open "+private)
+	transaction.Description = "describe " + private
+	transaction.SetData("file", []string{private})
+	span := transaction.StartChild("db.query", sentry.WithDescription("read "+private))
+	span.SetData("failure", map[string]string{"path": private})
+	Capture(errors.New("failed mid-transaction"), "op", "component")
+	span.Finish()
+	transaction.Finish()
+	Flush()
+
+	sent := events.all()
+	// Stack frames name the build machine's files; only the data directory is the user's.
+	if strings.Contains(sent, filepath.Join(home, "data")) {
+		t.Errorf("delivered events contain a path in the home directory:\n%s", sent)
+	}
+	for _, want := range []string{`"type":"transaction"`, `"transaction":"open ~`, "describe ~", "read ~", `"file":["~`, `"path":"~`, "failed mid-transaction"} {
+		if !strings.Contains(sent, want) {
+			t.Errorf("delivered events do not contain %q:\n%s", want, sent)
+		}
+	}
+
+	SetEnabled(false)
+	sentry.StartTransaction(context.Background(), "while disabled").Finish()
+	sentry.Flush(flushTimeout)
+	if strings.Contains(events.all(), "while disabled") {
+		t.Error("a transaction was sent while reporting is off")
 	}
 }

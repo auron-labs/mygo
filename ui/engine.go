@@ -451,9 +451,13 @@ type engine struct {
 	// hitLift is the element flying with a Match that hit testing looks
 	// in, which it skips elsewhere (lifter).
 	hitLift nodeID
-	// fstats measures frames for MYGO_FRAME_STATS, nil while it is unset.
-	fstats  *frameStats
-	gesture pointerGesture
+	// fstats measures frames for MYGO_FRAME_STATS and OnSlowFrame, nil
+	// while neither asked.
+	fstats *frameStats
+	// offscreen draws no window's frames (Render, Recorder), which
+	// OnSlowFrame does not tell of.
+	offscreen bool
+	gesture   pointerGesture
 	// touch is what fingers do on a touch screen (touch.go): panning and
 	// flinging what scrolls, long presses, pulls to refresh. It is nil
 	// where no touch screen is (newTouch), on desktops, which link none
@@ -917,6 +921,9 @@ func (e *engine) frame(now time.Time) {
 		return
 	}
 	defer e.ctx.enter()()
+	if e.fstats == nil && slowFrame.Load() != nil {
+		e.fstats = &frameStats{quiet: true}
+	}
 	e.fstats.begin(e)
 	e.now = now
 	if e.styles.due() {
