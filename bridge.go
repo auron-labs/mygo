@@ -330,9 +330,11 @@ func (w *Window) handleMessage(msg string) {
 	// Calls are decoded and executed off the main thread. The page context
 	// is captured here so a navigation cannot slip in between.
 	if len(msg) > 12 && msg[:12] == `{"t":"call",` {
-		if w.untrusted {
-			// Rejected right away, without a goroutine per message.
-			handleCall(w, nil, msg, false)
+		if !w.trusted {
+			// Refused right away, without a goroutine per message, and
+			// without decoding its arguments, which could expand many
+			// times over in the decoder.
+			refuseCall(w, msg)
 			return
 		}
 		go handleCall(w, w.pageContext(), msg, w.trusted)
