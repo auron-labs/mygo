@@ -100,8 +100,9 @@ type Options struct {
 	// Windows 11 24H2 and Windows Server 2025 (build 26100); older builds
 	// may drop them. zsh's prompt is cleared on a resize, before zsh
 	// redraws it, so that right and multiline prompts don't pile up. With
-	// Conn, the source must supply OSC 133 prompt markers and redraw its
-	// prompt on resize.
+	// Conn, the source must supply OSC 133 markers and redraw its prompt on
+	// resize. A command start followed by a fresh prompt on the main screen
+	// also clears any modes the job left on.
 	ShellIntegration bool
 	// ShellIntegrationExcept names shells ShellIntegration leaves unchanged,
 	// as their program is named without ".exe": "zsh", "bash", "fish",
@@ -909,13 +910,29 @@ func (t *Terminal) write(p []byte) {
 	var dir string
 	onDirChange := t.opts.OnDirChange
 	if t.term != nil {
-		var commands []commandEvent
-		if t.opts.ShellIntegration || t.opts.OnCommand != nil {
-			commands = t.prompt.feed(p)
-		}
 		t.resetLeftModes()
 		if runtime.GOOS == "windows" {
 			t.input.track(p)
+		}
+		var commands []commandEvent
+		if t.opts.ShellIntegration || t.opts.OnCommand != nil {
+			var resume func(int) bool
+			written := 0
+			if t.opts.ShellIntegration && t.opts.Conn != nil {
+				resume = func(end int) bool {
+					// Apply the reset at the mark in the stream. The output
+					// after it can set modes of its own in the same read.
+					t.term.Write(p[written:end])
+					written = end
+					if t.term.AltScreen() {
+						return false
+					}
+					t.term.Write([]byte(leftModes))
+					return true
+				}
+			}
+			commands = t.prompt.feed(p, resume)
+			p = p[written:]
 		}
 		t.term.Write(p)
 		if onDirChange != nil {

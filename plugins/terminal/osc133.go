@@ -34,6 +34,9 @@ type promptTracker struct {
 	atPrompt bool
 	running  bool
 	line     string
+	// inCommand is set from a command's start (C) until the next prompt
+	// (A, N) that resume took, unlike running, which D ends.
+	inCommand bool
 }
 
 const (
@@ -45,9 +48,11 @@ const (
 	trackStringEscape
 )
 
-func (p *promptTracker) feed(data []byte) []commandEvent {
+// feed calls resume at the byte after a new prompt following a command.
+// A resume that returns false leaves the command pending.
+func (p *promptTracker) feed(data []byte, resume func(int) bool) []commandEvent {
 	var events []commandEvent
-	for _, b := range data {
+	for i, b := range data {
 		if b == 0x18 || b == 0x1a { // CAN / SUB
 			p.state, p.length = trackNormal, 0
 			p.body = p.body[:0]
@@ -63,7 +68,7 @@ func (p *promptTracker) feed(data []byte) []commandEvent {
 		case trackOSC:
 			switch b {
 			case 7:
-				p.finish(&events)
+				p.finish(&events, i+1, resume)
 				p.state = trackNormal
 			case 0x1b:
 				p.state = trackOSCEscape
@@ -75,7 +80,7 @@ func (p *promptTracker) feed(data []byte) []commandEvent {
 			}
 		case trackOSCEscape:
 			if b == '\\' {
-				p.finish(&events)
+				p.finish(&events, i+1, resume)
 				p.state = trackNormal
 			} else {
 				p.escape(b) // ESC aborted the previous OSC.
@@ -104,12 +109,13 @@ func (p *promptTracker) escape(b byte) {
 		p.state = trackString
 	case 'c': // RIS
 		p.atPrompt = false
+		p.inCommand = false
 	case 0x1b:
 		p.state = trackEscape
 	}
 }
 
-func (p *promptTracker) finish(events *[]commandEvent) {
+func (p *promptTracker) finish(events *[]commandEvent, end int, resume func(int) bool) {
 	overlong := p.length > maxOSCPayload
 	if len(p.body) < len("133;") || !bytes.Equal(p.body[:len("133;")], []byte("133;")) {
 		return
@@ -128,7 +134,13 @@ func (p *promptTracker) finish(events *[]commandEvent) {
 		rest = string(mark[1:])
 	}
 	switch mark[0] {
-	case 'A', 'B', 'I', 'N', 'P':
+	case 'A', 'N':
+		p.atPrompt = true
+		if p.inCommand && (resume == nil || resume(end)) {
+			p.inCommand = false
+		}
+		return
+	case 'B', 'I', 'P':
 		p.atPrompt = true
 		return
 	case 'C', 'D':
@@ -141,6 +153,7 @@ func (p *promptTracker) finish(events *[]commandEvent) {
 	}
 	switch mark[0] {
 	case 'C':
+		p.inCommand = true
 		line := ""
 		bare := false
 		if !overlong {
