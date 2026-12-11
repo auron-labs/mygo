@@ -62,8 +62,8 @@ func uploads(artifacts []string) (files, manifests []string, err error) {
 			if !slices.ContainsFunc(files, func(f string) bool { return filepath.Base(f) == name }) {
 				files = append(files, a)
 			}
-		case strings.HasSuffix(name, ".dmg"), strings.HasSuffix(name, ".exe") && strings.Contains(name, installerMark),
-			strings.HasSuffix(name, ".deb"), strings.HasSuffix(name, ".rpm"), strings.HasSuffix(name, ".tar.gz"), strings.HasSuffix(name, ".delta"):
+		case strings.HasSuffix(name, ".dmg"), strings.HasSuffix(name, ".pkg"), strings.HasSuffix(name, ".exe") && strings.Contains(name, installerMark),
+			strings.HasSuffix(name, ".deb"), strings.HasSuffix(name, ".rpm"), strings.HasSuffix(name, ".rb"), strings.HasSuffix(name, ".AppImage"), strings.HasSuffix(name, ".tar.gz"), strings.HasSuffix(name, ".delta"):
 			files = append(files, a)
 		}
 	}
@@ -71,6 +71,23 @@ func uploads(artifacts []string) (files, manifests []string, err error) {
 		return nil, nil, errors.New("nothing to upload")
 	}
 	return files, manifests, nil
+}
+
+// shipped returns the artifacts of a build that people download: all but
+// an installer package signed for the Mac App Store, which goes to App
+// Store Connect and installs from nowhere else.
+func shipped(c *Config, artifacts []string) []string {
+	if !c.MacOS.storeInstaller() {
+		return artifacts
+	}
+	return slices.DeleteFunc(slices.Clone(artifacts), func(a string) bool { return strings.HasSuffix(a, ".pkg") })
+}
+
+// storeInstaller reports whether macos.installerIdentity signs installer
+// packages for the Mac App Store.
+func (m *MacOS) storeInstaller() bool {
+	id := m.InstallerIdentity
+	return strings.HasPrefix(id, "3rd Party Mac Developer Installer") || strings.HasPrefix(id, "Mac Installer Distribution")
 }
 
 // publishGitHub uploads the artifacts of a build to the GitHub release of
@@ -230,29 +247,32 @@ func mergeS3Checksums(c *Config, files []string) error {
 }
 
 // uploadHeader returns the headers of an uploaded file: its type and, for
-// the files whose names stay from version to version, that caches must
-// check them again.
+// the files whose names stay from version to version (the Homebrew cask
+// among them), that caches must check them again.
 func uploadHeader(name string) http.Header {
 	typ, ok := contentTypes[filepath.Ext(name)]
 	if !ok {
 		typ = "application/octet-stream"
 	}
 	h := http.Header{"Content-Type": {typ}}
-	if name == installScriptName || name == installPS1Name || name == checksumsName || strings.HasPrefix(name, "update-") && strings.HasSuffix(name, ".json") {
+	if name == installScriptName || name == installPS1Name || name == checksumsName || strings.HasSuffix(name, ".rb") || strings.HasPrefix(name, "update-") && strings.HasSuffix(name, ".json") {
 		h.Set("Cache-Control", "no-cache")
 	}
 	return h
 }
 
 var contentTypes = map[string]string{
-	".dmg":  "application/x-apple-diskimage",
-	".exe":  "application/vnd.microsoft.portable-executable",
-	".deb":  "application/vnd.debian.binary-package",
-	".rpm":  "application/x-rpm",
-	".gz":   "application/gzip",
-	".json": "application/json",
-	".sh":   "text/plain; charset=utf-8", // readable in a browser before piping it to sh
-	".ps1":  "text/plain; charset=utf-8",
+	".dmg":      "application/x-apple-diskimage",
+	".pkg":      "application/vnd.apple.installer+xml",
+	".exe":      "application/vnd.microsoft.portable-executable",
+	".deb":      "application/vnd.debian.binary-package",
+	".rpm":      "application/x-rpm",
+	".gz":       "application/gzip",
+	".json":     "application/json",
+	".rb":       "text/plain; charset=utf-8",
+	".AppImage": "application/vnd.appimage",
+	".sh":       "text/plain; charset=utf-8", // readable in a browser before piping it to sh
+	".ps1":      "text/plain; charset=utf-8",
 }
 
 // uploadNames names the files of an upload.

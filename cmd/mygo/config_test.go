@@ -140,6 +140,7 @@ func TestConfigTypes(t *testing.T) {
 		"S3Config":               reflect.TypeFor[S3](),
 		"MacOSConfig":            reflect.TypeFor[MacOS](),
 		"NotarizeConfig":         reflect.TypeFor[Notarize](),
+		"HomebrewConfig":         reflect.TypeFor[Homebrew](),
 		"MacOSExtension":         reflect.TypeFor[MacOSExtension](),
 		"WindowsConfig":          reflect.TypeFor[Windows](),
 		"WindowsPackageIdentity": reflect.TypeFor[WindowsPackageIdentity](),

@@ -336,6 +336,9 @@ packages, and device management services (Jamf, Intune) install them.
 `macos.installerIdentity`: a Developer ID Installer identity outside the
 Mac App Store, which `macos.notarize` also has notarized, or a 3rd Party
 Mac Developer Installer one for it. Without one the package is unsigned.
+`-upload` publishes the package with the disk image, but one signed for
+the Mac App Store, which installs from nowhere else: upload that one to
+App Store Connect.
 
 ```ts
 export default defineConfig({
@@ -346,6 +349,55 @@ export default defineConfig({
     notarize: { keychainProfile: "notary" },
   },
 });
+```
+
+### Homebrew
+
+With `homebrew` in `macos`, `mygo build` also writes a
+[Homebrew](https://brew.sh) cask of the disk images, `my-app.rb`, in the
+output directory, which `-upload` publishes with them. Commit it to a tap
+of yours, a repository named `homebrew-<name>`, such as
+`jane/homebrew-tap`, and users install the app with:
+
+```sh
+brew install --cask jane/tap/my-app
+```
+
+```ts
+export default defineConfig({
+  macos: {
+    homebrew: { description: "Take notes" },
+  },
+  updates: { github: "jane/my-app" /* … */ },
+});
+```
+
+The cask installs the disk image of the Mac's architecture from where
+updates are published, the release of the version with `updates.github`
+or `updates.url`, which it needs: build both architectures, or
+`darwin/universal`, at once, as a build with one writes a cask for that
+architecture alone. It says the app updates itself (`auto_updates`), so
+that `brew upgrade` leaves that to the app, checks for new versions on
+GitHub (`livecheck`), and lists the data `brew uninstall --zap` removes:
+the app's directories of [`App.Path`](app.md) and its webview's. Its
+fields come from the configuration:
+
+| Field | From |
+|---|---|
+| token | `homebrew.cask`, else the slug |
+| `desc` | `homebrew.description`, else `linux.comment` |
+| `homepage` | `homebrew.homepage`, else `homepage` in package.json, else the repository of `updates.github` |
+| `depends_on macos` | `macos.minimumSystemVersion` |
+| `app` | the bundle, named after the app |
+
+The cask's URLs serve the disk images once the release is published, so
+commit it then, not with the draft. The workflow of
+[GitHub Actions](github-actions.md#homebrew) does it when the release is
+published; by hand:
+
+```sh
+gh release download v1.2.0 --repo jane/my-app --pattern my-app.rb --dir homebrew-tap/Casks --clobber
+cd homebrew-tap && git add Casks && git commit -m "my-app 1.2.0" && git push
 ```
 
 ### Signing and notarization
@@ -837,8 +889,9 @@ command, `/usr/bin/my-app` from the packages and `~/.local/bin/my-app` from
 which adds a short name; without it, neither adds a command, which leaves
 the name to a command-line tool of the same name, such as the app's own.
 
-`formats` chooses the packages a build writes, of `deb`, `rpm` and
-`pkgbuild`, all three by default; a name it does not know is an error.
+`formats` chooses the packages a build writes, of `deb`, `rpm`,
+`pkgbuild` and `appimage`, all but [`appimage`](#appimage) by default; a
+name it does not know is an error.
 The archive with [`install.sh`](#the-install-script) is always written:
 `install.sh` installs and [updates](updates.md) the app from it, and the
 PKGBUILD packages it. `formats: ["deb"]` writes the Debian package and
@@ -899,6 +952,36 @@ the archive holds the original. Its fields come from the configuration:
 `-upload` leaves the PKGBUILD out: it packages the archive next to it, and
 every architecture has its own. Copy it, with the icons, next to the
 archive downloaded from the release to package the release.
+
+### AppImage
+
+With `"appimage"` in `formats`, a build of amd64 or arm64 also gets the app
+as an AppImage, `my-app-1.2.0-linux-amd64.AppImage`: one executable file
+that runs the app without installing it, on most distributions.
+
+```ts
+export default defineConfig({
+  linux: { formats: ["deb", "rpm", "pkgbuild", "appimage"] },
+});
+```
+
+It holds the app alone, as the packages do, and runs on the system's GTK
+4.14 or later and WebKitGTK 6.0 (GTK alone with `webview: false`), which
+most desktops have: an AppImage that carried them would weigh some 100 MB
+more. It needs FUSE to run, as AppImages do; without it,
+`./my-app-1.2.0-linux-amd64.AppImage --appimage-extract-and-run` runs it.
+The AppImage holds the app's desktop entry and icon, which tools such as
+Gear Lever and AppImageLauncher add to the applications menu, and needs
+the app's [`icon`](#name-icon-and-version).
+
+`mygo build` writes the image itself and downloads AppImage's runtime,
+which starts it, once, into the user's cache, checked against its
+SHA-256: any system builds AppImages. A link among the app's files is
+copied as what it links to.
+
+An AppImage does not [update itself](updates.md#where-apps-can-update):
+the files it runs are read-only. Users download the next version, or
+install the app with a package or `install.sh` to have updates.
 
 ### The install script
 
@@ -1075,6 +1158,12 @@ creating it as a draft. Review the draft and publish it. It needs the
 it uploads them to a bucket of Amazon S3 or of a compatible service, such
 as Cloudflare R2, with the credentials in `AWS_ACCESS_KEY_ID` and
 `AWS_SECRET_ACCESS_KEY` (see [publishing to S3](updates.md#publishing-to-s3)).
+
+A build packages what its `-platform` targets are: a build on a Mac
+makes the Mac's own by default, so its release gets the disk image alone.
+Add `linux/amd64,linux/arm64` for the Debian and RPM packages and the
+AppImage, and `windows/amd64` for the installer, which any machine
+builds.
 
 Build on each platform in CI and upload to the same release: macOS runners
 sign, notarize and make the disk images; any runner compiles and packages

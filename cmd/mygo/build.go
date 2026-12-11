@@ -41,7 +41,8 @@ executable. Linux also gets the app as
 for the user in ~/.local, where it can update itself, and the packages of
 linux.formats in mygo.json, by default all of them: a Debian package, an
 RPM package and a PKGBUILD, from which makepkg -si packages the archive
-for Arch Linux and installs it. The contents of the
+for Arch Linux and installs it, and with "appimage" in linux.formats an
+AppImage. The contents of the
 resources directory and the resources listed in mygo.json are copied into
 the bundle's Contents/Resources, or next to the executable, and the programs
 among them are signed with the app. Directories of resources named after a
@@ -207,18 +208,27 @@ WebAssembly, named by its content: a static site, to serve from anywhere.`)
 			return err
 		}
 	}
+	cask, err := writeCask(c, c.path(c.Out), built)
+	if err != nil {
+		return err
+	}
+	if cask != "" {
+		built = append(built, cask)
+	}
+	published := shipped(c, built)
 	if c.Updates != nil {
-		sums, err := writeChecksums(c.path(c.Out), built)
+		sums, err := writeChecksums(c.path(c.Out), published)
 		if err != nil {
 			return err
 		}
 		if sums != "" {
 			built = append(built, sums)
+			published = append(published, sums)
 		}
 	}
 	con.println(buildSummary(c, built, time.Since(started)))
 	if *upload {
-		return publish(c, built)
+		return publish(c, published)
 	}
 	return nil
 }
@@ -548,6 +558,15 @@ func writeLinuxPackages(c *Config, stage, target, goarch string, installed []str
 			return nil, err
 		}
 		written = append(written, rpm)
+	}
+	if _, ok := appimageArch[goarch]; ok && c.Linux.builds("appimage") {
+		image, err := writeAppImage(c, stage, c.slug(), goarch, installed)
+		if err != nil {
+			return nil, err
+		}
+		written = append(written, image)
+	} else if c.Linux.builds("appimage") {
+		warnf("Not writing an AppImage for linux/%s: AppImage's runtime is for amd64 and arm64", goarch)
 	}
 	files, err := writeArchive(c, stage, target, installed)
 	if err != nil {
