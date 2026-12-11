@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.15.0](https://github.com/auron-labs/mygo/compare/v0.14.0...v0.15.0) (2026-12-11)
+
+
+### Features
+
+* **cmd/mygo:** Homebrew casks and AppImages from mygo build ([b3d61f8](https://github.com/auron-labs/mygo/commit/b3d61f89e569e753acac4cf9fac142b1f4b63dac))
+* **cmd/mygo:** Homebrew casks and AppImages from mygo build ([c4087b0](https://github.com/auron-labs/mygo/commit/c4087b0d973cf25c110da4c08aae56c9c2dd31db))
+
+
+### Bug Fixes
+
+* **cmd/mygo:** -upload publishes the macOS installer package, but one signed for the Mac App Store ([c4087b0](https://github.com/auron-labs/mygo/commit/c4087b0d973cf25c110da4c08aae56c9c2dd31db))
+
 ## [0.14.0](https://github.com/auron-labs/mygo/compare/v0.13.0...v0.14.0) (2026-12-10)
 
 
