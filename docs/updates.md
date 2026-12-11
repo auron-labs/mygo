@@ -393,4 +393,7 @@ An app replaces itself, so it must be able to write where it is installed:
   the extracted build.
 
 Apps installed by a package manager, such as the Debian package in
-`/opt`, are updated by it instead: `Enabled` is false for them.
+`/opt`, are updated by it instead: `Enabled` is false for them, and for an
+[AppImage](distribution.md#appimage), whose files are read-only. Installed
+with [Homebrew](distribution.md#homebrew), a macOS app updates itself, as
+its cask tells `brew upgrade`.

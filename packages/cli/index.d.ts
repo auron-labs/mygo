@@ -269,6 +269,12 @@ export interface MacOSConfig {
    */
   formats?: ("dmg" | "pkg")[];
   /**
+   * Writes a Homebrew cask of the disk images, `<cask>.rb`, which `-upload`
+   * publishes with them. Committing it to a tap is up to CI once the
+   * release is published. It needs `updates.github` or `updates.url`.
+   */
+  homebrew?: HomebrewConfig;
+  /**
    * Signs the installer package: `Developer ID Installer: …` outside the Mac
    * App Store, `3rd Party Mac Developer Installer: …` for it (default:
    * unsigned).
@@ -282,6 +288,16 @@ export interface MacOSConfig {
    * before the app, keeping its entitlements. `mygo dev` leaves them out.
    */
   extensions?: MacOSExtension[];
+}
+
+/** The Homebrew cask of the macOS app. */
+export interface HomebrewConfig {
+  /** The cask's token, which `brew install --cask` takes (default: the slug). */
+  cask?: string;
+  /** The cask's `desc`, a short description of the app (default: `linux.comment`). */
+  description?: string;
+  /** The cask's `homepage` (default: `homepage` in package.json, else the repository of `updates.github`). */
+  homepage?: string;
 }
 
 /** A prebuilt app extension of the macOS app. */
@@ -515,11 +531,13 @@ export interface LinuxConfig {
    */
   command?: string | string[];
   /**
-   * The packages `mygo build` writes (default: all three). The archive with
-   * install.sh is always written, as install.sh updates the app from it and
-   * the PKGBUILD packages it; `[]` writes it alone.
+   * The packages `mygo build` writes (default: `["deb", "rpm", "pkgbuild"]`):
+   * `appimage` adds an AppImage of the app, which runs on the system's GTK
+   * and WebKitGTK. The archive with install.sh is always written, as
+   * install.sh updates the app from it and the PKGBUILD packages it; `[]`
+   * writes it alone.
    */
-  formats?: ("deb" | "rpm" | "pkgbuild")[];
+  formats?: ("deb" | "rpm" | "pkgbuild" | "appimage")[];
 }
 
 /**

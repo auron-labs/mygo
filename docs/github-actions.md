@@ -346,6 +346,70 @@ Publish the tag of a prerelease, such as `v1.3.0-beta.1`, with
 `--prerelease` too, so that only the apps whose users chose prereleases
 update to it ([prereleases](updates.md#prereleases)).
 
+## Homebrew
+
+With [`macos.homebrew`](distribution.md#homebrew), the macOS job uploads
+the Homebrew cask with the disk images. A workflow of its own commits it
+to your tap once the release is published, when its URLs serve the disk
+images (`.github/workflows/homebrew.yml`, which `framework new` writes):
+
+```yaml
+name: Homebrew
+
+on:
+  release:
+    types: [published]
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  cask:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      TAP: ${{ vars.HOMEBREW_TAP }}
+      TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease)" = true ]; then
+            exit 0
+          fi
+          git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/${TAP}.git" tap
+          mkdir -p tap/Casks
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.rb' --dir tap/Casks --clobber
+          cd tap
+          git add Casks
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Cask of $TAG"
+          git push
+```
+
+Set the tap, as `jane/homebrew-tap`, as the `HOMEBREW_TAP` variable of the
+repository, and a token that can push to it, a fine-grained one with
+access to the tap's contents, as the `HOMEBREW_TAP_TOKEN` secret: the
+workflow's own token reaches this repository alone. Prereleases keep the
+cask at the last release.
+
+A release published with the workflow's own token, as by the `publish`
+job above, starts no other workflow: call this one from that job's
+workflow instead.
+
+```yaml
+  homebrew:
+    needs: publish
+    uses: ./.github/workflows/homebrew.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit
+```
+
 ## Publishing to S3
 
 With `updates.s3`, `mygo build -upload` uploads to the bucket instead (see

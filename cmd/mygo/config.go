@@ -253,6 +253,9 @@ type MacOS struct {
 	// package that installs it in /Applications, which the Mac App Store
 	// takes and device management services install (default: "dmg").
 	Formats []string `json:"formats"`
+	// Homebrew has mygo build write a Homebrew cask of the disk images,
+	// which -upload publishes with them, for a tap.
+	Homebrew *Homebrew `json:"homebrew"`
 	// InstallerIdentity signs the installer package: "Developer ID
 	// Installer: …" outside the Mac App Store, "3rd Party Mac Developer
 	// Installer: …" for it. Without one the package is unsigned.
@@ -623,6 +626,9 @@ func (c *Config) validate() error {
 		if err := c.Updates.validate(); err != nil {
 			return err
 		}
+	}
+	if err := c.validateHomebrew(); err != nil {
+		return err
 	}
 	for _, p := range c.ResourcesExclude {
 		if !validPattern(p) {

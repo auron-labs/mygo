@@ -1,0 +1,70 @@
+# Commits the Homebrew cask of a published release to your tap. With
+# `macos.homebrew` in the configuration, the macOS build writes the cask and
+# uploads it with the disk images, which a draft release does not serve yet:
+# this runs once the release is published, and leaves out drafts and
+# prereleases.
+# It needs the tap ("owner/homebrew-tap") as the HOMEBREW_TAP variable and a
+# token that can push to it as the HOMEBREW_TAP_TOKEN secret; without them, or
+# a release without a cask, it does nothing.
+# A release published with the workflow's own token starts no workflows: a
+# workflow that publishes its releases calls this one (`uses:
+# ./.github/workflows/homebrew.yml` with the tag and `secrets: inherit`).
+name: Homebrew
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release whose cask to commit
+        required: true
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  cask:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      TAP: ${{ vars.HOMEBREW_TAP }}
+      TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Commit the cask to the tap
+        run: |
+          if [ -z "$TAP" ] || [ -z "$TAP_TOKEN" ]; then
+            echo "No HOMEBREW_TAP variable or HOMEBREW_TAP_TOKEN secret: not committing a cask."
+            exit 0
+          fi
+          release=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets \
+            --jq '[.isDraft, .isPrerelease, ([.assets[].name | select(endswith(".rb"))] | join(" "))] | @tsv')
+          draft=$(printf '%s' "$release" | cut -f1)
+          prerelease=$(printf '%s' "$release" | cut -f2)
+          casks=$(printf '%s' "$release" | cut -f3)
+          if [ "$draft" = true ] || [ "$prerelease" = true ]; then
+            echo "$TAG is a draft or a prerelease: not committing its cask."
+            exit 0
+          fi
+          if [ -z "$casks" ]; then
+            echo "$TAG has no cask: not committing one."
+            exit 0
+          fi
+          git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/${TAP}.git" tap
+          mkdir -p tap/Casks
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.rb' --dir tap/Casks --clobber
+          cd tap
+          git add Casks
+          if git diff --cached --quiet; then
+            echo "The tap has the cask of $TAG already."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "$casks: $TAG"
+          git push
