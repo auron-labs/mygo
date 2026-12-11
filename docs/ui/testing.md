@@ -189,6 +189,31 @@ depending on one once the teardown that disposed it ended. Such a memo
 keeps its last value for good ([views](views.md#state)). The reports are
 disabled in builds with `mygo_noinspector`.
 
+`tt.Remakes()` returns what the view's `Dynamic`s and `DynamicOn`s made,
+in order: a `ui.Remake` for each that ran, each frame, with where it was
+called (`At`), why (`Cause`: `RemakeMount` for its first run,
+`RemakeRead`, `RemakeKey`, or `RemakeSameKey` for a key that changed but
+prints the same, equal by identity alone; for a pointer key, a new
+pointer printing as the last three changes in a row, the copy a memo
+makes, as things that look alike may be told apart on purpose), and the
+nodes it made
+(with the rows a list under it mounts as the frame lays it out),
+retired, and left playing their `Exit`. A boundary made by another's run
+of the same frame says so (`Inside`), whose `Made` counts its nodes. A
+remake throws away what showed, with its sizes and state, so a settle
+that changed nothing should make none:
+
+```go
+n := len(tt.Remakes())
+ver.Set(ver.Peek() + 1) // a settle that changes nothing shown
+tt.Frame()
+for _, r := range tt.Remakes()[n:] {
+	if r.Remade() {
+		t.Errorf("%s made %d nodes anew (%s)", r.At, r.Made, r.Cause)
+	}
+}
+```
+
 ## Accessibility
 
 `tt.Access()` returns the `*platform.AccessTree` built for assistive

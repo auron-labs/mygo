@@ -378,6 +378,25 @@ Its function runs as a view's body does: a signal it reads with `Get`
 is reported as read untracked in development, as it never makes the
 elements anew. Read it with `Peek`, or bind it.
 
+A key is the same as `==` tells. A pointer is the same only as itself:
+a memo returning a new pointer to the same contents (a copy of the
+model) keys a `DynamicOn` that makes everything it shows anew on each
+update, though nothing changed, and its sizes, scroll offsets and `Enter`
+poses start over with it. Key it by a value (an id, a page), or return
+the same pointer while nothing changed. Development builds count each
+remake where its `Dynamic` or `DynamicOn` was called: the inspector's
+**Issues** list one that makes more than 100 nodes anew time after time,
+and one whose key changed but prints the same, which a window with
+developer tools logs once; a `ui.Tester`'s `Remakes()` returns them all,
+for a test to budget ([testing](testing.md#work-budgets-and-untracked-reads)).
+
+A pointer key may follow identity on purpose, as a pane's header keyed
+by the pane's node beside another node that looks the same. Moving to a
+node that looks like the last, once or back and forth among a few, is a
+remake for a new key; only a key that goes to a new pointer printing as
+the last three times in a row, as a memo's copy does on each update, is
+reported as one that prints the same.
+
 ## Events and handlers
 
 Handlers run what the user does: `OnClick`, `OnKey`, `OnHover`,
