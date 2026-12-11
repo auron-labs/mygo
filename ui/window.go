@@ -7,6 +7,7 @@ import (
 
 	"github.com/auron-labs/mygo/internal/platform"
 	"github.com/auron-labs/mygo/internal/raster"
+	"github.com/auron-labs/mygo/internal/reactive"
 	"github.com/auron-labs/mygo/internal/scene"
 	"github.com/auron-labs/mygo/internal/surface"
 	"github.com/auron-labs/mygo/internal/text"
@@ -912,6 +913,9 @@ func (e *engine) close() {
 	}
 	e.closing = false
 	e.closed = true
+	if reactive.DisposedMemoDiagnostics && reactive.DisposedDepended != nil {
+		defer reactive.DeferDisposedReports()()
+	}
 	if d, ok := e.gesture.(*dragger); ok {
 		// A drag the window started is given up with it.
 		d.escape()
