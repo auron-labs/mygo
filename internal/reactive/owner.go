@@ -4,7 +4,6 @@ package reactive
 // branch of a Show, a row of a For. Disposing it disposes what it owns,
 // innermost and last made first, and runs its cleanups.
 type Owner struct {
-	// A diagnostic build uses parent == self for manually owned roots.
 	parent *Owner
 	depth  int32
 	// up is the owner it was made under, which errors go up to; bound,
@@ -20,6 +19,9 @@ type Owner struct {
 	dead      int32
 	disposed  bool
 	disposing bool
+	// root is set on an owner made with NewRoot, which its maker
+	// disposes: an owner it was made under going does not take it.
+	root bool
 }
 
 // ownedThing is a memo or effect, or an owner made with NewOwner.
@@ -86,10 +88,7 @@ func NewOwner() *Owner {
 
 // NewRoot returns an owner belonging to none: its maker disposes it.
 func NewRoot() *Owner {
-	o := &Owner{}
-	if DisposedMemoDiagnostics {
-		o.parent = o
-	}
+	o := &Owner{root: true}
 	if p := currentOwner(); p != nil {
 		o.up, o.depth = p, p.depth+1
 	}
@@ -442,7 +441,7 @@ func (o *Owner) Dispose() {
 	}
 	defer func() {
 		o.disposed = true
-		if p := o.parent; p != nil && (!DisposedMemoDiagnostics || p != o) && !p.disposing {
+		if p := o.parent; p != nil && !p.disposing {
 			p.dead++
 		}
 		if DisposedMemoDiagnostics && gone.exits != nil {
