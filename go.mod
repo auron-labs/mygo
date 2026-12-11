@@ -3,6 +3,7 @@ module github.com/auron-labs/mygo
 go 1.27.3
 
 require (
+	github.com/cloudflare/circl v1.6.2
 	github.com/diskfs/go-diskfs v1.9.5
 	github.com/ebitengine/purego v0.11.3
 	github.com/getsentry/sentry-go v0.50.0
@@ -37,7 +38,6 @@ require (
 require (
 	github.com/ProtonMail/go-crypto v1.4.1 // indirect
 	github.com/anchore/go-lzo v0.1.0 // indirect
-	github.com/cloudflare/circl v1.6.2 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
 	github.com/go-playground/locales v0.14.2 // indirect
 	github.com/go-playground/universal-translator v0.18.2 // indirect
