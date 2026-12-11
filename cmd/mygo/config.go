@@ -444,6 +444,21 @@ type Android struct {
 	// declares LEANBACK_LAUNCHER, and leanback and a touchscreen as not
 	// required, so TVs install it from a store too; phones are unchanged.
 	TVBanner string `json:"tvBanner"`
+	// Gradle configures the Gradle Wrapper the build runs, which downloads
+	// Gradle itself on its first build.
+	Gradle AndroidGradle `json:"gradle"`
+}
+
+// AndroidGradle configures the Gradle Wrapper.
+type AndroidGradle struct {
+	// Mirror is the URL of a directory serving Gradle's distributions as
+	// https://services.gradle.org/distributions does, such as a regional
+	// mirror's or a repository manager's: the wrapper downloads the
+	// version MyGo builds with, gradle-<version>-bin.zip, from there.
+	Mirror string `json:"mirror"`
+	// NetworkTimeout is how long the wrapper waits on that download, in
+	// milliseconds (default 10000).
+	NetworkTimeout int `json:"networkTimeout"`
 }
 
 // AndroidAdaptiveIcon is an icon of two layers.
@@ -757,6 +772,15 @@ func (c *Config) validateMobile() error {
 		if androidABI(a) == "" {
 			return fmt.Errorf("android.abis: %q is not an ABI, as arm64, arm or amd64", a)
 		}
+	}
+	if m := c.Android.Gradle.Mirror; m != "" {
+		u, err := url.Parse(m)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http" && u.Scheme != "file") || strings.ContainsAny(m, "\r\n") {
+			return fmt.Errorf("android.gradle.mirror: %q is not an https, http or file URL", m)
+		}
+	}
+	if c.Android.Gradle.NetworkTimeout < 0 {
+		return fmt.Errorf("android.gradle.networkTimeout: %d is negative", c.Android.Gradle.NetworkTimeout)
 	}
 	return nil
 }

@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -59,6 +60,8 @@ func TestMobileConfigValidate(t *testing.T) {
 		`{"android": {"splash": "#12345g"}}`:                                      "splash",
 		`{"android": {"launcherAlias": ".MainActivity"}}`:                         "launcherAlias",
 		`{"android": {"tvBanner": "banner.jpg"}}`:                                 "tvBanner",
+		`{"android": {"gradle": {"mirror": "mirrors.example.com/gradle"}}}`:       "gradle.mirror",
+		`{"android": {"gradle": {"networkTimeout": -1}}}`:                         "gradle.networkTimeout",
 	} {
 		dir := t.TempDir()
 		writeBytes(t, filepath.Join(dir, jsonConfig), []byte(config))
@@ -71,6 +74,7 @@ func TestMobileConfigValidate(t *testing.T) {
 		"ios": {"associatedDomains": ["example.com", "webcredentials:example.com", "applinks:*.example.com?mode=developer"],
 			"launchScreen": {"background": "#102030"}, "backgroundModes": ["audio"]},
 		"android": {"appLinks": ["example.com", "*.example.org", "example.net/s", "example.net/open/app"], "splash": "#fff", "launcherAlias": "com.example.old.MainActivity", "tvBanner": "tv.png", "cleartextLocalhost": true,
+			"gradle": {"mirror": "https://mirrors.example.com/gradle/", "networkTimeout": 60000},
 			"adaptiveIcon": {"foreground": "fg.png", "background": "#102030"}}
 	}`))
 	if _, err := loadConfig(dir); err != nil {
@@ -78,6 +82,37 @@ func TestMobileConfigValidate(t *testing.T) {
 	}
 	if got, err := parseHexColor("#1a2"); err != nil || got != [3]uint8{0x11, 0xaa, 0x22} {
 		t.Errorf("#1a2: %v, %v", got, err)
+	}
+}
+
+func TestGradleWrapperProperties(t *testing.T) {
+	host, err := fs.ReadFile(androidHost.Files, "gradle/wrapper/gradle-wrapper.properties")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := gradleWrapperProperties(host, AndroidGradle{}); !bytes.Equal(got, host) {
+		t.Errorf("without android.gradle:\n%s", got)
+	}
+	m := regexp.MustCompile(`distributionUrl=https\\://services\.gradle\.org/distributions/(gradle-[0-9.]+-bin\.zip)`).FindSubmatch(host)
+	if m == nil {
+		t.Fatalf("the host's distributionUrl is not services.gradle.org's:\n%s", host)
+	}
+	zip := string(m[1])
+	for _, mirror := range []string{"https://mirrors.example.com/gradle", "https://mirrors.example.com/gradle/"} {
+		got := string(gradleWrapperProperties(host, AndroidGradle{Mirror: mirror, NetworkTimeout: 60000}))
+		for _, line := range []string{
+			`distributionUrl=https\://mirrors.example.com/gradle/` + zip,
+			"networkTimeout=60000",
+			"distributionBase=GRADLE_USER_HOME",
+		} {
+			if !slices.Contains(strings.Split(got, "\n"), line) {
+				t.Errorf("%s: no %q in\n%s", mirror, line, got)
+			}
+		}
+	}
+	got := string(gradleWrapperProperties(host, AndroidGradle{Mirror: "https://example.com/a=b"}))
+	if !strings.Contains(got, `distributionUrl=https\://example.com/a\=b/`+zip+"\n") || !strings.Contains(got, "networkTimeout=10000\n") {
+		t.Errorf("escaped mirror, default timeout:\n%s", got)
 	}
 }
 
