@@ -511,8 +511,9 @@ func shellCases() []shellCase {
 	}
 	// Sourced again, it assigns PROMPT_COMMAND over the integration's hooks.
 	bashrc := "echo startup-ok\nPS1='[$SHLVL]\\$ '\nPROMPT_COMMAND='user_prompt=1'\n"
-	// Defined again, the prompt function stays wrapped.
-	pwshPrompt := "function prompt { 'PS> ' }"
+	// Defined again, the prompt function stays wrapped. A definition leaves
+	// $? as the failed command before it did: the pipeline after it succeeds.
+	pwshPrompt := "function prompt { 'PS> ' }; Get-Location | Out-Null"
 	if runtime.GOOS == "windows" {
 		if p := look("pwsh"); p != "" {
 			cases = append(cases, shellCase{name: "pwsh", path: p, args: []string{"pwsh.exe"}, fail: "cmd /c exit 7", failAlone: "Get-Item missing", resource: pwshPrompt, commands: true})
