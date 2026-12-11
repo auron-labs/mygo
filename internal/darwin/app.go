@@ -396,6 +396,10 @@ func registerAppDelegate() {
 			}
 		}),
 		method("screensChanged:", func(self id, _ objc.SEL, n id) {
+			// A display plugged in or out (relink).
+			for _, s := range theBackend.bySurface {
+				s.relink()
+			}
 			theBackend.h.DisplaysChanged()
 		}),
 		method("preferencesChanged:", func(self id, _ objc.SEL, n id) {

@@ -345,9 +345,14 @@ func (w *window) releaseChildren() {
 // ordered in orders its child windows above it again once AppKit
 // is done, for the key window too, which tells nothing else as it comes
 // in front of its children. The orderings of the children themselves,
-// while orderingChildren, order nothing more.
+// while orderingChildren, order nothing more. A window ordered in from
+// out of the screen has its surface make its display link anew (relink):
+// a Show soon after Hide, before AppKit told the window out of sight,
+// changes no occlusion state, and windowDidChangeOcclusionState: does
+// not come.
 func orderWindowRelativeTo(className string) func(self id, cmd objc.SEL, place, other int) {
 	return func(self id, cmd objc.SEL, place, other int) {
+		wasVisible := sendBool(self, "isVisible")
 		sendSuper(self, className, cmd, uintptr(place), uintptr(other))
 		const out = 0 // NSWindowOut
 		b := theBackend
@@ -357,6 +362,9 @@ func orderWindowRelativeTo(className string) func(self id, cmd objc.SEL, place, 
 		w := b.byNSWindow[self]
 		if w == nil {
 			return
+		}
+		if s := w.surface; s != nil && !wasVisible {
+			s.relink()
 		}
 		if w.fullScreenOnShow {
 			w.enterFullScreenLater()
