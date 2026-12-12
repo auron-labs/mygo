@@ -940,6 +940,9 @@ func (e *engine) pointerDown(p Point, button, clicks int, mods Modifiers) {
 	if target == 0 {
 		return
 	}
+	if button == 2 && middlePaste != nil && middlePaste(e, target, focus, p, keep) {
+		return
+	}
 	e.pressed, e.pressButton, e.pressMods = target, button, mods
 	e.pressTaken = false
 	if e.pressChain != nil {
