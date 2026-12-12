@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.16.0](https://github.com/auron-labs/mygo/compare/v0.15.0...v0.16.0) (2026-12-12)
+
+
+### Features
+
+* **audio/aac:** use native AudioToolbox and Media Foundation decoders on macOS and Windows ([#2759](https://github.com/auron-labs/mygo/issues/2759)) ([b5ab508](https://github.com/auron-labs/mygo/commit/b5ab5085553a39c9917c13e543367ae8b17a3f53))
+* **audio/aiff:** add pure-Go uncompressed AIFF/AIFC decoder ([#2735](https://github.com/auron-labs/mygo/issues/2735)) ([6f051df](https://github.com/auron-labs/mygo/commit/6f051df77e02c90caa1c888098a159364dde9486))
+* **cli:** add JSON output for mygo doctor ([#2658](https://github.com/auron-labs/mygo/issues/2658)) ([480c8a6](https://github.com/auron-labs/mygo/commit/480c8a65f3b50b4d3d6ad12738d895b24a03e44b))
+* **cmd/mygo:** put Android apps on Android TV's launcher with android.tvBanner ([#2985](https://github.com/auron-labs/mygo/issues/2985)) ([7f97985](https://github.com/auron-labs/mygo/commit/7f979857442c84bdac7fd26bcc68ea3b2c2d4406))
+* **netproxy:** expose the system proxy lookup ([#2877](https://github.com/auron-labs/mygo/issues/2877)) ([e08e761](https://github.com/auron-labs/mygo/commit/e08e7617382196f63ea709801870526fd6d16146))
+* **plugins/audiocapture:** microphone and system audio capture ([#3320](https://github.com/auron-labs/mygo/issues/3320)) ([0210041](https://github.com/auron-labs/mygo/commit/02100418c7805fa63fe1b34806ff323f32ee3659))
+
+
+### Bug Fixes
+
+* **darwin:** enter full screen once the window shows ([#2649](https://github.com/auron-labs/mygo/issues/2649)) ([d0536d9](https://github.com/auron-labs/mygo/commit/d0536d950bf7f618ef5492b8a51f36ef83e87899))
+* **dev:** stop the running build when a changed resource it holds cannot be replaced ([#3365](https://github.com/auron-labs/mygo/issues/3365)) ([7b12bd6](https://github.com/auron-labs/mygo/commit/7b12bd6eaac9e4cefbc1444e2a777eba189ca46e))
+* **editor:** split diff divider and empty-side lines ([#3357](https://github.com/auron-labs/mygo/issues/3357)) ([59a4e70](https://github.com/auron-labs/mygo/commit/59a4e7020ec5c94f4ef19d77e8c0df2d770e96a2))
+* **glass:** compile the group shader on first use, not at package init ([#3348](https://github.com/auron-labs/mygo/issues/3348)) ([bb22661](https://github.com/auron-labs/mygo/commit/bb22661c662f23d0cc948295414163e7ca3b8404))
+* **gpu:** cut a clip scaled with its element as a rectangle of the frame ([#3352](https://github.com/auron-labs/mygo/issues/3352)) ([9979bc2](https://github.com/auron-labs/mygo/commit/9979bc2137447fd277c37acf96c5504f3ed3d707))
+* **syntax:** lex Rust lifetimes and labels without opening strings ([#3423](https://github.com/auron-labs/mygo/issues/3423)) ([aadec7b](https://github.com/auron-labs/mygo/commit/aadec7b56d41860c4809b2aec0ec8a5e5706dfeb))
+* **terminal:** restore modes when a Conn shell regains control ([#2912](https://github.com/auron-labs/mygo/issues/2912)) ([2f2d02f](https://github.com/auron-labs/mygo/commit/2f2d02f81aef4abba15c263330ae59b2164d8ac5))
+* **ui/command:** palette rows follow the theme, read tracked ([#3431](https://github.com/auron-labs/mygo/issues/3431)) ([608a4f9](https://github.com/auron-labs/mygo/commit/608a4f958be57eefe5929f351492aab3e33648ae))
+* **ui:** keep a posed rich text’s links and caret in layout space ([#3334](https://github.com/auron-labs/mygo/issues/3334)) ([7d7e64a](https://github.com/auron-labs/mygo/commit/7d7e64a0eb8d34f98c95f102f8570bda5ab33000))
+* **ui:** remove discarded canvases when group opacity takes ops back ([#3358](https://github.com/auron-labs/mygo/issues/3358)) ([0ab9593](https://github.com/auron-labs/mygo/commit/0ab95932d03da8497dfe7358911e70545e000e9b))
+* **ui:** tell the platform the text input's state once it changes ([#3337](https://github.com/auron-labs/mygo/issues/3337)) ([3808a7e](https://github.com/auron-labs/mygo/commit/3808a7e39ed69a8fb7a8e41ca0e719008d9b2441))
+
+
+### Performance Improvements
+
+* **audio/flac:** use SEEKTABLE metadata to narrow seeks ([#2738](https://github.com/auron-labs/mygo/issues/2738)) ([e7effef](https://github.com/auron-labs/mygo/commit/e7effef7aacfc8d4d6d667c45bf23c15202a9983))
+
 ## [0.15.0](https://github.com/auron-labs/mygo/compare/v0.14.0...v0.15.0) (2026-12-11)
 
 
