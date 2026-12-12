@@ -285,7 +285,7 @@ var contextMethods = set(
 	"AddToast", "After", "Announce", "Clipboard", "CloseToast", "Direction",
 	"DisableAnimations", "FocusTakesText", "HoldInteraction", "Instant", "KeyDown",
 	"KeysDown", "Locale", "Modifiers", "NativeGlassSupported", "Now", "OpenURL",
-	"OpenURLThen", "Post", "Preferences", "Region", "Root", "SafeArea",
+	"OpenURLThen", "Post", "Preferences", "Region", "Root", "SafeArea", "Scale",
 	"SetMenuPresentation", "SetMotion", "SetSpatialFocus", "SetTheme", "SetThemes",
 	"SetTooltipStyle", "SetZoom", "ShapeRichText", "ShapeText", "ShortcutRepeated", "Size",
 	"TextSystem", "Theme", "TitleBar", "Toast", "ToastAction", "Vibrancy", "WindowActive",
