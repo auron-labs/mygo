@@ -43,10 +43,10 @@ A frameless window that cannot be resized, minimized or maximized is a `WS_POPUP
 
 ## Repository tooling
 
-Dependabot opens one grouped weekly pull request (`.github/dependabot.yml`), and the agent skills live in `.agents/skills` and `.claude/skills`.
+Dependabot opens one grouped weekly pull request (`.github/dependabot.yml`), `.blueline/` holds Blueline's models of the code, and agent skills and settings (`.agents/`, `.claude/`) are not tracked, upstream's `.claude/settings.json` among them.
 
-- Paths: `.github/dependabot.yml`, `.agents/skills/`, `.claude/skills/`
-- Check: none
+- Paths: `.github/dependabot.yml`, `.blueline/`, `.agents/`, `.claude/`, `.gitignore`
+- Check: `git ls-files .agents .claude` prints nothing
 - Upstream changes: skip changes to these paths.
 
 ## Releases and workflows
@@ -206,6 +206,14 @@ A box scrolls only the axes its overflow names: a vertical `ScrollView` with con
 - Paths: `ui/framestats.go` (`FrameTiming`, `OnSlowFrame`, `frameStats.quiet`, `drawPath`), `ui/engine.go` (`engine.offscreen`, `frame`), `ui/render.go`, `ui/recorder.go`, `ui/framestats_test.go`, `docs/ui/rendering.md`, `internal/uimigrate/uiapi.go` (generated: `go test ./internal/uimigrate -update`)
 - Check: `go test -run SlowFrame ./ui`
 - Upstream changes: take upstream's changes to frame stats and keep the hook; regenerate `uiapi.go` instead of resolving conflicts in it.
+
+## Slow interaction reports
+
+`ui.OnSlowInteraction(threshold, fn)` calls `fn` with a `ui.Interaction` when a click, tap or key that an element acted on took at least `threshold` to show its result, waiting for the fetches it started (`NewAsync`) and for work held with `Context.HoldInteraction`; an app that never sets it follows nothing. `platform.RoleName` names accessibility roles for automation and these reports. The framework's `errorreport/uireport` sends them.
+
+- Paths: `ui/interaction.go`, `ui/interaction_test.go`, `ui/async.go`, `ui/engine.go` (`engine.inter`, `frame`), `ui/input.go` (`event`, `click`), `internal/platform/access.go` (`RoleName`), `plugins/automation/`, `internal/uimigrate/uiapi.go` (generated: `go test ./internal/uimigrate -update`)
+- Check: `go test -run 'Interaction' ./ui && go test ./internal/platform ./plugins/automation`
+- Upstream changes: take upstream's changes to events, clicks and async fetches and keep the hook's calls; regenerate `uiapi.go` instead of resolving conflicts in it.
 
 ## Homebrew casks and AppImages
 
