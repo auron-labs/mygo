@@ -608,6 +608,10 @@ type engine struct {
 	// menuRelease is what releasing the pointer's button does after its
 	// press opened a menu drawn in the window, which took the press.
 	menuRelease func(p Point)
+	// releasePaste pastes the PRIMARY selection as a middle press at
+	// releasePasteAt is released, unless the pointer drags from it first.
+	releasePaste   func()
+	releasePasteAt Point
 	// announcing are the texts for screen readers to read out once, which
 	// the next frame's access tree carries (Context.Announce).
 	announcing []string

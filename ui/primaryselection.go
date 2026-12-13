@@ -95,8 +95,14 @@ func (e *engine) pastePrimary(target, focus nodeID, p Point, keep bool) bool {
 		at := e.unpose(target, p)
 		return Point{X: at.X - r.X, Y: at.Y - r.Y}
 	}
-	var can bool
-	e.handle(func() { can = ed.canPastePrimary(localAt()) })
+	var can, onRelease bool
+	e.handle(func() {
+		can = ed.canPastePrimary(localAt())
+		if c, ok := x.widget.(*clientEditor); ok {
+			o, ok := c.c.(interface{ PrimaryPasteOnRelease() bool })
+			onRelease = ok && o.PrimaryPasteOnRelease()
+		}
+	})
 	if !can {
 		return false
 	}
@@ -105,17 +111,29 @@ func (e *engine) pastePrimary(target, focus nodeID, p Point, keep bool) bool {
 	if text == "" || e.closed || e.n(target).gen != gen || e.n(target).flags&(flagRemoved|flagDisabled) != 0 {
 		return false
 	}
-	if i := e.layerIndex(target); !keep && (i < 0 || e.layers[i].flags&layerKeepFocus == 0) {
-		e.setFocus(focus, false)
-	}
-	e.handle(func() {
-		local := localAt()
-		if !ed.canPastePrimary(local) {
+	paste := func() {
+		if e.closed || e.n(target).gen != gen || e.n(target).flags&(flagRemoved|flagDisabled) != 0 {
 			return
 		}
-		ed.pastePrimary(local, text)
-	})
-	e.primaryStale = true
+		if i := e.layerIndex(target); !keep && (i < 0 || e.layers[i].flags&layerKeepFocus == 0) {
+			e.setFocus(focus, false)
+		}
+		e.handle(func() {
+			local := localAt()
+			if !ed.canPastePrimary(local) {
+				return
+			}
+			ed.pastePrimary(local, text)
+		})
+		e.primaryStale = true
+	}
+	if onRelease {
+		// The press goes on to the client, which may drag from it. PRIMARY
+		// is read already: the press may collapse the selection it holds.
+		e.releasePaste, e.releasePasteAt = paste, p
+		return false
+	}
+	paste()
 	return true
 }
 

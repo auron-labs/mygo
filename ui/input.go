@@ -592,6 +592,9 @@ func (e *engine) commandShortcut(name string, run bool) bool {
 func (e *engine) pointerMoved(p Point, mods Modifiers) {
 	e.pointer, e.pointerIn = p, true
 	e.setMods(mods)
+	if dx, dy := p.X-e.releasePasteAt.X, p.Y-e.releasePasteAt.Y; e.releasePaste != nil && dx*dx+dy*dy >= dragSlop*dragSlop {
+		e.releasePaste = nil
+	}
 	if e.gesture != nil && e.gesture.move(p) {
 		return
 	}
@@ -950,6 +953,7 @@ func (e *engine) pointerDown(p Point, button, clicks int, mods Modifiers) {
 	if target == 0 {
 		return
 	}
+	e.releasePaste = nil
 	if button == 2 && middlePaste != nil && middlePaste(e, target, focus, p, keep) {
 		return
 	}
@@ -1012,6 +1016,8 @@ func (e *engine) pointerUp(p Point, button int, canceled bool, mods Modifiers) {
 	}
 	e.pointer = p
 	e.setMods(mods)
+	paste := e.releasePaste
+	e.releasePaste = nil
 	if canceled {
 		// The menu waiting for the release chooses nothing.
 		e.menuRelease = nil
@@ -1049,6 +1055,9 @@ func (e *engine) pointerUp(p Point, button int, canceled bool, mods Modifiers) {
 		clicks = e.pressClicks[button]
 	}
 	e.pointerTo(id, kind, p, button, clicks)
+	if !canceled && button == 2 && paste != nil {
+		paste()
+	}
 	if !canceled && button == 0 && !e.pressTaken && (e.absRect(id).Contains(e.unpose(id, p)) || e.holdsAt(id, p)) {
 		if x := e.ext[id]; x != nil && x.onClick != nil && e.n(id).flags&flagDisabled == 0 {
 			e.click(id, x, e.pressMods)

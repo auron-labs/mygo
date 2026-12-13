@@ -1102,5 +1102,5 @@ func (ed *editor) menu(m *ui.Menu) {
 func (ed *editor) NoInputMethod() bool { return ed.o.noInputMethod }
 func (ed *editor) ReadOnly() bool      { return ed.o.readOnly }
 
-// PrimaryPaste keeps the middle button for selecting columns.
-func (ed *editor) PrimaryPaste() bool { return false }
+// PrimaryPasteOnRelease leaves a middle drag to select columns.
+func (ed *editor) PrimaryPasteOnRelease() bool { return true }

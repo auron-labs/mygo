@@ -75,10 +75,10 @@ The entry points say what the fork is and how to install it: its CLIs run with G
 
 ## Middle-drag column selection in the code editor
 
-A middle-button drag in the code editor selects columns, with a caret on every non-empty line (ending at the line's end when it is shorter) and none on empty lines. A middle press there therefore does not paste Linux's PRIMARY selection (`PrimaryPaste`).
+A middle-button drag in the code editor selects columns, with a caret on every non-empty line (ending at the line's end when it is shorter) and none on empty lines. Linux's PRIMARY selection is pasted as a middle click is released, not on the press, and not after a drag (`PrimaryPasteOnRelease`).
 
-- Paths: `ui/textclient.go` (`canPastePrimary`), `ui/editor/mount.go` (`PrimaryPaste`), `ui/export_test.go`, `ui/primaryselection_editor_test.go`, `ui/editor/editor.go` (`gesture.button`, `gesture.nonEmpty`), `ui/editor/input.go` (`pointerDown`, `columnSelect`, `pointerMove`), `ui/editor/editor_test.go`, `docs/ui/code-editor.md`
-- Check: `go test ./ui/editor && go test -run PrimarySelectionLeaves ./ui`
+- Paths: `ui/primaryselection.go` (`pastePrimary`), `ui/input.go` and `ui/engine.go` (`releasePaste`), `ui/editor/mount.go` (`PrimaryPasteOnRelease`), `ui/export_test.go`, `ui/primaryselection_editor_test.go`, `ui/editor/editor.go` (`gesture.button`, `gesture.nonEmpty`), `ui/editor/input.go` (`pointerDown`, `columnSelect`, `pointerMove`), `ui/editor/editor_test.go`, `docs/ui/code-editor.md`
+- Check: `go test ./ui/editor && go test -run PrimarySelectionCodeEditor ./ui`
 - Upstream changes: port upstream's changes to multi-cursor input (`MultiCursorModifier`) onto this gesture; keep the middle drag.
 
 ## Module path
