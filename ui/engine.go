@@ -1058,6 +1058,10 @@ func (e *engine) frame(now time.Time) {
 		// DisableAnimations lasts until the next frame, this one.
 		e.instant = false
 		e.themeFades = e.themeFades[:0]
+		// The frame loops ran, and may have taken long though they
+		// changed nothing.
+		e.fstats.lap(phaseAnimate)
+		e.fstats.end(e)
 		return
 	}
 	e.fstats.lap(phaseAnimate)

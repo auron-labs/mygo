@@ -92,7 +92,9 @@ ui.OnSlowFrame(50*time.Millisecond, func(f ui.FrameTiming) {
 It runs on the UI thread after any window's frame that took at least the
 threshold, with or without `MYGO_FRAME_STATS`, and measures only the time of
 each phase. A later call replaces the hook, and `nil` removes it. Frames of
-`ui.Render` and `ui.Recorder` are not reported.
+`ui.Render` and `ui.Recorder` are not reported. `f.Animate` is what runs before
+layout: the functions of `ui.OnFrame`, and animations and transitions moving. A
+frame they made slow is reported even when they changed nothing to draw.
 
 A frame can be fast while the user still waits: a view that fills in when a
 fetch lands, or a change marked for a frame nobody asked for, which shows only
