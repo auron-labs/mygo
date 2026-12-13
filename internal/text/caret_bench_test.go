@@ -19,9 +19,7 @@ func BenchmarkVisualStopsLongLine(b *testing.B) {
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		if line.caret != nil {
-			line.caret.stops = nil
-		}
+		l.caretOf(0).stops = nil
 		stops := l.visualStops(0)
 		if len(stops) != 2*runes {
 			b.Fatalf("got %d stops, want %d", len(stops), 2*runes)

@@ -468,14 +468,33 @@ type Layout struct {
 	// never alias their backing storage into the shared layout cache.
 	owned bool
 	// extra holds lazily initialized editing geometry (grapheme boundaries,
-	// padded caret callback) and LayoutInto's reusable glyph buffer.
+	// the lines' carets, padded caret callback) and LayoutInto's reusable
+	// glyph buffer. The caret methods make it and change it with caretMu
+	// held.
 	extra *layoutExtra
 }
 
 type layoutExtra struct {
-	boundaries   []int // retained whole-grapheme offsets for visual navigation
+	boundaries []int // retained whole-grapheme offsets for visual navigation
+	// carets are the lines' caret geometry, by line, worked out as the
+	// caret methods need it.
+	carets       []*lineCaret
 	caretPadding func(line *Line, at, next int) (left, right float32)
 	glyphBuf     []Glyph // owned backing buffer reused in place by LayoutInto
+}
+
+// caretOf returns the caret geometry kept of line li, empty at first.
+func (l *Layout) caretOf(li int) *lineCaret {
+	ex := l.getExtra()
+	if len(ex.carets) != len(l.Lines) {
+		ex.carets = make([]*lineCaret, len(l.Lines))
+	}
+	lc := ex.carets[li]
+	if lc == nil {
+		lc = &lineCaret{}
+		ex.carets[li] = lc
+	}
+	return lc
 }
 
 func (l *Layout) getExtra() *layoutExtra {
@@ -505,9 +524,6 @@ type Line struct {
 	// right-to-left run (Glyph.RTL). The glyphs of a cluster are next to
 	// each other.
 	Glyphs []Glyph
-
-	// caret holds lazily computed caret/hit-test slices (caret.go, edit.go).
-	caret *lineCaret
 }
 
 // lineCaret holds the lazily computed caret geometry for a Line.
@@ -1351,8 +1367,18 @@ func (s *System) LayoutInto(dst *Layout, p Params) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.takeAppFonts()
-	reuseRunes := dst.gen == uint32(s.gen) && dst.Params.Text == p.Text && len(dst.Runes) > 0
-	if !reuseRunes {
+	ex := dst.getExtra()
+	kept, cut := 0, 0
+	if dst.gen == uint32(s.gen) && len(dst.Runes) > 0 && dst.Params.Text != p.Text {
+		kept, cut = grownFrom(dst, p)
+	}
+	switch {
+	case kept > 0:
+		// Only the runes added are decoded.
+		for _, r := range p.Text[len(dst.Params.Text):] {
+			dst.Runes = append(dst.Runes, r)
+		}
+	case dst.gen != uint32(s.gen) || dst.Params.Text != p.Text || len(dst.Runes) == 0:
 		dst.Runes = dst.Runes[:0]
 		for _, r := range p.Text {
 			dst.Runes = append(dst.Runes, r)
@@ -1360,15 +1386,123 @@ func (s *System) LayoutInto(dst *Layout, p Params) {
 	}
 	dst.Params = p
 	dst.Width, dst.Height = 0, 0
-	ex := dst.getExtra()
 	ex.boundaries = nil
+	ex.carets = nil
 	ex.caretPadding = nil
 	dst.Truncated = false
 	dst.owned = true
 	dst.gen = uint32(s.gen)
-	dst.Lines = dst.Lines[:0]
-	ex.glyphBuf = ex.glyphBuf[:0]
-	s.populateLayout(dst, p, dst.Runes, &ex.glyphBuf)
+	dst.Lines = dst.Lines[:kept]
+	ex.glyphBuf = keptGlyphs(dst.Lines, ex.glyphBuf, len(dst.Runes)-cut)
+	s.populateLayout(dst, p, dst.Runes, &ex.glyphBuf, cut)
+}
+
+// grownFrom returns how many lines of l, a layout of a text that p's text
+// continues, p keeps as they are, and the rune its lines are laid out from
+// again: a text growing at its end, as a reply streaming in, is shaped
+// again only at its end. The lines kept are those before the last two of
+// its last paragraph. Lines break where the next word does not fit, so
+// what follows a line can move it only through the word after it, the
+// first of the next line: the runes added change at most the last word of
+// the text, which is on the last line, and the line before ends where it
+// does unless the last word, now longer, still fits it, which it did not.
+// The line before that one ends as it did whatever comes after. The text
+// from there is laid out as a paragraph of its own, as it would be on its
+// own lines: the rest of a paragraph after an indented first line is too
+// (breakLines). It returns 0 where the lines may depend on the whole text,
+// or on more than its runes: a text read right to left in part, or
+// balanced, cut short, or with spans padded or styling the runes before
+// otherwise.
+func grownFrom(l *Layout, p Params) (kept, cut int) {
+	q := l.Params
+	old := q.Text
+	if len(p.Text) <= len(old) || p.Text[:len(old)] != old || l.Truncated {
+		return 0, 0
+	}
+	if p.Width <= 0 || p.NoWrap || p.MaxLines > 0 || p.Balance || p.Pretty || p.BreakAll || p.RTL || p.After != "" {
+		return 0, 0
+	}
+	q.Text, q.Spans = p.Text, p.Spans
+	if q != p {
+		return 0, 0
+	}
+	n := len(l.Runes)
+	if p.Spans != l.Params.Spans {
+		spans := DecodeSpans(p.Spans)
+		if padded(spans) || !slices.Equal(spansIn(spans, 0, n), spansIn(DecodeSpans(l.Params.Spans), 0, n)) {
+			return 0, 0
+		}
+	} else if padded(DecodeSpans(p.Spans)) {
+		return 0, 0
+	}
+	// The last paragraph's lines.
+	para := n
+	for para > 0 && l.Runes[para-1] != '\n' {
+		para--
+	}
+	first := len(l.Lines)
+	for first > 0 && l.Lines[first-1].Start >= para {
+		first--
+	}
+	kept = max(first, len(l.Lines)-2)
+	if kept <= 0 || kept >= len(l.Lines) || hasRTL(l.Runes[para:]) || hasRTL([]rune(p.Text[len(old):])) {
+		return 0, 0
+	}
+	return kept, l.Lines[kept].Start
+}
+
+// hasRTL reports whether text may have a rune read right to left: one of
+// the blocks of scripts read so, or a mark or control of bidirectional
+// text.
+func hasRTL(text []rune) bool {
+	for _, r := range text {
+		if r < 0x0590 {
+			continue
+		}
+		if r <= 0x08FF || 0xFB1D <= r && r <= 0xFDFF || 0xFE70 <= r && r <= 0xFEFF ||
+			0x10800 <= r && r <= 0x10FFF || 0x1E800 <= r && r <= 0x1EFFF ||
+			r == 0x200F || 0x202A <= r && r <= 0x202E || 0x2066 <= r && r <= 0x2069 {
+			return true
+		}
+	}
+	return false
+}
+
+// keptGlyphs returns buf cut to the glyphs of the lines kept that are in it,
+// with room for about need more, the glyphs of lines kept moved into the
+// new room if it is made.
+func keptGlyphs(lines []Line, buf []Glyph, need int) []Glyph {
+	if len(lines) == 0 || cap(buf) == 0 {
+		return buf[:0]
+	}
+	start := unsafe.Pointer(unsafe.SliceData(buf[:1]))
+	size := unsafe.Sizeof(Glyph{})
+	in := func(g []Glyph) (int, bool) {
+		if len(g) == 0 {
+			return 0, false
+		}
+		d := uintptr(unsafe.Pointer(unsafe.SliceData(g))) - uintptr(start)
+		k := int(d / size)
+		return k, d%size == 0 && k >= 0 && k+len(g) <= cap(buf)
+	}
+	end := 0
+	for i := len(lines) - 1; i >= 0; i-- {
+		if k, ok := in(lines[i].Glyphs); ok {
+			end = k + len(lines[i].Glyphs)
+			break
+		}
+	}
+	if end+need <= cap(buf) {
+		return buf[:end]
+	}
+	grown := make([]Glyph, end, max(2*cap(buf), end+2*need))
+	copy(grown, buf[:end])
+	for i := range lines {
+		if k, ok := in(lines[i].Glyphs); ok {
+			lines[i].Glyphs = grown[k : k+len(lines[i].Glyphs) : k+len(lines[i].Glyphs)]
+		}
+	}
+	return grown
 }
 
 // LayoutFrom lays out p as Layout does, from l, if not nil, a layout of the
@@ -1376,7 +1510,8 @@ func (s *System) LayoutInto(dst *Layout, p Params) {
 // out at each width: where l wraps none of its lines and fits p's width, p
 // lays out alike, its lines aligned anew, rather than shaped again; at the
 // left of their box, it shares them. So does the text's layout without a
-// width, once made.
+// width, once made. l may also be a layout of a text p's continues, as a
+// reply streaming in: the lines before its end are kept (grownFrom).
 func (s *System) LayoutFrom(l *Layout, p Params) *Layout {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1400,9 +1535,32 @@ func (s *System) LayoutFrom(l *Layout, p Params) *Layout {
 			}
 		}
 	}
+	kept, cut := 0, 0
+	if l == nil && prev != nil && prev.gen == uint32(s.gen) && prev.Params.Text != p.Text {
+		kept, cut = grownFrom(prev, p)
+	}
 	var c *cached
-	if l != nil {
+	if kept > 0 {
+		// A text grown at its end: its lines before it are prev's, whose
+		// glyphs, as those of every layout shared, are not changed.
+		p.Text = strings.Clone(p.Text)
+		cloneParams(prev, &p)
+		runes := make([]rune, len(prev.Runes), len(prev.Runes)+len(p.Text)-len(prev.Params.Text))
+		copy(runes, prev.Runes)
+		for _, r := range p.Text[len(prev.Params.Text):] {
+			runes = append(runes, r)
+		}
+		c = &cached{layout: Layout{Params: p, Runes: runes}}
+		c.layout.Lines = append(c.line[:0], prev.Lines[:kept]...)
+		s.populateLayout(&c.layout, p, runes, nil, cut)
+		c.bytes = int32(layoutBytes(c))
+	} else if l != nil {
+		// What l's caret methods keep is read as it is copied, and found
+		// anew for the lines placed anew.
+		caretMu.Lock()
 		c = &cached{layout: *l, bytes: int32(unsafe.Sizeof(cached{}))}
+		caretMu.Unlock()
+		c.layout.extra = nil
 		c.layout.Params.Width, c.layout.Params.Justify, c.layout.Params.Balance, c.layout.Params.Pretty, c.layout.Params.BreakAll = p.Width, p.Justify, p.Balance, p.Pretty, p.BreakAll
 		c.bytes += int32(realign(&c.layout, l))
 	} else {
@@ -1484,8 +1642,6 @@ func realign(n, l *Layout) int {
 		for j := range line.Glyphs {
 			line.Glyphs[j].X += d
 		}
-		// Its carets and stops, laid out where it was, are found anew.
-		line.caret = nil
 		bytes += len(line.Glyphs) * int(unsafe.Sizeof(Glyph{}))
 	}
 	return bytes
@@ -1753,11 +1909,13 @@ func (s *System) layoutWithRunes(p Params, runes []rune) *cached {
 	c := &cached{layout: Layout{Params: p, Runes: runes}}
 	l := &c.layout
 	l.Lines = c.line[:0]
-	s.populateLayout(l, p, runes, nil)
+	s.populateLayout(l, p, runes, nil, 0)
 	return c
 }
 
-func (s *System) populateLayout(l *Layout, p Params, runes []rune, glyphBuf *[]Glyph) {
+// populateLayout lays p out into l, whose lines, if any, lay out the runes
+// before from as p does (grownFrom).
+func (s *System) populateLayout(l *Layout, p Params, runes []rune, glyphBuf *[]Glyph, from int) {
 	s.made++
 	s.engine().resetScratch()
 	m := metricsOf(s.font(p.Style), p.Style)
@@ -1771,10 +1929,15 @@ func (s *System) populateLayout(l *Layout, p Params, runes []rune, glyphBuf *[]G
 		p.Style.tabStop = s.tabs(s, p.Style)
 	}
 	y := float32(0)
+	kept := len(l.Lines)
+	if kept > 0 {
+		last := &l.Lines[kept-1]
+		y = last.Y + last.Height
+	}
 	// goesOn is set when the text's last line ends as wrapped before
 	// p.After.
 	goesOn := false
-	for start := 0; start <= len(runes); {
+	for start := from; start <= len(runes); {
 		end := start
 		for end < len(runes) && runes[end] != '\n' {
 			end++
@@ -1810,7 +1973,7 @@ func (s *System) populateLayout(l *Layout, p Params, runes []rune, glyphBuf *[]G
 		box = p.Width
 	}
 	justify, justified := p.Justify && p.Width > 0 && !p.NoWrap && s.justify != nil, false
-	for i := range l.Lines {
+	for i := kept; i < len(l.Lines); i++ {
 		line := &l.Lines[i]
 		lo, hi := float32(0), box
 		if i == 0 {

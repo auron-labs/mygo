@@ -327,38 +327,6 @@ func sameKey(a, b any) bool {
 	return a == b
 }
 
-// siblingKeyed reports whether a node other than id under id's parent,
-// through groups, has the key k.
-func (e *engine) siblingKeyed(id nodeID, k any) bool {
-	p := e.n(id).parent
-	for p != 0 && e.n(p).kind == kindGroup && e.ext[p] == nil && e.nodeKey(p) == nil {
-		p = e.n(p).parent
-	}
-	found := false
-	var walk func(nodeID)
-	walk = func(c nodeID) {
-		for ; c != 0 && !found; c = e.n(c).next {
-			if c == id || e.n(c).flags&(flagRemoved|flagExiting) != 0 {
-				continue
-			}
-			if e.replacing != 0 && e.n(c).parent == e.replacing && c != e.building {
-				continue // what a Dynamic making its elements anew replaces
-			}
-			if ck := e.nodeKey(c); ck != nil && sameKey(ck, k) {
-				found = true
-				return
-			}
-			if e.n(c).kind == kindGroup && e.ext[c] == nil && e.nodeKey(c) == nil {
-				walk(e.n(c).first)
-			}
-		}
-	}
-	if p != 0 {
-		walk(e.n(p).first)
-	}
-	return found
-}
-
 // Announce asks screen readers to read text out once, after what they are
 // reading: news the focus does not bring, as a task done or a file saved.
 // A toast announces its title and description so. It does nothing while

@@ -421,7 +421,8 @@ func (p *Painter) Decorate(l *text.Layout, x, y float32, from, to int, c style.C
 // outside any window, in the system's font unless the style names one:
 // for what an app sizes before it shows, as a chip drawn in a rich text.
 // The style's MaxLines or SingleLine cut it with "…", as a text's.
-// Paint it with Painter.Text.
+// Paint it with Painter.Text. It is safe to call from any goroutine, as
+// ShapeRichText is.
 func ShapeText(s string, attrs style.Attr, width float32) *text.Layout {
 	st := resolved(attrs)
 	size := st.FontSize

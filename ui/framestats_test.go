@@ -126,3 +126,34 @@ func TestOnSlowFrame(t *testing.T) {
 		t.Error("a removed hook was called")
 	}
 }
+
+// A frame whose OnFrame function took long is slow, though the function
+// changed nothing for the frame to lay out or paint, and its time is the
+// frame's Animate.
+func TestOnSlowFrameCountsOnFrame(t *testing.T) {
+	defer func(f func(...any)) { frameLog = f }(frameLog)
+	frameLog = func(...any) {}
+	defer OnSlowFrame(0, nil)
+	const sleep = 60 * time.Millisecond
+	var loop *FrameLoop
+	slow := false
+	tt := NewTester(func() {
+		loop = OnFrame(func(Frame) bool {
+			if slow {
+				time.Sleep(sleep)
+			}
+			return false
+		})
+	}, 200, 100)
+	var got []FrameTiming
+	OnSlowFrame(50*time.Millisecond, func(f FrameTiming) { got = append(got, f) })
+	slow = true
+	loop.Start()
+	tt.Frame()
+	if len(got) != 1 {
+		t.Fatalf("the hook was called %d times, want once", len(got))
+	}
+	if f := got[0]; f.Animate < sleep || f.Total < f.Animate {
+		t.Errorf("frame timing %+v", f)
+	}
+}

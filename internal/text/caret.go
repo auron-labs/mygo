@@ -1,6 +1,9 @@
 package text
 
-import "slices"
+import (
+	"slices"
+	"sync"
+)
 
 // Affinity chooses the preceding or following logical text at a boundary.
 // The two edges can occupy different positions in bidi text or at a wrap.
@@ -18,6 +21,13 @@ type CaretPosition struct {
 
 type Range struct{ Start, End int }
 
+// caretMu serializes the caret and selection methods of layouts, which
+// work out each line's caret geometry once and keep it in the layout
+// (layoutExtra): a layout the System shares (Layout, LayoutFrom) is the
+// same for every goroutine laying out the same text, so two may use it at
+// once. The System holds it too as it copies a shared layout.
+var caretMu sync.Mutex
+
 type caretStop struct {
 	position CaretPosition
 	x        float32
@@ -27,8 +37,9 @@ type caretStop struct {
 
 func (l *Layout) visualStops(li int) []caretStop {
 	line := &l.Lines[li]
-	if line.caret != nil && line.caret.stops != nil {
-		return line.caret.stops
+	lc := l.caretOf(li)
+	if lc.stops != nil {
+		return lc.stops
 	}
 	bounds := l.graphemeStarts()
 	var stops []caretStop
@@ -36,9 +47,9 @@ func (l *Layout) visualStops(li int) []caretStop {
 	// them without rescanning the stops. Stops outside the line's range
 	// can't match a swept offset, so only in-range ones set a flag.
 	seen := make([]bool, line.End-line.Start+1)
-	carets := l.lineCarets(line)
+	carets := l.lineCarets(li)
 	upstream := slices.Clone(carets)
-	line.caret.upstream = upstream
+	lc.upstream = upstream
 	for i := 0; i < len(line.Glyphs); {
 		c, next := l.clusterAt(line, i)
 		i = next
@@ -97,7 +108,7 @@ func (l *Layout) visualStops(li int) []caretStop {
 		}
 		return 0
 	})
-	line.caret.stops = stops
+	lc.stops = stops
 	return stops
 }
 
@@ -115,6 +126,12 @@ func (l *Layout) caretLine(p CaretPosition) int {
 
 // CaretAt preserves affinity at bidi boundaries and soft line breaks.
 func (l *Layout) CaretAt(p CaretPosition) (x, y, h float32) {
+	caretMu.Lock()
+	defer caretMu.Unlock()
+	return l.caretAt(p)
+}
+
+func (l *Layout) caretAt(p CaretPosition) (x, y, h float32) {
 	if len(l.Lines) == 0 {
 		return 0, 0, 0
 	}
@@ -122,7 +139,7 @@ func (l *Layout) CaretAt(p CaretPosition) (x, y, h float32) {
 	li := l.caretLine(p)
 	l.visualStops(li)
 	line := &l.Lines[li]
-	lc := line.caret
+	lc := l.caretOf(li)
 	i := max(0, min(p.Index-line.Start, len(lc.carets)-1))
 	x = lc.carets[i]
 	if p.Affinity == Upstream {
@@ -133,6 +150,12 @@ func (l *Layout) CaretAt(p CaretPosition) (x, y, h float32) {
 
 // PositionAt hit-tests whole graphemes, retaining the visual edge chosen.
 func (l *Layout) PositionAt(x, y float32) CaretPosition {
+	caretMu.Lock()
+	defer caretMu.Unlock()
+	return l.positionAt(x, y)
+}
+
+func (l *Layout) positionAt(x, y float32) CaretPosition {
 	if len(l.Lines) == 0 {
 		return CaretPosition{}
 	}
@@ -181,6 +204,12 @@ func arriving(stops []caretStop, x float32, direction int) CaretPosition {
 
 // MoveCaret advances one visual grapheme, preserving the edge arrived at.
 func (l *Layout) MoveCaret(p CaretPosition, direction int) CaretPosition {
+	caretMu.Lock()
+	defer caretMu.Unlock()
+	return l.moveCaret(p, direction)
+}
+
+func (l *Layout) moveCaret(p CaretPosition, direction int) CaretPosition {
 	if len(l.Lines) == 0 || direction == 0 {
 		return p
 	}
@@ -190,7 +219,7 @@ func (l *Layout) MoveCaret(p CaretPosition, direction int) CaretPosition {
 		direction = 1
 	}
 	li := l.caretLine(p)
-	x, _, _ := l.CaretAt(p)
+	x, _, _ := l.caretAt(p)
 	stops := l.visualStops(li)
 	if direction > 0 {
 		for _, s := range stops {
@@ -223,12 +252,18 @@ func (l *Layout) MoveCaret(p CaretPosition, direction int) CaretPosition {
 // SelectionRanges returns logical ranges covered by a visual gesture.
 // A gesture through mixed-direction text can cover discontiguous ranges.
 func (l *Layout) SelectionRanges(a, b CaretPosition) []Range {
+	caretMu.Lock()
+	defer caretMu.Unlock()
+	return l.selectionRanges(a, b)
+}
+
+func (l *Layout) selectionRanges(a, b CaretPosition) []Range {
 	if len(l.Lines) == 0 {
 		return nil
 	}
 	ai, bi := l.caretLine(a), l.caretLine(b)
-	ax, _, _ := l.CaretAt(a)
-	bx, _, _ := l.CaretAt(b)
+	ax, _, _ := l.caretAt(a)
+	bx, _, _ := l.caretAt(b)
 	aPos := a
 	if ai > bi {
 		ai, bi, ax, bx, aPos = bi, ai, bx, ax, b
@@ -263,8 +298,8 @@ func (l *Layout) SelectionRanges(a, b CaretPosition) []Range {
 			if start < line.Start || end > line.End {
 				continue
 			}
-			x0, _, _ := l.CaretAt(CaretPosition{start, Downstream})
-			x1, _, _ := l.CaretAt(CaretPosition{end, Upstream})
+			x0, _, _ := l.caretAt(CaretPosition{start, Downstream})
+			x1, _, _ := l.caretAt(CaretPosition{end, Upstream})
 			left, right := min(x0, x1), max(x0, x1)
 			if right > left && left >= lo-0.01 && right <= hi+0.01 {
 				ranges = append(ranges, Range{start, end})
@@ -314,6 +349,12 @@ func (l *Layout) graphemeStarts() []int {
 // where a custom text control's Backspace and Delete stop, or its caret
 // moves in the text's order, never inside a cluster of runes.
 func (l *Layout) PreviousBoundary(index int) int {
+	caretMu.Lock()
+	defer caretMu.Unlock()
+	return l.previousBoundary(index)
+}
+
+func (l *Layout) previousBoundary(index int) int {
 	b := l.graphemeStarts()
 	i, _ := slices.BinarySearch(b, index)
 	if i == 0 {
@@ -325,6 +366,12 @@ func (l *Layout) PreviousBoundary(index int) int {
 // NextBoundary returns the grapheme boundary after rune index (see
 // PreviousBoundary).
 func (l *Layout) NextBoundary(index int) int {
+	caretMu.Lock()
+	defer caretMu.Unlock()
+	return l.nextBoundary(index)
+}
+
+func (l *Layout) nextBoundary(index int) int {
 	b := l.graphemeStarts()
 	i, found := slices.BinarySearch(b, index)
 	if found {

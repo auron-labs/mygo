@@ -329,8 +329,8 @@ func visualStopsFullScan(l *Layout, li int) []caretStop {
 	line := &l.Lines[li]
 	bounds := l.graphemeStarts()
 	var stops []caretStop
-	upstream := slices.Clone(l.lineCarets(line))
-	line.caret.upstream = upstream
+	upstream := slices.Clone(l.lineCarets(li))
+	l.caretOf(li).upstream = upstream
 	for i := 0; i < len(line.Glyphs); {
 		g := line.Glyphs[i]
 		x0, x1 := g.X, g.X+g.Advance
@@ -369,7 +369,7 @@ func visualStopsFullScan(l *Layout, li int) []caretStop {
 		}
 	}
 	// Keep trimmed spaces and empty lines navigable too.
-	carets := l.lineCarets(line)
+	carets := l.lineCarets(li)
 	first, _ := slices.BinarySearch(bounds, line.Start)
 	for k := first; k < len(bounds) && bounds[k] <= line.End; k++ {
 		at := bounds[k]

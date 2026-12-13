@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"unsafe"
 
@@ -455,9 +456,10 @@ func (e *engine) shape(id nodeID, width float32) *text.Layout {
 		return e.shapeOwned(tc, &p, width, tsGen, ts.color, plain)
 	}
 	var prev *text.Layout
-	if !tc.owned && sameKey {
+	if !tc.owned && (sameKey || tc.l != nil && strings.HasPrefix(p.Text, tc.l.Params.Text)) {
 		// The same text in the same font: its shaping is kept, only its
-		// lines break again.
+		// lines break again. Or the text grew at its end: the lines before
+		// it are kept.
 		prev = tc.l
 	}
 	l := e.text.LayoutFrom(prev, p)

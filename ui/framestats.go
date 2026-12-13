@@ -56,7 +56,10 @@ const (
 	phases
 )
 
-// FrameTiming is how long one frame took, by phase.
+// FrameTiming is how long one frame took, by phase. Animate is the time
+// before layout: the functions of OnFrame, animations and transitions
+// moving. A frame that only ran them, as an OnFrame function that changed
+// nothing, is told too.
 type FrameTiming struct {
 	Start                           time.Time
 	Total                           time.Duration

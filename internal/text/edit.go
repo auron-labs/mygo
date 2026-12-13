@@ -43,6 +43,12 @@ func (l *Layout) clusterAt(line *Line, i int) (editCluster, int) {
 // [System.Shape] result's editing geometry. Call it before using the
 // layout's carets or selections.
 func (l *Layout) EnablePaddedCarets() {
+	caretMu.Lock()
+	defer caretMu.Unlock()
+	l.enablePaddedCarets()
+}
+
+func (l *Layout) enablePaddedCarets() {
 	spans := DecodeSpans(l.Params.Spans)
 	if !padded(spans) {
 		return
@@ -99,13 +105,15 @@ func (c editCluster) edge(at int) float32 {
 	return c.left + (c.right-c.left)*(float32(at)/float32(c.runes))
 }
 
-// lineCarets returns the x of every caret position of a line, from Start
-// to End: inside a cluster of several runes (a ligature) the positions
-// split the cluster evenly. It caches them in the line, so a layout's
-// caret methods must be used from one goroutine at a time.
-func (l *Layout) lineCarets(line *Line) []float32 {
-	if line.caret != nil && line.caret.carets != nil {
-		return line.caret.carets
+// lineCarets returns the x of every caret position of line li, from
+// Start to End: inside a cluster of several runes (a ligature) the
+// positions split the cluster evenly. It keeps them in the layout, with
+// caretMu held.
+func (l *Layout) lineCarets(li int) []float32 {
+	line := &l.Lines[li]
+	lc := l.caretOf(li)
+	if lc.carets != nil {
+		return lc.carets
 	}
 	n := line.End - line.Start + 1
 	carets := make([]float32, n)
@@ -151,11 +159,8 @@ func (l *Layout) lineCarets(line *Line) []float32 {
 			set[i] = true
 		}
 	}
-	if line.caret == nil {
-		line.caret = &lineCaret{}
-	}
-	line.caret.carets = carets
-	line.caret.up, line.caret.down = up, down
+	lc.carets = carets
+	lc.up, lc.down = up, down
 	return carets
 }
 
@@ -174,12 +179,19 @@ func (l *Layout) LineAt(index int) int {
 // Caret returns the position of the caret before rune index: its x, the
 // top of its line and the line's height.
 func (l *Layout) Caret(index int) (x, y, h float32) {
+	caretMu.Lock()
+	defer caretMu.Unlock()
+	return l.caretBefore(index)
+}
+
+func (l *Layout) caretBefore(index int) (x, y, h float32) {
 	if len(l.Lines) == 0 {
 		return 0, 0, 0
 	}
 	index = max(0, min(index, len(l.Runes)))
-	line := &l.Lines[l.LineAt(index)]
-	carets := l.lineCarets(line)
+	li := l.LineAt(index)
+	line := &l.Lines[li]
+	carets := l.lineCarets(li)
 	i := max(0, min(index-line.Start, len(carets)-1))
 	return carets[i], line.Y, line.Height
 }
@@ -189,7 +201,6 @@ func (l *Layout) Caret(index int) (x, y, h float32) {
 func (l *Layout) IndexAt(x, y float32) int { return l.PositionAt(x, y).Index }
 
 // Selection returns the rectangles covering the runes from start to end.
-// Like AppendSelection, it is for one goroutine at a time.
 func (l *Layout) Selection(start, end int) []Rect { return l.SelectionOn(start, end, false) }
 
 // SelectionOn is Selection for a layout of a paragraph of a longer text,
@@ -209,9 +220,15 @@ func (l *Layout) SelectionVisual(start, end int, on bool) []Rect {
 
 // AppendSelection appends the rectangles of SelectionVisual to dst, for
 // callers that keep them frame after frame. It caches each line's cluster
-// order in the line's caret cache, so call it from one goroutine at a
-// time, like the caret methods.
+// order in the layout, as the caret methods keep their geometry: they
+// may be used on several goroutines at once.
 func (l *Layout) AppendSelection(dst []Rect, start, end int, on bool) []Rect {
+	caretMu.Lock()
+	defer caretMu.Unlock()
+	return l.appendSelection(dst, start, end, on)
+}
+
+func (l *Layout) appendSelection(dst []Rect, start, end int, on bool) []Rect {
 	if start > end {
 		start, end = end, start
 	}
@@ -236,16 +253,17 @@ func (l *Layout) AppendSelection(dst []Rect, start, end int, on bool) []Rect {
 		// line's runes into sequential cluster intervals (each ends at
 		// or before the next begins; an ellipsis glyph's zero runes sit
 		// at its cut), as it does for every shaped line.
-		l.lineCarets(line)
+		l.lineCarets(li)
+		lc := l.caretOf(li)
 		i := 0
-		if line.caret.up {
+		if lc.up {
 			if start > line.Start {
 				i = sort.Search(len(line.Glyphs), func(i int) bool {
 					g := line.Glyphs[i]
 					return g.Cluster+g.Runes > start
 				})
 			}
-		} else if line.caret.down && end < line.End {
+		} else if lc.down && end < line.End {
 			i = sort.Search(len(line.Glyphs), func(i int) bool { return line.Glyphs[i].Cluster < end })
 		}
 		for i < len(line.Glyphs) {
@@ -253,11 +271,11 @@ func (l *Layout) AppendSelection(dst []Rect, start, end int, on bool) []Rect {
 			i = next
 			// Past the range in cluster order, no later glyph overlaps
 			// it: ascending clusters only grow, descending only shrink.
-			if line.caret.up {
+			if lc.up {
 				if c.start >= end {
 					break
 				}
-			} else if line.caret.down && c.runes > 0 && c.start+c.runes <= start {
+			} else if lc.down && c.runes > 0 && c.start+c.runes <= start {
 				break
 			}
 			a, z := max(start, c.start), min(end, c.start+c.runes)

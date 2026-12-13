@@ -41,7 +41,8 @@ type FontMetrics struct {
 	Ascent, Descent, LineGap float32
 }
 
-// Metrics returns the font's metrics.
+// Metrics returns the font's metrics. It is safe to call from any
+// goroutine.
 func (f Font) Metrics() FontMetrics {
 	a, d, h := text.Shared().Metrics(f.style())
 	return FontMetrics{Ascent: a, Descent: d, LineGap: max(h-a-d, 0)}
@@ -71,7 +72,7 @@ type Glyph struct {
 // system's text engine finds the font, falls back to others for what it
 // lacks, and applies ligatures and kerning. It caches nothing: keep the
 // glyphs of text painted again. The glyphs are in visual order, X
-// ascending.
+// ascending. It is safe to call from any goroutine.
 func Shape(s string, f Font) []Glyph {
 	l := text.Shared().Shape(text.Params{Text: s, Style: f.style(), NoWrap: true, KeepSpaces: true})
 	var out []Glyph

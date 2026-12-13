@@ -24,6 +24,10 @@ type engine struct {
 	// keys are the keys given to nodes (Element.Key, For, ForStore, List,
 	// Grid), kept aside from nodeExt so a keyed row group needs none of it.
 	keys map[nodeID]any
+	// keyed finds the keyed nodes under a parent for siblingKeyed
+	// (keyindex.go), nil until a key is given with Element.Key: an
+	// interface, so that apps giving none link none of it.
+	keyed keyAdder
 	// clips are the clips the nodes last painted anew under, by id, for
 	// nodes that left part of themselves out for being out of view (not
 	// whole): they copy what they painted only under the same clip.
@@ -429,6 +433,11 @@ type engine struct {
 	// so that apps not using it link none of it.
 	events map[platform.SurfaceEventKind]func(platform.SurfaceEvent) bool
 	framed []func()
+	// presented are the functions AfterPresent runs once a frame shows
+	// what changed, and presentCheck tells that a look whether a frame
+	// is to come for them was posted (presentedSoon).
+	presented    []func()
+	presentCheck bool
 	// tracks are the ScrollStates bound to containers of the window,
 	// which it scrolls once laid out and writes once presented
 	// (scrollstate.go): nil until TrackScroll, so that apps without it
@@ -1054,6 +1063,12 @@ func (e *engine) frame(now time.Time) {
 		// DisableAnimations lasts until the next frame, this one.
 		e.instant = false
 		e.themeFades = e.themeFades[:0]
+		// The frame loops ran, and may have taken long though they
+		// changed nothing.
+		e.fstats.lap(phaseAnimate)
+		e.fstats.end(e)
+		// What shows is up to date.
+		e.runPresented()
 		return
 	}
 	e.fstats.lap(phaseAnimate)
@@ -1133,6 +1148,7 @@ func (e *engine) frame(now time.Time) {
 		// several of them runs once, seeing them all as shown.
 		e.handle(e.afterPresent)
 	}
+	e.runPresented()
 	e.recycle()
 	e.trimKidsBuf()
 	if !hovered || e.moved != e.hoverMoved || e.hoverLost || reactive.ReadStats().Effects != effects {

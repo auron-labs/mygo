@@ -486,6 +486,10 @@ func (e *engine) nodeKey(id nodeID) any {
 func (e *engine) setNodeKey(id nodeID, k any) {
 	if k == nil {
 		if len(e.keys) > 0 {
+			if _, ok := e.keys[id]; ok && e.keyed != nil && e.n(id).first != 0 {
+				// What it holds may count among its siblings' now.
+				e.keyed = nil
+			}
 			delete(e.keys, id)
 		}
 		return
@@ -494,6 +498,9 @@ func (e *engine) setNodeKey(id nodeID, k any) {
 		e.keys = make(map[nodeID]any)
 	}
 	e.keys[id] = k
+	if e.keyed != nil {
+		e.keyed.add(e, id)
+	}
 }
 
 // insert links id into parent before before (0 for at the end).
@@ -544,6 +551,9 @@ func (e *engine) link(parent, id, before nodeID) {
 		b.prev = id
 	}
 	e.invalidateFlow(parent)
+	if e.keyed != nil {
+		e.keyed.add(e, id)
+	}
 	if (n.state|p.state)&stateDisabled != 0 {
 		// Into a disabled element or out of one.
 		e.inheritDisabled(id)
@@ -691,6 +701,9 @@ func (e *engine) recycle() {
 	if len(e.retired) == 0 {
 		return
 	}
+	// The nodes freed may be made again: what the index holds of them
+	// goes with it, and the next key given finds its siblings anew.
+	e.keyed = nil
 	hasWidest := len(e.widest) > 0
 	hasClips := len(e.clips) > 0
 	hasAltH := len(e.altHeight) > 0
