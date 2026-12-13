@@ -96,6 +96,19 @@ each phase. A later call replaces the hook, and `nil` removes it. Frames of
 layout: the functions of `ui.OnFrame`, and animations and transitions moving. A
 frame they made slow is reported even when they changed nothing to draw.
 
+Work that can wait until a change is on screen, as checking a document for
+errors, keeps the frame showing the change fast if it runs after that frame:
+
+```go
+doc.Set(edited)
+ui.AfterPresent(func() { problems.Set(check(doc.Get())) })
+```
+
+`ui.AfterPresent` runs its function once on the UI thread, after the window
+presented the frame being made or else the next, or soon where nothing changed
+and no frame is to come. It asks for no frame of its own; what the function
+changes shows in a frame after. A `ui.Tester` runs it in its frames.
+
 A frame can be fast while the user still waits: a view that fills in when a
 fetch lands, or a change marked for a frame nobody asked for, which shows only
 when a later frame draws it. To report those, register a hook for interactions:

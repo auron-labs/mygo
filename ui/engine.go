@@ -433,6 +433,11 @@ type engine struct {
 	// so that apps not using it link none of it.
 	events map[platform.SurfaceEventKind]func(platform.SurfaceEvent) bool
 	framed []func()
+	// presented are the functions AfterPresent runs once a frame shows
+	// what changed, and presentCheck tells that a look whether a frame
+	// is to come for them was posted (presentedSoon).
+	presented    []func()
+	presentCheck bool
 	// tracks are the ScrollStates bound to containers of the window,
 	// which it scrolls once laid out and writes once presented
 	// (scrollstate.go): nil until TrackScroll, so that apps without it
@@ -1062,6 +1067,8 @@ func (e *engine) frame(now time.Time) {
 		// changed nothing.
 		e.fstats.lap(phaseAnimate)
 		e.fstats.end(e)
+		// What shows is up to date.
+		e.runPresented()
 		return
 	}
 	e.fstats.lap(phaseAnimate)
@@ -1141,6 +1148,7 @@ func (e *engine) frame(now time.Time) {
 		// several of them runs once, seeing them all as shown.
 		e.handle(e.afterPresent)
 	}
+	e.runPresented()
 	e.recycle()
 	e.trimKidsBuf()
 	if !hovered || e.moved != e.hoverMoved || e.hoverLost || reactive.ReadStats().Effects != effects {

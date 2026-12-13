@@ -68,6 +68,57 @@ func OnFrame(fn func(f Frame) bool) *FrameLoop {
 	return l
 }
 
+// AfterPresent runs fn once on the UI thread after the window presented
+// the frame showing what changed so far: the frame being made, or else
+// the next. Where no frame is to come, as nothing changed, it runs soon,
+// the frame on screen showing it all. It asks for no frame of its own: it
+// is for work that can wait until a change shows, as checking a document
+// for errors, which would otherwise hold that frame up. fn runs with the
+// window's context current and its changes batched, as a handler does,
+// and what it changes shows in a frame after. A window that closes first
+// runs none. A Tester runs it in its frames, as a window does.
+//
+//	doc.Set(edited)
+//	ui.AfterPresent(func() { problems.Set(check(doc.Get())) })
+func AfterPresent(fn func()) {
+	c := top
+	if c == &outside {
+		panic("ui.AfterPresent called outside a window: call it while a view is made or while the window's handlers and effects run")
+	}
+	e := c.e
+	e.presented = append(e.presented, fn)
+	if !e.presentCheck {
+		e.presentCheck = true
+		e.host.post(e.presentedSoon)
+	}
+}
+
+// presentedSoon runs what AfterPresent waits with where no frame is to
+// come: looked at once the handler or frame that asked for it is over, by
+// which time what it changed asked for one.
+func (e *engine) presentedSoon() {
+	e.presentCheck = false
+	if e.closed || e.asked || e.needsFrame() {
+		return
+	}
+	e.runPresented()
+}
+
+// runPresented runs what AfterPresent waits with, in one batch. What it
+// asks for in turn waits for the next frame.
+func (e *engine) runPresented() {
+	if len(e.presented) == 0 || e.closing {
+		return
+	}
+	fns := e.presented
+	e.presented = nil
+	e.handle(func() {
+		for _, fn := range fns {
+			fn()
+		}
+	})
+}
+
 // newFrameLoop returns a loop of e running fn, which does not run until
 // it starts.
 func newFrameLoop(e *engine, fn func(Frame) bool) *FrameLoop {
