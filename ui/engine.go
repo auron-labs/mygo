@@ -24,6 +24,10 @@ type engine struct {
 	// keys are the keys given to nodes (Element.Key, For, ForStore, List,
 	// Grid), kept aside from nodeExt so a keyed row group needs none of it.
 	keys map[nodeID]any
+	// keyed finds the keyed nodes under a parent for siblingKeyed
+	// (keyindex.go), nil until a key is given with Element.Key: an
+	// interface, so that apps giving none link none of it.
+	keyed keyAdder
 	// clips are the clips the nodes last painted anew under, by id, for
 	// nodes that left part of themselves out for being out of view (not
 	// whole): they copy what they painted only under the same clip.
