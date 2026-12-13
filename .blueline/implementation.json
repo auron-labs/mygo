@@ -1,0 +1,2398 @@
+{
+  "version": 1,
+  "enabled": true,
+  "links": [
+    {
+      "design": "Onevra.lib.ble",
+      "node": "$/tokens",
+      "designHash": "b652febf9cef5f56a218549ee47d8da49a9870909d3f9cac12178a6033e436f4",
+      "code": [
+        {
+          "path": "onevra/theme/theme.go",
+          "hash": "90d217ebfb0d096eea794178ed56e85af541514e4e9843cb5d8745c63dd9ed82"
+        }
+      ],
+      "stampedAt": "2026-12-12T23:53:45Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "$/tokens",
+      "designHash": "33ba5a7c88cd574245ba3fc79ff81610ee627484571448c4129a75c8453dd04f",
+      "code": [
+        {
+          "path": "ui/theme.go",
+          "hash": "0e1943a078c0435f31a58919533d2425f89d44a0095f07cc6e03bd49afa6cbb1"
+        }
+      ],
+      "stampedAt": "2026-12-12T23:53:50Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "button",
+      "designHash": "505ee23831db983b5b0a20953a26501e8e5e9c6b747ccc5323d0443136c62f77",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:24Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "button-primary",
+      "designHash": "f5d51dc842551e37896454dbe85377460982c49f915dded646914bde7ed47f85",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:25Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "input",
+      "designHash": "80240b24a0ce2f83c95b43def52642fa20f013da7f9d994108daaefac7198a21",
+      "code": [
+        {
+          "path": "ui/textinput.go",
+          "hash": "edb0c42bceaacb06ed34cd55ee977674ae5fd7c2205e28e27fb50fe3cb0ace7b"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:25Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "checkbox-on",
+      "designHash": "a90813b42e17c3522511cd39ce50a9a68573838db2bc220ed5b7bc786cc4537e",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:26Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "checkbox-off",
+      "designHash": "1dfb0592499e6748f6ee53835022184e815ce9d32c2915b79ade01ac1eac14e2",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:27Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "checkbox-mixed",
+      "designHash": "10d81f14045bba485c69b30aa198395db0af43d2aa54eb2ce95f03a288fbe2b7",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:28Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "switch-on",
+      "designHash": "8e6188ce3f178c2d963f0c8606b7e986f3573184b8e6945c0a4e551f4cc89213",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:29Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "switch-off",
+      "designHash": "444cf1bd35daa0e357deb22e6d276f1c0782d69f1f507448720f45c9629bdd70",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:30Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "progress",
+      "designHash": "7dace87abcdebe54ff91c7ee372e8594e9e6bdd64bb1a788e5555cb2bbd7ad1c",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:31Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "scroll-view",
+      "designHash": "ff0429b0f24d6812fc13a2700b4ba32a78b7ea03877d08c9819d66962ecff926",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        },
+        {
+          "path": "ui/scrollbar.go",
+          "hash": "9c5cd1e028313ab0e740d7b91f40ce655a09b0cbaabd72bfd4fa30859e8e9ca6"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:32Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "segmented",
+      "designHash": "628ae198158c832f02d1dbb0fb45645a4a334710ceb328961fac5b3eefb0177f",
+      "code": [
+        {
+          "path": "ui/tabs.go",
+          "hash": "2fc1ada08e6be7dd636ed73d7c17c8dca2e6169e88f49adeaceffdb712bb2201"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:34Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "tabs",
+      "designHash": "6ceb18d80936eaeb2fb95f14844468a2c4ee70d5a58f14e4ea4c7acb5b293c37",
+      "code": [
+        {
+          "path": "ui/tabs.go",
+          "hash": "2fc1ada08e6be7dd636ed73d7c17c8dca2e6169e88f49adeaceffdb712bb2201"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:34Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "sidebar-section",
+      "designHash": "aec43599857e46faf6d173e6d0dfa735fbe466cacc96fe0069f831a122a91b5d",
+      "code": [
+        {
+          "path": "ui/sidebar.go",
+          "hash": "484ce31f67c75e1704a2c47be3f45797bb91506be7468a0c7be1c82e58c9998c"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:35Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "sidebar-item",
+      "designHash": "c1ce6fd1127882515717f95f9a5860db17c87043031b7ac88581db4e1e35ce1a",
+      "code": [
+        {
+          "path": "ui/sidebar.go",
+          "hash": "484ce31f67c75e1704a2c47be3f45797bb91506be7468a0c7be1c82e58c9998c"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:36Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "sidebar-item-selected",
+      "designHash": "5b7a2722b13ee664ecd6d5911a896b71b4127f352ad34fa37ec787d6449694ab",
+      "code": [
+        {
+          "path": "ui/sidebar.go",
+          "hash": "484ce31f67c75e1704a2c47be3f45797bb91506be7468a0c7be1c82e58c9998c"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:37Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "sidebar-item-selected-inactive",
+      "designHash": "c41464ebef306d055cf0e1d84a119efc3c368172a6dfa171815f424c8ff4c577",
+      "code": [
+        {
+          "path": "ui/sidebar.go",
+          "hash": "484ce31f67c75e1704a2c47be3f45797bb91506be7468a0c7be1c82e58c9998c"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:38Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "badge",
+      "designHash": "61c398c3565a0c65456f06ac69e57ef15686f2de5b7899b86ca198e9d1413b80",
+      "code": [
+        {
+          "path": "ui/sidebar.go",
+          "hash": "484ce31f67c75e1704a2c47be3f45797bb91506be7468a0c7be1c82e58c9998c"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:39Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "tooltip",
+      "designHash": "e190d1acb35f81cbe308be83d1c12aa11214a7a9225f28a81dce59e394d3fade",
+      "code": [
+        {
+          "path": "ui/tooltip.go",
+          "hash": "f0f4dd1a99ac38d8326612d55279b350eb9036408870eab845cc968610a4e6a3"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:40Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "toast",
+      "designHash": "d8dbf75930e7ce551bc715b54d8b993ec95ab72f5fa80f574a6adfee7d65bb5e",
+      "code": [
+        {
+          "path": "ui/toast.go",
+          "hash": "edc70009f522006a484081c134fe91a2b17e203a1f5aa2027ba088a489be3225"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:41Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "dialog",
+      "designHash": "eb51c3bffd446f1401a410275aa665779cee5b4fd6776a8b28fe3e9118998c3a",
+      "code": [
+        {
+          "path": "ui/overlay.go",
+          "hash": "be871702f7e3012c2b15d9fd5063790ac17ea1da10f4a69b4da6a987d0bf530d"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:42Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "popover",
+      "designHash": "01a37d206852db9f28f3e9700a95dd6af187483153f6e76e1dc2f10b269380a2",
+      "code": [
+        {
+          "path": "ui/overlay.go",
+          "hash": "be871702f7e3012c2b15d9fd5063790ac17ea1da10f4a69b4da6a987d0bf530d"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:42Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "menu",
+      "designHash": "cf5bc8898a294cf62ad4f166960ba68802b746e18f922e01317044c90e11c2c4",
+      "code": [
+        {
+          "path": "ui/menu.go",
+          "hash": "57053d2a497e20b0923be19d13507cfeccccf7386141049aefe7de8e5a6edaa2"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:43Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "menu-button",
+      "designHash": "8cac1d66a03cb47f3304f2ce2215eff39a14589154ad1939e53ad4e03d95156a",
+      "code": [
+        {
+          "path": "ui/menu.go",
+          "hash": "57053d2a497e20b0923be19d13507cfeccccf7386141049aefe7de8e5a6edaa2"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:44Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "link",
+      "designHash": "1a9e89a59c03f7ced7f9ded64fa4fb4eeb94d9c2afc3402fa5d663725633d821",
+      "code": [
+        {
+          "path": "ui/link.go",
+          "hash": "6c9aea9dae4d8d7de58386d144eefb7c29edf125639e5a506c99be8116c41552"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:45Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "split-button",
+      "designHash": "c492e27a6237898d8ef9e7ccaabc8257addcd6ad66c547f7b7db37bf5044c821",
+      "code": [
+        {
+          "path": "ui/splitbutton.go",
+          "hash": "854d7df68c31eb65d992fd573c035c42097c11f2b5fa8bacd85725ebd621f0bb"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:46Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "split-button-primary",
+      "designHash": "1f95dea6010e297c0c8b73447e3443d2ae11e8c0a3b4c80cd586a18ac66c0021",
+      "code": [
+        {
+          "path": "ui/splitbutton.go",
+          "hash": "854d7df68c31eb65d992fd573c035c42097c11f2b5fa8bacd85725ebd621f0bb"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:47Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "toggle-group",
+      "designHash": "faf865d04101331cb6cd815eeb410eab15e417477d00b7a1515db1726c1b6ad3",
+      "code": [
+        {
+          "path": "ui/toggle.go",
+          "hash": "64b2fec4177605e1432724049c9304de8ee5c530a7e3bfc6e003e528deb0896b"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:49Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "toggle-off",
+      "designHash": "5a524842258ff4c45a31187549b56b4db1e215da699fa2f5213b252e6a4a0104",
+      "code": [
+        {
+          "path": "ui/toggle.go",
+          "hash": "64b2fec4177605e1432724049c9304de8ee5c530a7e3bfc6e003e528deb0896b"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:50Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "toggle-on",
+      "designHash": "0cddfe5c7dea307715493f092917559bcc40f36f0b92c7bf78b568500fe5016f",
+      "code": [
+        {
+          "path": "ui/toggle.go",
+          "hash": "64b2fec4177605e1432724049c9304de8ee5c530a7e3bfc6e003e528deb0896b"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:50Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "radio-on",
+      "designHash": "1bf3c156acd030039bc5bdee6e8abcdea84d3bf7262abeca7e5abb949ea43a35",
+      "code": [
+        {
+          "path": "ui/toggle.go",
+          "hash": "64b2fec4177605e1432724049c9304de8ee5c530a7e3bfc6e003e528deb0896b"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:51Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "radio-off",
+      "designHash": "e95937a226e21197f7fa5c430531b700398f112b027f003d0f1012de383356c8",
+      "code": [
+        {
+          "path": "ui/toggle.go",
+          "hash": "64b2fec4177605e1432724049c9304de8ee5c530a7e3bfc6e003e528deb0896b"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:52Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "checkbox-group",
+      "designHash": "91f0b91f601c33a85e717b3d95f503ea301d853bd66b8e8aaf5da6de70c13686",
+      "code": [
+        {
+          "path": "ui/toggle.go",
+          "hash": "64b2fec4177605e1432724049c9304de8ee5c530a7e3bfc6e003e528deb0896b"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:53Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "toolbar",
+      "designHash": "cbf82172619e97362e82981514fb6a073ae28c9dcb3d0e10ba86b6724e00d560",
+      "code": [
+        {
+          "path": "ui/toolbar.go",
+          "hash": "b93483c0ce36bc49e45d80972fb96b0ebfaaa7f51e1739e6e344a82bd45c5002"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:54Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "toolbar-button",
+      "designHash": "4c2e6bb62ea986a3f6e78a51f96d1a2f925c732fcbb1b41fa139a982605885da",
+      "code": [
+        {
+          "path": "ui/toolbar.go",
+          "hash": "b93483c0ce36bc49e45d80972fb96b0ebfaaa7f51e1739e6e344a82bd45c5002"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:55Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "select",
+      "designHash": "ebf569e0e7188db32ce8f3435266c58453d4a55cb2e72fc60b12b6ab4a5d27a6",
+      "code": [
+        {
+          "path": "ui/select.go",
+          "hash": "840e76a319d9e237f3baf9c9967c41f006df79e60fab13ea9d7c0717e3caeefd"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:56Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "combobox",
+      "designHash": "dfb27c66ed188d026f9893c80b44336eb3150298274d61238b8fd86df2a49b35",
+      "code": [
+        {
+          "path": "ui/combobox.go",
+          "hash": "30d69bb7c4d2a13d4bd97ea8d4aea62a41451bf55ee82dad23535eb5fe9b8bfa"
+        },
+        {
+          "path": "ui/select.go",
+          "hash": "840e76a319d9e237f3baf9c9967c41f006df79e60fab13ea9d7c0717e3caeefd"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:57Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "slider",
+      "designHash": "aec1f243909247cf1638eb22672c901a0ece64ed3db82c7aa7cf9da257986246",
+      "code": [
+        {
+          "path": "ui/slider.go",
+          "hash": "8feedb65e8b47140b4726ce1b31a890a44110e4ee4dc60285e634f29de0ca23f"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:58Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "range-slider",
+      "designHash": "0c2ab8a524ff470e68cc9ca01c05cbe9d32501dbe8f150bbf65669cb07c83f0d",
+      "code": [
+        {
+          "path": "ui/slider.go",
+          "hash": "8feedb65e8b47140b4726ce1b31a890a44110e4ee4dc60285e634f29de0ca23f"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:58Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "stepper",
+      "designHash": "1f598402660c0f8361adabdd8b28c647811e2575bcd5fd0dd17e04469dde286b",
+      "code": [
+        {
+          "path": "ui/indicators.go",
+          "hash": "3927534d2e3bd9ef30d6a34e1f8c3bca8901c4cd471f35cdb14751e9a00d867d"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:13:59Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "rating",
+      "designHash": "018232f7fdb444f5e3b80a346ff922d6f9d7a5103cbe6b04fa868e409929b9f9",
+      "code": [
+        {
+          "path": "ui/indicators.go",
+          "hash": "3927534d2e3bd9ef30d6a34e1f8c3bca8901c4cd471f35cdb14751e9a00d867d"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:00Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "meter",
+      "designHash": "dd5cbd989806279397dbd469fda134b6c3e8c7c1a36195464b71be83d6ad1dd1",
+      "code": [
+        {
+          "path": "ui/indicators.go",
+          "hash": "3927534d2e3bd9ef30d6a34e1f8c3bca8901c4cd471f35cdb14751e9a00d867d"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:01Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "spinner",
+      "designHash": "30400e2f900a1efb6412818ed84f190d203442d21d681fdae08a38bd272d9a4c",
+      "code": [
+        {
+          "path": "ui/indicators.go",
+          "hash": "3927534d2e3bd9ef30d6a34e1f8c3bca8901c4cd471f35cdb14751e9a00d867d"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:02Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "avatar",
+      "designHash": "55039af7b8cd1b6e936a0383f935e7bfbe5bb093fc47e53bb63fba0b41f79d55",
+      "code": [
+        {
+          "path": "ui/indicators.go",
+          "hash": "3927534d2e3bd9ef30d6a34e1f8c3bca8901c4cd471f35cdb14751e9a00d867d"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:03Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "breadcrumbs",
+      "designHash": "b09752e5a8d8a55e04e1cea926643336e77e6252bf41c62169b08eea7253e27c",
+      "code": [
+        {
+          "path": "ui/indicators.go",
+          "hash": "3927534d2e3bd9ef30d6a34e1f8c3bca8901c4cd471f35cdb14751e9a00d867d"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:03Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "search-field",
+      "designHash": "2faad494dc548dd3f460c10a2d6bfa20ff7a2fd12511a26f641a10a265980635",
+      "code": [
+        {
+          "path": "ui/search.go",
+          "hash": "fa243ce1e1cab6db0c816201b5098cec24979d8501f96eb7e1fe8be813e22864"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:05Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "token-field",
+      "designHash": "6b6d51af9e2642252b80b548586d1f3e6f45b9927f7d0688669ab5567a172237",
+      "code": [
+        {
+          "path": "ui/search.go",
+          "hash": "fa243ce1e1cab6db0c816201b5098cec24979d8501f96eb7e1fe8be813e22864"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:06Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "number-input",
+      "designHash": "3170a3c0569544630294a22c49f135fbf742777234182078794e2195f3de30ed",
+      "code": [
+        {
+          "path": "ui/number.go",
+          "hash": "044a335d560f5b61af8fd8769d14b99b93e4b3fa9b022ec7e6dcbad6f93ee6b8"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:07Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "text-area",
+      "designHash": "e70f4c1c60d891598845b1d7c473fc0dfc5c459e22e869a70eb788d99aa08d02",
+      "code": [
+        {
+          "path": "ui/textarea.go",
+          "hash": "f1176040555e7fa83c8ed0a96e9929366a18a6d18f848f4416f1b64d605e9ecf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:08Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "date-input",
+      "designHash": "c5fdfeb092ada326967ecd2e1cb457d8e516e0c7e8acef02b46e632d70079d81",
+      "code": [
+        {
+          "path": "ui/date.go",
+          "hash": "ae54e41068535233d40318d13582aa79552f7ba50f99c59e4fa1f19e4f5603ef"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:09Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "calendar",
+      "designHash": "6b2e73adb20ec5c292008d973161d34198291b5b43ea939e046b9d4e96a884a0",
+      "code": [
+        {
+          "path": "ui/date.go",
+          "hash": "ae54e41068535233d40318d13582aa79552f7ba50f99c59e4fa1f19e4f5603ef"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:10Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "time-input",
+      "designHash": "7e52bc0234238bab3a750da84ec0da970c6a90cbe617bb24b782af07c2010884",
+      "code": [
+        {
+          "path": "ui/timeinput.go",
+          "hash": "2d327187440a2392f2a73f1c9cc6472b16c9d1b73dbf9df165cfac5f4d8e8cd2"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:11Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "editable-text",
+      "designHash": "93edd133d1c27ce3ad5fbdf213b35b13a1f805cadf4b4d64537c09fe1b8428e1",
+      "code": [
+        {
+          "path": "ui/editable.go",
+          "hash": "c98cbc5e2b8128756258ad0f5c1e712f3c31d985c5a29b4d713ad70135f67167"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:12Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "field-error",
+      "designHash": "4e9b74acdcd75b099e923e48b0822cd21124686b37cbba0caf37aa190d8b49b5",
+      "code": [
+        {
+          "path": "ui/form.go",
+          "hash": "0e430501b6ace36d0ced5f2852b7d766e58c1a50fa6cda7eb15d15b9bb3768db"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:12Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "form",
+      "designHash": "bbc07c51ca4a69d2bfab66a1a771a7d0dae076d6ff97374cbaec65ed4f89b92e",
+      "code": [
+        {
+          "path": "ui/form.go",
+          "hash": "0e430501b6ace36d0ced5f2852b7d766e58c1a50fa6cda7eb15d15b9bb3768db"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:13Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "collapsible",
+      "designHash": "58c7e409d4d5b13bd62053cd085400b2cf1dfcba0ecb41d1e1a20903e601bf16",
+      "code": [
+        {
+          "path": "ui/collapsible.go",
+          "hash": "975e132815fa593156634305786298066782af350840dac405d69874dfd46cdb"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:14Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "accordion",
+      "designHash": "340f01644ce12697978f1b99c397b3e999304cc10e4b20cda91c6fde26d89ba2",
+      "code": [
+        {
+          "path": "ui/collapsible.go",
+          "hash": "975e132815fa593156634305786298066782af350840dac405d69874dfd46cdb"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:15Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "table",
+      "designHash": "8be3543f97c909d06646dde50df526025718e8bd4ec304ebd7de5bc56e14df0a",
+      "code": [
+        {
+          "path": "ui/table.go",
+          "hash": "9df0ce15485505073971d754b6404b2d5e2a3e4aa875a318b49f62debcc7639f"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:16Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "tree",
+      "designHash": "66a8cec34e137c3ebc9fe54e6ed98602c52c44c977a62b4aa6bd1e55e849dc54",
+      "code": [
+        {
+          "path": "ui/tree.go",
+          "hash": "759b48b135ce848e2fb3d5393c88a2b808eec4a620b3ea23d58ac8daed8edbb5"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:15:22Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "list",
+      "designHash": "149ffc72157b3c0f76636a4c9e68d706da2dd5ea4678c14cd4429e1efcf177b0",
+      "code": [
+        {
+          "path": "ui/list.go",
+          "hash": "73e7d8d0a8656c1b55e6359ccb07885d3975c09b47b105abdc3388bdf63b8965"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:18Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "list-unfocused",
+      "designHash": "7b428b3119e949182d3eee2f86de21aa5ebbc94b189374e0171e4c29c0443fda",
+      "code": [
+        {
+          "path": "ui/list.go",
+          "hash": "73e7d8d0a8656c1b55e6359ccb07885d3975c09b47b105abdc3388bdf63b8965"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:18Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "grid-view",
+      "designHash": "be5d1a6bdbd3ce927c331d030cb109c3c9b68690d8f1fe94829e258f469e384d",
+      "code": [
+        {
+          "path": "ui/gridview.go",
+          "hash": "4f208e340f3f86ad90d15d97d62458f6eab72011519649fbcec2e182b6fa267c"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:19Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "split-view",
+      "designHash": "b71c043823e3e2298d449567ac2827c1a0b8b6bb9e4dbd408d5e431b5a3e789d",
+      "code": [
+        {
+          "path": "ui/split.go",
+          "hash": "7efa3281bf40124fbfb76da9a1a76f384de7ab1636ae9b7c104bb126e2fe67a7"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:20Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "button-hover",
+      "designHash": "6ef19ef8371d1a1ec1a21d7d1b95b07312a20a97d363a667075e64f1bab5058f",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:22Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "button-pressed",
+      "designHash": "0154ac66687e1d0bddde2e3f1d8641562e1cd5aa43879c80c8d67801443a4c6f",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:23Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "button-focus",
+      "designHash": "f72f85df060061457ed93ef6f7cdf81d6682dcf4c979ac1664df1e516acc5bb7",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        },
+        {
+          "path": "ui/focusring.go",
+          "hash": "83f7bdc7a8339a8d5c99657dfb8c7773f9a8d2f6c305b0e28212f9415a7d32dd"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:24Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "button-disabled",
+      "designHash": "cbf048c84f7ea9adaefb002e5731ccbd70b6538c42ec51aaa9229b651e8fe607",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        },
+        {
+          "path": "ui/focusring.go",
+          "hash": "83f7bdc7a8339a8d5c99657dfb8c7773f9a8d2f6c305b0e28212f9415a7d32dd"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:25Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "button-primary-hover",
+      "designHash": "2b5e96533a6ea4503fed6e5886e616063b4e2bce1dec5680a42ad2ec9afdcca0",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:26Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "button-primary-pressed",
+      "designHash": "da714dcc68e133e32c87b4efcbb23b6317c7d4883a2141bb9e898624f3dce3bf",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:27Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "button-primary-focus",
+      "designHash": "05bca34f28fe1e3bbfdd5841a54e1b27de09bb715bf143eb5671cbe51cf080f3",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        },
+        {
+          "path": "ui/focusring.go",
+          "hash": "83f7bdc7a8339a8d5c99657dfb8c7773f9a8d2f6c305b0e28212f9415a7d32dd"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:28Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "button-primary-disabled",
+      "designHash": "8522b57778fb5c88713bbf0d0594f5e7f3c8443dbcea92fa584c2ef2a3261bd7",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        },
+        {
+          "path": "ui/focusring.go",
+          "hash": "83f7bdc7a8339a8d5c99657dfb8c7773f9a8d2f6c305b0e28212f9415a7d32dd"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:29Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "button-primary-inactive",
+      "designHash": "ebabbf6cafa38c22b4c30460f8d1047bf1b8a4df034f97e8879441dc75461937",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:30Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "input-hover",
+      "designHash": "fc5765f452edf4de7add658d0b78955feb1aa0d5fa6b42f48e326b014449f297",
+      "code": [
+        {
+          "path": "ui/textinput.go",
+          "hash": "edb0c42bceaacb06ed34cd55ee977674ae5fd7c2205e28e27fb50fe3cb0ace7b"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:30Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "input-focused",
+      "designHash": "7e8ab692a24706a3e3aedc6c09bd273598630f3132d56df1c0b5d0da19ceb797",
+      "code": [
+        {
+          "path": "ui/textinput.go",
+          "hash": "edb0c42bceaacb06ed34cd55ee977674ae5fd7c2205e28e27fb50fe3cb0ace7b"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:31Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "input-invalid",
+      "designHash": "c0d8981b91aa4c70b7309f445a8cfa328c35bb0c5972b4adcc41530c52b09e94",
+      "code": [
+        {
+          "path": "ui/textinput.go",
+          "hash": "edb0c42bceaacb06ed34cd55ee977674ae5fd7c2205e28e27fb50fe3cb0ace7b"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:32Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "input-disabled",
+      "designHash": "a724a5564385df76c8752f72460b358151da89cc58bce32d7f269556add78add",
+      "code": [
+        {
+          "path": "ui/textinput.go",
+          "hash": "edb0c42bceaacb06ed34cd55ee977674ae5fd7c2205e28e27fb50fe3cb0ace7b"
+        },
+        {
+          "path": "ui/focusring.go",
+          "hash": "83f7bdc7a8339a8d5c99657dfb8c7773f9a8d2f6c305b0e28212f9415a7d32dd"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:33Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "checkbox-on-inactive",
+      "designHash": "5c4e17d02096ded0bb229bb98202c3fd8cde01d300fc68ed8ca2438f239beba5",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        },
+        {
+          "path": "ui/theme.go",
+          "hash": "0e1943a078c0435f31a58919533d2425f89d44a0095f07cc6e03bd49afa6cbb1"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:34Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "checkbox-disabled",
+      "designHash": "322dd1e6f2295114b5c87a3250ed86353d09745d4133c9d13f918bfd84ba1bce",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        },
+        {
+          "path": "ui/focusring.go",
+          "hash": "83f7bdc7a8339a8d5c99657dfb8c7773f9a8d2f6c305b0e28212f9415a7d32dd"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:35Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "switch-on-inactive",
+      "designHash": "53ed7d5b690d6cc1ebd9f3575313d936b1a565e41d595f75a051e35896397912",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        },
+        {
+          "path": "ui/theme.go",
+          "hash": "0e1943a078c0435f31a58919533d2425f89d44a0095f07cc6e03bd49afa6cbb1"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:36Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "switch-disabled",
+      "designHash": "8823e31362933a722a5b42cafbebcdf4c2aa873f365d9c7c04fc5da02f27179f",
+      "code": [
+        {
+          "path": "ui/widgets.go",
+          "hash": "01031d0e1fc013966bec2850ba6c83ff40de33ac748506b6f11bee8ff3452dcf"
+        },
+        {
+          "path": "ui/focusring.go",
+          "hash": "83f7bdc7a8339a8d5c99657dfb8c7773f9a8d2f6c305b0e28212f9415a7d32dd"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:37Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "sidebar-item-hover",
+      "designHash": "73ea6b68f57e6f5ff3ae177315f7fd515ade5eebb3a3fe881c75ba0d866c5435",
+      "code": [
+        {
+          "path": "ui/sidebar.go",
+          "hash": "484ce31f67c75e1704a2c47be3f45797bb91506be7468a0c7be1c82e58c9998c"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:38Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "toolbar-button-hover",
+      "designHash": "c5c622c2ba7570abdf895c08fd339d45c290341c38753ac7d999cd642a4b278e",
+      "code": [
+        {
+          "path": "ui/toolbar.go",
+          "hash": "b93483c0ce36bc49e45d80972fb96b0ebfaaa7f51e1739e6e344a82bd45c5002"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:14:39Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "autocomplete",
+      "designHash": "2c8c906713c1d65d255faf1acc6530862146860e9dd71b46f725333de47062b0",
+      "code": [
+        {
+          "path": "ui/search.go",
+          "hash": "fa243ce1e1cab6db0c816201b5098cec24979d8501f96eb7e1fe8be813e22864"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:18:54Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "date-range",
+      "designHash": "56dd00cffb567af31f9c6ca15724035f8ab8ca1a1c289026e592401b9d5cac12",
+      "code": [
+        {
+          "path": "ui/daterange.go",
+          "hash": "cd5d26854d1a908b67eb029b66d1b80c034351f5471c557cbde9049d9d5c346a"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:18:55Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "segmented-hover",
+      "designHash": "6a16d13e2d9e621f0ba27b5d5739b280bc9d2df7db0146d83832d78f3b1d4144",
+      "code": [
+        {
+          "path": "ui/tabs.go",
+          "hash": "2fc1ada08e6be7dd636ed73d7c17c8dca2e6169e88f49adeaceffdb712bb2201"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:18:55Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "tabs-hover",
+      "designHash": "c4f76c162855d897f6380be806c7a33e5b95fa0a6cd88875c802043ad51f1043",
+      "code": [
+        {
+          "path": "ui/tabs.go",
+          "hash": "2fc1ada08e6be7dd636ed73d7c17c8dca2e6169e88f49adeaceffdb712bb2201"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:18:56Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "select-hover",
+      "designHash": "429179724724c3caf82e0cc7b775e0402fb20b7f4d0d29a34173f469c8e493d7",
+      "code": [
+        {
+          "path": "ui/select.go",
+          "hash": "840e76a319d9e237f3baf9c9967c41f006df79e60fab13ea9d7c0717e3caeefd"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:18:57Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "select-focus",
+      "designHash": "0e396ad6cbaaa0339e9573d48b3935a8493ed1a8a74218e78c1ebc34197b254c",
+      "code": [
+        {
+          "path": "ui/select.go",
+          "hash": "840e76a319d9e237f3baf9c9967c41f006df79e60fab13ea9d7c0717e3caeefd"
+        },
+        {
+          "path": "ui/focusring.go",
+          "hash": "83f7bdc7a8339a8d5c99657dfb8c7773f9a8d2f6c305b0e28212f9415a7d32dd"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:18:58Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "radio-disabled",
+      "designHash": "6e7fa570ec893b716b29f5ae379e8f23936b6c80d31d25065992cf3fc8eecbd0",
+      "code": [
+        {
+          "path": "ui/toggle.go",
+          "hash": "64b2fec4177605e1432724049c9304de8ee5c530a7e3bfc6e003e528deb0896b"
+        },
+        {
+          "path": "ui/focusring.go",
+          "hash": "83f7bdc7a8339a8d5c99657dfb8c7773f9a8d2f6c305b0e28212f9415a7d32dd"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:18:59Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "slider-disabled",
+      "designHash": "0fed8018125a2a79648cd536066e6b30d9500aeb344f1f70501f649861e64ad1",
+      "code": [
+        {
+          "path": "ui/slider.go",
+          "hash": "8feedb65e8b47140b4726ce1b31a890a44110e4ee4dc60285e634f29de0ca23f"
+        },
+        {
+          "path": "ui/focusring.go",
+          "hash": "83f7bdc7a8339a8d5c99657dfb8c7773f9a8d2f6c305b0e28212f9415a7d32dd"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:19:00Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "code-editor",
+      "designHash": "101d45f37018a741124cde48ca7a61d3024c619eb7d256723c80dae7055104c5",
+      "code": [
+        {
+          "path": "ui/editor/editor.go",
+          "hash": "ceea6436d5899bf27df36d714c76e4b15d9bb0dff2291bff63749170ed51ffd5"
+        },
+        {
+          "path": "ui/editor/paint.go",
+          "hash": "bea7d3aee1a9297187e39bea88f8e90055610472e82f0ec2f7bfb8ee062f1185"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:19:01Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "diff-viewer",
+      "designHash": "62009499d70d5c0c088d321c6e0beef60cb89d04f28ba23a646c800bb3b9e9f4",
+      "code": [
+        {
+          "path": "ui/editor/diffview.go",
+          "hash": "dabc614a0539444dd9973275655483a3ef1cd1577f5beb2316ded2d62c921b01"
+        },
+        {
+          "path": "ui/editor/diffside.go",
+          "hash": "8970a2e814530ae0fa069bef72fd9dd529d9c3867a4f2531605dd04c9b62d67a"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:19:02Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "markdown-view",
+      "designHash": "589ad2421233a17df57656efc6200cbcd5d4f9e74f520c826a63545e182efce7",
+      "code": [
+        {
+          "path": "ui/markdown/view.go",
+          "hash": "56a52ab30041f7cea2546b1ebbf912abc315ec392b2d61b0bf790e63d0a0c654"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:19:03Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "rich-text-editor",
+      "designHash": "e5df9ebcc2a3aeec9f1c96779d8494a330f98b35c59defd7ed68a709956000e5",
+      "code": [
+        {
+          "path": "ui/richtext.go",
+          "hash": "aff9cf1a47dbc2c037f8d2a2585faf44ea80d98001060d1388b8852f53ed6af2"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:19:04Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "chart-bar",
+      "designHash": "33a33f22ba703f6ae5bc93855d11c8db427bc09c6e70178bb6af20947da5af2b",
+      "code": [
+        {
+          "path": "ui/chart/chart.go",
+          "hash": "9470beba13bb245b26582eedbf429ba11f966aae18a42b7af3af1f91cbea5a55"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:19:05Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "chart-line",
+      "designHash": "3f02990d739948d14257bb8d8497c446faaeb33c4a0280e3a5dbd4ba9084067f",
+      "code": [
+        {
+          "path": "ui/chart/chart.go",
+          "hash": "9470beba13bb245b26582eedbf429ba11f966aae18a42b7af3af1f91cbea5a55"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:19:05Z"
+    },
+    {
+      "design": "MyGO.lib.ble",
+      "node": "chart-donut",
+      "designHash": "6c73228c468f82ab463acdeabb92ea02909d969e744c222cfa99db81ed3f95be",
+      "code": [
+        {
+          "path": "ui/chart/chart.go",
+          "hash": "9470beba13bb245b26582eedbf429ba11f966aae18a42b7af3af1f91cbea5a55"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:19:07Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "button-primary",
+      "designHash": "012a980dcd6e58d345e8579b914876552d3b394f98a8fdf6a29e0caf30f27653",
+      "code": [
+        {
+          "path": "onevra/components/button.go",
+          "hash": "ec0dc6d1bce5bf33005ec9803f036c4a2232196cade054c0a3c86e472eb2fddf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:21:51Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "button-secondary",
+      "designHash": "cc426614e0a0263ca1becc3cc092a234f6b01e13ea1fcbf2196b5ca0f09d9ff9",
+      "code": [
+        {
+          "path": "onevra/components/button.go",
+          "hash": "ec0dc6d1bce5bf33005ec9803f036c4a2232196cade054c0a3c86e472eb2fddf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:21:52Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "button-outline",
+      "designHash": "0f8d0b9192043228ffe37affa0f40ba328594092cc8231621c1f0151819a9854",
+      "code": [
+        {
+          "path": "onevra/components/button.go",
+          "hash": "ec0dc6d1bce5bf33005ec9803f036c4a2232196cade054c0a3c86e472eb2fddf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:21:53Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "button-ghost",
+      "designHash": "9f888f7b32b07220bcd9083603385aabaa2e248be2aaca17b28a762786785f63",
+      "code": [
+        {
+          "path": "onevra/components/button.go",
+          "hash": "ec0dc6d1bce5bf33005ec9803f036c4a2232196cade054c0a3c86e472eb2fddf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:21:53Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "input",
+      "designHash": "176a72b7e070c0a4bd45f8c6fd83f8816cbee62316c1df2bdfba25a85ac1e169",
+      "code": [
+        {
+          "path": "onevra/components/textbox.go",
+          "hash": "a38262a2f24b1f39eb94463500c29398a4a003d9e90dc0ebb43396485d649b4a"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:21:54Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "checkbox-on",
+      "designHash": "a90813b42e17c3522511cd39ce50a9a68573838db2bc220ed5b7bc786cc4537e",
+      "code": [
+        {
+          "path": "onevra/components/checkbox.go",
+          "hash": "9d76f40391bf28fd029e72119cf545ec0d392293d20b7282efae683d21a782e2"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:21:55Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "checkbox-off",
+      "designHash": "a9759e5bf8da68d32baae181a5950adb6cfdfb8ee78c841f72729a3a063ec6f2",
+      "code": [
+        {
+          "path": "onevra/components/checkbox.go",
+          "hash": "9d76f40391bf28fd029e72119cf545ec0d392293d20b7282efae683d21a782e2"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:21:56Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "switch-on",
+      "designHash": "3744c2b42d798018338d9cac5bb26c7865192e0a68f8577a541a8185eac0e1ec",
+      "code": [
+        {
+          "path": "onevra/components/switch.go",
+          "hash": "2ade6c789f596b7eb05d937bf8d725b3678f1552db7c41b82beee3c96cc2adc1"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:21:57Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "switch-off",
+      "designHash": "665b9afc125e3c31aa2b6e5b4ea5da1e5d620f0a91fba9d1e8e275d6cea95923",
+      "code": [
+        {
+          "path": "onevra/components/switch.go",
+          "hash": "2ade6c789f596b7eb05d937bf8d725b3678f1552db7c41b82beee3c96cc2adc1"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:21:58Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "tabs",
+      "designHash": "2758e2c04711472eac024e2d4f761a01ba1e4b65107e398277c26600511048e2",
+      "code": [
+        {
+          "path": "onevra/components/tabs.go",
+          "hash": "6f3ac559042642a6d0f7785f8f577686c80494b3f0f1322b0f3183f378eca0f5"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:21:59Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "segmented",
+      "designHash": "25029b9afab2f860c8cedb1d9c4154c11bf83edb5716bbe7d53781d8a02d29bd",
+      "code": [
+        {
+          "path": "onevra/components/tabs.go",
+          "hash": "6f3ac559042642a6d0f7785f8f577686c80494b3f0f1322b0f3183f378eca0f5"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:22:00Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "sidebar-section",
+      "designHash": "aec43599857e46faf6d173e6d0dfa735fbe466cacc96fe0069f831a122a91b5d",
+      "code": [
+        {
+          "path": "onevra/components/sidebar.go",
+          "hash": "cc136d9201086c615df885ab42dddfea739e682fe5053538bf0ef368f2264623"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:22:01Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "sidebar-item",
+      "designHash": "155cde00167251600e934783559cdc2b7fa5de9523e32682bfbe461215954451",
+      "code": [
+        {
+          "path": "onevra/components/sidebar.go",
+          "hash": "cc136d9201086c615df885ab42dddfea739e682fe5053538bf0ef368f2264623"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:22:02Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "sidebar-item-selected",
+      "designHash": "8fe92fdd6b4d8d8a63001ea74d02b5d62ed0d1650e832daa23cf7e3129b63c44",
+      "code": [
+        {
+          "path": "onevra/components/sidebar.go",
+          "hash": "cc136d9201086c615df885ab42dddfea739e682fe5053538bf0ef368f2264623"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:22:02Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "badge-neutral",
+      "designHash": "ac96a21b50d517f5b85fe765e91d5de2d38bcbdac7a60d76bb494759c0c4bc1f",
+      "code": [
+        {
+          "path": "onevra/components/badge.go",
+          "hash": "0fbd51b1b804eb3a3ca9e0baf3bd349c6b7b60000fc28d845a691403ab50ba2c"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:22:03Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "badge-accent",
+      "designHash": "9b6039b781492a51fa14d8b507d58afdcf29e51903214c33c45eb3dd5924d902",
+      "code": [
+        {
+          "path": "onevra/components/badge.go",
+          "hash": "0fbd51b1b804eb3a3ca9e0baf3bd349c6b7b60000fc28d845a691403ab50ba2c"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:22:04Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "badge-success",
+      "designHash": "89d895eabb363caa5cd805b4aab78990ed989c65da3a042356e07e0e49190a3c",
+      "code": [
+        {
+          "path": "onevra/components/badge.go",
+          "hash": "0fbd51b1b804eb3a3ca9e0baf3bd349c6b7b60000fc28d845a691403ab50ba2c"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:22:05Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "badge-warning",
+      "designHash": "ef5ef1bf1c16edba24c8be906382a79e07cbcd84ab52cbf2862033a9f7ef214f",
+      "code": [
+        {
+          "path": "onevra/components/badge.go",
+          "hash": "0fbd51b1b804eb3a3ca9e0baf3bd349c6b7b60000fc28d845a691403ab50ba2c"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:22:06Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "badge-danger",
+      "designHash": "d857fb0c6dcff7bb22690e9e0ea0be16152dc2c5ab3344413ba1c64e722b6a3c",
+      "code": [
+        {
+          "path": "onevra/components/badge.go",
+          "hash": "0fbd51b1b804eb3a3ca9e0baf3bd349c6b7b60000fc28d845a691403ab50ba2c"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:22:07Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "dialog",
+      "designHash": "f15f7c031d4cc98acffb7d95a59f837ea20db1f0d74e3a29aaeccdcb8b104f11",
+      "code": [
+        {
+          "path": "onevra/components/dialog.go",
+          "hash": "6d033401a895f16879e4a481ea4feb880b432b059991308b93d55a6c50f5b7cb"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:22:08Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "button-toolbar",
+      "designHash": "9179c528c0595531a04be85165a3f1521a715140e982c264c54ae7438f090bc9",
+      "code": [
+        {
+          "path": "onevra/components/button.go",
+          "hash": "ec0dc6d1bce5bf33005ec9803f036c4a2232196cade054c0a3c86e472eb2fddf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:30:44Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "button-link",
+      "designHash": "c5a4ed4ff38bad3b8ac2e32d7d930f6d669c824667689f32195bc31a63736a82",
+      "code": [
+        {
+          "path": "onevra/components/button.go",
+          "hash": "ec0dc6d1bce5bf33005ec9803f036c4a2232196cade054c0a3c86e472eb2fddf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:30:45Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "icon-button",
+      "designHash": "9b0967389f831e166ac8c145f89814ab4958adedd32c9358896f9ddcd4cf0703",
+      "code": [
+        {
+          "path": "onevra/components/icon_button.go",
+          "hash": "651c041d0872c23931e65adbb7373f72de850154377fb367f0aed135239520dc"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:30:46Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "icon-button-compact",
+      "designHash": "53e98822cb69c93767ed21fba068840908a162063bb7f9e3b720ced9672e5c4f",
+      "code": [
+        {
+          "path": "onevra/components/icon_button.go",
+          "hash": "651c041d0872c23931e65adbb7373f72de850154377fb367f0aed135239520dc"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:30:47Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "icon-button-toolbar",
+      "designHash": "e7e7909bf0ad79141da836353bf6e6fe74fb099ddc5d207d895633412f98d203",
+      "code": [
+        {
+          "path": "onevra/components/icon_button.go",
+          "hash": "651c041d0872c23931e65adbb7373f72de850154377fb367f0aed135239520dc"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:30:48Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "toggle-button-off",
+      "designHash": "2cee53bdb4978ddc49d07904bc514b8ccce6c71b1b39ce2b87f0512da2a35415",
+      "code": [
+        {
+          "path": "onevra/components/toggle_button.go",
+          "hash": "612f791e4a516cafa7c8d2eba943a609c4231b640cde8f3c22e4bbf43b60f36d"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:30:49Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "toggle-button-on",
+      "designHash": "622b6988124bbca5b5f248eca213bd04fd3051dc9cf7020f863cc335bd8a033e",
+      "code": [
+        {
+          "path": "onevra/components/toggle_button.go",
+          "hash": "612f791e4a516cafa7c8d2eba943a609c4231b640cde8f3c22e4bbf43b60f36d"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:30:50Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "hold-to-confirm",
+      "designHash": "0b96f958f2e522821859724bd13beaa75950d524c65e4702cf512dbd65b691d3",
+      "code": [
+        {
+          "path": "onevra/components/hold_to_confirm.go",
+          "hash": "c9081e6ba21131ec1d2ae5aa988df083e3ad046476a6e07b7ce2da51534400b0"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:30:51Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "floating-button-group",
+      "designHash": "ddb91947d75c5957954557cf4f7a445f2d7224c73a151589a3f9b25dbde8511f",
+      "code": [
+        {
+          "path": "onevra/components/floating_button_group.go",
+          "hash": "83af9a6c0cc0aeef21e641170ca832261ea428992493473959abddc1650f40e0"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:30:52Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "radio-on",
+      "designHash": "8e9a4e60cae9c3fd5651a175d9b619a351ba1e1149150513a504f42d3e631c76",
+      "code": [
+        {
+          "path": "onevra/components/radio.go",
+          "hash": "d249b2de6649a1bc24de1189e4c1ee9b362bc95149c507d0d34b938591d2f05a"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:30:52Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "radio-off",
+      "designHash": "2e1f9de60af881c808d90a2ee1895f4ba2867fd45661e3f5a4dbf73b74af7aa4",
+      "code": [
+        {
+          "path": "onevra/components/radio.go",
+          "hash": "d249b2de6649a1bc24de1189e4c1ee9b362bc95149c507d0d34b938591d2f05a"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:30:53Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "select",
+      "designHash": "56d68293b6171d9bde7e41271fc4c6d4b38fa50f4e481a47ca140dc94303dc34",
+      "code": [
+        {
+          "path": "onevra/components/select.go",
+          "hash": "43a324f02793c619207c2f19decda321bfcb8849d3667bcff5e3e5de81bc933c"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:30:54Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "input-icon",
+      "designHash": "163308200756e61bb9dffdf6698cdb41d889286dca3ab0146694693cc24de47b",
+      "code": [
+        {
+          "path": "onevra/components/textbox.go",
+          "hash": "a38262a2f24b1f39eb94463500c29398a4a003d9e90dc0ebb43396485d649b4a"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:30:55Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "text-area",
+      "designHash": "4340a86132804a8b099cd9673b462797ceb56c529f005d0a9571997830012bc4",
+      "code": [
+        {
+          "path": "onevra/components/textbox.go",
+          "hash": "a38262a2f24b1f39eb94463500c29398a4a003d9e90dc0ebb43396485d649b4a"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:30:56Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "number-input",
+      "designHash": "6cd0dcd90e8ba6de856a9fd5a3243bd22c717cb3be625520c1793855b0483017",
+      "code": [
+        {
+          "path": "onevra/components/number_input.go",
+          "hash": "40f0f721f8187a52ab3c620f9ea1d1dd912f72a1e9003b2d2ed8055bfd14ca48"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:30:57Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "slider",
+      "designHash": "17a76622031a30184e06dfd6bd84609f2dbdbfd8a2d89defa68e2b9ac90c6b3c",
+      "code": [
+        {
+          "path": "onevra/components/slider.go",
+          "hash": "df6ddf2bf265a160adeb187a5e9919f9a675417bf9f0a9a87b9f4e7cb1e5ac5c"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:30:58Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "slider-stepped",
+      "designHash": "57d50114fbe2018451216c8db8689a2bec0ac3fddf27f4553646d5d1ea0281b3",
+      "code": [
+        {
+          "path": "onevra/components/slider.go",
+          "hash": "df6ddf2bf265a160adeb187a5e9919f9a675417bf9f0a9a87b9f4e7cb1e5ac5c"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:30:59Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "tag-input",
+      "designHash": "42f5a75dca10cd7f2a3e956bb0cdaefb0a373e136f3a806af283b722070d8b48",
+      "code": [
+        {
+          "path": "onevra/components/tag_input.go",
+          "hash": "f9e57ce1d7c369704e126376bcee1e76df8f7dd278b1183b3fcc8a2400bfc79d"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:30:59Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "time-picker",
+      "designHash": "fd10d72fe4e8f4892d460d0dc20e11381532bd82197ce98a08a5ecbd7a70e921",
+      "code": [
+        {
+          "path": "onevra/components/time_picker.go",
+          "hash": "1c76f696f923199c85100c1472473baf4060ee4d3dc6db64f9bc33db53cc648c"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:00Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "date-picker",
+      "designHash": "74e14469204ea25cf4e55e6ca52071e6d38691bf18b95f94a0db57616f1231cc",
+      "code": [
+        {
+          "path": "onevra/components/calendar.go",
+          "hash": "9bc1b4ec2faa1c5ad7a1484498aefba19e61adf9372a2ed9790ddef34468ba6b"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:01Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "color-swatch",
+      "designHash": "e3cc7f0403d6337c1e522d566d3e89a7e06e87c4a1a7fc79071d77d8b2cd0c95",
+      "code": [
+        {
+          "path": "onevra/components/color.go",
+          "hash": "418d181a35f2a4387ee23f1549d5ac444765d6bd7fd8cdd6ac4a0e28d11b5187"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:02Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "rating",
+      "designHash": "552283a2f800cbb8561ab26140099f75b39a3ea5221013a3998a5b6d83590e59",
+      "code": [
+        {
+          "path": "onevra/components/rating.go",
+          "hash": "3b76127d33a93ab5083e85ffb7ef326567ee812d69dd2acd4f49fbacea451d5e"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:04Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "progress",
+      "designHash": "e0a55c51a6724823d19490d437f45d21739d352eba4c9f311e2fe2cd3d4d09b1",
+      "code": [
+        {
+          "path": "onevra/components/progress.go",
+          "hash": "6496326e9c02df4985ba1b91204fef0af9a22fbd64fcd4b810409e4b1c53dc56"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:06Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "progress-ring",
+      "designHash": "704fad270b602b87aa2a7a91c97e0c09ded366891862fee818e9a039d5c8c00e",
+      "code": [
+        {
+          "path": "onevra/components/progress.go",
+          "hash": "6496326e9c02df4985ba1b91204fef0af9a22fbd64fcd4b810409e4b1c53dc56"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:06Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "spinner-ring",
+      "designHash": "3c2df0cb9646b984a9cacdfb3c5770d160d2f823af88da5dfab2211f22439e8c",
+      "code": [
+        {
+          "path": "onevra/components/spinner.go",
+          "hash": "17cf166bb13b8c6b9b41aa9033a2f9cdc269528b27ece90f6a611c1368444d13"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:07Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "spinner-spokes",
+      "designHash": "f8fc78a973be0f753b1f867d3cdc7ac0738a5447744e5bdd5ea9b592b597595a",
+      "code": [
+        {
+          "path": "onevra/components/spinner.go",
+          "hash": "17cf166bb13b8c6b9b41aa9033a2f9cdc269528b27ece90f6a611c1368444d13"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:08Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "avatar",
+      "designHash": "ce8caee9c356cf2f3f2639a6ccc28cf7513bb2896ccee8d5c46b958446314df9",
+      "code": [
+        {
+          "path": "onevra/components/avatar.go",
+          "hash": "cc736d9153b942420e81f1726838ed9cf45665bca5dff8b9128ad7ea34c9e91f"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:09Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "avatar-status",
+      "designHash": "c0820804b15ae109ce4db613e1d3a2e60797674c02c95e1560c139f18fece681",
+      "code": [
+        {
+          "path": "onevra/components/avatar.go",
+          "hash": "cc736d9153b942420e81f1726838ed9cf45665bca5dff8b9128ad7ea34c9e91f"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:10Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "avatar-group",
+      "designHash": "a8071bdcdaf24c71e2467a3e15e3c40ff207cdbbc344e7e9a7491ee8c605b422",
+      "code": [
+        {
+          "path": "onevra/components/avatar_group.go",
+          "hash": "101c60c8b6f0e874cf1db429dc160b9fe016991bdee49d1e569ac774991acdf9"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:11Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "skeleton",
+      "designHash": "c74270ffd4c7efb0566c9f19ab7667ae65bd197424aaf6e5f6bbf9be20056642",
+      "code": [
+        {
+          "path": "onevra/components/skeleton.go",
+          "hash": "acc987fc772edd2590246f30a0627b0c61f2bdb1a4fb1cb2af03199319428895"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:12Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "stepper",
+      "designHash": "d275bdf8002113955dfd2291aa3812ed424522da0ba3757536dbfba4bfda8a4f",
+      "code": [
+        {
+          "path": "onevra/components/stepper.go",
+          "hash": "b49e76281fd73856d6a03b6b165928267f97cff3c912aa8e118b034e8e3e5bb9"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:13Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "breadcrumbs",
+      "designHash": "79067abb2eb339ebdc361192a58c9e86258037bebfa434b3281c255d55970d93",
+      "code": [
+        {
+          "path": "onevra/components/breadcrumbs.go",
+          "hash": "2078e3b6988cbc37f4d5d2941803491763f26fba001644725b75c33c3dad3a46"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:14Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "sidebar-section-actions",
+      "designHash": "096eb65830aa2d551da01fcaca5d658efa5442be9d90b2b052e6e9ea011ef75b",
+      "code": [
+        {
+          "path": "onevra/components/sidebar.go",
+          "hash": "cc136d9201086c615df885ab42dddfea739e682fe5053538bf0ef368f2264623"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:15Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "sidebar-item-trailing",
+      "designHash": "9433cee391e3ab7f435aaca25f1d7bb26bc1eb2ff8ee347e804b7ec6c92cec70",
+      "code": [
+        {
+          "path": "onevra/components/sidebar.go",
+          "hash": "cc136d9201086c615df885ab42dddfea739e682fe5053538bf0ef368f2264623"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:16Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "collapsible",
+      "designHash": "6e191f933afa19ee7760ea892740254fd843aa540468c7bc6a515681691f2467",
+      "code": [
+        {
+          "path": "onevra/components/collapsible.go",
+          "hash": "2b34efd0b2e9ad04961eb27af4e7370b5ed784e63a2e2bee46451468906a992d"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:17Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "accordion",
+      "designHash": "c8ef68902806374e55808e2c0baea60c9ad224942555bba79f151533a6cbea3a",
+      "code": [
+        {
+          "path": "onevra/components/accordion.go",
+          "hash": "29655f0390d4a660539e8d8233203fdde342c25001c486e599cba620bdd1660a"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:17Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "calendar",
+      "designHash": "73c1a1bad1e5c384ce2cd520343d3cd891ae0a61bb020b1f8b84082189d4269b",
+      "code": [
+        {
+          "path": "onevra/components/calendar.go",
+          "hash": "9bc1b4ec2faa1c5ad7a1484498aefba19e61adf9372a2ed9790ddef34468ba6b"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:18Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "list",
+      "designHash": "3925a331b0a3e9d03ce1eeb47839b8bd68910f7248d7e2a4eecf725660ad2587",
+      "code": [
+        {
+          "path": "onevra/components/list.go",
+          "hash": "499988d475d78c8d558014cb7706104987292981297f8cf8051228d0c23a9eac"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:19Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "tree",
+      "designHash": "390b7badb3516c34163af78724f4261f3dde1fe6b9b57befb7754e3ac0e8ac1d",
+      "code": [
+        {
+          "path": "onevra/components/tree.go",
+          "hash": "9589686f2454b05e7688dada8ab6c1167e0d99799b8a7b2239c12a858a167c9f"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:20Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "table",
+      "designHash": "a4009c738ac6048cc55ecf94f77ce6634a2ddf4d51184988d07db6c463938a41",
+      "code": [
+        {
+          "path": "onevra/components/table.go",
+          "hash": "6a68053573b1e814cf76c1abb30eca8450fec3701e667089eefc71428c6a7764"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:21Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "grid-view",
+      "designHash": "173f78bdae1413affbffa77e7d2d19191a9336a49fbdd835090628fb698978c3",
+      "code": [
+        {
+          "path": "onevra/components/gridview.go",
+          "hash": "3bef1ba562019eba23676ab3b93f86c72e369e158dc3c5fd3309824470d797b1"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:22Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "tooltip",
+      "designHash": "f50b2e002a64a8eb4f33847385ebcad27e6b070d66c1f6151dc0d611b16c7bbd",
+      "code": [
+        {
+          "path": "onevra/components/tooltip.go",
+          "hash": "858bd36513fdaf465fa409caa705b84aa132ae9f0aea0c4139483cee3f81e21f"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:23Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "toast",
+      "designHash": "a4d345e86c7c7f98128db9f9d5af460bec8f1ecb407f399142253b72e1df27ae",
+      "code": [
+        {
+          "path": "onevra/components/toast.go",
+          "hash": "acfeafde2040063ee8f77b88bbfc715dcdb8c3ee8cbc292db6add72c5a7aa214"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:24Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "popover",
+      "designHash": "668f15c29e5b0e177a1288cf2d20691295f08694e6264f2d39a65428244831c3",
+      "code": [
+        {
+          "path": "onevra/components/popover.go",
+          "hash": "e34e6298fb49b7948c0905b5f0713ffe09aad2b92d3655eb07af45b134fe5266"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:24Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "menu",
+      "designHash": "d19f884a67baf304a0459bade21d523d634936d24fbd27b2ce3f61aec8c404ea",
+      "code": [
+        {
+          "path": "onevra/components/menu.go",
+          "hash": "83dd7f84940cc3fc8dbc2b84412aa57cf7ca7af66d6f97cfd62d64e04643a0a1"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:25Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "select-open",
+      "designHash": "650794f693979cceedab133e7605860ae9f3668fcf7f5520489b36571877c1fc",
+      "code": [
+        {
+          "path": "onevra/components/select.go",
+          "hash": "43a324f02793c619207c2f19decda321bfcb8849d3667bcff5e3e5de81bc933c"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:26Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "dialog-form",
+      "designHash": "b05b53d1e8bd2ac65b539295f52b6bee08359f5c23eadbc2ba97baa3df84df79",
+      "code": [
+        {
+          "path": "onevra/components/dialog.go",
+          "hash": "6d033401a895f16879e4a481ea4feb880b432b059991308b93d55a6c50f5b7cb"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:27Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "button-primary-hover",
+      "designHash": "2b5e96533a6ea4503fed6e5886e616063b4e2bce1dec5680a42ad2ec9afdcca0",
+      "code": [
+        {
+          "path": "onevra/components/button.go",
+          "hash": "ec0dc6d1bce5bf33005ec9803f036c4a2232196cade054c0a3c86e472eb2fddf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:29Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "button-primary-pressed",
+      "designHash": "da714dcc68e133e32c87b4efcbb23b6317c7d4883a2141bb9e898624f3dce3bf",
+      "code": [
+        {
+          "path": "onevra/components/button.go",
+          "hash": "ec0dc6d1bce5bf33005ec9803f036c4a2232196cade054c0a3c86e472eb2fddf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:30Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "button-primary-focus",
+      "designHash": "23e9b46feef4362a251ff4cf7428995767afbd26fb58749a215574a64524b84a",
+      "code": [
+        {
+          "path": "onevra/components/button.go",
+          "hash": "ec0dc6d1bce5bf33005ec9803f036c4a2232196cade054c0a3c86e472eb2fddf"
+        },
+        {
+          "path": "onevra/components/controls.go",
+          "hash": "a1e98c60bbe0c66b1d67b0f7adf4e78604c67f8fad829c03a4ba2f064b40c28f"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:31Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "button-primary-disabled",
+      "designHash": "9bde5b6c20d11c334d09fcb100d74c2a93880a7a011872688c13062bdbbc3aa0",
+      "code": [
+        {
+          "path": "onevra/components/button.go",
+          "hash": "ec0dc6d1bce5bf33005ec9803f036c4a2232196cade054c0a3c86e472eb2fddf"
+        },
+        {
+          "path": "onevra/components/controls.go",
+          "hash": "a1e98c60bbe0c66b1d67b0f7adf4e78604c67f8fad829c03a4ba2f064b40c28f"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:32Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "button-secondary-hover",
+      "designHash": "d25683f8d41ff49227b44967575de80c520c8eed0e2a2aabd51ee3ec447d7d78",
+      "code": [
+        {
+          "path": "onevra/components/button.go",
+          "hash": "ec0dc6d1bce5bf33005ec9803f036c4a2232196cade054c0a3c86e472eb2fddf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:33Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "button-secondary-pressed",
+      "designHash": "5c5106a1c8bce9de9ea09700f4a5adf5d1bde1be2deb8865b23a2daf69e977a4",
+      "code": [
+        {
+          "path": "onevra/components/button.go",
+          "hash": "ec0dc6d1bce5bf33005ec9803f036c4a2232196cade054c0a3c86e472eb2fddf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:34Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "button-outline-hover",
+      "designHash": "e5d4bc5fe92a3a6a88b17ac55071f89fbd54bf2a53c18966c64bc1c535060a83",
+      "code": [
+        {
+          "path": "onevra/components/button.go",
+          "hash": "ec0dc6d1bce5bf33005ec9803f036c4a2232196cade054c0a3c86e472eb2fddf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:35Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "button-ghost-hover",
+      "designHash": "e8217dfe9df0bb49135f81c1acc1464e31933bd965a028899ecd2871d4de73bc",
+      "code": [
+        {
+          "path": "onevra/components/button.go",
+          "hash": "ec0dc6d1bce5bf33005ec9803f036c4a2232196cade054c0a3c86e472eb2fddf"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:35Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "icon-button-hover",
+      "designHash": "af25f2c4f721f98d6e7ab84ba30c9ed7e67d657244206bc9ea21de999fb42166",
+      "code": [
+        {
+          "path": "onevra/components/icon_button.go",
+          "hash": "651c041d0872c23931e65adbb7373f72de850154377fb367f0aed135239520dc"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:36Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "input-hover",
+      "designHash": "fc5765f452edf4de7add658d0b78955feb1aa0d5fa6b42f48e326b014449f297",
+      "code": [
+        {
+          "path": "onevra/components/textbox.go",
+          "hash": "a38262a2f24b1f39eb94463500c29398a4a003d9e90dc0ebb43396485d649b4a"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:37Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "input-focused",
+      "designHash": "0271675e90c24f8253202a55108cd07ae2ec33b3aad2cc208f4781d2da0dcddc",
+      "code": [
+        {
+          "path": "onevra/components/textbox.go",
+          "hash": "a38262a2f24b1f39eb94463500c29398a4a003d9e90dc0ebb43396485d649b4a"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:38Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "input-invalid",
+      "designHash": "37548674a199a616d85f83f903afa32684ad33481e7e99e56b8aec4c54d33a79",
+      "code": [
+        {
+          "path": "onevra/components/textbox.go",
+          "hash": "a38262a2f24b1f39eb94463500c29398a4a003d9e90dc0ebb43396485d649b4a"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:39Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "input-disabled",
+      "designHash": "97128df657a6e9ec8d1e85f39e8803808b0d0ebaf5e7d2dd7efb8b42721775d4",
+      "code": [
+        {
+          "path": "onevra/components/textbox.go",
+          "hash": "a38262a2f24b1f39eb94463500c29398a4a003d9e90dc0ebb43396485d649b4a"
+        },
+        {
+          "path": "onevra/components/controls.go",
+          "hash": "a1e98c60bbe0c66b1d67b0f7adf4e78604c67f8fad829c03a4ba2f064b40c28f"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:40Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "checkbox-hover",
+      "designHash": "f19f8f3118bca4479aae4978cf398ab5e115d972fd5ad01fb487309de647b2ea",
+      "code": [
+        {
+          "path": "onevra/components/checkbox.go",
+          "hash": "9d76f40391bf28fd029e72119cf545ec0d392293d20b7282efae683d21a782e2"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:41Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "checkbox-disabled",
+      "designHash": "74fbc2ac1a92b112a76fda5daf75b18d276fbdb7c4847d7ec23bd1e8fbbe5bd8",
+      "code": [
+        {
+          "path": "onevra/components/checkbox.go",
+          "hash": "9d76f40391bf28fd029e72119cf545ec0d392293d20b7282efae683d21a782e2"
+        },
+        {
+          "path": "onevra/components/controls.go",
+          "hash": "a1e98c60bbe0c66b1d67b0f7adf4e78604c67f8fad829c03a4ba2f064b40c28f"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:42Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "switch-disabled",
+      "designHash": "9a559e87a00cd4854ee5c64aef9b392e71b6c070d28255da37ffc4762a7e81a8",
+      "code": [
+        {
+          "path": "onevra/components/switch.go",
+          "hash": "2ade6c789f596b7eb05d937bf8d725b3678f1552db7c41b82beee3c96cc2adc1"
+        },
+        {
+          "path": "onevra/components/controls.go",
+          "hash": "a1e98c60bbe0c66b1d67b0f7adf4e78604c67f8fad829c03a4ba2f064b40c28f"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:43Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "radio-disabled",
+      "designHash": "9af7b5562076d676c8b8601ce02b035336f9657e258d2d46fdfe670ad0d6d8a8",
+      "code": [
+        {
+          "path": "onevra/components/radio.go",
+          "hash": "d249b2de6649a1bc24de1189e4c1ee9b362bc95149c507d0d34b938591d2f05a"
+        },
+        {
+          "path": "onevra/components/controls.go",
+          "hash": "a1e98c60bbe0c66b1d67b0f7adf4e78604c67f8fad829c03a4ba2f064b40c28f"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:44Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "select-hover",
+      "designHash": "cdf7f5ec71cde15b0914653da670c5b95c2618f1b70801130783c9993d894164",
+      "code": [
+        {
+          "path": "onevra/components/select.go",
+          "hash": "43a324f02793c619207c2f19decda321bfcb8849d3667bcff5e3e5de81bc933c"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:45Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "select-focus",
+      "designHash": "d9dd7cbd31d881989f0d579f166085db67c4c6cf23edbd0a733844db147b7983",
+      "code": [
+        {
+          "path": "onevra/components/select.go",
+          "hash": "43a324f02793c619207c2f19decda321bfcb8849d3667bcff5e3e5de81bc933c"
+        },
+        {
+          "path": "onevra/components/controls.go",
+          "hash": "a1e98c60bbe0c66b1d67b0f7adf4e78604c67f8fad829c03a4ba2f064b40c28f"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:46Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "window-controls",
+      "designHash": "6b54f1437dfc31a758cfc4a3b4820978e6f28017499d6956a25f05146c62b1f7",
+      "code": [
+        {
+          "path": "onevra/shells/sidebar/shell_caption.go",
+          "hash": "770d8ff9ac40342c5f924a3ff571697112e61a993be52cd0b01f5022b1b0823b"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:47Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "shell-sidebar",
+      "designHash": "ee6a60df32f47d5ccd28b60edcbe9b75a5cd87acb1ed78b54fae66bdb539f2ff",
+      "code": [
+        {
+          "path": "onevra/shells/sidebar/shell.go",
+          "hash": "2f67d752f262c0cc28271136900ca50beee6081b4727e78dfe615b806879fc46"
+        },
+        {
+          "path": "onevra/shells/sidebar/shell_caption.go",
+          "hash": "770d8ff9ac40342c5f924a3ff571697112e61a993be52cd0b01f5022b1b0823b"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:48Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "shell-sidebar-mac",
+      "designHash": "5a8299528a4048493cd5cc71eb57787c2f35a10509e588a89f374384d8b64412",
+      "code": [
+        {
+          "path": "onevra/shells/sidebar/shell.go",
+          "hash": "2f67d752f262c0cc28271136900ca50beee6081b4727e78dfe615b806879fc46"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:31:49Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "shell-plain",
+      "designHash": "cab11b8d9d56d95c585bd80b0074fe7f711d492785985a652e6a1d4f1a50d1df",
+      "code": [
+        {
+          "path": "onevra/shells/plain/shell.go",
+          "hash": "ba3e8feb637528ea25ca30e60f8926a91d2d6b2d6edd0fbc7c73102fcdf41a0c"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:41:21Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "shell-plain-mac",
+      "designHash": "1f434604e5d004f66c0eaa28283338c9695c66552f033cf8d78427f6bedc451a",
+      "code": [
+        {
+          "path": "onevra/shells/plain/shell.go",
+          "hash": "ba3e8feb637528ea25ca30e60f8926a91d2d6b2d6edd0fbc7c73102fcdf41a0c"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:41:22Z"
+    },
+    {
+      "design": "Onevra.lib.ble",
+      "node": "shell-panel",
+      "designHash": "3e48bc3d88c2f248480ea2f984086180788e461c12a9324b524890b41e1b1bb2",
+      "code": [
+        {
+          "path": "onevra/shells/plain/shell.go",
+          "hash": "ba3e8feb637528ea25ca30e60f8926a91d2d6b2d6edd0fbc7c73102fcdf41a0c"
+        }
+      ],
+      "stampedAt": "2026-12-13T00:41:22Z"
+    }
+  ],
+  "ignore": {
+    "nodes": [
+      {
+        "design": "MyGO.lib.ble",
+        "node": "window-controls"
+      },
+      {
+        "design": "MyGO.lib.ble",
+        "node": "titlebar"
+      },
+      {
+        "design": "MyGO.lib.ble",
+        "node": "window-controls-mac"
+      }
+    ]
+  }
+}

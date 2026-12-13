@@ -1,9 +1,0 @@
-#!/usr/bin/env bash
-#MISE description="Build my-cli into resources/<os>-<arch>/, which the app ships"
-set -euo pipefail
-
-# mygo dev and mygo build ship resources/<os>-<arch>/ inside the app, and
-# mygo build signs the programs in it with the app.
-dir="resources/$(go env GOOS)-$(go env GOARCH)"
-mkdir -p "$dir"
-go build -o "$dir/my-cli$(go env GOEXE)" ./cmd/my-cli
