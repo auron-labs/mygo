@@ -8,7 +8,6 @@ import (
 	"github.com/auron-labs/mygo/internal/gpu"
 	"github.com/auron-labs/mygo/internal/raster"
 	"github.com/auron-labs/mygo/internal/scene"
-	"github.com/auron-labs/mygo/internal/text"
 	"github.com/auron-labs/mygo/style"
 )
 
@@ -282,7 +281,7 @@ func (p *Painter) ShaderFill(fx *scene.Effect, box Rect, in ShaderInput, fn func
 
 // ShapeText lays out s in style st, wrapped at width (0 for none), for
 // Painter.Text, as Context.ShapeText does.
-func (p *Painter) ShapeText(s string, st style.Attr, width float32) *text.Layout {
+func (p *Painter) ShapeText(s string, st style.Attr, width float32) *TextLayout {
 	return p.e.ctx.ShapeText(s, st, width)
 }
 
