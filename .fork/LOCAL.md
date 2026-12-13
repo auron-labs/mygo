@@ -43,11 +43,11 @@ A frameless window that cannot be resized, minimized or maximized is a `WS_POPUP
 
 ## Repository tooling
 
-Dependabot opens one grouped weekly pull request (`.github/dependabot.yml`), and the agent skills live in `.agents/skills` and `.claude/skills`.
+Dependabot opens one grouped weekly pull request (`.github/dependabot.yml`), `.blueline/` holds Blueline's models of the code, and agent skills and settings (`.agents/`, `.claude/`) are not tracked, upstream's `.claude/settings.json` among them.
 
-- Paths: `.github/dependabot.yml`, `.agents/skills/`, `.claude/skills/`
-- Check: none
-- Upstream changes: skip changes to these paths.
+- Paths: `.github/dependabot.yml`, `.blueline/`, `.agents/`, `.claude/`
+- Check: `git ls-files .agents .claude` prints nothing
+- Upstream changes: skip changes to these paths; take upstream's `.gitignore` changes, keeping out lines that un-ignore `.agents` or `.claude`.
 
 ## Releases and workflows
 
@@ -75,10 +75,10 @@ The entry points say what the fork is and how to install it: its CLIs run with G
 
 ## Middle-drag column selection in the code editor
 
-A middle-button drag in the code editor selects columns, with a caret on every non-empty line (ending at the line's end when it is shorter) and none on empty lines.
+A middle-button drag in the code editor selects columns, with a caret on every non-empty line (ending at the line's end when it is shorter) and none on empty lines. Linux's PRIMARY selection is pasted as a middle click is released, not on the press, and not after a drag (`PrimaryPasteOnRelease`).
 
-- Paths: `ui/editor/editor.go` (`gesture.button`, `gesture.nonEmpty`), `ui/editor/input.go` (`pointerDown`, `columnSelect`, `pointerMove`), `ui/editor/editor_test.go`, `docs/ui/code-editor.md`
-- Check: `go test ./ui/editor`
+- Paths: `ui/primaryselection.go` (`pastePrimary`), `ui/input.go` and `ui/engine.go` (`releasePaste`), `ui/editor/mount.go` (`PrimaryPasteOnRelease`), `ui/export_test.go`, `ui/primaryselection_editor_test.go`, `ui/editor/editor.go` (`gesture.button`, `gesture.nonEmpty`), `ui/editor/input.go` (`pointerDown`, `columnSelect`, `pointerMove`), `ui/editor/editor_test.go`, `docs/ui/code-editor.md`
+- Check: `go test ./ui/editor && go test -run PrimarySelectionCodeEditor ./ui`
 - Upstream changes: port upstream's changes to multi-cursor input (`MultiCursorModifier`) onto this gesture; keep the middle drag.
 
 ## Module path
@@ -87,7 +87,7 @@ The fork's module is `github.com/auron-labs/mygo`, not `github.com/egoist/mygo`,
 
 ```sh
 SHA=<full upstream sha>
-git show --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(?!/releases/)}{github.com/auron-labs/mygo}g; s{com\.github\.egoist\.mygo}{com.github.auron_labs.mygo}g; s{com/github/egoist/mygo}{com/github/auron_labs/mygo}g; s{com_github_egoist_mygo}{com_github_auron_1labs_mygo}g; s{github\\\.com\\/egoist\\/mygo}{github\\.com\\/auron-labs\\/mygo}g' | git apply --3way --index
+git show --binary --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(?!/releases/)}{github.com/auron-labs/mygo}g; s{com\.github\.egoist\.mygo}{com.github.auron_labs.mygo}g; s{com/github/egoist/mygo}{com/github/auron_labs/mygo}g; s{com_github_egoist_mygo}{com_github_auron_1labs_mygo}g; s{github\\\.com\\/egoist\\/mygo}{github\\.com\\/auron-labs\\/mygo}g' | git apply --3way --index
 { git log -1 --format=%B $SHA; echo; echo "(cherry picked from commit $SHA)"; } | git commit -F - --author="$(git log -1 --format='%an <%ae>' $SHA)" --date="$(git log -1 --format=%aI $SHA)"
 ```
 
@@ -206,6 +206,14 @@ A box scrolls only the axes its overflow names: a vertical `ScrollView` with con
 - Paths: `ui/framestats.go` (`FrameTiming`, `OnSlowFrame`, `frameStats.quiet`, `drawPath`), `ui/engine.go` (`engine.offscreen`, `frame`), `ui/render.go`, `ui/recorder.go`, `ui/framestats_test.go`, `docs/ui/rendering.md`, `internal/uimigrate/uiapi.go` (generated: `go test ./internal/uimigrate -update`)
 - Check: `go test -run SlowFrame ./ui`
 - Upstream changes: take upstream's changes to frame stats and keep the hook; regenerate `uiapi.go` instead of resolving conflicts in it.
+
+## Slow interaction reports
+
+`ui.OnSlowInteraction(threshold, fn)` calls `fn` with a `ui.Interaction` when a click, tap or key that an element acted on took at least `threshold` to show its result, waiting for the fetches it started (`NewAsync`) and for work held with `Context.HoldInteraction`; an app that never sets it follows nothing. `platform.RoleName` names accessibility roles for automation and these reports. The framework's `errorreport/uireport` sends them.
+
+- Paths: `ui/interaction.go`, `ui/interaction_test.go`, `ui/async.go`, `ui/engine.go` (`engine.inter`, `frame`), `ui/input.go` (`event`, `click`), `internal/platform/access.go` (`RoleName`), `plugins/automation/`, `internal/uimigrate/uiapi.go` (generated: `go test ./internal/uimigrate -update`)
+- Check: `go test -run 'Interaction' ./ui && go test ./internal/platform ./plugins/automation`
+- Upstream changes: take upstream's changes to events, clicks and async fetches and keep the hook's calls; regenerate `uiapi.go` instead of resolving conflicts in it.
 
 ## Homebrew casks and AppImages
 

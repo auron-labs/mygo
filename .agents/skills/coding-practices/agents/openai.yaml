@@ -1,6 +1,0 @@
-interface:
-  display_name: "Coding Practices"
-  short_description: "Write clean, testable code, and less of it"
-  default_prompt: "$coding-practices"
-policy:
-  allow_implicit_invocation: true

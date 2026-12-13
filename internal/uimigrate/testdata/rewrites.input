@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo/plugins/glass"
+	term "github.com/auron-labs/mygo/plugins/terminal"
 	"github.com/auron-labs/mygo/ui"
 	"github.com/auron-labs/mygo/ui/mobile"
 	"github.com/auron-labs/mygo/ui/richtext"
@@ -48,4 +49,9 @@ func (a *app) view(c *ui.Context, query *ui.Signal[string], tab *ui.Signal[int],
 	_ = glass.NewGroup(c)
 	t := c.Theme()
 	_ = mobile.SheetOptions{Background: &t.Surface}
+}
+
+func pane(c *ui.Context, t *term.Terminal) {
+	term.View(c, t).Fill().AutoFocus()
+	term.View(c.Key("pane"), t).Padding(4)
 }

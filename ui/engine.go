@@ -338,6 +338,9 @@ type engine struct {
 	// (previewcard.go): both hear the hover move.
 	tips  tipper
 	cards hoverer
+	// marks marks the matches of TextHighlights, once an element has one
+	// (texthighlight.go).
+	marks textMarker
 	// fmts are the regional formats of the controls showing dates and
 	// times, once one shows (formats.go), which localeChanged tells of a
 	// change of the language or the formats.
@@ -520,10 +523,10 @@ type engine struct {
 	// which it takes once it shows, unless the focus moved meanwhile.
 	focusAfter *heldFocus
 	// zoom is the content's zoom and the window's own size (zoom.go), nil
-	// until the view zooms; sizeSig is Context.Size's signal, nil until a
-	// view reads it.
-	zoom    *zoomState
-	sizeSig *reactive.Signal[Size]
+	// until the view zooms. Size and Scale make their signals on first read.
+	zoom     *zoomState
+	sizeSig  windowSignal[Size]
+	scaleSig windowSignal[float32]
 	// themeSig, prefsSig, zoomSig, localeSig, modsSig and dirSig are what
 	// the Context's getters of them read, so that a binding reading one
 	// follows its changes (tracked.go): nil until one is read.
@@ -605,6 +608,10 @@ type engine struct {
 	// menuRelease is what releasing the pointer's button does after its
 	// press opened a menu drawn in the window, which took the press.
 	menuRelease func(p Point)
+	// releasePaste pastes the PRIMARY selection as a middle press at
+	// releasePasteAt is released, unless the pointer drags from it first.
+	releasePaste   func()
+	releasePasteAt Point
 	// announcing are the texts for screen readers to read out once, which
 	// the next frame's access tree carries (Context.Announce).
 	announcing []string
@@ -631,6 +638,9 @@ type engine struct {
 	beforeLayout []func()
 	groupKeys    func(k KeyEvent) bool
 	overlayKeys  func(k KeyEvent) bool
+	// spatial moves the focus with the arrows by where the elements are
+	// (SetSpatialFocus).
+	spatial spatialKeys
 	// madeIn hears a Show, For or Dynamic make its elements anew, in the
 	// group it gives (Toolbar, which styles its buttons): nil until a
 	// widget that needs it is made.
@@ -754,6 +764,9 @@ type Stats struct {
 	Painted, Reused, Moved int
 	// Bindings is how many times bindings and effects ran.
 	Bindings int
+	// Hovers is how many times the engine found what is under the
+	// pointer anew: a hit test over the window's nodes.
+	Hovers int
 	// Restyled is how many times an element's resolved style changed: a
 	// style set, or a state of its own or of its group's that it has a
 	// style for.
@@ -1085,12 +1098,20 @@ func (e *engine) frame(now time.Time) {
 			e.layout()
 		}
 	}
+	if e.marks != nil && e.marks.laid() {
+		// It scrolled to the current match.
+		e.layout()
+	}
 	e.instant = false
 	e.themeFades = e.themeFades[:0]
+	// Whether the frame found what is under the pointer before painting,
+	// and how many bindings had run by then.
+	hovered, effects := false, 0
 	if e.moved != e.hoverMoved {
 		// What moved, as a list scrolling, brought another element under
 		// the pointer: the frame paints it hovering, not the one it left.
 		// What that changes, as a button showing on the row, lays out.
+		hovered, effects = true, reactive.ReadStats().Effects
 		e.rehover()
 		e.layout()
 	}
@@ -1114,7 +1135,15 @@ func (e *engine) frame(now time.Time) {
 	}
 	e.recycle()
 	e.trimKidsBuf()
-	e.rehover()
+	if !hovered || e.moved != e.hoverMoved || e.hoverLost || reactive.ReadStats().Effects != effects {
+		// What the frame changed may take the pointer anew where nothing
+		// moved, as an element turning invisible or taking clicks; or
+		// what ran after the hit test above, as the hover's handlers or
+		// afterPresent's, moved or changed something; or the hovered
+		// element went. A frame that found it before painting, with
+		// nothing since, does not look again (#3302).
+		e.rehover()
+	}
 	if d, ok := e.gesture.(*dragger); ok {
 		d.reover()
 	}

@@ -133,7 +133,8 @@ Windows):
 - **Several carets.** Cmd+D selects the next occurrence of the selection or
   word; Cmd+Shift+L selects all occurrences; Cmd+Alt+Up and Down add a caret
   above or below; Alt+click adds a caret, and Alt+Shift+drag selects a column,
-  as a middle drag does on every non-empty line, at the end of a shorter one.
+  as a middle drag does on every non-empty line, at the end of a shorter one
+  (a middle click without a drag pastes Linux's PRIMARY selection).
   Escape collapses back to one caret; Cmd+U undoes a selection change.
 - **Selections by structure.** Ctrl+Shift+Right expands selection outward from
   word to string or brackets; Ctrl+Shift+Left shrinks it back.
@@ -176,9 +177,9 @@ Programmatic control on `State`:
   `SelectedText`, `Insert`, `GoTo`, and `ScrollTo`;
 - `Find`, `FindMatches`, `FindQuery`, and `SetFindQuery`;
 - `Fold`, `Unfold`, `Folded`, and `FoldImports`;
-- `Focused`, `VisibleLines`, `ScrollY`, `SetScrollY`, `ScrollX`, `SetScrollX`,
-  `ViewportHeight`, and `LineTop` (`LineTop(buf.LineCount())` is the total
-  content height).
+- `Focused`, `VisibleLines`, `ScrollY`, `SetScrollY`, `ScrollX`, `MaxScrollX`,
+  `SetScrollX`, `ViewportHeight`, and `LineTop` (`LineTop(buf.LineCount())`
+  is the total content height).
 
 `OnInput` intercepts `editor.InputEvent` values (keys, `editor.InputText`,
 `editor.InputCommand`, pointer, scroll) before the editor handles them;
@@ -202,7 +203,14 @@ st.OnInput = func(ev editor.InputEvent) bool {
 - `SoftWrap` wraps lines at the editor's width or `WrapColumn`; CJK wrapping
   respects opening and closing punctuation.
 - `LineNumbers` (`LineNumbersOn`, `LineNumbersRelative`, `LineNumbersOff`),
-  `GutterDigits` (3 when zero), `GutterMarks`, and `OnGutterClick`.
+  `GutterDigits` (3 when zero), `GutterPadding` (the space between the
+  gutter and the text: 4 DIPs with a gutter and 8 without when zero, none
+  when negative), `GutterMarks`, and `OnGutterClick`.
+- In `View`, `Theme.ActiveLineGutter` fills the gutter on lines with a caret,
+  including wrapped rows. `DiffView` uses its diff gutter styling even when
+  `DiffState.Editable` is enabled. `Theme.GutterBorder` draws a separator
+  inside the gutter's right edge in place of the outermost indent guide. Both
+  colors default to transparent.
 - `LineBackgrounds` and `TextBackgrounds` fill lines or byte ranges under the
   text and selections; recompute them when `st.Version()` changes.
 - `TabSize` and `Indent` (`IndentAuto`, `IndentSpaces`, `IndentTabs`,
@@ -230,6 +238,8 @@ st.OnInput = func(ev editor.InputEvent) bool {
   }
   ```
 
+- `NoScrollbarCarets` hides the caret marks on the vertical scroll bar while
+  keeping its thumb and the marks of changes, matches, and diagnostics.
 - `Font` (`editor.Font`) and `LineHeight` (13 DIP monospace, 1.5× by default).
 - `CursorShape` (`CursorBar`, `CursorBlock`, `CursorUnderline`, `CursorNone`).
 - `DiffBase` (`*editor.Buffer`) shows added/changed/deleted markers in the
@@ -320,7 +330,12 @@ st.SetDiagnostics(buf.Version(), lsp.Diagnostics())
   `offset` (handle keys on `panel.OnKey`); Escape, an outside press, an edit,
   or `ClosePopup` closes it and returns focus to the editor.
 - `Rect(offset)`, `TextX()`, and `OffsetAt(p)` convert between byte offsets
-  and coordinates in the editor's box.
+  and coordinates in the editor's content box.
+- For overlays, measure x in DIPs from the left edge of the editor's content
+  box, inside its border and padding.
+  `GutterWidth()` gives the gutter's right edge, fixed during horizontal
+  scrolling. `ColumnX(col)` gives the scrolled x of a zero-based guide column
+  before pixel rounding.
 
 ## Replacing ranges
 

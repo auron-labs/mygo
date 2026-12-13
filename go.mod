@@ -11,7 +11,6 @@ require (
 	github.com/go-resty/resty/v2 v2.17.2
 	github.com/go-text/typesetting v0.3.5
 	github.com/google/jsonschema-go v0.4.3
-	github.com/hajimehoshi/go-mp3 v0.3.4
 	github.com/jfreymuth/oggvorbis v1.0.6
 	github.com/ledongthuc/pdf v0.0.0-20261020125853-5e46805f718e
 	github.com/mewkiz/flac v1.0.14
@@ -23,6 +22,7 @@ require (
 	github.com/signintech/gopdf v0.38.7
 	github.com/spf13/cobra v1.10.2
 	github.com/tphakala/go-aac v0.7.1
+	github.com/tphakala/go-mp3 v0.4.0
 	go.digitalxero.dev/rpm v0.3.4
 	go.etcd.io/bbolt v1.5.0
 	golang.org/x/image v0.48.0
@@ -60,7 +60,7 @@ require (
 	github.com/segmentio/asm v1.2.1 // indirect
 	github.com/segmentio/encoding v0.5.4 // indirect
 	github.com/spf13/pflag v1.0.10 // indirect
-	github.com/tphakala/simd v1.11.0 // indirect
+	github.com/tphakala/simd v1.16.0 // indirect
 	github.com/ulikunitz/xz v0.5.15 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
