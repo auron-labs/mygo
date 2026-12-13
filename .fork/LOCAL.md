@@ -87,7 +87,7 @@ The fork's module is `github.com/auron-labs/mygo`, not `github.com/egoist/mygo`,
 
 ```sh
 SHA=<full upstream sha>
-git show --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(?!/releases/)}{github.com/auron-labs/mygo}g; s{com\.github\.egoist\.mygo}{com.github.auron_labs.mygo}g; s{com/github/egoist/mygo}{com/github/auron_labs/mygo}g; s{com_github_egoist_mygo}{com_github_auron_1labs_mygo}g; s{github\\\.com\\/egoist\\/mygo}{github\\.com\\/auron-labs\\/mygo}g' | git apply --3way --index
+git show --binary --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(?!/releases/)}{github.com/auron-labs/mygo}g; s{com\.github\.egoist\.mygo}{com.github.auron_labs.mygo}g; s{com/github/egoist/mygo}{com/github/auron_labs/mygo}g; s{com_github_egoist_mygo}{com_github_auron_1labs_mygo}g; s{github\\\.com\\/egoist\\/mygo}{github\\.com\\/auron-labs\\/mygo}g' | git apply --3way --index
 { git log -1 --format=%B $SHA; echo; echo "(cherry picked from commit $SHA)"; } | git commit -F - --author="$(git log -1 --format='%an <%ae>' $SHA)" --date="$(git log -1 --format=%aI $SHA)"
 ```
 
