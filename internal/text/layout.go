@@ -468,14 +468,33 @@ type Layout struct {
 	// never alias their backing storage into the shared layout cache.
 	owned bool
 	// extra holds lazily initialized editing geometry (grapheme boundaries,
-	// padded caret callback) and LayoutInto's reusable glyph buffer.
+	// the lines' carets, padded caret callback) and LayoutInto's reusable
+	// glyph buffer. The caret methods make it and change it with caretMu
+	// held.
 	extra *layoutExtra
 }
 
 type layoutExtra struct {
-	boundaries   []int // retained whole-grapheme offsets for visual navigation
+	boundaries []int // retained whole-grapheme offsets for visual navigation
+	// carets are the lines' caret geometry, by line, worked out as the
+	// caret methods need it.
+	carets       []*lineCaret
 	caretPadding func(line *Line, at, next int) (left, right float32)
 	glyphBuf     []Glyph // owned backing buffer reused in place by LayoutInto
+}
+
+// caretOf returns the caret geometry kept of line li, empty at first.
+func (l *Layout) caretOf(li int) *lineCaret {
+	ex := l.getExtra()
+	if len(ex.carets) != len(l.Lines) {
+		ex.carets = make([]*lineCaret, len(l.Lines))
+	}
+	lc := ex.carets[li]
+	if lc == nil {
+		lc = &lineCaret{}
+		ex.carets[li] = lc
+	}
+	return lc
 }
 
 func (l *Layout) getExtra() *layoutExtra {
@@ -505,9 +524,6 @@ type Line struct {
 	// right-to-left run (Glyph.RTL). The glyphs of a cluster are next to
 	// each other.
 	Glyphs []Glyph
-
-	// caret holds lazily computed caret/hit-test slices (caret.go, edit.go).
-	caret *lineCaret
 }
 
 // lineCaret holds the lazily computed caret geometry for a Line.
@@ -1371,14 +1387,12 @@ func (s *System) LayoutInto(dst *Layout, p Params) {
 	dst.Params = p
 	dst.Width, dst.Height = 0, 0
 	ex.boundaries = nil
+	ex.carets = nil
 	ex.caretPadding = nil
 	dst.Truncated = false
 	dst.owned = true
 	dst.gen = uint32(s.gen)
 	dst.Lines = dst.Lines[:kept]
-	for i := range dst.Lines {
-		dst.Lines[i].caret = nil
-	}
 	ex.glyphBuf = keptGlyphs(dst.Lines, ex.glyphBuf, len(dst.Runes)-cut)
 	s.populateLayout(dst, p, dst.Runes, &ex.glyphBuf, cut)
 }
@@ -1538,13 +1552,15 @@ func (s *System) LayoutFrom(l *Layout, p Params) *Layout {
 		}
 		c = &cached{layout: Layout{Params: p, Runes: runes}}
 		c.layout.Lines = append(c.line[:0], prev.Lines[:kept]...)
-		for i := range c.layout.Lines {
-			c.layout.Lines[i].caret = nil
-		}
 		s.populateLayout(&c.layout, p, runes, nil, cut)
 		c.bytes = int32(layoutBytes(c))
 	} else if l != nil {
+		// What l's caret methods keep is read as it is copied, and found
+		// anew for the lines placed anew.
+		caretMu.Lock()
 		c = &cached{layout: *l, bytes: int32(unsafe.Sizeof(cached{}))}
+		caretMu.Unlock()
+		c.layout.extra = nil
 		c.layout.Params.Width, c.layout.Params.Justify, c.layout.Params.Balance, c.layout.Params.Pretty, c.layout.Params.BreakAll = p.Width, p.Justify, p.Balance, p.Pretty, p.BreakAll
 		c.bytes += int32(realign(&c.layout, l))
 	} else {
@@ -1626,8 +1642,6 @@ func realign(n, l *Layout) int {
 		for j := range line.Glyphs {
 			line.Glyphs[j].X += d
 		}
-		// Its carets and stops, laid out where it was, are found anew.
-		line.caret = nil
 		bytes += len(line.Glyphs) * int(unsafe.Sizeof(Glyph{}))
 	}
 	return bytes

@@ -73,12 +73,18 @@ type TextShape struct {
 // paints rich text of its own: a rich text editor's paragraphs. Paint it
 // with Painter.TextSpans, with its spans' colors and decorations, or
 // Painter.TextColored, with colors by rune.
+//
+// It is safe to call from any goroutine, as a worker measuring a long
+// document while windows paint, and so are the methods of the layout it
+// returns, which may be shared with other callers of the same text: do
+// not change it.
 func ShapeRichText(spans []Span, st style.Attr, width float32) *text.Layout {
 	return ShapeRichTextWith(spans, st, TextShape{Width: width})
 }
 
 // ShapeRichTextWith lays spans out as ShapeRichText does, as shape says:
-// justified, indented, aligned, as the paragraphs of a book.
+// justified, indented, aligned, as the paragraphs of a book. It is safe
+// to call from any goroutine, as ShapeRichText is.
 //
 //	l := ui.ShapeRichTextWith(spans, s.Of(s.FontSize(17), s.LineHeight(1.5)),
 //		ui.TextShape{Width: column, Justify: true, Indent: 17 * 1.2})

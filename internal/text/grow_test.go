@@ -125,8 +125,7 @@ func grow(unit string, n, step int) []string {
 	return steps
 }
 
-// layoutDiff tells how two layouts differ, but for what their lines
-// work out of themselves later (carets).
+// layoutDiff tells how two layouts differ.
 func layoutDiff(a, b *Layout) string {
 	if a.Width != b.Width || a.Height != b.Height || a.Truncated != b.Truncated || len(a.Lines) != len(b.Lines) {
 		return fmt.Sprintf("size %vx%v in %d lines, want %vx%v in %d", a.Width, a.Height, len(a.Lines), b.Width, b.Height, len(b.Lines))
@@ -136,7 +135,6 @@ func layoutDiff(a, b *Layout) string {
 	}
 	for i := range a.Lines {
 		x, y := a.Lines[i], b.Lines[i]
-		x.caret, y.caret = nil, nil
 		if !reflect.DeepEqual(x, y) {
 			return fmt.Sprintf("line %d is %+v, want %+v", i, x, y)
 		}

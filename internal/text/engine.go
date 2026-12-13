@@ -4,7 +4,9 @@
 // one lacks, shape and break lines; the package assembles their lines into
 // layouts, with carets, selection and truncation of its own, and keeps the
 // glyphs in the atlases scenes draw from. All methods of System are safe
-// from any goroutine; the ui package uses them from the main thread.
+// from any goroutine, and so are those of the layouts it returns, which
+// it shares between callers laying out the same text; the ui package uses
+// them from the main thread.
 package text
 
 import (
