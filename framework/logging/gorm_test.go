@@ -62,6 +62,7 @@ func TestGORMHandlerHonorsSilentMode(t *testing.T) {
 		}
 	})
 	handler := NewGORM(applicationLogger).LogMode(logger.Silent)
+	output.Reset() // the startup record
 	handler.Trace(t.Context(), time.Now().Add(-time.Second), func() (string, int64) {
 		return "SELECT 1", 1
 	}, nil)

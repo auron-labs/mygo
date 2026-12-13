@@ -81,6 +81,12 @@ func newAsync[K, T any](source func() K, fetch func(ctx context.Context, key K) 
 		mine := seq
 		ctx, stop := context.WithCancel(context.Background())
 		cancel = stop
+		// An interaction whose result is still to show waits for the
+		// fetch (OnSlowInteraction).
+		var release func()
+		if h := slowInteraction.Load(); h != nil {
+			release = h.hold(c.e)
+		}
 		if a.a.Err() != nil {
 			// Asked again after a failure: what reads it waits for the
 			// answer, as for a first value.
@@ -93,15 +99,20 @@ func newAsync[K, T any](source func() K, fetch func(ctx context.Context, key K) 
 		go func() {
 			v, err := fetchCaught(ctx, fetch, k)
 			stop()
-			c.Post(func() {
-				if disposed || seq != mine {
-					return
-				}
-				cancel = nil
-				if err != nil {
-					a.a.Reject(err)
-				} else {
-					a.a.Resolve(v)
+			c.e.host.post(func() {
+				c.e.handle(func() {
+					if disposed || seq != mine {
+						return
+					}
+					cancel = nil
+					if err != nil {
+						a.a.Reject(err)
+					} else {
+						a.a.Resolve(v)
+					}
+				})
+				if release != nil {
+					release()
 				}
 			})
 		}()

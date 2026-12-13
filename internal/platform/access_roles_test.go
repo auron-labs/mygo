@@ -104,3 +104,16 @@ func TestAccessAutoCompleteString(t *testing.T) {
 		}
 	}
 }
+
+func TestRoleNames(t *testing.T) {
+	if len(roleNames) != int(RoleForm)+1 {
+		t.Errorf("%d role names for %d roles", len(roleNames), RoleForm+1)
+	}
+	seen := map[string]bool{}
+	for _, n := range roleNames {
+		if seen[n] {
+			t.Errorf("role name %q twice", n)
+		}
+		seen[n] = true
+	}
+}

@@ -72,6 +72,33 @@ and panics with any value, are sent with stack traces. Call `errorreport.SetEnab
 user turns reporting off; `errorreport.Configured()` tells a settings screen
 whether there is anything to turn off.
 
+Loggers made with `logging.Open` or `logging.New` feed the reports too: records
+at info and above become breadcrumbs, shown before the next error, and records
+at error level are reported, their `error` attribute as the exception and their
+`operation` and `component` attributes as tags. The log's redaction applies,
+and home paths are shortened as in errors. `logging.ReportUnexpected` already
+reports its error, so its record is not sent a second time.
+
+Pass `errorreport.Tracing(rate)` to `Init` for performance data. The native
+starters do, and call `uireport.Install` (package
+`framework/errorreport/uireport`) before the first window. It sends a
+transaction for each click, tap or key whose result took over 100 ms to show
+(`ui.OnSlowInteraction`), and for a frame over 50 ms (`ui.OnSlowFrame`) at most
+once every 10 seconds, with a span for each phase of the frame. Both are sent
+whatever the rate, with a breadcrumb each.
+`errorreport.Startup` records the time from launch to the first window, and
+`errorreport.StartSpan` times your own work, nested under the transaction in
+its context or as a transaction of its own:
+
+```go
+ctx, finish := errorreport.StartSpan(ctx, "import.run", "import notes")
+err := importNotes(ctx)
+finish(err)
+```
+
+sentry-go dropped its profiler in 0.31, so no profiles are sent. The frame spans
+show where the time of a slow frame went.
+
 ## Save a typed setting
 
 Define keys once and register them with one `settings.Values` instance. The
@@ -478,7 +505,14 @@ shares the desktop service and database.
   level, filename and retention with `logging.Options`. Attributes named
   authorization, cookie, password, payload, request or response body, secret,
   settings, or token are
-  redacted, as is everything in a group with one of those names.
+  redacted, as is everything in a group with one of those names. Every log
+  starts with a `logging started` record naming the version
+  (`logging.Options.Version`), the system and the log's path. When the log
+  directory cannot be written, `logging.Open` logs to a folder of the
+  temporary directory instead (`mygo-logs-<hash>`, the same on every launch),
+  warns in that log, reports the failure, and sets `Log.Fallback`; the native
+  starters then show and bundle that folder. The file is written even where
+  stderr is unusable, as in a Windows GUI app.
 - **Quit.** Quitting cancels the application context, then gives runtime
   shutdown up to 5 seconds before the process exits. Long-running work should
   return when that context is canceled.

@@ -29,6 +29,7 @@ func ReportUnexpected(
 		slog.Any("error", err),
 	)
 	fields = append(fields, attrs...)
-	logger.LogAttrs(ctx, slog.LevelError, "operation failed", fields...)
+	// Reported here, with its tags: the log's reports leave the record out.
+	logger.LogAttrs(context.WithValue(ctx, reportedKey{}, true), slog.LevelError, "operation failed", fields...)
 	errorreport.Capture(err, operation, component)
 }

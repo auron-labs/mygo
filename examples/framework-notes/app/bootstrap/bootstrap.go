@@ -30,6 +30,7 @@ var errStartupSkipped = errors.New("application runtime was stopped before start
 // Options contains immutable values resolved at the desktop or CLI edge.
 type Options struct {
 	Development  bool
+	Version      string
 	DatabasePath string
 	LogDirectory string
 	MCP          appMCP.Options
@@ -260,15 +261,14 @@ type logOutput struct {
 }
 
 func (b *Bootstrap) provideLogOutput(_ do.Injector) (*logOutput, error) {
-	logger, closer, err := logging.New(logging.DefaultOptions(
-		b.options.Development,
-		b.options.LogDirectory,
-	))
+	options := logging.DefaultOptions(b.options.Development, b.options.LogDirectory)
+	options.Version = b.options.Version
+	log, err := logging.Open(options)
 	if err != nil {
 		return nil, fmt.Errorf("open application logs: %w", err)
 	}
 
-	return &logOutput{logger: logger, closer: closer}, nil
+	return &logOutput{logger: log.Logger, closer: log}, nil
 }
 
 func (o *logOutput) Shutdown() error {

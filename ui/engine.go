@@ -497,7 +497,10 @@ type engine struct {
 	// offscreen draws no window's frames (Render, Recorder), which
 	// OnSlowFrame does not tell of.
 	offscreen bool
-	gesture   pointerGesture
+	// inter follows the window's interactions for OnSlowInteraction, an
+	// *interactions (interaction.go): nil until its hook is set.
+	inter   any
+	gesture pointerGesture
 	// touch is what fingers do on a touch screen (touch.go): panning and
 	// flinging what scrolls, long presses, pulls to refresh. It is nil
 	// where no touch screen is (newTouch), on desktops, which link none
@@ -983,6 +986,9 @@ func (e *engine) frame(now time.Time) {
 	defer func() {
 		// The next frame, if this one left something to do.
 		e.inFrame, e.asked, e.counted = false, false, false
+		if h := slowInteraction.Load(); h != nil && !e.closing {
+			h.frame(e)
+		}
 		if e.closing {
 			e.close()
 			return

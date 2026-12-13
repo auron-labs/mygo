@@ -68,8 +68,9 @@ async function commit(
   return git(repo, "rev-parse", "HEAD");
 }
 
-function pendingRows(): string[][] {
-  const { stdout } = tool("pending");
+function pendingRows(...args: string[]): string[][] {
+  const { code, stdout, stderr } = tool("pending", ...args);
+  expect(code, stderr).toBe(0);
   return stdout === "" ? [] : stdout.split("\n").map((line) => line.split("\t"));
 }
 
@@ -141,6 +142,19 @@ test("pending lists only upstream commits the fork has not accounted for", async
   );
 });
 
+test("a rename into a skipped directory still affects the original local path", async () => {
+  await commit(fork, "local change", { "shared.txt": "local\n" });
+  await mkdir(path.join(up, "android"));
+  git(up, "mv", "shared.txt", "android/shared.txt");
+  const moved = await commit(up, "move shared", {});
+  tool("fetch", up, "main");
+  expect(tool("mark", "path:android/", "skipped", "no Android").code).toBe(0);
+
+  expect(pendingRows()).toEqual([
+    [moved, expect.any(String), "move shared", "android/shared.txt, shared.txt", "shared.txt"],
+  ]);
+});
+
 test("mark and the decisions file reject entries that cannot be accounted for", async () => {
   const upstream = await commit(up, "upstream", { "a.txt": "a\n" });
   tool("fetch", up, "main");
@@ -172,6 +186,9 @@ test("local lists the fork's own commits since the record was last committed", a
   await commit(fork, "record local changes", { ".fork/LOCAL.md": "# Local\n" });
   expect(subjects()).toEqual([]);
   await commit(fork, "second feature", { "src/two.c": "1\n" });
+  await commit(fork, "record decisions", {
+    ".fork/decisions.tsv": "path:android/\tskipped\tno Android\n",
+  });
   expect(subjects()).toEqual(["second feature"]);
   expect(tool("status").stdout).toContain("pending=0 unrecorded-local=1");
   expect(
@@ -224,6 +241,41 @@ test("apply replays clean commits, records empty ones, and hands over conflicts"
   );
 });
 
+test("PR replay stays pinned across fetches and preserves earlier picks on abort", async () => {
+  const unrelated = await commit(up, "main only", { "main.txt": "main\n" });
+  git(up, "switch", "-c", "release");
+  const base = await commit(up, "release only", { "release.txt": "release\n" });
+  git(up, "switch", "-c", "topic");
+  const first = await commit(up, "first (#42)", { "first.txt": "one\n" });
+  const conflict = await commit(up, "second", { "shared.txt": "topic\n" });
+  const skipped = await commit(up, "omit", { "omit.txt": "omit\n" });
+  const head = await commit(up, "last", { "last.txt": "last\n" });
+  git(up, "update-ref", "refs/pull/42/head", head);
+  git(fork, "fetch", "--no-tags", "--", up, "refs/pull/42/head", "refs/heads/release");
+  expect(git(fork, "rev-parse", "FETCH_HEAD")).toBe(head);
+  expect(tool("fetch", up, "main").code).toBe(0);
+  expect(git(fork, "rev-parse", "FETCH_HEAD")).toBe(unrelated);
+  await commit(fork, "local change", { "shared.txt": "local\n" });
+  git(fork, "switch", "-c", "fork/replay-pr-42");
+
+  const pr = ["--pr", base, head];
+  expect(tool("apply", "--pr", base, "FETCH_HEAD").stderr).toContain("full head sha");
+  expect(tool("mark", ...pr, base, "skipped", "outside PR").code).toBe(1);
+  expect(tool("mark", ...pr, skipped, "skipped", "already replaced").code).toBe(0);
+  expect(pendingRows(...pr).map((row) => row[0])).toEqual([first, conflict, head]);
+  const stopped = tool("apply", ...pr);
+  expect(stopped.stderr).toContain(`stopped at ${conflict}`);
+  git(fork, "cherry-pick", "--abort");
+  expect(git(fork, "log", "-1", "--format=%s")).toBe("first");
+  expect(git(fork, "show", "HEAD:first.txt")).toBe("one");
+
+  await commit(fork, "port second", { "shared.txt": "both\n" }, `Upstream-Commit: ${conflict}`);
+  expect(tool("apply", ...pr).stdout).toBe(`applied\t${head}\tlast`);
+  expect(pendingRows(...pr)).toEqual([]);
+  expect(pendingRows().map((row) => row[0])).toEqual([unrelated]);
+  expect(git(fork, "ls-files", "release.txt", "omit.txt", "main.txt")).toBe("");
+});
+
 test("apply refuses to run outside a replay branch or over uncommitted work", async () => {
   const added = await commit(up, "add a", { "a.txt": "a\n" });
   tool("fetch", up, "main");
@@ -235,4 +287,33 @@ test("apply refuses to run outside a replay branch or over uncommitted work", as
   expect(refused.code).toBe(1);
   expect(refused.stderr).toContain("uncommitted changes outside .fork/");
   expect(pendingRows().map((row) => row[0])).toEqual([added]);
+});
+
+test("apply and scrub strip issue and pull request references from messages", async () => {
+  const added = await commit(
+    up,
+    "add a (#12)",
+    { "a.txt": "a\n" },
+    "Fixes #12 and acme/lib#7.\nSee https://github.com/acme/lib/pull/9/files and GH-3.",
+  );
+  tool("fetch", up, "main");
+  git(fork, "switch", "--quiet", "--create", "fork/replay-test");
+
+  expect(tool("apply").code).toBe(0);
+  const message = git(fork, "log", "-1", "--format=%B");
+  expect(message).toContain("add a\n");
+  expect(message).toContain("Fixes 12 and acme/lib 7.");
+  expect(message).toContain("See acme/lib 9 and 3.");
+  expect(message).toContain(`(cherry picked from commit ${added})`);
+  expect(message).not.toMatch(/#\d|github\.com|GH-/);
+
+  await commit(fork, "port b", {}, "Closes #5");
+  const tree = git(fork, "rev-parse", "HEAD^{tree}");
+  await writeFile(path.join(fork, "shared.txt"), "staged\n");
+  git(fork, "add", "shared.txt");
+  const scrubbed = tool("scrub");
+  expect(scrubbed.stderr).toBe("");
+  expect(git(fork, "log", "-1", "--format=%B")).not.toContain("#");
+  expect(git(fork, "rev-parse", "HEAD^{tree}")).toBe(tree);
+  expect(git(fork, "diff", "--cached", "--name-only")).toBe("shared.txt");
 });

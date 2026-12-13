@@ -1,5 +1,7 @@
 package platform
 
+import "strconv"
+
 // AccessTree is the content of a surface for assistive technology, such as
 // screen readers: the elements a user can perceive and act on.
 type AccessTree struct {
@@ -270,6 +272,30 @@ const (
 	// landmark only with a name, a group without one.
 	RoleForm
 )
+
+// roleNames are the names of AccessRole's roles, in their order.
+var roleNames = [...]string{
+	"group", "text", "button", "link", "checkBox", "radio", "switch", "slider",
+	"progress", "textField", "image", "list", "scroll", "dialog", "popup",
+	"tooltip", "popUpButton", "tabList", "tab", "splitter", "status", "table",
+	"row", "cell", "columnHeader", "tree", "treeItem", "listItem", "menuButton",
+	"toolbar", "radioGroup", "toggleButton", "comboBox", "disclosure", "meter",
+	"stepper", "colorWell", "alertDialog", "menu", "menuBar", "menuItem",
+	"menuItemCheckBox", "menuItemRadio", "heading", "region", "log", "timer",
+	"alert", "separator", "rowHeader", "search", "article",
+	"navigation", "grid", "treeGrid", "deletion", "insertion", "tabPanel",
+	"main", "banner", "contentInfo", "complementary", "form",
+}
+
+// RoleName returns the name of r, as automation's clients and reports
+// name it: "button", "checkBox". A function rather than a String method,
+// which every app converting a role to an interface would link.
+func RoleName(r AccessRole) string {
+	if int(r) < len(roleNames) {
+		return roleNames[r]
+	}
+	return "role" + strconv.Itoa(int(r))
+}
 
 // Tabular reports whether nodes of a role hold rows of cells: tables,
 // grids and tree grids.
