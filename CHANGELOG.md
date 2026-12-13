@@ -1,5 +1,73 @@
 # Changelog
 
+## [0.16.0](https://github.com/auron-labs/mygo/compare/v0.15.0...v0.16.0) (2026-12-13)
+
+
+### Features
+
+* **audio/aac:** use native AudioToolbox and Media Foundation decoders on macOS and Windows ([#2759](https://github.com/auron-labs/mygo/issues/2759)) ([b5ab508](https://github.com/auron-labs/mygo/commit/b5ab5085553a39c9917c13e543367ae8b17a3f53))
+* **audio/aiff:** add pure-Go uncompressed AIFF/AIFC decoder ([#2735](https://github.com/auron-labs/mygo/issues/2735)) ([6f051df](https://github.com/auron-labs/mygo/commit/6f051df77e02c90caa1c888098a159364dde9486))
+* **cli:** add JSON output for mygo doctor ([#2658](https://github.com/auron-labs/mygo/issues/2658)) ([480c8a6](https://github.com/auron-labs/mygo/commit/480c8a65f3b50b4d3d6ad12738d895b24a03e44b))
+* **cmd/mygo:** put Android apps on Android TV's launcher with android.tvBanner ([#2985](https://github.com/auron-labs/mygo/issues/2985)) ([7f97985](https://github.com/auron-labs/mygo/commit/7f979857442c84bdac7fd26bcc68ea3b2c2d4406))
+* **editor:** add gutter geometry and styling ([cb07eac](https://github.com/auron-labs/mygo/commit/cb07eac31384d21feb197faa5fc1e63000663809))
+* **editor:** DiffState.ScrollX and MaxScrollX ([585f13d](https://github.com/auron-labs/mygo/commit/585f13d211ea4a1410b248d70f41f063f60e10cf))
+* **framework:** harden logging and error telemetry ([1ccd3b2](https://github.com/auron-labs/mygo/commit/1ccd3b232103b35819fbc41269ee72e0d1d0c16d))
+* **framework:** harden logging and error telemetry ([7e7ae98](https://github.com/auron-labs/mygo/commit/7e7ae98dd7c97cd0c7ccb1d4c59890038c24b543))
+* **mobile:** support Android share intents and mobile file associations ([0fd98b9](https://github.com/auron-labs/mygo/commit/0fd98b905131ec1afb120e6523b048429da51a6d))
+* **netproxy:** expose the system proxy lookup ([#2877](https://github.com/auron-labs/mygo/issues/2877)) ([e08e761](https://github.com/auron-labs/mygo/commit/e08e7617382196f63ea709801870526fd6d16146))
+* **plugins/audiocapture:** microphone and system audio capture ([#3320](https://github.com/auron-labs/mygo/issues/3320)) ([0210041](https://github.com/auron-labs/mygo/commit/02100418c7805fa63fe1b34806ff323f32ee3659))
+* **ui:** move the focus by where elements are, for TV remotes ([fcfcea3](https://github.com/auron-labs/mygo/commit/fcfcea3b505dc8e36c1bd3cc5458fd03725a76a7))
+* **ui:** run a function once the frame showing a change is presented ([854b359](https://github.com/auron-labs/mygo/commit/854b3597392a09100984dc5fc06e028a08dc3734))
+
+
+### Bug Fixes
+
+* **audio/mp3:** switch decoder backend to tphakala/go-mp3 ([42512c2](https://github.com/auron-labs/mygo/commit/42512c2b6940beabc882a25260b110084cfcb9ca))
+* **audiocapture:** report no speech once a recording ends ([cecee0f](https://github.com/auron-labs/mygo/commit/cecee0f4c1868979089774d617f5a98225456d39))
+* **audio:** smooth discontinuities on Player.Seek with a short de-click ramp ([46e8757](https://github.com/auron-labs/mygo/commit/46e875725aaf336cecc145affc74ebc7e5bcd128))
+* **darwin:** enter full screen once the window shows ([#2649](https://github.com/auron-labs/mygo/issues/2649)) ([d0536d9](https://github.com/auron-labs/mygo/commit/d0536d950bf7f618ef5492b8a51f36ef83e87899))
+* **darwin:** honor the quit Apple Event’s reason when the session ends ([6449165](https://github.com/auron-labs/mygo/commit/64491653d2e912c2fd2968f15ecd17a8de27114c))
+* **dev:** stop the running build when a changed resource it holds cannot be replaced ([#3365](https://github.com/auron-labs/mygo/issues/3365)) ([7b12bd6](https://github.com/auron-labs/mygo/commit/7b12bd6eaac9e4cefbc1444e2a777eba189ca46e))
+* **dialog:** a macOS save panel keeps its default name's extension once ([3e43690](https://github.com/auron-labs/mygo/commit/3e43690c4f6ef1b54a4919a0f9510bcb638489f1))
+* **documents:** Rename to the same name in other case changes its case ([4fefb8c](https://github.com/auron-labs/mygo/commit/4fefb8cf2875eb0df74ab47689d01922053596e4))
+* **editor:** keep the middle drag from pasting the PRIMARY selection ([7de5c81](https://github.com/auron-labs/mygo/commit/7de5c811d6aa3b2ab42338078421c542d0b282c7))
+* **editor:** paste the PRIMARY selection on a middle click that does not drag ([7262259](https://github.com/auron-labs/mygo/commit/7262259188c86799e8e182e364eae0eb52ec0669))
+* **editor:** split diff divider and empty-side lines ([#3357](https://github.com/auron-labs/mygo/issues/3357)) ([59a4e70](https://github.com/auron-labs/mygo/commit/59a4e7020ec5c94f4ef19d77e8c0df2d770e96a2))
+* **editor:** tell assistive technology where the lines of a moved editor show ([b483a68](https://github.com/auron-labs/mygo/commit/b483a68543b9aa29fe95cd8cb1d239536feb09fc))
+* **glass:** compile the group shader on first use, not at package init ([#3348](https://github.com/auron-labs/mygo/issues/3348)) ([bb22661](https://github.com/auron-labs/mygo/commit/bb22661c662f23d0cc948295414163e7ca3b8404))
+* **gpu:** cut a clip scaled with its element as a rectangle of the frame ([#3352](https://github.com/auron-labs/mygo/issues/3352)) ([9979bc2](https://github.com/auron-labs/mygo/commit/9979bc2137447fd277c37acf96c5504f3ed3d707))
+* **linux:** take file drops Hyprland offers to move only ([f3f03bb](https://github.com/auron-labs/mygo/commit/f3f03bb2ee5e020b6cde2fffa500b5c9b08386b8))
+* **linux:** tell pages of dropped files WebKitGTK hides ([b173f9d](https://github.com/auron-labs/mygo/commit/b173f9de048569e7f88052046442894967f6844e))
+* **syntax:** lex Rust lifetimes and labels without opening strings ([#3423](https://github.com/auron-labs/mygo/issues/3423)) ([aadec7b](https://github.com/auron-labs/mygo/commit/aadec7b56d41860c4809b2aec0ec8a5e5706dfeb))
+* **terminal:** refresh hovered links when their target changes in place ([d0fa384](https://github.com/auron-labs/mygo/commit/d0fa384a1fb663e14b9879220045807df9297845))
+* **terminal:** restore modes when a Conn shell regains control ([#2912](https://github.com/auron-labs/mygo/issues/2912)) ([2f2d02f](https://github.com/auron-labs/mygo/commit/2f2d02f81aef4abba15c263330ae59b2164d8ac5))
+* **text:** inherit last text span style instead of inline object span when ellipsizing ([9eb8e5c](https://github.com/auron-labs/mygo/commit/9eb8e5c21f245ba2b6f6904fd779d925fb99f8d4))
+* **text:** keep the caret geometry of shared layouts safe across goroutines ([48a0e19](https://github.com/auron-labs/mygo/commit/48a0e193a79b6632ca6dde93517fb93c4299b5b0))
+* **ui/command:** palette rows follow the theme, read tracked ([#3431](https://github.com/auron-labs/mygo/issues/3431)) ([608a4f9](https://github.com/auron-labs/mygo/commit/608a4f958be57eefe5929f351492aab3e33648ae))
+* **ui:** a menu whose build holds on an async value shows nothing instead of panicking ([eae18a9](https://github.com/auron-labs/mygo/commit/eae18a9bc48fdda4bf8acaeb55612d0ce847ec08))
+* **ui:** a RichText keeps its link's focus as it makes its runs again ([d4716ab](https://github.com/auron-labs/mygo/commit/d4716ab15eb81df14055c604ff7950b301bd2c56))
+* **ui:** an Escape that nothing takes leaves the focus where it is ([8b48db8](https://github.com/auron-labs/mygo/commit/8b48db844d9c3c156d805009fa237c6589b1235c))
+* **ui:** cut access bounds to what a collapse or a ClipInset shows ([dd955b7](https://github.com/auron-labs/mygo/commit/dd955b7e8c46d4c726c3e1fd52739119ace45dc9))
+* **ui:** keep a posed rich text’s links and caret in layout space ([#3334](https://github.com/auron-labs/mygo/issues/3334)) ([7d7e64a](https://github.com/auron-labs/mygo/commit/7d7e64a0eb8d34f98c95f102f8570bda5ab33000))
+* **ui:** keep the choice of a read-only Combobox ([19ed1d9](https://github.com/auron-labs/mygo/commit/19ed1d93ff71011934961cf0dccc93dc6e361481))
+* **uimigrate:** migrate style chains on terminal.View ([ebd9c18](https://github.com/auron-labs/mygo/commit/ebd9c18b2115410d53bc26e3a7d119af37d76f11))
+* **ui:** remove discarded canvases when group opacity takes ops back ([#3358](https://github.com/auron-labs/mygo/issues/3358)) ([0ab9593](https://github.com/auron-labs/mygo/commit/0ab95932d03da8497dfe7358911e70545e000e9b))
+* **ui:** Tab enters a focus group at its first, not at a toggle that is on ([6f68b01](https://github.com/auron-labs/mygo/commit/6f68b01fd3be5070df9eeb07e3b2117ead07ea74))
+* **ui:** Tab reaches a popover anchored on a link of a RichText ([7424266](https://github.com/auron-labs/mygo/commit/74242664561d5b15c3153b5b3621cb59aaa23c34))
+* **ui:** tell OnSlowFrame of a frame whose OnFrame functions took long ([ebd592b](https://github.com/auron-labs/mygo/commit/ebd592bd9a5cfe57d6960c813ce74beabcfcdf9b))
+* **ui:** tell the platform the text input's state once it changes ([#3337](https://github.com/auron-labs/mygo/issues/3337)) ([3808a7e](https://github.com/auron-labs/mygo/commit/3808a7e39ed69a8fb7a8e41ca0e719008d9b2441))
+* **windows:** smooth DirectWrite text scaling during animation ([13edb36](https://github.com/auron-labs/mygo/commit/13edb3670fdc8ec38003431fd0a921ee213a2a7a))
+
+
+### Performance Improvements
+
+* **audio/flac:** use SEEKTABLE metadata to narrow seeks ([#2738](https://github.com/auron-labs/mygo/issues/2738)) ([e7effef](https://github.com/auron-labs/mygo/commit/e7effef7aacfc8d4d6d667c45bf23c15202a9983))
+* **gpu:** reuse masks for moving linear gradient clips ([35fe858](https://github.com/auron-labs/mygo/commit/35fe858e4840f0a4805ec9abb708d72b9656c58b))
+* streaming text, keyed siblings, text off the UI thread, frame hooks and timing ([506b1ad](https://github.com/auron-labs/mygo/commit/506b1ad55f69e7d2355d2f8023d5842afe0b455f))
+* **text:** shape a growing text again only at its end ([a5d38ec](https://github.com/auron-labs/mygo/commit/a5d38ec8d09cb71ba94e9a85bb73f42b49f6c1fe))
+* **ui/markdown/parser:** reuse scratch buffers in Document.Edit ([90aa626](https://github.com/auron-labs/mygo/commit/90aa62655e7f1133a87f037b2976d44597ebb7ee))
+* **ui:** find a key given twice through an index, not a walk of the siblings ([dd832f5](https://github.com/auron-labs/mygo/commit/dd832f5eaf87ba0a316048f324b3c524abe3d8b6))
+
 ## [0.15.0](https://github.com/auron-labs/mygo/compare/v0.14.0...v0.15.0) (2026-12-11)
 
 

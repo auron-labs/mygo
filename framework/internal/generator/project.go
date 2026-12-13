@@ -20,7 +20,7 @@ var projectTemplate embed.FS
 // release generated applications require from it.
 const (
 	Module  = "github.com/auron-labs/mygo"
-	Version = "v0.15.0" // x-release-please-version
+	Version = "v0.16.0" // x-release-please-version
 )
 
 // FrameworkModule is the import path prefix of the framework packages.
