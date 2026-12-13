@@ -45,9 +45,9 @@ A frameless window that cannot be resized, minimized or maximized is a `WS_POPUP
 
 Dependabot opens one grouped weekly pull request (`.github/dependabot.yml`), `.blueline/` holds Blueline's models of the code, and agent skills and settings (`.agents/`, `.claude/`) are not tracked, upstream's `.claude/settings.json` among them.
 
-- Paths: `.github/dependabot.yml`, `.blueline/`, `.agents/`, `.claude/`, `.gitignore`
+- Paths: `.github/dependabot.yml`, `.blueline/`, `.agents/`, `.claude/`
 - Check: `git ls-files .agents .claude` prints nothing
-- Upstream changes: skip changes to these paths.
+- Upstream changes: skip changes to these paths; take upstream's `.gitignore` changes, keeping out lines that un-ignore `.agents` or `.claude`.
 
 ## Releases and workflows
 
@@ -75,10 +75,10 @@ The entry points say what the fork is and how to install it: its CLIs run with G
 
 ## Middle-drag column selection in the code editor
 
-A middle-button drag in the code editor selects columns, with a caret on every non-empty line (ending at the line's end when it is shorter) and none on empty lines.
+A middle-button drag in the code editor selects columns, with a caret on every non-empty line (ending at the line's end when it is shorter) and none on empty lines. A middle press there therefore does not paste Linux's PRIMARY selection (`PrimaryPaste`).
 
-- Paths: `ui/editor/editor.go` (`gesture.button`, `gesture.nonEmpty`), `ui/editor/input.go` (`pointerDown`, `columnSelect`, `pointerMove`), `ui/editor/editor_test.go`, `docs/ui/code-editor.md`
-- Check: `go test ./ui/editor`
+- Paths: `ui/textclient.go` (`canPastePrimary`), `ui/editor/mount.go` (`PrimaryPaste`), `ui/export_test.go`, `ui/primaryselection_editor_test.go`, `ui/editor/editor.go` (`gesture.button`, `gesture.nonEmpty`), `ui/editor/input.go` (`pointerDown`, `columnSelect`, `pointerMove`), `ui/editor/editor_test.go`, `docs/ui/code-editor.md`
+- Check: `go test ./ui/editor && go test -run PrimarySelectionLeaves ./ui`
 - Upstream changes: port upstream's changes to multi-cursor input (`MultiCursorModifier`) onto this gesture; keep the middle drag.
 
 ## Module path
