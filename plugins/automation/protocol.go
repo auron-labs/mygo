@@ -391,7 +391,7 @@ func treeJSON(window int, t *platform.AccessTree, keys map[uint64]any) treeResul
 	r := treeResult{Window: window, Focus: nodeID(t.Focus), Nodes: make([]nodeJSON, 0, len(t.Nodes)), Announcements: t.Announcements}
 	for _, n := range t.Nodes {
 		j := nodeJSON{
-			ID: nodeID(n.ID), Role: roleName(n.Role), Label: n.Label, Value: n.Value,
+			ID: nodeID(n.ID), Role: platform.RoleName(n.Role), Label: n.Label, Value: n.Value,
 			Placeholder: n.Placeholder, Description: n.Description, KeyShortcuts: n.KeyShortcuts,
 			Bounds:  rect{n.Bounds.X, n.Bounds.Y, n.Bounds.W, n.Bounds.H},
 			States:  names(uint64(n.States), stateNames[:]),

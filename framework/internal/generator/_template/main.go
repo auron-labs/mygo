@@ -150,6 +150,7 @@ func startRuntime(ctx context.Context, applicationRuntime *bootstrap.Bootstrap) 
 
 	if err := applicationRuntime.Start(ctx, bootstrap.Options{
 		Development:  mygo.IsDev(),
+		Version:      mygo.App.Version(),
 		DatabasePath: paths.DatabasePath,
 		LogDirectory: paths.LogDirectory,
 		MCP:          mcpOptions,

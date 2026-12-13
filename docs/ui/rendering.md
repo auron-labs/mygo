@@ -94,6 +94,39 @@ threshold, with or without `MYGO_FRAME_STATS`, and measures only the time of
 each phase. A later call replaces the hook, and `nil` removes it. Frames of
 `ui.Render` and `ui.Recorder` are not reported.
 
+A frame can be fast while the user still waits: a view that fills in when a
+fetch lands, or a change marked for a frame nobody asked for, which shows only
+when a later frame draws it. To report those, register a hook for interactions:
+
+```go
+ui.OnSlowInteraction(100*time.Millisecond, func(i ui.Interaction) {
+	go report(i) // i.Kind, i.Role, i.Key, i.Latency, i.Waited, i.Complete
+})
+```
+
+It runs on the UI thread after any click, tap or key an element acted on whose
+result took at least the threshold to show. The time runs from the input to the
+end of the frame that showed its result. It covers the `ui.NewAsync` fetches the
+input started, and work held with `Context.HoldInteraction`:
+
+```go
+ctx := ui.Current()
+release := ctx.HoldInteraction()
+go func() {
+	result := load()
+	ctx.Post(func() { shown.Set(result) })
+	release()
+}()
+```
+
+Goroutines a handler starts without holding the interaction are not waited for,
+and a change that marks nothing for a frame, as a drawing that reads a plain
+variable, is not seen. A fetch some timer starts while an interaction waits is
+counted with it. An
+interaction that another input replaces, or that waits more than 30 seconds, is
+reported with `Complete` false. The text of elements and keys that type are
+never reported.
+
 ## Headless and video rendering
 
 - `ui.Render(view, width, height, scale)` mounts a view, renders one frame

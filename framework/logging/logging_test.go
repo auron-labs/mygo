@@ -4,13 +4,171 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 )
+
+// newLogger opens a log writing to stderr in place of os.Stderr.
+func newLogger(options Options, stderr io.Writer) (*slog.Logger, io.Closer, error) {
+	log, err := open(options, stderr)
+	if err != nil {
+		return nil, nil, err
+	}
+	return log.Logger, log, nil
+}
+
+// brokenStderr fails every write, as a Windows GUI application's stderr
+// does.
+type brokenStderr struct{ writes int }
+
+func (b *brokenStderr) Write([]byte) (int, error) {
+	b.writes++
+	return 0, errors.New("the handle is invalid")
+}
+
+func readLog(t *testing.T, path string) string {
+	t.Helper()
+	//nolint:gosec // The test reads only its own temporary directory.
+	output, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read log: %v", err)
+	}
+	return string(output)
+}
+
+func TestPackagedLoggerWritesTheFileWhenStderrFails(t *testing.T) {
+	t.Parallel()
+
+	directory := t.TempDir()
+	stderr := &brokenStderr{}
+	logger, closer, err := newLogger(DefaultOptions(false, directory), stderr)
+	if err != nil {
+		t.Fatalf("create packaged logger: %v", err)
+	}
+	logger.Info("first record")
+	logger.Warn("second record")
+	if err := closer.Close(); err != nil {
+		t.Fatalf("close packaged logger: %v", err)
+	}
+
+	output := readLog(t, filepath.Join(directory, logFilename))
+	for _, want := range []string{"logging started", "first record", "second record"} {
+		if !strings.Contains(output, want) {
+			t.Errorf("log file = %q, want %q", output, want)
+		}
+	}
+	if stderr.writes != 1 {
+		t.Errorf("stderr was written %d times, want once before it was given up", stderr.writes)
+	}
+}
+
+func TestOpenFallsBackToTheTemporaryDirectory(t *testing.T) {
+	temp := t.TempDir()
+	defer func(previous func() string) { tempDir = previous }(tempDir)
+	tempDir = func() string { return temp }
+
+	// A directory cannot be made under a regular file.
+	blocker := filepath.Join(t.TempDir(), "blocker")
+	if err := os.WriteFile(blocker, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	options := DefaultOptions(false, filepath.Join(blocker, "logs"))
+	options.Version = "1.2.3"
+	log, err := open(options, &bytes.Buffer{})
+	if err != nil {
+		t.Fatalf("open with an unusable directory: %v", err)
+	}
+	log.Logger.Info("after fallback")
+	if err := log.Close(); err != nil {
+		t.Fatalf("close log: %v", err)
+	}
+
+	if log.Fallback == nil {
+		t.Error("Fallback = nil, want why the directory was unusable")
+	}
+	if filepath.Dir(filepath.Dir(log.Path)) != temp {
+		t.Errorf("Path = %q, want a file under %q", log.Path, temp)
+	}
+	again, err := open(options, &bytes.Buffer{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := again.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if again.Path != log.Path {
+		t.Errorf("a second launch logs to %q, want the same file %q", again.Path, log.Path)
+	}
+
+	output := readLog(t, log.Path)
+	for _, want := range []string{
+		"log directory unavailable; logging to temporary directory",
+		"msg=\"logging started\" version=1.2.3",
+		"fallback=",
+		"after fallback",
+	} {
+		if !strings.Contains(output, want) {
+			t.Errorf("fallback log = %q, want %q", output, want)
+		}
+	}
+}
+
+func TestOpenFailsWhenTheFallbackFailsToo(t *testing.T) {
+	blocker := filepath.Join(t.TempDir(), "blocker")
+	if err := os.WriteFile(blocker, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	defer func(previous func() string) { tempDir = previous }(tempDir)
+	tempDir = func() string { return blocker }
+
+	if _, err := open(DefaultOptions(false, filepath.Join(blocker, "logs")), &bytes.Buffer{}); err == nil {
+		t.Fatal("open error = nil, want one when no directory can be written")
+	}
+}
+
+func TestStartupRecordNamesVersionSystemAndLog(t *testing.T) {
+	t.Parallel()
+
+	directory := t.TempDir()
+	options := DefaultOptions(false, directory)
+	options.Version = "2.0.0"
+	log, err := open(options, &bytes.Buffer{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := log.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(directory, logFilename); log.Path != want || log.Fallback != nil {
+		t.Errorf("Path = %q, Fallback = %v, want %q and no fallback", log.Path, log.Fallback, want)
+	}
+	output := readLog(t, log.Path)
+	for _, want := range []string{
+		"msg=\"logging started\"",
+		"version=2.0.0",
+		"os=" + runtime.GOOS,
+		"arch=" + runtime.GOARCH,
+		"log=" + log.Path,
+	} {
+		if !strings.Contains(output, want) {
+			t.Errorf("startup record %q does not contain %q", output, want)
+		}
+	}
+
+	var stderr bytes.Buffer
+	if _, err := open(DefaultOptions(true, ""), &stderr); err != nil {
+		t.Fatal(err)
+	}
+	if got := stderr.String(); !strings.Contains(got, "logging started") || !strings.Contains(got, "log=stderr") {
+		t.Errorf("development startup record = %q", got)
+	}
+}
 
 func TestDevelopmentLoggerWritesSafeFieldsAndRedactsSensitiveValues(t *testing.T) {
 	t.Parallel()

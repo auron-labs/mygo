@@ -2,10 +2,11 @@
 // Usage: upstream.ts init <url> <branch>
 //        upstream.ts fetch [<url> <branch>]
 //        upstream.ts status
-//        upstream.ts pending
+//        upstream.ts pending [--pr <base-sha> <head-sha>]
 //        upstream.ts local [--all]
-//        upstream.ts mark <commit|path:glob> ported|skipped <note>
-//        upstream.ts apply [<commit> ...]
+//        upstream.ts mark [--pr <base-sha> <head-sha>] <commit|path:glob> ported|skipped <note>
+//        upstream.ts apply [--pr <base-sha> <head-sha>] [<commit> ...]
+//        upstream.ts scrub
 //
 // Tracks which upstream commits a fork has taken and replays the rest. An
 // upstream commit is accounted for when it is merged into HEAD,
@@ -15,7 +16,9 @@
 //
 // apply cherry-picks pending commits (all, or only the listed ones) onto the
 // current fork/replay- branch and leaves the first conflict in progress; rerun
-// it once that commit is dealt with.
+// it once that commit is dealt with. scrub rewrites the HEAD commit message so
+// it no longer references upstream issues or pull requests, which GitHub would
+// otherwise link back to from those upstream items.
 
 import {
   appendFileSync,
@@ -44,6 +47,7 @@ class Failure extends Error {}
 type Commit = { sha: string; date: string; subject: string; files: string[] };
 type Pending = Commit & { local: string[] };
 type Decisions = { keys: Set<string>; rules: Bun.Glob[] };
+type PullRequest = { base: string; head: string };
 
 let root = "";
 
@@ -120,7 +124,7 @@ function provenance(): { taken: Set<string>; ports: Set<string> } {
 
 // Commits on each side of the fork point with no patch-equivalent on the other
 // side, parents before children.
-function divergence(): { local: Commit[]; upstream: Commit[] } {
+function divergence(pr?: PullRequest): { local: Commit[]; upstream: Commit[] } {
   const sides = { local: [] as Commit[], upstream: [] as Commit[] };
   const log = git(
     "log",
@@ -132,7 +136,10 @@ function divergence(): { local: Commit[]; upstream: Commit[] } {
     "--date=short",
     "--format=%x00%m%x09%H%x09%ad%x09%s",
     "--name-only",
-    `HEAD...${UPSTREAM_REF}`,
+    // Both paths of a move count for local overlap and skip rules.
+    "--no-renames",
+    `HEAD...${pr?.head ?? UPSTREAM_REF}`,
+    ...(pr ? [`^${pr.base}`] : []),
   );
   for (const entry of log.split("\0").slice(1)) {
     const [header, ...files] = entry.split("\n");
@@ -150,13 +157,13 @@ function divergence(): { local: Commit[]; upstream: Commit[] } {
 // Unaccounted upstream commits, each with the files it changes that the
 // fork's own commits also changed. The fork's own commits are local commits
 // that neither port an upstream commit nor only keep records under .fork/.
-function survey(): { pending: Pending[]; own: Commit[] } {
+function survey(pr?: PullRequest): { pending: Pending[]; own: Commit[] } {
   if (!run(["rev-parse", "--verify", "--quiet", UPSTREAM_REF]).ok) {
     throw new Failure("no upstream fetched yet; run fetch <url> <branch>");
   }
   const decisions = readDecisions();
   const { taken, ports } = provenance();
-  const { local, upstream } = divergence();
+  const { local, upstream } = divergence(pr);
   const own = local
     .filter((commit) => !ports.has(commit.sha))
     .map((commit) => ({
@@ -184,10 +191,9 @@ function survey(): { pending: Pending[]; own: Commit[] } {
   return { pending, own };
 }
 
-// The fork's own commits made since .fork/ was last committed, which is when
-// the local record was last brought up to date.
+// Recording upstream decisions doesn't imply a review of local changes.
 function unrecorded(own: Commit[]): Commit[] {
-  const recorded = git("log", "-1", "--format=%H", "--", RECORD_DIR);
+  const recorded = git("log", "-1", "--format=%H", "--", ".fork/LOCAL.md");
   if (recorded === "") {
     return own;
   }
@@ -263,7 +269,7 @@ function fetch(args: string[]): void {
   console.log(tip());
 }
 
-function mark(target: string, decision: string, note: string): void {
+function mark(target: string, decision: string, note: string, pr?: PullRequest): void {
   if (decision !== "ported" && decision !== "skipped") {
     throw new Failure(`decision must be ported or skipped: ${decision}`);
   }
@@ -286,7 +292,12 @@ function mark(target: string, decision: string, note: string): void {
       throw new Failure(`unknown commit: ${target}`);
     }
     key = resolved.stdout;
-    if (!run(["merge-base", "--is-ancestor", key, UPSTREAM_REF]).ok) {
+    if (pr) {
+      const commits = git("rev-list", "--no-merges", `${pr.base}..${pr.head}`);
+      if (!commits.split("\n").includes(key)) {
+        throw new Failure(`${target} is not a commit in this PR`);
+      }
+    } else if (!run(["merge-base", "--is-ancestor", key, UPSTREAM_REF]).ok) {
       throw new Failure(`${target} is not an upstream commit`);
     }
   }
@@ -296,7 +307,7 @@ function mark(target: string, decision: string, note: string): void {
   appendDecision(key, decision, note);
 }
 
-function apply(requested: string[]): void {
+function apply(requested: string[], pr?: PullRequest): void {
   const picking = path.resolve(
     root,
     git("rev-parse", "--git-path", "CHERRY_PICK_HEAD"),
@@ -320,7 +331,7 @@ function apply(requested: string[]): void {
       return resolved.stdout;
     }),
   );
-  const todo = survey().pending.filter(
+  const todo = survey(pr).pending.filter(
     (commit) => wanted.size === 0 || wanted.has(commit.sha),
   );
   if (todo.length === 0) {
@@ -345,6 +356,7 @@ function apply(requested: string[]): void {
   for (const commit of todo) {
     const pick = run(["cherry-pick", "-x", commit.sha]);
     if (pick.ok) {
+      scrub();
       console.log(`applied\t${commit.sha}\t${commit.subject}`);
       continue;
     }
@@ -368,6 +380,31 @@ function apply(requested: string[]): void {
   }
 }
 
+// GitHub links "#123", "owner/repo#123", "GH-123" and issue, pull request, and
+// discussion URLs. A link leaves a back-reference on the upstream item, and a
+// bare "#123" would resolve to the wrong item in the fork. Keep the number
+// without the part GitHub recognises.
+function scrubReferences(message: string): string {
+  return message
+    .replace(
+      /https?:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/(?:issues|pull|discussions)\/(\d+)[^\s)>\]]*/g,
+      "$1 $2",
+    )
+    .replace(/ \(#\d+\)/g, "")
+    .replace(/(?<![\w/])(?:([\w.-]+\/[\w.-]+))?#(\d+)\b/g, (_, repo, number) =>
+      repo ? `${repo} ${number}` : number,
+    )
+    .replace(/\bGH-(\d+)\b/g, "$1");
+}
+
+function scrub(): void {
+  const message = git("log", "-1", "--format=%B");
+  const scrubbed = scrubReferences(message);
+  if (scrubbed !== message) {
+    git("commit", "--amend", "--only", "--allow-empty", "--no-verify", "--quiet", "-m", scrubbed);
+  }
+}
+
 function main(argv: string[]): void {
   const [command, ...args] = argv;
   const usage = (text: string) => new Failure(`usage: upstream.ts ${text}`);
@@ -376,6 +413,15 @@ function main(argv: string[]): void {
     throw new Failure("not inside a Git worktree");
   }
   root = top.stdout;
+
+  let pr: PullRequest | undefined;
+  if (args[0] === "--pr" && ["pending", "mark", "apply"].includes(command)) {
+    const [, base, head] = args.splice(0, 3);
+    if (!SHA_PATTERN.test(base) || !SHA_PATTERN.test(head)) {
+      throw usage(`${command} --pr <full base sha> <full head sha>`);
+    }
+    pr = { base, head };
+  }
 
   switch (command) {
     case "init":
@@ -397,8 +443,8 @@ function main(argv: string[]): void {
       break;
     }
     case "pending":
-      if (args.length !== 0) throw usage("pending");
-      for (const commit of survey().pending) {
+      if (args.length !== 0) throw usage("pending [--pr <base-sha> <head-sha>]");
+      for (const commit of survey(pr).pending) {
         const shown = commit.local.slice(0, LOCAL_FILES_SHOWN);
         const more = commit.local.length - shown.length;
         console.log(
@@ -418,16 +464,20 @@ function main(argv: string[]): void {
     }
     case "mark":
       if (args.length < 3) {
-        throw usage("mark <commit|path:glob> ported|skipped <note>");
+        throw usage("mark [--pr <base-sha> <head-sha>] <commit|path:glob> ported|skipped <note>");
       }
-      mark(args[0], args[1], args.slice(2).join(" "));
+      mark(args[0], args[1], args.slice(2).join(" "), pr);
       break;
     case "apply":
-      apply(args);
+      apply(args, pr);
+      break;
+    case "scrub":
+      if (args.length !== 0) throw usage("scrub");
+      scrub();
       break;
     default:
       throw usage(
-        "init|fetch|status|pending|local|mark|apply (see the header of this file)",
+        "init|fetch|status|pending|local|mark|apply|scrub (see the header of this file)",
       );
   }
 }

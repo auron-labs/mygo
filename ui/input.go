@@ -366,6 +366,11 @@ func (e *engine) event(ev platform.SurfaceEvent) bool {
 	if ev.Kind == platform.KeyPressed || ev.Kind == platform.KeyReleased || ev.Kind == platform.SurfaceBlur {
 		e.byPosition(&ev)
 	}
+	if h := slowInteraction.Load(); h != nil {
+		if done := h.event(e, &ev); done != nil {
+			defer done()
+		}
+	}
 	for _, w := range e.watchers {
 		// What features see of the events first (keys held, ObserveInput,
 		// presses outside elements).
@@ -436,7 +441,11 @@ func (e *engine) event(ev platform.SurfaceEvent) bool {
 		}
 		return took
 	case platform.KeyPressed:
-		took := e.key(KeyEvent{Key: Key(ev.Key), Code: KeyCode(ev.Code), Physical: Key(ev.PhysicalKey), Mods: Modifiers(ev.Mods), Repeat: ev.Repeat})
+		k := KeyEvent{Key: Key(ev.Key), Code: KeyCode(ev.Code), Physical: Key(ev.PhysicalKey), Mods: Modifiers(ev.Mods), Repeat: ev.Repeat}
+		took := e.key(k)
+		if h := slowInteraction.Load(); h != nil && took && !typingKey(k) {
+			h.acted(e, e.focused)
+		}
 		if ev.Handled != nil {
 			// A key that types, taken by an element taking text itself,
 			// still goes to the input method (keyTypes).
@@ -1029,7 +1038,7 @@ func (e *engine) pointerUp(p Point, button int, canceled bool, mods Modifiers) {
 	e.pointerTo(id, kind, p, button, clicks)
 	if !canceled && button == 0 && !e.pressTaken && (e.absRect(id).Contains(e.unpose(id, p)) || e.holdsAt(id, p)) {
 		if x := e.ext[id]; x != nil && x.onClick != nil && e.n(id).flags&flagDisabled == 0 {
-			e.click(x, e.pressMods)
+			e.click(id, x, e.pressMods)
 		}
 	}
 	e.rehover()
@@ -1058,7 +1067,7 @@ func (e *engine) activate(id nodeID) bool {
 		return false
 	}
 	if x := e.ext[id]; x != nil && x.onClick != nil {
-		e.click(x, 0)
+		e.click(id, x, 0)
 		return true
 	}
 	return false
@@ -1096,11 +1105,14 @@ func (e *engine) spaceUp(click bool) {
 	}
 }
 
-// click runs what clicking a node does: what choosing it does as an
-// option of a popup (choose), then its OnClick, with the modifier keys
-// mods held, which Modifiers returns meanwhile: those of a press, none
-// for the keyboard or assistive technology.
-func (e *engine) click(x *nodeExt, mods Modifiers) {
+// click runs what clicking node id, whose ext is x, does: what choosing
+// it does as an option of a popup (choose), then its OnClick, with the
+// modifier keys mods held, which Modifiers returns meanwhile: those of a
+// press, none for the keyboard or assistive technology.
+func (e *engine) click(id nodeID, x *nodeExt, mods Modifiers) {
+	if h := slowInteraction.Load(); h != nil {
+		h.acted(e, id)
+	}
 	was, wasClicking := e.clickMods, e.clicking
 	e.clickMods, e.clicking = mods, true
 	defer func() { e.clickMods, e.clicking = was, wasClicking }()

@@ -35,6 +35,9 @@ var dsn atomic.Pointer[string]
 // disabled is the user's choice to stop sending reports; see SetEnabled.
 var disabled atomic.Bool
 
+// tracing says Init enabled performance tracing.
+var tracing atomic.Bool
+
 // redactor is resolved on first use rather than at init: MyGo's Android host
 // sets HOME and the XDG directories after package init.
 var redactor = sync.OnceValue(datadir.Redactor)
@@ -77,6 +80,7 @@ func Init(release string, opts ...Option) error {
 		EnableTracing:         o.tracing,
 		TracesSampleRate:      o.sampleRate,
 		BeforeSendTransaction: redactTransaction,
+		BeforeBreadcrumb:      redactBreadcrumb,
 		// Errors get a stack trace from the SDK; this adds one to panics with a
 		// string or other non-error value, which are sent as messages.
 		AttachStacktrace: true,
@@ -85,6 +89,7 @@ func Init(release string, opts ...Option) error {
 		return fmt.Errorf("start error reporting: %w", err)
 	}
 	dsn.Store(&value)
+	tracing.Store(o.tracing)
 	return nil
 }
 
@@ -126,6 +131,18 @@ func redactTransaction(event *sentry.Event, hint *sentry.EventHint) *sentry.Even
 		return nil
 	}
 	return redactPaths(event, hint)
+}
+
+// redactBreadcrumb redacts a breadcrumb as it is recorded: BeforeSend
+// does not see them, and log records quote paths.
+func redactBreadcrumb(breadcrumb *sentry.Breadcrumb, _ *sentry.BreadcrumbHint) *sentry.Breadcrumb {
+	if disabled.Load() {
+		return nil
+	}
+	redact := redactor()
+	breadcrumb.Message = redact(breadcrumb.Message)
+	breadcrumb.Data = redactData(redact, breadcrumb.Data)
+	return breadcrumb
 }
 
 // redactData returns a redacted copy of a span's data, whatever its values'

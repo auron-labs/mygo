@@ -12,27 +12,6 @@ import (
 	"github.com/auron-labs/mygo/internal/platform"
 )
 
-// roleNames are the names of platform.AccessRole's roles, in their order.
-var roleNames = [...]string{
-	"group", "text", "button", "link", "checkBox", "radio", "switch", "slider",
-	"progress", "textField", "image", "list", "scroll", "dialog", "popup",
-	"tooltip", "popUpButton", "tabList", "tab", "splitter", "status", "table",
-	"row", "cell", "columnHeader", "tree", "treeItem", "listItem", "menuButton",
-	"toolbar", "radioGroup", "toggleButton", "comboBox", "disclosure", "meter",
-	"stepper", "colorWell", "alertDialog", "menu", "menuBar", "menuItem",
-	"menuItemCheckBox", "menuItemRadio", "heading", "region", "log", "timer",
-	"alert", "separator", "rowHeader", "search", "article",
-	"navigation", "grid", "treeGrid", "deletion", "insertion", "tabPanel",
-	"main", "banner", "contentInfo", "complementary", "form",
-}
-
-func roleName(r platform.AccessRole) string {
-	if int(r) < len(roleNames) {
-		return roleNames[r]
-	}
-	return "role" + strconv.Itoa(int(r))
-}
-
 // stateNames are the names of platform.AccessStates' bits, from the
 // lowest.
 var stateNames = [...]string{

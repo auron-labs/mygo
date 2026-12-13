@@ -17,6 +17,7 @@ import (
 	"github.com/auron-labs/mygo/framework/database"
 	"github.com/auron-labs/mygo/framework/datadir"
 	"github.com/auron-labs/mygo/framework/errorreport"
+	"github.com/auron-labs/mygo/framework/errorreport/uireport"
 	"github.com/auron-labs/mygo/framework/jobs"
 	"github.com/auron-labs/mygo/framework/logging"
 	"github.com/auron-labs/mygo/framework/settings"
@@ -237,7 +238,8 @@ func openPreferences(ctx context.Context, dir string) (*database.Database, *sett
 }
 
 func main() {
-	if err := errorreport.Init(mygo.App.Version()); err != nil {
+	// Slow interactions and frames are always sent; other transactions at this rate.
+	if err := errorreport.Init(mygo.App.Version(), errorreport.Tracing(0.2)); err != nil {
 		log.Print(err)
 	}
 	if err := start(); err != nil {
@@ -268,6 +270,8 @@ func start() error {
 }
 
 func run(dataDir string) (err error) {
+	// Here, past -mcp, whose headless windows run on a simulated clock.
+	uireport.Install(uireport.Options{})
 	useDefaultDir := dataDir == ""
 	if useDefaultDir {
 		defaultDir, err := datadir.Default(profileName)
@@ -289,14 +293,20 @@ func run(dataDir string) (err error) {
 		}
 		logDir = defaultLogDir
 	}
-	logger, closeLogs, err := logging.New(logging.DefaultOptions(mygo.IsDev(), logDir))
+	logOptions := logging.DefaultOptions(mygo.IsDev(), logDir)
+	logOptions.Version = mygo.App.Version()
+	logs, err := logging.Open(logOptions)
 	if err != nil {
 		return fmt.Errorf("open logs: %w", err)
 	}
-	defer func() { err = errors.Join(err, closeLogs.Close()) }()
+	defer func() { err = errors.Join(err, logs.Close()) }()
+	if logs.Path != "" {
+		// Where the logs went: the temporary directory when logDir could not be written.
+		logDir = filepath.Dir(logs.Path)
+	}
 	// The standard log package writes through the default logger, so the
 	// existing log calls reach the rotating file.
-	slog.SetDefault(logger)
+	slog.SetDefault(logs.Logger)
 	// MyGo writes crash.log, the panic that ends a packaged app, here too, so
 	// the support bundle holds it.
 	mygo.App.SetPath(mygo.PathLogs, logDir)
@@ -356,6 +366,7 @@ func run(dataDir string) (err error) {
 		lifecycleHelper.AttachWindow(win)
 		win.OnClosed(func() { mygo.App.Quit() })
 		win.OnReadyToShow(func() {
+			errorreport.Startup(time.Now())
 			if shouldShowAtLaunch(mygo.App.WasOpenedAtLogin) {
 				win.Show()
 			}

@@ -23,6 +23,7 @@ func reset(t *testing.T) {
 	t.Cleanup(func() {
 		dsn.Store(nil)
 		disabled.Store(false)
+		tracing.Store(false)
 		buildDSN = ""
 		sentry.CurrentHub().BindClient(nil)
 	})
