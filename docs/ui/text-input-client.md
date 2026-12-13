@@ -78,6 +78,8 @@ recognized by the engine:
   that must not leave the app, as a password. The engine reads it after
   an event or a change of `Selection()`, not every frame, and offers
   nothing while text is marked (an input method composing).
+- `PrimaryPaste() bool`: return false to get middle presses in `OnPointer`
+  instead of having PRIMARY pasted at them, as the code editor does.
 
 Keyboard navigation, pointer selection, clipboard policy and rendering
 belong to your element's `OnKey`, `OnPointer`, `OnScroll` and `Draw`

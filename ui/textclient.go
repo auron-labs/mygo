@@ -78,7 +78,9 @@ func UTF16ByteOffset(s string, index int) int { return platform.UTF16ByteOffset(
 // string, run bool) bool takes the commands of the Edit menu while it has
 // the focus, as a TextClient's does. On systems with PRIMARY selection,
 // the selected range is shared automatically. Implement PrimarySelectionText()
-// string to supply multiple selections or return empty for private text.
+// string to supply multiple selections or return empty for private text,
+// and PrimaryPaste() bool to return false where a middle press is the
+// client's own, rather than pasting that selection.
 func (el Element) TextInputClient(client TextInputClient) Element {
 	if id := el.node(); id != 0 {
 		e := el.c.e
@@ -126,6 +128,9 @@ func (a *clientEditor) canPastePrimary(at Point) bool {
 		return false
 	}
 	if o, ok := a.c.(TextInputOptions); ok && o.ReadOnly() {
+		return false
+	}
+	if p, ok := a.c.(interface{ PrimaryPaste() bool }); ok && !p.PrimaryPaste() {
 		return false
 	}
 	// Only where the client shows the text cursor, if it tells one: not
