@@ -177,7 +177,7 @@ The native UI docs say Linux draws with Vulkan, the migration guide mentions the
 
 ## CI
 
-`ci.yml` runs the cross-platform builds and vets as a matrix with Go's caches kept per job, and the framework's commands delegate to `go tool mygo`, web projects included. A few tests that only checked constants or logged numbers are gone or benchmarks (`BenchmarkValueFrameRetainedHeap`).
+`ci.yml` runs the cross-platform builds and vets as a matrix (its `vet` job, with Android's vet in the Linux one), each job with a Go cache of its own scope (upstream's `.github/actions/setup-go`), and the framework's commands delegate to `go tool mygo`, web projects included. A few tests that only checked constants or logged numbers are gone or benchmarks (`BenchmarkValueFrameRetainedHeap`).
 
 - Paths: `.github/workflows/ci.yml`, `framework/internal/cli/mygo.go`, `ui/api_bench_test.go`, `ui/layout_bench_test.go`, `internal/windows/apps_match_test.go`
 - Check: none
