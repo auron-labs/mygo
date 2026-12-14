@@ -271,6 +271,9 @@ jobs:
             if grep -- '--- SKIP' <<<"$out"; then exit 1; fi  # as when the library did not load
             echo "$lang: $(grep -c -- '--- PASS' <<<"$out") tests passed"
           done
+      - name: Build the iOS app
+        if: matrix.shard == 'tools' && runner.os == 'macOS' && needs.changes.outputs.mobile != 'false'
+        run: go run ./cmd/mygo build -platform ios/simulator examples/counter-native
       - name: Build the example's native modules
         if: matrix.shard == 'tools' && runner.os == 'macOS' && needs.changes.outputs.native != 'false'
         working-directory: examples/native-module
@@ -590,7 +593,8 @@ jobs:
 
   # The hosts of phones are in Swift and Kotlin, which go vet does not read:
   # building an app compiles them, with the Go code linked in. One target of
-  # each is enough, as the host's source is the same for the others.
+  # each is enough, as the host's source is the same for the others. The iOS
+  # app builds in macOS (tools), as macOS runners are scarce.
   mobile:
     name: ${{ matrix.name }}
     needs: changes
@@ -601,7 +605,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: iOS app, os: macos-latest, platform: ios/simulator }
           - { name: Android app, os: ubuntu-latest, platform: android/arm64 }
           # Windows runs Gradle through gradlew.bat and the NDK's .cmd
           # compilers, which Linux never reaches.
