@@ -42,7 +42,7 @@ runs:
 
     # As GOCACHE below, only main saves the modules.
     - name: Cache Go modules
-      if: ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.head_ref == 'ci/optimize-workflow-runtime')
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
       uses: actions/cache@v6
       with:
         path: ${{ steps.paths.outputs.gomodcache }}
@@ -50,7 +50,7 @@ runs:
         restore-keys: gomod-${{ runner.os }}-
 
     - name: Restore Go modules
-      if: ${{ !((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.head_ref == 'ci/optimize-workflow-runtime') }}
+      if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
       uses: actions/cache/restore@v6
       with:
         path: ${{ steps.paths.outputs.gomodcache }}
@@ -60,7 +60,7 @@ runs:
     # Only main saves GOCACHE so pull requests do not churn the 10 GB cache cap;
     # pull requests and merge_group runs restore main's latest snapshot.
     - name: Cache Go build and test cache
-      if: inputs.cache-scope != '' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.head_ref == 'ci/optimize-workflow-runtime')
+      if: inputs.cache-scope != '' && github.event_name == 'push' && github.ref == 'refs/heads/main'
       uses: actions/cache@v6
       with:
         path: ${{ steps.paths.outputs.gocache }}
@@ -69,7 +69,7 @@ runs:
           gocache-${{ inputs.cache-scope }}-${{ runner.os }}-${{ runner.arch }}-go${{ steps.go.outputs.go-version }}-
 
     - name: Restore Go build and test cache
-      if: inputs.cache-scope != '' && !((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.head_ref == 'ci/optimize-workflow-runtime')
+      if: inputs.cache-scope != '' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
       uses: actions/cache/restore@v6
       with:
         path: ${{ steps.paths.outputs.gocache }}
