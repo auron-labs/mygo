@@ -20,6 +20,15 @@ runs:
       id: paths
       shell: bash
       run: |
+        # Windows runners have the workspace on D:, a local disk much faster
+        # than C:, where Go keeps its caches by default: unpacking and
+        # writing GOCACHE there took minutes.
+        if [ "$RUNNER_OS" = "Windows" ]; then
+          root="$RUNNER_TEMP\\go"
+          mkdir -p "$(cygpath -u "$root")/tmp"
+          printf 'GOCACHE=%s\\cache\nGOMODCACHE=%s\\mod\nGOTMPDIR=%s\\tmp\n' "$root" "$root" "$root" >> "$GITHUB_ENV"
+          export GOCACHE="$root\\cache" GOMODCACHE="$root\\mod"
+        fi
         printf 'gomodcache=%s\n' "$(go env GOMODCACHE | tr -d '\r')" >> "$GITHUB_OUTPUT"
         printf 'gocache=%s\n' "$(go env GOCACHE | tr -d '\r')" >> "$GITHUB_OUTPUT"
         # When the job began, for trim.go to keep what it used of GOCACHE.
@@ -31,8 +40,18 @@ runs:
           printf 'TMPDIR=%s\n' "$RUNNER_TEMP/go-tmp" >> "$GITHUB_ENV"
         fi
 
+    # As GOCACHE below, only main saves the modules.
     - name: Cache Go modules
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
       uses: actions/cache@v6
+      with:
+        path: ${{ steps.paths.outputs.gomodcache }}
+        key: gomod-${{ runner.os }}-${{ hashFiles('go.sum') }}
+        restore-keys: gomod-${{ runner.os }}-
+
+    - name: Restore Go modules
+      if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+      uses: actions/cache/restore@v6
       with:
         path: ${{ steps.paths.outputs.gomodcache }}
         key: gomod-${{ runner.os }}-${{ hashFiles('go.sum') }}

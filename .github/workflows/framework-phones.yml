@@ -23,6 +23,8 @@ permissions:
 jobs:
   build:
     name: ${{ matrix.name }}
+    # Release pull requests change only version strings under framework/.
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
