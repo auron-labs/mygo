@@ -222,3 +222,11 @@ A box scrolls only the axes its overflow names: a vertical `ScrollView` with con
 - Paths: `cmd/mygo/homebrew.go`, `cmd/mygo/appimage.go`, their tests, `cmd/mygo/build.go` (`runBuild`: `writeCask`, `shipped`; `writeLinuxPackages`), `cmd/mygo/deb.go` (`linuxFormats`, `defaultLinuxFormats`, `builds`), `cmd/mygo/publish.go` (`uploads`, `shipped`, `storeInstaller`, `uploadHeader`, `contentTypes`), `cmd/mygo/config.go` (`MacOS.Homebrew`, `validateHomebrew`), `packages/cli/index.d.ts`, `framework/internal/generator/_native/.github/workflows/homebrew.yml` and `_template/`'s, `docs/distribution.md`, `docs/github-actions.md`, `docs/configuration.md`, `docs/updates.md`, `go.mod` (go-diskfs)
 - Check: `go test -run 'TestAppImage|TestLinuxFormatsDefault|TestCask|TestValidateHomebrew|TestConfigTypes|Checksum' ./cmd/mygo`
 - Upstream changes: port upstream's changes to packaging and uploads around these; prefer upstream's option if it adds the same, and keep apps' configurations working.
+
+## Icons keep their pictures in faded or cached layers
+
+An element's layer (a faded group, an effect, a blur or a `Cache`) whose content drew masks the glyph atlas held for that frame alone draws again in the next frame, as nodes do (`node.fleeting`). Before, the layer kept pointing at room the next frames filled with other masks: a button faded while disabled could show pieces of other icons once rendered again, as a capture does.
+
+- Paths: `ui/effect.go` (`effectState.fleeting`, `paintEffect`), `ui/icon_frames_test.go`
+- Check: `go test -run 'TestIcon(InLayer)?KeepsItsMask' ./ui`
+- Upstream changes: take upstream's changes to layers and keep the redraw after frame-only masks; drop it if upstream redraws such layers itself.
