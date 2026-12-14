@@ -30,8 +30,8 @@ func TestCalendarPickerTextBoxAppearance(t *testing.T) {
 		tt.Advance(time.Second)
 		img := tt.Image()
 		// Compare the leading inset, including the surface, border and muted icon.
-		for y := 0; y < 32; y++ {
-			for x := 0; x < 30; x++ {
+		for y := range 32 {
+			for x := range 30 {
 				i := img.PixOffset(x, y)
 				if !bytes.Equal(first[i:i+4], img.Pix[i:i+4]) {
 					t.Fatalf("picker differs from TextBox at %d,%d in theme %v", x, y, mode)

@@ -52,8 +52,8 @@ func TestTextBoxLeadingIcon(t *testing.T) {
 			tt.Frame()
 			img := tt.Image()
 			changed := 0
-			for y := 0; y < 120; y++ {
-				for x := 0; x < 300; x++ {
+			for y := range 120 {
+				for x := range 300 {
 					i := img.PixOffset(x, y)
 					if !bytes.Equal(plain[i:i+4], img.Pix[i:i+4]) {
 						changed++
@@ -112,8 +112,8 @@ func TestTextBoxLeadingText(t *testing.T) {
 				with(func(o *TextBoxOptions) { o.LeadingText = "USD" })
 				img := tt.Image()
 				changed := 0
-				for y := 0; y < 120; y++ {
-					for x := 0; x < 300; x++ {
+				for y := range 120 {
+					for x := range 300 {
 						i := img.PixOffset(x, y)
 						if !bytes.Equal(plain[i:i+4], img.Pix[i:i+4]) {
 							changed++

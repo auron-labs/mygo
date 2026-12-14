@@ -232,8 +232,8 @@ func commentLines(group *ast.CommentGroup) []string {
 	var lines []string
 	for _, comment := range group.List {
 		text := comment.Text
-		if strings.HasPrefix(text, "//") {
-			lines = append(lines, strings.TrimSpace(strings.TrimPrefix(text, "//")))
+		if after, ok := strings.CutPrefix(text, "//"); ok {
+			lines = append(lines, strings.TrimSpace(after))
 			continue
 		}
 		text = strings.TrimSuffix(strings.TrimPrefix(text, "/*"), "*/")

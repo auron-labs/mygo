@@ -14,8 +14,8 @@ import (
 
 func TestImageSources(t *testing.T) {
 	pixels := image.NewNRGBA(image.Rect(0, 0, 48, 24))
-	for y := 0; y < 24; y++ {
-		for x := 0; x < 48; x++ {
+	for y := range 24 {
+		for x := range 48 {
 			pixels.SetNRGBA(x, y, color.NRGBA{uint8(x * 5), uint8(y * 10), 120, 255})
 		}
 	}

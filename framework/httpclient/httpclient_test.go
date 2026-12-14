@@ -262,8 +262,7 @@ func TestBoundedRetries(t *testing.T) {
 					t.Fatal(err)
 				}
 				if !test.writes {
-					var responseError *ResponseError
-					if !errors.As(err, &responseError) {
+					if _, ok := errors.AsType[*ResponseError](err); !ok {
 						t.Fatalf("error = %v", err)
 					}
 				}

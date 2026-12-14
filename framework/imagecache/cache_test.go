@@ -127,14 +127,12 @@ func TestLoadDeduplicatesConcurrentRequests(t *testing.T) {
 	const callers = 16
 	var wg sync.WaitGroup
 	for range callers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			source, err := cache.Load(rawURL, LoadOptions{MaxSide: 32})
 			if err != nil || source != nil {
 				t.Errorf("initial load = %v, %v", source, err)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	waitFor(t, "decoded image", func() bool { return hasDecoded(cache, rawURL, 32) })

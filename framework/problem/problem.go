@@ -73,8 +73,7 @@ func FromError(err error) *Problem {
 		return nil
 	}
 
-	var existing *Problem
-	if errors.As(err, &existing) {
+	if existing, ok := errors.AsType[*Problem](err); ok {
 		return existing
 	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {

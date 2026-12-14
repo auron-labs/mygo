@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync/atomic"
 
@@ -239,10 +240,8 @@ func redactSensitive(groups []string, attr slog.Attr) slog.Attr {
 	if sensitiveKey(attr.Key) {
 		return slog.String(attr.Key, "[REDACTED]")
 	}
-	for _, group := range groups {
-		if sensitiveKey(group) {
-			return slog.String(attr.Key, "[REDACTED]")
-		}
+	if slices.ContainsFunc(groups, sensitiveKey) {
+		return slog.String(attr.Key, "[REDACTED]")
 	}
 
 	return attr

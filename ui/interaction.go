@@ -143,7 +143,7 @@ func interactionEvent(e *engine, ev *platform.SurfaceEvent) func() {
 	}
 	s := interactionsOf(e)
 	s.key = key
-	s.next = &interaction{Interaction: Interaction{Kind: kind, Start: e.clock()}}
+	s.next = &interaction{Kind: kind, Start: e.clock()}
 	return func() {
 		it := s.next
 		s.next = nil

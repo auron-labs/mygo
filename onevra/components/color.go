@@ -135,7 +135,7 @@ func newColorViewState(c s.Color) *colorViewState {
 func (st *colorViewState) texts(c s.Color) [5]string {
 	fields := [5]string{strconv.Itoa(int(c.R)), strconv.Itoa(int(c.G)), strconv.Itoa(int(c.B)), colorHex(c), colorDecimal(float64(c.A)*100/255) + "%"}
 	if st.format.Peek() != colorRGBA {
-		for i := 0; i < 3; i++ {
+		for i := range 3 {
 			v, _ := st.channel(i, c)
 			fields[i] = colorDecimal(v)
 			if i > 0 {
@@ -352,7 +352,7 @@ func colorHueAlpha(st *colorViewState, value *ui.Signal[s.Color], set func(s.Col
 	hue := ui.NewSignal(st.hsv.Peek().h)
 	ui.Watch(func() float64 { return st.hsv.Get().h }, func(h, _ float64) { hue.Set(h) })
 	hs := colorChannel(hue, 360, words.Hue, func(p *ui.Painter, r ui.Rect) {
-		for i := 0; i < 6; i++ {
+		for i := range 6 {
 			a := colorHSV{h: float64(i) * 60, s: 1, v: 1}.color(255)
 			b := colorHSV{h: float64(i+1) * 60, s: 1, v: 1}.color(255)
 			p.FillGradient(ui.Rect{X: r.X + r.W*float32(i)/6, Y: r.Y, W: r.W/6 + .5, H: r.H}, ui.LinearGradient{From: a, To: b, Angle: 90}, 0)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -202,12 +203,7 @@ func metadataFromHeaders(header http.Header, defaultFreshness time.Duration, now
 }
 
 func cacheNoStore(header http.Header) bool {
-	for _, directive := range cacheControlDirectives(header) {
-		if directive == "no-store" {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(cacheControlDirectives(header), "no-store")
 }
 
 func cacheControlDirectives(header http.Header) []string {

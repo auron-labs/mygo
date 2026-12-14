@@ -154,8 +154,8 @@ func TestAvatarGroupHover(t *testing.T) {
 // solidPhoto returns a one-color bitmap, so a test can tell avatars apart.
 func solidPhoto(r, g, b uint8) *ui.Bitmap {
 	img := image.NewNRGBA(image.Rect(0, 0, 8, 8))
-	for y := 0; y < 8; y++ {
-		for x := 0; x < 8; x++ {
+	for y := range 8 {
+		for x := range 8 {
 			img.Set(x, y, color.NRGBA{r, g, b, 255})
 		}
 	}

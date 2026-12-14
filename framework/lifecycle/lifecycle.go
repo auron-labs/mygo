@@ -6,6 +6,7 @@ package lifecycle
 import (
 	"context"
 	"errors"
+	"maps"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -134,9 +135,7 @@ func New(app Application, opts Options) (*Helper, error) {
 		opts.RunOnMain = mygo.RunOnMain
 	}
 	routes := make(map[string]string, len(opts.NotificationRoutes))
-	for id, page := range opts.NotificationRoutes {
-		routes[id] = page
-	}
+	maps.Copy(routes, opts.NotificationRoutes)
 	h := &Helper{app: app, opts: opts, routes: routes}
 	app.OnBeforeQuit(func(*mygo.QuitEvent) { h.quitting.Store(true) })
 	app.OnQuitCanceled(func() { h.quitting.Store(false) })

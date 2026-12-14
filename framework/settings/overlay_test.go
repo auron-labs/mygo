@@ -202,14 +202,12 @@ func TestOverlayCopiesValuesHonorsCancellationAndSupportsConcurrency(t *testing.
 	errorsFound := make(chan error, readers)
 	var wait sync.WaitGroup
 	for range readers {
-		wait.Add(1)
-		go func() {
-			defer wait.Done()
+		wait.Go(func() {
 			value, found, err := overlay.Read(t.Context(), key.Name())
 			if err != nil || !found || string(value) != `"dark"` {
 				errorsFound <- errors.New("unexpected concurrent override read")
 			}
-		}()
+		})
 	}
 	wait.Wait()
 	close(errorsFound)

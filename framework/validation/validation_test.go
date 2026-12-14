@@ -43,8 +43,7 @@ func TestStructMapsJSONFieldPaths(t *testing.T) {
 		}
 	}
 
-	var cause validator.ValidationErrors
-	if !errors.As(err, &cause) {
+	if _, ok := errors.AsType[validator.ValidationErrors](err); !ok {
 		t.Fatal("validator cause is not available through errors.As")
 	}
 }
@@ -94,8 +93,7 @@ func TestStructRejectsInvalidTarget(t *testing.T) {
 	if err == nil {
 		t.Fatal("Struct accepted a nil target")
 	}
-	var got *problem.Problem
-	if errors.As(err, &got) {
+	if got, ok := errors.AsType[*problem.Problem](err); ok {
 		t.Fatalf("programming error was exposed as an application problem: %#v", got)
 	}
 }

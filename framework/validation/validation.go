@@ -32,8 +32,7 @@ func (v *Validator) Struct(value any) error {
 		return nil
 	}
 
-	var invalid *validator.InvalidValidationError
-	if errors.As(err, &invalid) {
+	if _, ok := errors.AsType[*validator.InvalidValidationError](err); ok {
 		return fmt.Errorf("validate %T: %w", value, err)
 	}
 
@@ -57,7 +56,7 @@ func (v *Validator) Struct(value any) error {
 }
 
 func jsonFieldName(field reflect.StructField) string {
-	name := strings.SplitN(field.Tag.Get("json"), ",", 2)[0]
+	name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 	if name == "-" {
 		return ""
 	}

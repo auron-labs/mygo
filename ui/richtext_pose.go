@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"slices"
+
 	"github.com/auron-labs/mygo/internal/scene"
 	"github.com/auron-labs/mygo/internal/text"
 )
@@ -221,12 +223,7 @@ func (ic inlineCode) posed(id nodeID) bool {
 	if !ok || !tn.composed {
 		return false
 	}
-	for _, r := range tn.runs {
-		if tn.runPosed(r) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(tn.runs, tn.runPosed)
 }
 
 func (ic inlineCode) posedAt(id nodeID, p Point, r Rect) bool {

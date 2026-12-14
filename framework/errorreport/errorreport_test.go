@@ -253,7 +253,7 @@ func TestDeliveredErrorsAndPanicsCarryStackTraces(t *testing.T) {
 	sent := events.all()
 	for _, message := range []string{"plain failure", "string panic"} {
 		var event string
-		for _, body := range strings.Split(sent, "\n") {
+		for body := range strings.SplitSeq(sent, "\n") {
 			if strings.Contains(body, message) {
 				event = body
 			}

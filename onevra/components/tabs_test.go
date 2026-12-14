@@ -139,7 +139,7 @@ func TestTabsIndicatorAnimation(t *testing.T) {
 			y := int(list.Y + list.H - 1)
 			bg := img.RGBAAt(399, y)
 			left, right := -1, -1
-			for x := 0; x < 400; x++ {
+			for x := range 400 {
 				if img.RGBAAt(x, y) != bg {
 					if left < 0 {
 						left = x

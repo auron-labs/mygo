@@ -58,7 +58,7 @@ func TestFloatingConversationScrollbarClearsComposer(t *testing.T) {
 					}
 					bottom := -1
 					img := tt.Image()
-					for y := 0; y < 600; y++ {
+					for y := range 600 {
 						pixel := img.RGBAAt(int(x), y)
 						if pixel.R == 240 && pixel.G == 30 && pixel.B == 70 {
 							bottom = y
@@ -137,7 +137,7 @@ func TestFloatingConversationTopInsetClearsScrollbar(t *testing.T) {
 	}
 	img := tt.Image()
 	top := -1
-	for y := 0; y < 600; y++ {
+	for y := range 600 {
 		pixel := img.RGBAAt(int(x), y)
 		if pixel.R == 240 && pixel.G == 30 && pixel.B == 70 {
 			top = y

@@ -1,6 +1,7 @@
 package mygomcp
 
 import (
+	"maps"
 	"testing"
 
 	"github.com/auron-labs/mygo/style"
@@ -105,9 +106,7 @@ func TestTouchTools(t *testing.T) {
 		"mygo_drag":       {"to_x": 50, "to_y": 20, "duration_ms": -1},
 	} {
 		in := at(100)
-		for k, v := range bad {
-			in[k] = v
-		}
+		maps.Copy(in, bad)
 		toolError(t, cs, name, in)
 	}
 	in := at(100)

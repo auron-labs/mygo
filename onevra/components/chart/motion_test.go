@@ -3,6 +3,7 @@ package chart
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"testing"
@@ -66,9 +67,7 @@ func TestDataMotionRetargetAndReset(t *testing.T) {
 
 func TestChartDataTransitions(t *testing.T) {
 	views := map[string]func(*State, *ui.Signal[Data], Options) ui.Element{}
-	for name, view := range cartesianViews {
-		views[name] = view
-	}
+	maps.Copy(views, cartesianViews)
 	views["Donut"] = func(state *State, data *ui.Signal[Data], opts Options) ui.Element {
 		slices := ui.NewMemoFunc(func() []Slice {
 			return []Slice{
