@@ -60,10 +60,11 @@ jobs:
         if: github.event_name == 'pull_request'
         run: .github/actions/changes.sh HEAD^1 HEAD >> "$GITHUB_OUTPUT"
 
-  # Each platform's tests run in two jobs side by side: core (MyGo, ui,
-  # the plugins, and the GUI tests) and tools (the CLI, code generation,
-  # native libraries, the framework, onevra and the examples), whose
-  # packages TOOLS_PACKAGES matches.
+  # Each platform's tests run in jobs side by side: core (MyGo, ui, the
+  # plugins), tools (the CLI, code generation, native libraries, the
+  # framework, onevra and the examples), whose packages TOOLS_PACKAGES
+  # matches, and the GUI tests, in a gui job of their own where runners are
+  # plentiful and in core on macOS, whose runners are scarce.
   test:
     name: ${{ matrix.name }} (${{ matrix.shard }})
     # Required checks: never skipped with the job they need, which only
@@ -84,12 +85,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS, os: macos-latest, shard: core }
+          - { name: macOS, os: macos-latest, shard: core, gui: true }
           - { name: macOS, os: macos-latest, shard: tools }
           - { name: Linux, os: ubuntu-latest, shard: core }
           - { name: Linux, os: ubuntu-latest, shard: tools }
+          - { name: Linux, os: ubuntu-latest, shard: gui, gui: true }
           - { name: Windows, os: windows-latest, shard: core }
           - { name: Windows, os: windows-latest, shard: tools }
+          - { name: Windows, os: windows-latest, shard: gui, gui: true }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-go
@@ -233,6 +236,7 @@ jobs:
       # The GUI tests run below, with MYGO_E2E; the framework's generated
       # starters build, test and generate in tools.
       - name: Go tests
+        if: matrix.shard != 'gui'
         shell: bash
         env:
           MYGO_GENERATOR_ACCEPTANCE: 1
@@ -315,7 +319,7 @@ jobs:
       # cover the tests' windows and take the clicks of the system's input
       # meant for them: minimize it.
       - name: Minimize the runner's console
-        if: runner.os == 'Windows' && matrix.shard == 'core'
+        if: runner.os == 'Windows' && matrix.gui
         shell: pwsh
         run: |
           Add-Type -TypeDefinition @'
@@ -341,12 +345,12 @@ jobs:
           '@
           [Desk]::Minimize('hosted-compute-agent')
       - name: GUI tests
-        if: runner.os != 'Linux' && matrix.shard == 'core'
+        if: runner.os != 'Linux' && matrix.gui
         env:
           MYGO_E2E: 1
         run: go test ./internal/e2e
       - name: GUI tests
-        if: runner.os == 'Linux' && matrix.shard == 'core'
+        if: runner.os == 'Linux' && matrix.gui
         env:
           MYGO_E2E: 1
           XDG_DATA_HOME: ${{ runner.temp }}/xdg-data
@@ -355,7 +359,7 @@ jobs:
       # Runners have no GPU, so native UI draws on the CPU above; MYGO_GPU=1
       # draws it with Vulkan all the same, on Mesa's lavapipe.
       - name: GUI tests of native UI drawn with Vulkan
-        if: runner.os == 'Linux' && matrix.shard == 'core'
+        if: runner.os == 'Linux' && matrix.gui
         env:
           MYGO_E2E: 1
           MYGO_GPU: 1
