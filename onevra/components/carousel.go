@@ -308,7 +308,10 @@ func Carousel(state *CarouselState, options CarouselOptions) ui.Element {
 							k := carouselScale + (1-carouselScale)*e()
 							return s.Transform{ScaleX: k, ScaleY: k}
 						})).
-						Role(ui.RoleGroup).Label(label(i, n)).Disabled(func() bool { return index.Get() != i })
+						Role(ui.RoleGroup).Label(label(i, n)).Disabled(func() bool { return index.Get() != i }).
+						// A press on a neighbor reaches the track, which centers it:
+						// one over a disabled element reaches nothing.
+						IgnoreInput(func() bool { return index.Get() != i })
 					if options.Slide != nil {
 						slide.Children(func() { options.Slide(i) })
 					}
