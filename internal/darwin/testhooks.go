@@ -115,6 +115,14 @@ func TestOnScreen(handle uintptr) bool {
 	return sendInt(id(handle), "occlusionState")&occlusionStateVisible != 0
 }
 
+// TestPopoverOpening reports whether a flyout's popover shows but is still
+// animating in (popoverDidShow: has not come): a click on it then reaches
+// nothing.
+func TestPopoverOpening(handle uintptr) bool {
+	w := theBackend.byNSWindow[id(handle)]
+	return w != nil && w.popover != 0 && sendBool(w.popover, "isShown") && !w.popoverOpened
+}
+
 // TestOrderedIn reports whether a window is ordered in, as AppKit has it
 // at once, before the window server shows it (TestOnScreen).
 func TestOrderedIn(handle uintptr) bool {
