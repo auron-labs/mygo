@@ -30,6 +30,9 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}${{ startsWith(github.event.head_commit.message, 'Release ') && format('-{0}', github.sha) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Release pull requests (release-please--*) change only the changelog and
+# version strings, and the push that merges them runs every job on main:
+# their jobs skip, leaving the runners to the push to main that updated them.
 jobs:
   # What a pull request changes reaches of the phone and native jobs below,
   # which take the scarce macOS runners and emulators: those it does not
@@ -38,6 +41,7 @@ jobs:
   # when this one fails.
   changes:
     name: Changes
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -56,15 +60,21 @@ jobs:
         if: github.event_name == 'pull_request'
         run: .github/actions/changes.sh HEAD^1 HEAD >> "$GITHUB_OUTPUT"
 
+  # Linux's and Windows' tests run in three jobs side by side: core (MyGo,
+  # ui, the plugins), tools (the CLI, code generation, native libraries,
+  # the framework, onevra and the examples), whose packages TOOLS_PACKAGES
+  # matches, and gui. macOS runners are scarce, often one at a time: there
+  # one job runs them all.
   test:
     name: ${{ matrix.name }}
     # Required checks: never skipped with the job they need, which only
     # tells them what to leave out.
     needs: changes
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
+      TOOLS_PACKAGES: '/cmd/mygo$|/internal/(nativegen|nativelib|tsgen|i18ngen)$|/framework(/|$)|/mygomcp(/|$)|/onevra(/|$)|/examples/|/native(/|$)|/benchmarks/'
       # GStreamer's plugins play the videos of ui/video's tests: -bad has
       # the demuxers of MPEG-TS, MPEG-PS and HLS, and an AV1 decoder, which
       # TestFormatMatrix plays. Mesa's Vulkan drivers bring lavapipe, which
@@ -75,14 +85,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS, os: macos-latest }
-          - { name: Linux, os: ubuntu-latest }
-          - { name: Windows, os: windows-latest }
+          - { name: macOS, os: macos-latest, shard: all, core: true, tools: true, gui: true }
+          - { name: Linux (core), os: ubuntu-latest, shard: core, core: true }
+          - { name: Linux (tools), os: ubuntu-latest, shard: tools, tools: true }
+          - { name: Linux (gui), os: ubuntu-latest, shard: gui, gui: true }
+          - { name: Windows (core), os: windows-latest, shard: core, core: true }
+          - { name: Windows (tools), os: windows-latest, shard: tools, tools: true }
+          - { name: Windows (gui), os: windows-latest, shard: gui, gui: true }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-go
         with:
-          cache-scope: test
+          cache-scope: test-${{ matrix.shard }}
       # setup-bun keeps a pinned Bun in the Actions cache, and downloads the
       # latest from GitHub's releases, which answer 504 now and then, on
       # every job.
@@ -219,16 +233,21 @@ jobs:
       # Windows runners about six minutes and, on a slow one beside the
       # other packages, past go test's ten: the same tests, more time.
       # The GUI tests run below, with MYGO_E2E; the framework's generated
-      # starters build, test and generate here, beside the other packages.
+      # starters build, test and generate in tools.
       - name: Go tests
+        if: matrix.core || matrix.tools
         shell: bash
         env:
           MYGO_GENERATOR_ACCEPTANCE: 1
-        run: go test -timeout ${{ runner.os != 'Linux' && '20m' || '10m' }} $(go list ./... | grep -v '/internal/e2e$')
+        run: |
+          pkgs=$(go list ./... | grep -v '/internal/e2e$')
+          if [ "${{ matrix.core }}" != true ]; then pkgs=$(grep -E "$TOOLS_PACKAGES" <<<"$pkgs"); fi
+          if [ "${{ matrix.tools }}" != true ]; then pkgs=$(grep -vE "$TOOLS_PACKAGES" <<<"$pkgs"); fi
+          go test -timeout ${{ runner.os != 'Linux' && '20m' || '10m' }} $pkgs
       # A Rust crate that the CLI builds and package ffi binds, with the
       # cargo of the runners' images, which go test ./... skips unbuilt.
       - name: Test a native library built from its sources
-        if: needs.changes.outputs.native != 'false'
+        if: matrix.tools && needs.changes.outputs.native != 'false'
         env:
           MYGO_NATIVE_TESTS: 1
         run: |
@@ -239,12 +258,12 @@ jobs:
       # every kind of value both ways, which go test ./... skips unbuilt. On
       # macOS, the examples too, whose Swift uses Apple's frameworks.
       - name: Test a native module built from its Swift
-        if: runner.os != 'Windows' && needs.changes.outputs.native != 'false'
+        if: matrix.tools && runner.os != 'Windows' && needs.changes.outputs.native != 'false'
         run: |
           go run ./cmd/mygo native build -target host -lang swift native/internal/roundtrip/uses  # and roundtrip, which it uses
           go test -count=1 ./native/internal/roundtrip/...
       - name: Test a native module built from its Rust, and from its Zig
-        if: needs.changes.outputs.native != 'false'
+        if: matrix.tools && needs.changes.outputs.native != 'false'
         shell: bash
         run: |
           for lang in rust zig; do
@@ -253,36 +272,42 @@ jobs:
             if grep -- '--- SKIP' <<<"$out"; then exit 1; fi  # as when the library did not load
             echo "$lang: $(grep -c -- '--- PASS' <<<"$out") tests passed"
           done
+      - name: Build the iOS app
+        if: matrix.tools && runner.os == 'macOS' && needs.changes.outputs.mobile != 'false'
+        run: go run ./cmd/mygo build -platform ios/simulator examples/counter-native
       - name: Build the example's native modules
-        if: runner.os == 'macOS' && needs.changes.outputs.native != 'false'
+        if: matrix.tools && runner.os == 'macOS' && needs.changes.outputs.native != 'false'
         working-directory: examples/native-module
         run: for m in language motion places; do go run ../../cmd/mygo native check modules/$m; done
       - name: Test without the inspector, as production builds
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.tools
         run: go test -tags mygo_noinspector ./ui .
       # 32-bit targets (386, arm) lay styles out with smaller pointers
       # (internal/styleattr/units32.go): ui starts there, and its styles
       # merge, intern and hash, on 386, which the runner runs as it is.
       - name: Test styles on a 32-bit target
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.tools
         env:
           GOARCH: '386'
         run: go test -run '^TestStyle' ./ui ./style
       # Runners have no GPU, so go test ./... skipped the Vulkan renderer's
       # tests: MYGO_GPU=1 runs them on Mesa's lavapipe.
       - name: Test the Vulkan renderer on the CPU
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.core
         env:
           MYGO_GPU: 1
         run: go test -timeout 15m ./internal/gpu/vulkan ./ui/shader ./plugins/glass ./plugins/render
       - run: bun run test
+        if: matrix.tools
       - run: bun run typecheck
+        if: matrix.tools
       # The Notes app's generated code and web client are current.
       - name: Check the Notes app's generated code
+        if: matrix.tools
         working-directory: examples/framework-notes
         run: go run ../../framework/cmd/framework generate --check
       - name: Test the Notes app's web client
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.tools
         working-directory: examples/framework-notes
         run: |
           bun test tests/web
@@ -291,7 +316,7 @@ jobs:
       # cover the tests' windows and take the clicks of the system's input
       # meant for them: minimize it.
       - name: Minimize the runner's console
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && matrix.gui
         shell: pwsh
         run: |
           Add-Type -TypeDefinition @'
@@ -317,12 +342,12 @@ jobs:
           '@
           [Desk]::Minimize('hosted-compute-agent')
       - name: GUI tests
-        if: runner.os != 'Linux'
+        if: runner.os != 'Linux' && matrix.gui
         env:
           MYGO_E2E: 1
         run: go test ./internal/e2e
       - name: GUI tests
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.gui
         env:
           MYGO_E2E: 1
           XDG_DATA_HOME: ${{ runner.temp }}/xdg-data
@@ -331,7 +356,7 @@ jobs:
       # Runners have no GPU, so native UI draws on the CPU above; MYGO_GPU=1
       # draws it with Vulkan all the same, on Mesa's lavapipe.
       - name: GUI tests of native UI drawn with Vulkan
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.gui
         env:
           MYGO_E2E: 1
           MYGO_GPU: 1
@@ -347,6 +372,7 @@ jobs:
   # tests: together they took the Linux job 15 minutes.
   vet:
     name: Vet for ${{ matrix.name }}
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -356,14 +382,16 @@ jobs:
           - { name: macOS, goos: darwin }
           - { name: Linux, goos: linux }
           - { name: Windows, goos: windows }
-          - { name: browsers and others, goos: js }
+          - { name: Android, goos: android }
+          - { name: browsers, goos: js }
+          - { name: other platforms, goos: other }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-go
         with:
           cache-scope: vet-${{ matrix.goos }}
       - name: Build and vet
-        if: matrix.goos != 'js'
+        if: contains(fromJSON('["darwin", "linux", "windows"]'), matrix.goos)
         env:
           GOOS: ${{ matrix.goos }}
         run: |
@@ -374,7 +402,7 @@ jobs:
       # Android links with the NDK's clang (cgo), which Ubuntu's runner image
       # already includes, keeping it off the macOS runner pool.
       - name: Vet Android
-        if: matrix.goos == 'linux'
+        if: matrix.goos == 'android'
         run: |
           ndk=$(ls -d "$ANDROID_NDK_LATEST_HOME"/toolchains/llvm/prebuilt/*/bin)
           GOOS=android GOARCH=arm64 CGO_ENABLED=1 CC=$ndk/aarch64-linux-android26-clang go vet ./...
@@ -403,13 +431,16 @@ jobs:
             echo "a mygo_nowebview build still links WebView2" >&2
             exit 1
           fi
-      - name: Build for other platforms, and vet and test for browsers
-        if: matrix.goos == 'js'
+      - name: Build for other platforms
+        if: matrix.goos == 'other'
         run: |
           GOOS=freebsd go build ./...
           # 32-bit Windows and Linux have no backend, but compile.
           GOOS=windows GOARCH=386 go build ./...
           GOOS=linux GOARCH=386 go build ./...
+      - name: Build, vet and test for browsers
+        if: matrix.goos == 'js'
+        run: |
           # Browsers run native UI; the CLI is for desktops.
           export GOOS=js GOARCH=wasm
           # The framework's bbolt store does not build for browsers, nor do
@@ -449,6 +480,7 @@ jobs:
   # The JavaScript packages are the same everywhere, so Bun is left out.
   windows-arm64:
     name: Windows ARM64
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: windows-11-arm
     timeout-minutes: 30
     steps:
@@ -562,18 +594,18 @@ jobs:
 
   # The hosts of phones are in Swift and Kotlin, which go vet does not read:
   # building an app compiles them, with the Go code linked in. One target of
-  # each is enough, as the host's source is the same for the others.
+  # each is enough, as the host's source is the same for the others. The iOS
+  # app builds in the macOS tests' job, as macOS runners are scarce.
   mobile:
     name: ${{ matrix.name }}
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.mobile != 'false' }}
+    if: ${{ !cancelled() && !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.mobile != 'false' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: iOS app, os: macos-latest, platform: ios/simulator }
           - { name: Android app, os: ubuntu-latest, platform: android/arm64 }
           # Windows runs Gradle through gradlew.bat and the NDK's .cmd
           # compilers, which Linux never reaches.
@@ -645,7 +677,7 @@ jobs:
   phone-modules:
     name: Native modules on ${{ matrix.name }}
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.phone_modules != 'false' }}
+    if: ${{ !cancelled() && !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.phone_modules != 'false' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
