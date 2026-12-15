@@ -3,6 +3,7 @@ package dev.mygo
 import android.Manifest
 import android.content.Context
 import android.os.SystemClock
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
@@ -13,9 +14,14 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
+import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.LuminanceSource
+import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.ReaderException
+import com.google.zxing.Result
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.multi.qrcode.QRCodeMultiReader
 import org.json.JSONObject
@@ -27,6 +33,7 @@ class CameraPlugin : MyGoPlugin {
     private class Cam(val id: Long, val view: PreviewView) {
         val capture = ImageCapture.Builder().build()
         var useCases: Array<UseCase> = emptyArray()
+        var camera: Camera? = null
         var bound = false
         var disposed = false
         var error = "the camera is not running"
@@ -45,12 +52,13 @@ class CameraPlugin : MyGoPlugin {
             v.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
             val c = Cam(id, v)
             cams[id] = c
-            start(c, args.optBoolean("front"), args.optBoolean("codes"))
+            val formats = args.optJSONArray("formats")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: listOf("qr")
+            start(c, args.optBoolean("front"), args.optBoolean("codes"), formats.toSet())
             v
         }
     }
 
-    private fun start(c: Cam, front: Boolean, codes: Boolean) {
+    private fun start(c: Cam, front: Boolean, codes: Boolean, formats: Set<String>) {
         PluginHost.requestPermissions(arrayOf(Manifest.permission.CAMERA)) { granted ->
             if (c.disposed) {
                 return@requestPermissions
@@ -73,10 +81,10 @@ class CameraPlugin : MyGoPlugin {
                 val preview = Preview.Builder().build().also { it.surfaceProvider = c.view.surfaceProvider }
                 val which = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
                 val cases = mutableListOf<UseCase>(preview, c.capture)
-                if (codes) cases += codeReader(c)
+                if (codes) cases += codeReader(c, formats)
                 c.useCases = cases.toTypedArray()
                 runCatching {
-                    future.get().bindToLifecycle(owner, which, *c.useCases)
+                    c.camera = future.get().bindToLifecycle(owner, which, *c.useCases)
                     c.bound = true
                 }.onFailure {
                     c.error = it.toString()
@@ -87,12 +95,16 @@ class CameraPlugin : MyGoPlugin {
     }
 
     /**
-     * Reads the QR codes in the camera's frames, from their luminance, as they come: every code in a
-     * frame, as iOS's metadata output reads them, not only the first one found.
+     * Reads the codes in the camera's frames, from their luminance, as they come: every QR code in a
+     * frame, as iOS's metadata output reads them, not only the first one found, and a barcode a frame.
      */
-    private fun codeReader(c: Cam): ImageAnalysis {
+    private fun codeReader(c: Cam, formats: Set<String>): ImageAnalysis {
         val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
-        val reader = QRCodeMultiReader()
+        val qr = if ("qr" in formats) QRCodeMultiReader() else null
+        val barcodes = formats.mapNotNull { linear[it] }
+        val linearReader = if (barcodes.isEmpty()) null else MultiFormatReader().apply {
+            setHints(mapOf(DecodeHintType.POSSIBLE_FORMATS to barcodes))
+        }
         val thread = Executors.newSingleThreadExecutor()
         c.codes = thread
         analysis.setAnalyzer(thread) { image ->
@@ -105,22 +117,63 @@ class CameraPlugin : MyGoPlugin {
                 val now = SystemClock.elapsedRealtime()
                 // A code unread for a second has left the view.
                 c.seen.values.removeAll { now - it > 1000 }
-                val results = try {
-                    reader.decodeMultiple(BinaryBitmap(HybridBinarizer(source)))
-                } catch (e: ReaderException) {
-                    emptyArray()
-                } finally {
-                    reader.reset()
+                val results = mutableListOf<Result>()
+                if (qr != null) {
+                    try {
+                        results += qr.decodeMultiple(BinaryBitmap(HybridBinarizer(source)))
+                    } catch (e: ReaderException) {
+                    } finally {
+                        qr.reset()
+                    }
+                }
+                if (linearReader != null) {
+                    // ZXing reads barcodes along rows: one across a portrait screen runs down the
+                    // sensor's frame, which is read turned a quarter.
+                    val found = decode(linearReader, source) ?: decode(linearReader, quarterTurn(bytes, y.rowStride, it.width, it.height))
+                    if (found != null) results += found
                 }
                 for (r in results) {
                     val text = r.text ?: continue
+                    val format = names[r.barcodeFormat] ?: continue
                     if (c.seen.put(text, now) == null) {
-                        PluginHost.emit("camera", "code", JSONObject().put("id", c.id).put("text", text))
+                        PluginHost.emit("camera", "code", JSONObject().put("id", c.id).put("text", text).put("format", format))
                     }
                 }
             }
         }
         return analysis
+    }
+
+    private fun decode(reader: MultiFormatReader, source: LuminanceSource): Result? =
+        try {
+            reader.decodeWithState(BinaryBitmap(HybridBinarizer(source)))
+        } catch (e: ReaderException) {
+            null
+        } finally {
+            reader.reset()
+        }
+
+    /** The luminance of a width by height frame, turned a quarter clockwise. */
+    private fun quarterTurn(bytes: ByteArray, stride: Int, width: Int, height: Int): LuminanceSource {
+        val out = ByteArray(width * height)
+        for (row in 0 until height) {
+            for (col in 0 until width) {
+                out[col * height + height - 1 - row] = bytes[row * stride + col]
+            }
+        }
+        return PlanarYUVLuminanceSource(out, height, width, 0, 0, height, width, false)
+    }
+
+    private companion object {
+        // The barcodes of Options.Formats, which MultiFormatReader reads. With EAN-13 and UPC-A
+        // both, an EAN-13 code starting with 0 is told as UPC-A, as on iOS.
+        val linear = mapOf(
+            "ean13" to BarcodeFormat.EAN_13,
+            "ean8" to BarcodeFormat.EAN_8,
+            "upca" to BarcodeFormat.UPC_A,
+            "upce" to BarcodeFormat.UPC_E,
+        )
+        val names = mapOf(BarcodeFormat.QR_CODE to "qr") + linear.entries.associate { (k, v) -> v to k }
     }
 
     override fun call(method: String, args: JSONObject, reply: PluginReply) {
@@ -144,9 +197,27 @@ class CameraPlugin : MyGoPlugin {
                         override fun onError(e: ImageCaptureException) = reply.failure(PluginFailure("Failed", e.toString()))
                     })
             }
+            "setTorch" -> {
+                val camera = c.camera
+                if (!c.bound || camera == null) {
+                    reply.failure(PluginFailure("NoCamera", c.error))
+                    return
+                }
+                if (!camera.cameraInfo.hasFlashUnit()) {
+                    reply.failure(PluginFailure("Unsupported"))
+                    return
+                }
+                val done = camera.cameraControl.enableTorch(args.optBoolean("on"))
+                done.addListener({
+                    runCatching { done.get() }
+                        .onSuccess { reply.success(null) }
+                        .onFailure { reply.failure(PluginFailure("Failed", it.toString())) }
+                }, ContextCompat.getMainExecutor(PluginHost.context))
+            }
             "dispose" -> {
                 c.disposed = true
                 c.bound = false
+                c.camera = null
                 cams.remove(id)
                 if (c.useCases.isNotEmpty()) {
                     runCatching { ProcessCameraProvider.getInstance(PluginHost.context).get().unbind(*c.useCases) }

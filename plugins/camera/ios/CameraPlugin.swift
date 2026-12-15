@@ -7,17 +7,18 @@ private final class PreviewView: UIView, AVCapturePhotoCaptureDelegate, AVCaptur
     let output = AVCapturePhotoOutput()
     var waiting: PluginReply?
     var id = 0
+    var front = false
+    // formats are the codes the app reads: Options.Formats.
+    var formats: Set<String> = []
     // seen is when each code in view was last read: one is told as it comes into view.
     var seen: [String: CFTimeInterval] = [:]
 
-    func start(front: Bool, codes: Bool) {
+    func start(codes: Bool) {
         (layer as! AVCaptureVideoPreviewLayer).session = session
         (layer as! AVCaptureVideoPreviewLayer).videoGravity = .resizeAspectFill
         AVCaptureDevice.requestAccess(for: .video) { granted in
             guard granted else { return }
-            let position: AVCaptureDevice.Position = front ? .front : .back
-            guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position),
-                  let input = try? AVCaptureDeviceInput(device: d) else { return }
+            guard let d = self.device, let input = try? AVCaptureDeviceInput(device: d) else { return }
             self.session.beginConfiguration()
             if self.session.canAddInput(input) { self.session.addInput(input) }
             if self.session.canAddOutput(self.output) { self.session.addOutput(self.output) }
@@ -26,13 +27,27 @@ private final class PreviewView: UIView, AVCapturePhotoCaptureDelegate, AVCaptur
                 if self.session.canAddOutput(m) {
                     self.session.addOutput(m)
                     // The types it reads can be set once it is in the session.
-                    if m.availableMetadataObjectTypes.contains(.qr) { m.metadataObjectTypes = [.qr] }
+                    let types = Set(self.formats.compactMap { PreviewView.typeOf[$0] })
+                    m.metadataObjectTypes = m.availableMetadataObjectTypes.filter { types.contains($0) }
                     m.setMetadataObjectsDelegate(self, queue: .main)
                 }
             }
             self.session.commitConfiguration()
             DispatchQueue.global(qos: .userInitiated).async { self.session.startRunning() }
         }
+    }
+
+    // typeOf is the metadata object read for each format. UPC-A is read as EAN-13, as iOS
+    // reports it.
+    static let typeOf: [String: AVMetadataObject.ObjectType] = [
+        "qr": .qr, "ean13": .ean13, "ean8": .ean8, "upca": .ean13, "upce": .upce,
+    ]
+    // formatOf is the format of each type read.
+    static let formatOf: [AVMetadataObject.ObjectType: String] = [.qr: "qr", .ean13: "ean13", .ean8: "ean8", .upce: "upce"]
+
+    // device is the camera the preview shows, if the phone has one.
+    var device: AVCaptureDevice? {
+        AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: front ? .front : .back)
     }
 
     func stop() {
@@ -44,8 +59,16 @@ private final class PreviewView: UIView, AVCapturePhotoCaptureDelegate, AVCaptur
         // A code unread for a second has left the view.
         seen = seen.filter { now - $0.value <= 1 }
         for case let code as AVMetadataMachineReadableCodeObject in objects {
-            guard let text = code.stringValue, seen.updateValue(now, forKey: text) == nil else { continue }
-            PluginHost.emit("camera", "code", ["id": id, "text": text])
+            guard var text = code.stringValue, var format = PreviewView.formatOf[code.type] else { continue }
+            // A UPC-A code is an EAN-13 code starting with 0, which iOS reports so.
+            if format == "ean13", text.count == 13, text.hasPrefix("0"), formats.contains("upca") {
+                format = "upca"
+                text.removeFirst()
+            } else if format == "ean13", !formats.contains("ean13") {
+                continue
+            }
+            guard seen.updateValue(now, forKey: text) == nil else { continue }
+            PluginHost.emit("camera", "code", ["id": id, "text": text, "format": format])
         }
     }
 
@@ -73,8 +96,10 @@ final class CameraPlugin: MyGoPlugin {
         PluginHost.registerView("camera") { [weak self] id, args in
             let v = PreviewView()
             v.id = id
+            v.front = args["front"] as? Bool ?? false
+            v.formats = Set(args["formats"] as? [String] ?? ["qr"])
             self?.views[id] = v
-            v.start(front: args["front"] as? Bool ?? false, codes: args["codes"] as? Bool ?? false)
+            v.start(codes: args["codes"] as? Bool ?? false)
             return v
         }
     }
@@ -90,6 +115,25 @@ final class CameraPlugin: MyGoPlugin {
             }
             v.waiting = reply
             v.output.capturePhoto(with: AVCapturePhotoSettings(), delegate: v)
+        case "setTorch":
+            guard let d = v.device, d.hasTorch else {
+                return reply(.failure(PluginFailure("Unsupported")))
+            }
+            guard v.session.isRunning else {
+                return reply(.failure(PluginFailure("NoCamera", "the camera is not running")))
+            }
+            do {
+                try d.lockForConfiguration()
+                defer { d.unlockForConfiguration() }
+                if args["on"] as? Bool ?? false {
+                    try d.setTorchModeOn(level: AVCaptureDevice.maxAvailableTorchLevel)
+                } else {
+                    d.torchMode = .off
+                }
+                reply(.success(nil))
+            } catch {
+                reply(.failure(PluginFailure("Failed", error.localizedDescription)))
+            }
         case "dispose":
             v.stop()
             views[id] = nil

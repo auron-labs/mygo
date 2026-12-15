@@ -509,8 +509,9 @@ func (a *app) system() {
 // camera shows the camera's picture, while its switch is on.
 func (a *app) camera() {
 	c := ui.Current()
-	cam, err := camera.New(a.win, camera.Options{OnCode: func(code camera.Code) {
-		c.Post(func() { a.result("camera", "QR code: "+code.Text) })
+	formats := []camera.Format{camera.QR, camera.EAN13, camera.EAN8, camera.UPCA, camera.UPCE}
+	cam, err := camera.New(a.win, camera.Options{Formats: formats, OnCode: func(code camera.Code) {
+		c.Post(func() { a.result("camera", string(code.Format)+": "+code.Text) })
 	}})
 	if err != nil {
 		a.result("camera", err.Error())
@@ -528,6 +529,21 @@ func (a *app) camera() {
 						p = err.Error()
 					}
 					a.result("camera", p)
+				})
+			}()
+		})
+		torch := false
+		ui.Text("Torch").Style(s.Position(s.Absolute), s.Bottom(8), s.Right(8), s.Padding(6, 10), s.Radius(8),
+			s.Background(s.RGBA(0, 0, 0, 0.6)), s.TextColor(white)).OnClick(func() {
+			on := !torch
+			go func() {
+				err := cam.SetTorch(on)
+				c.Post(func() {
+					if err != nil {
+						a.result("camera", err.Error())
+						return
+					}
+					torch = on
 				})
 			}()
 		})
