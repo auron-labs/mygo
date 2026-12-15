@@ -72,11 +72,16 @@ func heldAppClick(w *mygo.Window, x, y float64) bool {
 // window before clicking it: a window shows a while after it is ordered
 // front and made key, longer on a busy runner, and AppKit puts a click
 // made for it before then elsewhere in it, as outside its content, where
-// it clicks nothing. wait.Guard is a hang guard: it says so if the window
+// it clicks nothing. A popover's window shows as it starts animating in,
+// and a click on it before the animation ends reaches nothing either: it
+// waits for that too. wait.Guard is a hang guard: it says so if the window
 // did not show by then, before the click that will miss.
 func waitOnScreen(w *mygo.Window) {
 	if !wait.Poll(func() (on bool) {
-		mygo.RunOnMain(func() { on = darwin.TestOnScreen(w.NativeHandle()) })
+		mygo.RunOnMain(func() {
+			h := w.NativeHandle()
+			on = darwin.TestOnScreen(h) && !darwin.TestPopoverOpening(h)
+		})
 		return on
 	}) {
 		log.Printf("e2e: the window %q did not show on screen in %v: a click made for it misses", w.Title(), wait.Guard)

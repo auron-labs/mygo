@@ -172,6 +172,7 @@ func (w *window) showPopover() {
 		return
 	}
 	w.popoverClosing = false
+	w.popoverOpened = false
 	if w.popoverHeld {
 		w.popoverHeld = false
 		send(w.popover, "setBehavior:", popoverBehaviorTransient)
@@ -390,6 +391,7 @@ func popoverDelegateMethods() []objc.MethodDef {
 		// waited for it draws, unless its occlusion told so already.
 		method("popoverDidShow:", func(self id, _ objc.SEL, n id) {
 			if w := b().windowFor(self); w != nil {
+				w.popoverOpened = true
 				// The arrow's region may be known only now.
 				w.fitPopoverContent(w.flyoutSize)
 				w.tellPopoverOcclusion()

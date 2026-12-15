@@ -132,13 +132,14 @@ type window struct {
 	// tells that the backend closes it, not the user; popoverHeld that
 	// a window was modal to it as it showed (holdPopover); popoverShown
 	// whether its surface was last told that some of it shows
-	// (tellPopoverOcclusion).
+	// (tellPopoverOcclusion); popoverOpened that its opening animation
+	// ended since it last showed (popoverDidShow:).
 	popover, popoverController id
 	// popoverBackground is the layer-backed view a BackgroundColor popover
 	// fills, under the content's safe area, so the arrow takes the color.
 	popoverBackground           id
 	popoverClosing, popoverHeld bool
-	popoverShown                bool
+	popoverShown, popoverOpened bool
 	// ignoreMouse is SetIgnoreMouseEvents', and inputRegion
 	// SetInputRegion's (input_region.go), nil for none, whose tracking
 	// area is regionTracking; ignoring is whether the window lets the
