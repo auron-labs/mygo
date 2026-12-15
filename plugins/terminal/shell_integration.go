@@ -144,6 +144,8 @@ typeset -gi __p9k_use_osc133_c_cmdline=1
 
 _mygo_report_dir() {
   emulate -L zsh -o extended_glob
+  # Not from a subshell, a command substitution or redirected output.
+  (( ZSH_SUBSHELL == 0 )) && [[ -t 1 ]] || return 0
   local LC_ALL=C
   printf '\e]7;file://%s%s\a' "$HOST" "${PWD//(#m)[^A-Za-z0-9\/._~:-]/%${(l:2::0:)$(([##16]#MATCH))}}"
 }
@@ -154,7 +156,14 @@ _mygo_mark_prompt() {
     typeset -gi _p9k__iterm_cmd=0
   fi
   if (( ! ${+_p9k__iterm_cmd} )) && ! zle; then
-    printf '\e]133;D;%d\a' $code
+    # Without a code when no command ran: at the first prompt, and after
+    # an empty or interrupted line.
+    if (( _mygo_command_ran )); then
+      printf '\e]133;D;%d\a' $code
+    else
+      printf '\e]133;D\a'
+    fi
+    _mygo_command_ran=0
   fi
   zle || _mygo_report_dir
   [[ -o promptpercent ]] || return
@@ -165,8 +174,10 @@ _mygo_mark_prompt() {
   fi
   [[ $PS2 == *$'\e]133;'* ]] || PS2=$continuation$PS2$input
 }
+typeset -gi _mygo_command_ran=0
 _mygo_command_start() {
   (( ${+_p9k__iterm_cmd} )) && return
+  _mygo_command_ran=1
   printf '\e]133;C;cmdline=%q\a' "$1"
 }
 _mygo_install_marks() {

@@ -17,6 +17,25 @@ const (
 	mirrorAID = "aid=mygo-mirror"
 )
 
+// ShellPhase is the shell activity reported by OSC 133 markers.
+type ShellPhase uint8
+
+const (
+	ShellUnknown ShellPhase = iota // no marker has reported activity yet
+	ShellIdle                      // at a prompt or a command has finished
+	ShellRunning                   // a command started and has not finished
+)
+
+// ShellStatus is the last reported shell activity and result. A running
+// command leaves the previous result available. HasExitCode is false
+// until the shell reports a result, and when a command ends without a
+// valid code or the terminal resets.
+type ShellStatus struct {
+	Phase       ShellPhase
+	ExitCode    int
+	HasExitCode bool
+}
+
 // commandEvent is a command start or finish marked with OSC 133.
 type commandEvent struct {
 	running  bool
@@ -37,6 +56,7 @@ type promptTracker struct {
 	// inCommand is set from a command's start (C) until the next prompt
 	// (A, N) that resume took, unlike running, which D ends.
 	inCommand bool
+	status    ShellStatus
 }
 
 const (
@@ -110,6 +130,7 @@ func (p *promptTracker) escape(b byte) {
 	case 'c': // RIS
 		p.atPrompt = false
 		p.inCommand = false
+		p.status = ShellStatus{}
 	case 0x1b:
 		p.state = trackEscape
 	}
@@ -139,9 +160,11 @@ func (p *promptTracker) finish(events *[]commandEvent, end int, resume func(int)
 		if p.inCommand && (resume == nil || resume(end)) {
 			p.inCommand = false
 		}
+		p.setPromptStatus()
 		return
 	case 'B', 'I', 'P':
 		p.atPrompt = true
+		p.setPromptStatus()
 		return
 	case 'C', 'D':
 		p.atPrompt = false
@@ -154,6 +177,7 @@ func (p *promptTracker) finish(events *[]commandEvent, end int, resume func(int)
 	switch mark[0] {
 	case 'C':
 		p.inCommand = true
+		p.status.Phase = ShellRunning
 		line := ""
 		bare := false
 		if !overlong {
@@ -167,12 +191,36 @@ func (p *promptTracker) finish(events *[]commandEvent, end int, resume func(int)
 		p.running, p.line = true, line
 		*events = append(*events, commandEvent{running: true, line: line})
 	case 'D':
+		p.finishStatus(rest)
 		if !p.running {
 			return
 		}
 		line := p.line
 		p.running, p.line = false, ""
 		*events = append(*events, commandEvent{line: line, exitCode: commandExitCode(rest)})
+	}
+}
+
+func (p *promptTracker) setPromptStatus() {
+	if p.status.Phase == ShellRunning {
+		// This prompt ended a command whose result never arrived.
+		p.status = ShellStatus{}
+	}
+	p.status.Phase = ShellIdle
+}
+
+// finishStatus applies a D mark whose parameters are rest.
+func (p *promptTracker) finishStatus(rest string) {
+	code, hasCode := strings.CutPrefix(rest, ";")
+	if !hasCode && p.status.Phase != ShellRunning {
+		// An empty or interrupted line: the last command's result stays.
+		p.status.Phase = ShellIdle
+		return
+	}
+	p.status = ShellStatus{Phase: ShellIdle}
+	code, _, _ = strings.Cut(code, ";") // options may follow
+	if n, err := strconv.Atoi(code); err == nil {
+		p.status.ExitCode, p.status.HasExitCode = n, true
 	}
 }
 

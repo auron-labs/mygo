@@ -368,6 +368,20 @@ term, err := terminal.New(terminal.Options{
   Nested shells, SSH inside a local shell and multiplexers such as tmux can
   interleave markers that one current command cannot represent exactly; the
   latest C and first D rule above is what the callback reports.
+- `ShellStatus()` reports the shell's most recent activity and command
+  result from the same markers. Set `OnShellStatus` (or `OnCommand`) to
+  observe the markers of any shell that writes them, as fish does by
+  itself; `ShellIntegration` makes a local shell write them, and alone
+  observes only that shell or a `Conn`. `ShellUnknown` is the initial
+  phase, `ShellIdle` indicates a prompt or a completed command, and
+  `ShellRunning` indicates a command start. `HasExitCode` tells whether
+  the result includes a code, including zero for success. A terminal tab
+  can use the status to show activity and failures. `OnShellStatus` reports
+  the final status of each chunk if it changed. It runs after parsing on
+  the reader goroutine or within `Feed`. Use `Done` or `OnExit` to tell
+  when the whole session ends. A terminal that a
+  [mirror](#a-servers-terminal-shown-elsewhere) draws gets the markers of the
+  drawing, not the shell's: send it the status of the server's terminal.
 - `NoExitMessage` leaves that line out, for an app that tells of the end
   in its own way, or closes the view: `OnExit`, `Done` and `ExitCode` are
   the same either way.
