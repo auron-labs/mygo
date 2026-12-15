@@ -113,9 +113,9 @@ git show --binary --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(
 
 ## Terminal command events
 
-`terminal.Options.OnCommand` reports shell commands from OSC 133 C and D markers, with their command lines (`cmdline` or `cmdline_url`) and finish statuses, for local shells and `Conn` sources. The zsh shell integration emits the typed command line; when Powerlevel10k emits its own integration marks, the integration uses those and suppresses only its empty-prompt C/D pair. `Mirror`'s synthetic C and D row marks carry `aid=mygo-mirror`, which the tracker suppresses as command events while retaining their prompt-row semantics.
+`terminal.Options.OnCommand` reports shell commands from OSC 133 C and D markers, with their command lines (`cmdline` or `cmdline_url`) and finish statuses, for local shells and `Conn` sources. The zsh shell integration emits the typed command line; when Powerlevel10k emits its own integration marks, the integration uses those and suppresses only its empty-prompt C/D pair. `Mirror`'s synthetic C and D row marks carry `aid=mygo-mirror`, which the tracker suppresses as command events while retaining their prompt-row semantics. `ShellStatus` and `OnShellStatus` (upstream's) read the same markers (idle or running, last exit code), and zsh's directory report (OSC 7) skips subshells, command substitutions and redirected output.
 
-- Paths: `plugins/terminal/terminal.go` (`Options.OnCommand`, `events`, `write`, `fire`), `plugins/terminal/osc133.go`, `plugins/terminal/shell_integration.go`, `plugins/terminal/mirror.go`, their tests, `docs/plugins/terminal.md`, `docs-zh/plugins/terminal.md`
+- Paths: `plugins/terminal/terminal.go` (`Options.OnCommand`, `Options.OnShellStatus`, `events`, `write`, `fire`), `plugins/terminal/osc133.go` (`promptTracker`, `ShellStatus`), `plugins/terminal/shell_status_test.go`, `plugins/terminal/shell_integration.go`, `plugins/terminal/mirror.go`, their tests, `docs/plugins/terminal.md`, `docs-zh/plugins/terminal.md`
 - Check: `go test ./plugins/terminal`
 - Upstream changes: take upstream's changes to the terminal, shell integration and mirror, keeping this callback and the mirror's marker suppression; prefer upstream's API if it adds the same.
 
@@ -177,7 +177,7 @@ The native UI docs say Linux draws with Vulkan, the migration guide mentions the
 
 ## CI
 
-`ci.yml` runs the cross-platform builds and vets as a matrix (its `vet` job, one entry for Android's vet and one for other platforms), tests in shards (macOS in one job; Linux and Windows in core, tools and gui jobs, the tools' packages named by `TOOLS_PACKAGES`), and skips release pull requests (`release-please--*`), each job with a Go cache of its own scope (upstream's `.github/actions/setup-go`), and the framework's commands delegate to `go tool mygo`, web projects included. A few tests that only checked constants or logged numbers are gone or benchmarks (`BenchmarkValueFrameRetainedHeap`).
+`ci.yml` runs the cross-platform builds and vets as a matrix (its `vet` job, one entry for Android's vet and one for other platforms), tests in shards (macOS in one job; Linux and Windows in core, tools and gui jobs, the tools' packages named by `TOOLS_PACKAGES`), and skips release pull requests (`release-please--*`), each job with a Go cache of its own scope (upstream's `.github/actions/setup-go`), its `Modernize` step (`go fix -diff`) runs for every platform of the `vet` job but Android and other platforms, filtering the browsers' packages as the vet does, and the framework's commands delegate to `go tool mygo`, web projects included. The framework, onevra and mygomcp are kept `go fix`-clean too. A few tests that only checked constants or logged numbers are gone or benchmarks (`BenchmarkValueFrameRetainedHeap`).
 
 - Paths: `.github/workflows/ci.yml`, `.github/workflows/framework-phones.yml`, `.github/actions/setup-go/action.yml`, `framework/internal/cli/mygo.go`, `ui/api_bench_test.go`, `ui/layout_bench_test.go`, `internal/windows/apps_match_test.go`
 - Check: none
