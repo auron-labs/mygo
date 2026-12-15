@@ -177,9 +177,9 @@ The native UI docs say Linux draws with Vulkan, the migration guide mentions the
 
 ## CI
 
-`ci.yml` runs the cross-platform builds and vets as a matrix (its `vet` job, with Android's vet in the Linux one), each job with a Go cache of its own scope (upstream's `.github/actions/setup-go`), and the framework's commands delegate to `go tool mygo`, web projects included. A few tests that only checked constants or logged numbers are gone or benchmarks (`BenchmarkValueFrameRetainedHeap`).
+`ci.yml` runs the cross-platform builds and vets as a matrix (its `vet` job, one entry for Android's vet and one for other platforms), tests in shards (macOS in one job; Linux and Windows in core, tools and gui jobs, the tools' packages named by `TOOLS_PACKAGES`), and skips release pull requests (`release-please--*`), each job with a Go cache of its own scope (upstream's `.github/actions/setup-go`), and the framework's commands delegate to `go tool mygo`, web projects included. A few tests that only checked constants or logged numbers are gone or benchmarks (`BenchmarkValueFrameRetainedHeap`).
 
-- Paths: `.github/workflows/ci.yml`, `framework/internal/cli/mygo.go`, `ui/api_bench_test.go`, `ui/layout_bench_test.go`, `internal/windows/apps_match_test.go`
+- Paths: `.github/workflows/ci.yml`, `.github/workflows/framework-phones.yml`, `.github/actions/setup-go/action.yml`, `framework/internal/cli/mygo.go`, `ui/api_bench_test.go`, `ui/layout_bench_test.go`, `internal/windows/apps_match_test.go`
 - Check: none
 - Upstream changes: port upstream's changes to `ci.yml` onto the matrix (upstream's `build` job is the fork's `vet` job); take upstream's changes to these tests as they come.
 
@@ -230,3 +230,11 @@ An element's layer (a faded group, an effect, a blur or a `Cache`) whose content
 - Paths: `ui/effect.go` (`effectState.fleeting`, `paintEffect`), `ui/icon_frames_test.go`
 - Check: `go test -run 'TestIcon(InLayer)?KeepsItsMask' ./ui`
 - Upstream changes: take upstream's changes to layers and keep the redraw after frame-only masks; drop it if upstream redraws such layers itself.
+
+## macOS popover tests wait for the popover to open
+
+A click that the macOS GUI tests make on a flyout's popover waits until it has finished animating in (`popoverDidShow:`), as a click on it before reaches nothing. `macos-tests.sh` runs the whole macOS test suite.
+
+- Paths: `internal/darwin/popover.go` (`popoverOpened`), `internal/darwin/testhooks.go` (`TestPopoverOpening`), `internal/darwin/window.go`, `internal/e2e/hooks_darwin_test.go` (`waitOnScreen`), `macos-tests.sh`
+- Check: `MYGO_E2E=1 go test ./internal/e2e` on macOS
+- Upstream changes: prefer upstream's implementation where it makes the tests wait for the popover the same way; drop the local one then.
