@@ -237,11 +237,18 @@ func (l *Layout) appendSelection(dst []Rect, start, end int, on bool) []Rect {
 	}
 	out := dst
 	var buf [16]Rect
-	for li := range l.Lines {
+	firstLine := 0
+	if len(l.Lines) > 8 {
+		firstLine = sort.Search(len(l.Lines), func(i int) bool { return l.Lines[i].End >= start })
+	}
+	for li := firstLine; li < len(l.Lines); li++ {
 		line := &l.Lines[li]
+		if line.Start >= end {
+			break
+		}
 		// A range can include the newline at End, so keep that boundary's
 		// line even when none of its glyphs are selected.
-		if line.End < start || line.Start >= end {
+		if line.End < start {
 			continue
 		}
 		pieces := buf[:0]
