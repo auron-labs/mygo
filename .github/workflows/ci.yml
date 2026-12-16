@@ -6,10 +6,10 @@ on:
     paths-ignore:
       - "**/*.md"
       - LICENSE
+  # No paths-ignore: Markdown that the CLI embeds or tests read is not
+  # documentation, which the changes job below tells apart, skipping the
+  # jobs that build and test when documentation alone changed.
   pull_request:
-    paths-ignore:
-      - "**/*.md"
-      - LICENSE
   merge_group:
 
 permissions:
@@ -37,14 +37,16 @@ jobs:
   # What a pull request changes reaches of the phone and native jobs below,
   # which take the scarce macOS runners and emulators: those it does not
   # reach skip (.github/actions/changes.sh, which finds what each builds
-  # with go list). Pushes and merge queues run them all, and so do the jobs
-  # when this one fails.
+  # with go list). It also tells whether the change is documentation alone,
+  # which no job has anything to test of. Pushes and merge queues run them
+  # all, and so do the jobs when this one fails.
   changes:
     name: Changes
     if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
+      docs_only: ${{ steps.filter.outputs.docs_only }}
       mobile: ${{ steps.filter.outputs.mobile }}
       phone_modules: ${{ steps.filter.outputs.phone_modules }}
       native: ${{ steps.filter.outputs.native }}
@@ -68,9 +70,9 @@ jobs:
   test:
     name: ${{ matrix.name }}
     # Required checks: never skipped with the job they need, which only
-    # tells them what to leave out.
+    # tells them what to leave out, unless it found documentation alone.
     needs: changes
-    if: ${{ !cancelled() && !startsWith(github.head_ref, 'release-please--') }}
+    if: ${{ !cancelled() && !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -375,7 +377,8 @@ jobs:
   # tests: together they took the Linux job 15 minutes.
   vet:
     name: Vet for ${{ matrix.name }}
-    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
+    needs: changes
+    if: ${{ !cancelled() && !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -530,7 +533,8 @@ jobs:
   # the module and now and then never exits. Here it takes one.
   windows-arm64-sqlitecore:
     name: SQLite for Windows ARM64
-    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
+    needs: changes
+    if: ${{ !cancelled() && !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -580,9 +584,9 @@ jobs:
   windows-arm64:
     name: Windows ARM64
     # A required check, as the test job: without the module it fails,
-    # rather than being skipped.
-    needs: windows-arm64-sqlitecore
-    if: ${{ !cancelled() && !startsWith(github.head_ref, 'release-please--') }}
+    # rather than being skipped, unless only documentation changed.
+    needs: [changes, windows-arm64-sqlitecore]
+    if: ${{ !cancelled() && !startsWith(github.head_ref, 'release-please--') && needs.changes.outputs.docs_only != 'true' }}
     runs-on: windows-11-arm
     timeout-minutes: 30
     steps:
