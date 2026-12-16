@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/auron-labs/mygo/internal/i18nlink"
 	"github.com/auron-labs/mygo/internal/platform"
 	"github.com/auron-labs/mygo/internal/reactive"
 	"github.com/auron-labs/mygo/internal/scene"
@@ -883,7 +884,13 @@ func (e *engine) mount(view func()) {
 					shown.Dispose()
 				}
 			})
-			lang := reactive.NewMemo(c.Locale)
+			type langState struct {
+				locale  string
+				catalog uint64
+			}
+			lang := reactive.NewMemo(func() langState {
+				return langState{c.Locale(), i18nlink.CatalogVersion.Load()}
+			})
 			reactive.NewEffect(func() {
 				lang.Get()
 				if shown != nil && !e.langInBody {
