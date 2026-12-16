@@ -86,6 +86,20 @@ func (f *fingers) textClient() platform.TextInputClient {
 	return nil
 }
 
+// caretSelection returns the selection of the focused text input, for a
+// tap on its caret. A password's input method gets no client, so its
+// selection is read from the editor.
+func (f *fingers) caretSelection() (platform.TextRange, bool) {
+	if ed, ok := f.e.editor().(*textEdit); ok && ed.password {
+		a, b := ed.sel()
+		return platform.TextRange{Start: a, End: b}, true
+	}
+	if c := f.textClient(); c != nil {
+		return c.Selection().Range, true
+	}
+	return platform.TextRange{}, false
+}
+
 // contentClient is the client of a text input in the content's DIPs,
 // where fingers and the handles are, rather than the window's.
 type contentClient struct{ *clientEditor }
@@ -296,9 +310,7 @@ func (f *fingers) textDown() {
 	t := &f.tx
 	t.tapFocus, t.tapMenu, t.tapSel = f.e.focused, t.menu, platform.TextRange{}
 	if f.e.focused != 0 && f.e.n(f.e.focused).flags&flagTextInput != 0 {
-		if c := f.textClient(); c != nil {
-			t.tapSel = c.Selection().Range
-		}
+		t.tapSel, _ = f.caretSelection()
 	}
 	f.hideEditMenu()
 }
@@ -313,13 +325,12 @@ func (f *fingers) textTapped() {
 	if id == 0 || e.n(id).flags&flagTextInput == 0 {
 		return
 	}
-	c := f.textClient()
-	if c == nil {
+	sel, ok := f.caretSelection()
+	if !ok {
 		return
 	}
 	t.id, t.gen = id, e.n(id).gen
 	t.caretAt = f.now()
-	sel := c.Selection().Range
 	if id == t.tapFocus && !t.tapMenu && sel == t.tapSel && sel.Start == sel.End {
 		f.showEditMenu()
 	}

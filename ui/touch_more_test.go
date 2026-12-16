@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -230,6 +231,23 @@ func showEditMenu(t *testing.T, tt *Tester, p Point) {
 	}
 	if tt.h.touch.menu == nil {
 		t.Fatal("tapped twice on the caret: no menu")
+	}
+}
+
+// A password's input method has no client, yet its caret tapped again
+// shows the edit menu.
+func TestTouchEditMenuOnPassword(t *testing.T) {
+	value := NewSignal("")
+	tt := NewTester(func() {
+		Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			Box().Style(style.Height(100), style.NoShrink(true))
+			TextInput(value).Password(true).Style(style.Width(200))
+		})
+	}, 300, 300)
+	tt.SetClipboard("secret")
+	showEditMenu(t, tt, Point{20, 110})
+	if menu, _ := tt.EditMenu(); !slices.Contains(menu, "paste") {
+		t.Errorf("the menu of a password: %q, want paste", menu)
 	}
 }
 

@@ -238,3 +238,11 @@ A click that the macOS GUI tests make on a flyout's popover waits until it has f
 - Paths: `internal/darwin/popover.go` (`popoverOpened`), `internal/darwin/testhooks.go` (`TestPopoverOpening`), `internal/darwin/window.go`, `internal/e2e/hooks_darwin_test.go` (`waitOnScreen`), `macos-tests.sh`
 - Check: `MYGO_E2E=1 go test ./internal/e2e` on macOS
 - Upstream changes: prefer upstream's implementation where it makes the tests wait for the popover the same way; drop the local one then.
+
+## Paste on a password's caret
+
+A finger tapping the caret of a password input again shows the edit menu, as it does for other inputs. Upstream asks the input method's client for the selection, which passwords do not have.
+
+- Paths: `ui/touch_text.go` (`caretSelection`, `textDown`, `textTapped`), `ui/touch_more_test.go`
+- Check: `go test -run TestTouchEditMenuOnPassword ./ui`
+- Upstream changes: prefer upstream's implementation where the check passes; drop the local one then.
