@@ -764,7 +764,7 @@ type toucher interface {
 // not link it.
 type backSwiper interface {
 	edgeRTL() (rtl, ok bool)
-	stackMoves() bool
+	skipEdgeSwipe() bool
 	start()
 	to(x float32)
 	giveUp()
