@@ -244,15 +244,5 @@ func spanColor(t *ui.Theme, sp Span) s.Color {
 	if sp.Color.IsSet() {
 		return sp.Color
 	}
-	switch sp.Tone {
-	case BadgeAccent:
-		return t.Accent
-	case BadgeSuccess:
-		return t.Success
-	case BadgeWarning:
-		return t.Warning
-	case BadgeDanger:
-		return t.Danger
-	}
-	return t.TextMuted
+	return badgeTint(t, sp.Tone)
 }

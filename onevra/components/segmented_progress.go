@@ -81,5 +81,5 @@ func progressSegmentColor(t *ui.Theme, tone BadgeTone) s.Color {
 	if tone == BadgeNeutral {
 		return t.Accent
 	}
-	return progressToneColor(t, tone)
+	return badgeTint(t, tone)
 }

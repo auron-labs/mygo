@@ -53,28 +53,13 @@ func ProgressWith[V ui.FloatValue](value V, options ProgressOptions) ui.Element 
 		if tone == BadgeNeutral && best < 0 {
 			return t.Resolve(t.Accent)
 		}
-		return t.Resolve(progressToneColor(t, tone))
+		return t.Resolve(badgeTint(t, tone))
 	}, ui.Snappy)
 	e := ui.ProgressBar(read).Style(s.Width(s.Fill), s.Background(s.Palette.Border), s.TextColor(fill.Get))
 	if options.Height > 0 {
 		return e.Style(s.Height(options.Height), s.Radius(options.Height/2))
 	}
 	return e.Style(themed(func(t *ui.Theme) s.Attr { return s.Of(s.Height(t.Space(1.5)), s.Radius(t.Space(.75))) }))
-}
-
-// progressToneColor returns the solid color of a tone.
-func progressToneColor(t *ui.Theme, tone BadgeTone) s.Color {
-	switch tone {
-	case BadgeAccent:
-		return t.Accent
-	case BadgeSuccess:
-		return t.Success
-	case BadgeWarning:
-		return t.Warning
-	case BadgeDanger:
-		return t.Danger
-	}
-	return t.TextMuted
 }
 
 // floatReader returns a function reading a numeric value, as the bindings of
