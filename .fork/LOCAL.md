@@ -238,3 +238,11 @@ A click that the macOS GUI tests make on a flyout's popover waits until it has f
 - Paths: `internal/darwin/popover.go` (`popoverOpened`), `internal/darwin/testhooks.go` (`TestPopoverOpening`), `internal/darwin/window.go`, `internal/e2e/hooks_darwin_test.go` (`waitOnScreen`), `macos-tests.sh`
 - Check: `MYGO_E2E=1 go test ./internal/e2e` on macOS
 - Upstream changes: prefer upstream's implementation where it makes the tests wait for the popover the same way; drop the local one then.
+
+## Retail barcodes and the torch in the camera plugin
+
+`camera.Options.Formats` chooses the codes `OnCode` is told of (QR, EAN-13, EAN-8, UPC-A, UPC-E; QR alone by default), `Code.Format` says which was read, and `Camera.SetTorch` lights the torch (`errors.ErrUnsupported` without one). Apps scan products' boxes with it.
+
+- Paths: `plugins/camera/camera.go`, `plugins/camera/ios/CameraPlugin.swift`, `plugins/camera/android/CameraPlugin.kt`, `examples/mobile/main.go`, `docs/mobile/plugins.md`
+- Check: `GOOS=android GOARCH=arm64 CGO_ENABLED=1 go vet ./plugins/camera` (with the NDK's clang); manual, on a phone: `examples/mobile` reads an EAN-13 code and lights the torch.
+- Upstream changes: take upstream's changes to the camera and keep the formats and the torch; prefer upstream's API if it adds the same.
