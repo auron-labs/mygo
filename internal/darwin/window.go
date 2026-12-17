@@ -152,6 +152,7 @@ type window struct {
 	regionTracking        id
 
 	lastMouseDown id
+	mouseOrder    mouseOrder
 	dropped       []string         // DroppedFiles
 	downloads     map[id][2]string // WKDownload: URL and path
 	attention     int              // the request of FlashFrame
@@ -952,6 +953,7 @@ func (w *window) cleanup() {
 		inputRegionClosed(w)
 	}
 	w.forgetDrag()
+	w.mouseOrder.close()
 	release(w.ucc)
 	for _, j := range printJobs {
 		if j.w == w && j.cb != nil {
@@ -3285,6 +3287,7 @@ func registerWindowClasses() {
 			}),
 			method("webViewWebContentProcessDidTerminate:", func(self id, _ objc.SEL, web id) {
 				if w := b().windowFor(self); w != nil {
+					w.mouseOrder.clear()
 					w.h.RenderProcessGone("terminated")
 				}
 			}),
@@ -3382,7 +3385,9 @@ func (w *window) loadFailed(err id, fallback string) {
 // registerWebViewClass registers the web view's class, a subclass of
 // WKWebView, as WebKit is opened (openWebKit).
 func registerWebViewClass() {
-	classDef("MyGoWebView", "WKWebView", nil, append(append(webViewMethods(), contextMenuMethods()...), []objc.MethodDef{
+	methods := append(webViewMethods(), contextMenuMethods()...)
+	methods = append(methods, mouseOrderMethods()...)
+	methods = append(methods, []objc.MethodDef{
 		method("mouseDown:", func(self id, cmd objc.SEL, ev id) {
 			if w := theBackend.byWebView[self]; w != nil {
 				if w.host != nil {
@@ -3391,7 +3396,7 @@ func registerWebViewClass() {
 				// A web view's page drags the window it is in (StartDrag).
 				w.top().pressedLeft(ev)
 			}
-			sendSuper(self, "MyGoWebView", cmd, uintptr(ev))
+			mouseEventSuper(self, cmd, ev)
 		}),
 		// Files dropped on the page: the page gets File objects, the app
 		// their paths.
@@ -3401,5 +3406,6 @@ func registerWebViewClass() {
 			}
 			return byte(sendSuper(self, "MyGoWebView", cmd, uintptr(info))) != 0
 		}),
-	}...))
+	}...)
+	classDef("MyGoWebView", "WKWebView", nil, methods)
 }
