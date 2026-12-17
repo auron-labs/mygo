@@ -41,7 +41,9 @@ type Options struct {
 	// Front chooses the camera on the screen's side.
 	Front bool
 	// Formats are the kinds of code OnCode is told of. None means QR codes
-	// only.
+	// only. Reading barcodes without QR codes, the camera zooms in as far as
+	// a barcode needs to fill the view from where the lens focuses, which
+	// TakePhoto's photos show too.
 	Formats []Format
 	// OnCode, when set, is called on the main thread with each code that
 	// comes into the camera's view: once while it stays in view, as several
