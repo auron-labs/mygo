@@ -246,3 +246,10 @@ A click that the macOS GUI tests make on a flyout's popover waits until it has f
 - Paths: `plugins/camera/camera.go`, `plugins/camera/ios/CameraPlugin.swift`, `plugins/camera/android/CameraPlugin.kt`, `examples/mobile/main.go`, `docs/mobile/plugins.md`
 - Check: `GOOS=android GOARCH=arm64 CGO_ENABLED=1 go vet ./plugins/camera` (with the NDK's clang); manual, on a phone: `examples/mobile` reads an EAN-13 code and lights the torch.
 - Upstream changes: take upstream's changes to the camera and keep the formats and the torch; prefer upstream's API if it adds the same.
+## Paste on a password's caret
+
+A finger tapping the caret of a password input again shows the edit menu, as it does for other inputs. Upstream asks the input method's client for the selection, which passwords do not have.
+
+- Paths: `ui/touch_text.go` (`caretSelection`, `textDown`, `textTapped`), `ui/touch_more_test.go`
+- Check: `go test -run TestTouchEditMenuOnPassword ./ui`
+- Upstream changes: prefer upstream's implementation where the check passes; drop the local one then.
