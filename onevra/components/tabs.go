@@ -62,13 +62,27 @@ type TabsOptions struct {
 	// without choosing it, and, while it has the focus, from the menu key or
 	// Shift+F10.
 	Menu func(i int) func(m *ui.Menu)
+	// Fill stretches the tab list across its row and gives every tab an equal
+	// share of the width, centering its label and ellipsizing one that does
+	// not fit. The chosen tab's thumb or underline follows the stretched tabs.
+	Fill bool
+	// Radius, when above 0, gives the segmented track this corner radius in
+	// DIPs, and its thumb and tabs the same less the track's inset, in place of
+	// the theme's capsule. Other variants ignore it.
+	Radius float32
 }
+
+// tabsInset is the padding between a segmented track and its thumb.
+const tabsInset = 2
 
 // tabLook is what sets a variant's tabs apart: the tab's padding and the
 // corners of its face and focus ring.
 type tabLook struct {
 	padding s.Attr
 	radius  func(t *ui.Theme) float32
+	// tab is the corner radius of a tab's face, which is radius unless a
+	// segmented track is inset around it.
+	tab func(t *ui.Theme) float32
 }
 
 // TabsWith is Tabs configured by options.
@@ -76,6 +90,7 @@ func TabsWith(selected *ui.Signal[int], options TabsOptions, labels ...string) *
 	tabs := ui.TabsBase(selected)
 	list := tabs.List
 	look := tabLook{padding: s.Padding(8, 12), radius: func(t *ui.Theme) float32 { return t.Radius }}
+	look.tab = look.radius
 	switch options.Variant {
 	case TabsSegmented:
 		// FitRadii clamps any radius above half the height, so this makes the
@@ -83,7 +98,12 @@ func TabsWith(selected *ui.Signal[int], options TabsOptions, labels ...string) *
 		look = tabLook{padding: s.Padding(6, 12), radius: func(t *ui.Theme) float32 { return t.Space(20) }}
 		// The track is recessed from the page and the thumb raised from it, with
 		// a cast shadow: the same raised face a toolbar button uses.
-		list.Style(s.Padding(2), s.Gap(2), s.AlignSelf(s.Start), themed(func(t *ui.Theme) s.Attr {
+		look.tab = look.radius
+		if options.Radius > 0 {
+			look.radius = func(*ui.Theme) float32 { return options.Radius }
+			look.tab = func(*ui.Theme) float32 { return max(0, options.Radius-tabsInset) }
+		}
+		list.Style(s.Padding(tabsInset), s.Gap(2), s.AlignSelf(s.Start), themed(func(t *ui.Theme) s.Attr {
 			return s.Of(s.Radius(look.radius(t)), s.Background(toolbarTrack(t)))
 		}))
 	case TabsHighlight:
@@ -92,15 +112,25 @@ func TabsWith(selected *ui.Signal[int], options TabsOptions, labels ...string) *
 	default:
 		list.Style(s.Gap(4))
 	}
+	if options.Fill {
+		list.Style(s.AlignSelf(s.Stretch), s.Columns(s.Repeat(max(len(labels), 1), s.Fr(1))))
+	}
 	var items []ui.Element
 	list.Children(func() {
 		for i, label := range labels {
 			tab := tabs.Tab().Style(s.NoShrink(true), look.padding, s.TextColor(s.Palette.Text.Alpha(0.6)), s.Checked(s.TextColor(s.Palette.Text)),
-				themed(func(t *ui.Theme) s.Attr { return s.Radius(look.radius(t)) }))
+				themed(func(t *ui.Theme) s.Attr { return s.Radius(look.tab(t)) }))
+			if options.Fill {
+				tab.Style(s.NoShrink(false), s.MinWidth(0), s.Justify(s.Center))
+			}
 			tab.BaseStyle(s.Direction(s.Horizontal), s.Align(s.Center), s.Cursor(s.CursorDefault))
 			if options.Variant == TabsSegmented {
 				// The chosen label is heavier, like a macOS segmented control.
 				tab.Style(s.Checked(s.FontWeight(s.Semibold)))
+				// A coarse pointer takes the touch minimum for the whole track.
+				tab.Style(themed(func(*ui.Theme) s.Attr {
+					return s.MinHeight(max(0, TouchMin()-2*tabsInset))
+				}))
 			}
 			items = append(items, dimmed(tab))
 			tabContent(tab, i, label, options)
@@ -123,6 +153,9 @@ func TabsWith(selected *ui.Signal[int], options TabsOptions, labels ...string) *
 			thumb, _, _, shadow := toolbarFace(p.Theme())
 			box := slide.behind(p, active(), r)
 			radius := box.H / 2
+			if options.Radius > 0 {
+				radius = min(max(0, options.Radius-tabsInset), radius)
+			}
 			p.Shadow(box, radius, 0, 1, 2, 0, shadow)
 			p.Fill(box, thumb, radius)
 		})
@@ -156,7 +189,7 @@ func tabContent(tab ui.Element, i int, label string, options TabsOptions) {
 		if options.Leading != nil {
 			options.Leading(i, size)
 		}
-		Text(label).Style(s.SingleLine(true))
+		Text(label).Style(s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 		if options.Trailing != nil {
 			options.Trailing(i, size)
 		}

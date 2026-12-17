@@ -2,6 +2,7 @@ package components
 
 import (
 	"bytes"
+	"image/color"
 	"slices"
 	"testing"
 	"time"
@@ -372,5 +373,79 @@ func TestTabsHighlightBlock(t *testing.T) {
 		if !filled("Advanced") || filled("General") {
 			t.Fatalf("dark=%v: block did not reach the chosen tab", dark)
 		}
+	}
+}
+
+// With Fill the tabs share the container's width equally and the thumb
+// follows the chosen one.
+func TestTabsFill(t *testing.T) {
+	for _, variant := range []TabsVariant{TabsUnderline, TabsSegmented, TabsHighlight} {
+		selected := ui.NewSignal(0)
+		tt := ui.NewTester(func() {
+			ui.Column().Style(s.Width(s.Fill)).Children(func() {
+				TabsWith(selected, TabsOptions{Variant: variant, Fill: true, Radius: 10},
+					"One", "A much longer second label than the others", "3")
+			})
+		}, 300, 100)
+		tt.Frame()
+		listInfo, _ := tt.AccessByRole(ui.RoleTabList, "")
+		list := listInfo.Bounds
+		if list.W != 300 {
+			t.Fatalf("variant=%v: list width %v, want 300", variant, list.W)
+		}
+		var tabs []ui.AccessInfo
+		for _, a := range tt.AccessAll() {
+			if a.Role == ui.RoleTab {
+				tabs = append(tabs, a)
+			}
+		}
+		if len(tabs) != 3 {
+			t.Fatalf("variant=%v: %d tabs", variant, len(tabs))
+		}
+		inset := float32(0)
+		if variant == TabsSegmented {
+			inset = 2
+		}
+		gap := float32(4)
+		if variant != TabsUnderline {
+			gap = 2
+		}
+		want := (300 - 2*inset - 2*gap) / 3
+		for _, a := range tabs {
+			if d := a.Bounds.W - want; d < -1 || d > 1 {
+				t.Errorf("variant=%v: tab width %v, want %v", variant, a.Bounds.W, want)
+			}
+		}
+		if last := tabs[2].Bounds; last.X+last.W < 300-inset-1 {
+			t.Errorf("variant=%v: tabs end at %v, short of 300", variant, last.X+last.W)
+		}
+		if variant != TabsSegmented {
+			continue
+		}
+		selected.Set(2)
+		tt.Frame()
+		tt.Advance(tabsIndicatorDuration)
+		tt.Frame()
+		tt.Advance(tabsIndicatorDuration)
+		tt.Frame()
+		img := tt.Image()
+		y := int(list.Y + list.H - 5)
+		at := func(a ui.AccessInfo) color.RGBA { return img.RGBAAt(int(a.Bounds.X+a.Bounds.W/2), y) }
+		trackAt := at(tabs[0])
+		if at(tabs[2]) == trackAt {
+			t.Errorf("thumb not under the chosen last tab")
+		}
+		if at(tabs[1]) != trackAt {
+			t.Errorf("thumb still under the middle tab")
+		}
+	}
+}
+
+func TestTabsFillUntracked(t *testing.T) {
+	tt := ui.NewTester(func() {
+		TabsWith(ui.NewSignal(0), TabsOptions{Variant: TabsSegmented, Fill: true}, "A", "B")
+	}, 200, 60)
+	if got := tt.Untracked(); len(got) != 0 {
+		t.Fatalf("untracked reads: %v", got)
 	}
 }
