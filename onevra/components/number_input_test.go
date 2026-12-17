@@ -141,3 +141,50 @@ func TestNumberInputClampAndIsolation(t *testing.T) {
 		t.Fatal("state isolation")
 	}
 }
+
+func TestNumberInputSuffix(t *testing.T) {
+	value := ui.NewSignal(50.0)
+	var control *NumberInputControl
+	tt := ui.NewTester(func() {
+		control = NumberInput(value, 0, 100, 5, NumberInputOptions{Suffix: " %"}).Label("Opacity")
+	}, 300, 80)
+	text := func() string {
+		info, _ := tt.AccessNamed("Opacity")
+		return info.Value
+	}
+	if got := text(); got != "50 %" {
+		t.Fatalf("shown %q", got)
+	}
+	if err := tt.Click("Opacity Increase"); err != nil {
+		t.Fatal(err)
+	}
+	if got := value.Peek(); got != 55 || text() != "55 %" {
+		t.Fatalf("stepper: %v %q", got, text())
+	}
+	if err := tt.Click("Opacity"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(0, ui.KeyDown)
+	if got := value.Peek(); got != 50 || text() != "50 %" {
+		t.Fatalf("arrow: %v %q", got, text())
+	}
+	for _, c := range []struct {
+		typed string
+		want  float64
+	}{{"12%", 12}, {"30 %", 30}, {"40", 40}} {
+		typed, want := c.typed, c.want
+		control.input.SetTextSelection(0, 100)
+		tt.Frame()
+		tt.Type(typed)
+		if got := value.Peek(); got != want {
+			t.Fatalf("typed %q: %v", typed, got)
+		}
+	}
+	tt.Key(0, ui.KeyEnter)
+	if text() != "40 %" {
+		t.Fatalf("after enter %q", text())
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Fatal(u)
+	}
+}

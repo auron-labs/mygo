@@ -56,6 +56,11 @@ type NumberInputOptions struct {
 	LeadingIcon *ui.SVG
 	// HideStepper hides the right-hand up/down buttons, which are shown by default.
 	HideStepper bool
+	// Suffix is a unit written after the number in the text, such as "%", " px"
+	// or " s", shown while idle and while editing. Typed text may include it,
+	// with or without the space, and is read with it removed. It is part of the
+	// field's text, so it is not muted or protected from deletion.
+	Suffix string
 	// Keyboard, ReturnKey, Capitalize and Autofill describe the field to the
 	// on-screen keyboards of phones and tablets, as TextBox's same-named
 	// options do; zero values keep the defaults, except that Keyboard picks a
@@ -105,9 +110,10 @@ func numberInput(value *ui.Signal[float64], lo, hi, step float64, opts NumberInp
 		panic("components.NumberInput: finite value and ordered bounds, and positive finite step required")
 	}
 	clamp := func(v float64) float64 { return max(lo, min(hi, v)) }
-	format := func() string { return strconv.FormatFloat(value.Peek(), 'f', -1, 64) }
+	format := func() string { return strconv.FormatFloat(value.Peek(), 'f', -1, 64) + opts.Suffix }
+	unit := strings.TrimSpace(opts.Suffix)
 	n := &NumberInputControl{words: localized()}
-	text := ui.NewSignal(strconv.FormatFloat(clamp(value.Peek()), 'f', -1, 64))
+	text := ui.NewSignal(strconv.FormatFloat(clamp(value.Peek()), 'f', -1, 64) + opts.Suffix)
 	// shown is the value the text was made from, or that typing set; held
 	// says a scrub is under way from scrub.
 	var (
@@ -158,7 +164,7 @@ func numberInput(value *ui.Signal[float64], lo, hi, step float64, opts NumberInp
 				n.input = TextBox(text, leading)
 				n.input.Style(s.Width(s.Fill), s.MinWidth(0))
 				n.input.OnChange(func() {
-					if v, err := strconv.ParseFloat(strings.TrimSpace(text.Peek()), 64); err == nil && numberFinite(v) && v >= lo && v <= hi {
+					if v, err := strconv.ParseFloat(strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(text.Peek()), unit)), 64); err == nil && numberFinite(v) && v >= lo && v <= hi {
 						set(v)
 					}
 				})
