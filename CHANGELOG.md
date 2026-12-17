@@ -1,5 +1,87 @@
 # Changelog
 
+## [0.18.0](https://github.com/auron-labs/mygo/compare/v0.17.0...v0.18.0) (2026-12-17)
+
+
+### Features
+
+* **audio:** use a linear-phase Kaiser-sinc filter for both upsampling and downsampling ([23bad34](https://github.com/auron-labs/mygo/commit/23bad34eaffd5d778c68fe612f3e691c9ceb2db2))
+* **chart:** query indexed Y bounds for an X range ([f6ff745](https://github.com/auron-labs/mygo/commit/f6ff745d1acd4439bcdd3200c41f4153588f376a))
+* **editor:** add an option to ignore whitespace in diffs ([bca6c58](https://github.com/auron-labs/mygo/commit/bca6c5872adec3113e95b08f8801dfc35704bbf1))
+* **i18n:** support updating and removing catalog languages at runtime ([9feea46](https://github.com/auron-labs/mygo/commit/9feea465af640b381fd0118b01ab659b03cae817))
+* **markdown:** expose rendered headings for a table of contents ([50f6056](https://github.com/auron-labs/mygo/commit/50f6056220212b11671c8eb7fee924275d481f34))
+* **markdown:** let a view add menu actions for selected Markdown ([6a9da3f](https://github.com/auron-labs/mygo/commit/6a9da3f6fb2ab78e2a9b54367469a8f7b3d3ab4f))
+* **mobile:** report iOS's reserved regions and vertical bar edge (Context.Reserved) ([f335ad3](https://github.com/auron-labs/mygo/commit/f335ad3598c498df8de0fbad48c821573ec39cac))
+* **platform:** add initial linux/loong64 support ([fc3bbbd](https://github.com/auron-labs/mygo/commit/fc3bbbd887458917f78218cc5127f38be6995d8a))
+* **svg:** render SVG data URLs in image elements ([17ef92f](https://github.com/auron-labs/mygo/commit/17ef92f19ab78bb88238b043147659d5cc36bd05))
+* **transfer,ui:** support LocalOperations, OnDropOperation, and drag modifier sync ([bebdd73](https://github.com/auron-labs/mygo/commit/bebdd73ec55821da309439b8181535f25718b16d))
+* **ui,platform:** add ScrollbarStyle.MaxLengthRatio and system AlwaysShowScrollbars preference ([ce7b846](https://github.com/auron-labs/mygo/commit/ce7b846161255fd77ef63205c4aa383ab8c2a0e2))
+* **ui:** add Router.Reset to clear navigation history ([6e418ef](https://github.com/auron-labs/mygo/commit/6e418efe0fc6bf2a3277ea9f55f323a75b398156))
+* **ui:** let a router disable its edge swipe back ([4b2a241](https://github.com/auron-labs/mygo/commit/4b2a24137032df9e02f3ce45653683d5b88a38a5))
+* **ui:** let short scroll views and lists bounce on touch screens ([f8622d9](https://github.com/auron-labs/mygo/commit/f8622d9f8bdc3dd45b07244a58f35a6db46cfda0))
+* **ui:** support inline option panels in ComboboxBase ([9928454](https://github.com/auron-labs/mygo/commit/9928454653376fe12bccb764338affb27d40c2cb))
+* **window:** add WindowOptions.ContentProtection ([d63522f](https://github.com/auron-labs/mygo/commit/d63522f09de8990f41aa771c6df2665de4698bff))
+
+
+### Bug Fixes
+
+* **android:** complete TalkBack explore-by-touch, focus, and action handling in SurfaceWindow ([3f5ed71](https://github.com/auron-labs/mygo/commit/3f5ed710c793ce0f5b970c32094c9c206680d73c))
+* **audio:** reduce aliasing near Nyquist when resampling to 44.1 kHz ([8460ad8](https://github.com/auron-labs/mygo/commit/8460ad88030f4df4b62cb539f9865e519b804c53))
+* **automation:** match keys however JSON escapes them, as R&D ([3b21a02](https://github.com/auron-labs/mygo/commit/3b21a023a4ab81b7be143a4ada6e24ae06829cca))
+* **cli:** give apps named as Go's packages or starting with a digit a project that builds ([401cfa2](https://github.com/auron-labs/mygo/commit/401cfa20b3d5c8b3343e7018523ffa75e8d9c8e6))
+* **cli:** run the CLI in web projects of a local checkout, whose go.sum left it out ([de34695](https://github.com/auron-labs/mygo/commit/de34695afa140697e0d1e56c6cecdff32aeefa42))
+* **glass:** keep the shader compiler out of apps that never draw a group ([0480535](https://github.com/auron-labs/mygo/commit/0480535609ffb862d29a85a6fdfa12b1f1ff463b))
+* **gpu:** keep a gradient clip's strip a pixel across in another mask's place ([8d5a5e5](https://github.com/auron-labs/mygo/commit/8d5a5e57c95af97fba3097b721dad0508cdb9ab7))
+* **idlemem:** leave processes of an exited parent whose ID the app got alone on Windows ([d0da377](https://github.com/auron-labs/mygo/commit/d0da377bd1e20903a82437a02d3271928eeff271))
+* **ios:** follow the keyboard as it moves without a notification, as folding an iPhone Duo moves it ([889260e](https://github.com/auron-labs/mygo/commit/889260e668ff32d586898a29a92ea65ed5130078))
+* **ios:** refresh the content view's safe area when a large title shrinks ([90a0893](https://github.com/auron-labs/mygo/commit/90a0893960cf00a953482cdf19d1439ed9432737))
+* **ios:** retain the root title when SetStack arrives before ShowWindow ([1e4c9d7](https://github.com/auron-labs/mygo/commit/1e4c9d7335d6f398d4985ebb9f90a9f4437cdcc4))
+* **location, sensors:** end the native watch with the last Watch, not the first ([ef9a1e7](https://github.com/auron-labs/mygo/commit/ef9a1e7ce65020f4e7e235304bd27b2de8903caa))
+* **release:** publish mygo-cli even when optional plugin packages fail ([d307849](https://github.com/auron-labs/mygo/commit/d3078492cb7f15c09b6aa01a36d02c0e9981b4a5))
+* **shader:** compute results, indices and ranges as Go does ([129af77](https://github.com/auron-labs/mygo/commit/129af772535b5ecf733a183e12f8e6b2aea1ce95))
+* **terminal:** highlight both cells of a wide character at the end of a search match ([bec3a3f](https://github.com/auron-labs/mygo/commit/bec3a3f53ad0125d65bd068df80a89a4974d5da2))
+* **terminal:** keep the scroll bar showing where the desktop does ([95d5190](https://github.com/auron-labs/mygo/commit/95d51900a10b564a1ba87921d15a84852be44271))
+* **ui/editor:** cover a line's end hints in a selection going on past it ([4a64ad9](https://github.com/auron-labs/mygo/commit/4a64ad9c2fa2dedc7d79d34b2d6f79a4c7dc4107))
+* **ui/editor:** keep a diff line that exactly fills the wrap width on one row after a resize ([f06af4a](https://github.com/auron-labs/mygo/commit/f06af4a10bc55c96a641f21fd4a49652cc8ebcc6))
+* **ui/editor:** leave no changes marked once an edit among repeated lines is undone ([a70b343](https://github.com/auron-labs/mygo/commit/a70b3430dc7957c2aeb47edebfe7f224da0e37ff))
+* **ui/editor:** leave whitespace out of the highlights within lines when a diff ignores it ([86c6c6b](https://github.com/auron-labs/mygo/commit/86c6c6b5a2c5aaceb338df3f2fd9f51d3c4b9d2b))
+* **ui/editor:** use the window scale and zoom for the first layout ([128ca08](https://github.com/auron-labs/mygo/commit/128ca08e33bc294fb9ae0b7ebb7daac768611902))
+* **ui/markdown:** ask Options.Block again as a block changes for as much other text ([2a06df3](https://github.com/auron-labs/mygo/commit/2a06df3dd9298308c6dea87263daa7940e0c8dd3))
+* **ui/mobile:** keep a Zoomable smaller than its box in the middle ([db18df7](https://github.com/auron-labs/mygo/commit/db18df7c970c1204c8890b2f94cfaf45dbb60c26))
+* **ui/mobile:** let go of a Sheet or a Drawer closed while a finger drags it ([848dbfc](https://github.com/auron-labs/mygo/commit/848dbfc86a080ab34f594f0c8d18a550e623595a))
+* **ui/mobile:** scroll an ActionSheet's actions, and close it from the clear room over them ([d90a0a1](https://github.com/auron-labs/mygo/commit/d90a0a1dae00a4c4cb0562e79845e6a1e821d2ef))
+* **ui/mobile:** spin a Wheel with a mouse, whose press its items took ([04343fa](https://github.com/auron-labs/mygo/commit/04343fa33070634be5bcbd105ccf5a7371fc2724))
+* **ui/mobile:** turn a PageView's pages and a Switch right to left ([37d0745](https://github.com/auron-labs/mygo/commit/37d0745d96149f60085166fa8b91acba6aa5049d))
+* **ui:** drop rows, items and tabs where poses show them ([6e2f2f7](https://github.com/auron-labs/mygo/commit/6e2f2f712e9a39079b9a820955540a497c408d20))
+* **ui:** end an Errored's fallback once nothing reads the memo that panicked, or it computes the value it had ([7871433](https://github.com/auron-labs/mygo/commit/78714331a095b2acf00617c647753956c4f56218))
+* **ui:** follow the pointer in a RangeSlider, a Split and a table's header under poses ([ef6604b](https://github.com/auron-labs/mygo/commit/ef6604bbee0bf9cf54a9f132052c25798c9c26f9))
+* **ui:** leave pointer keys, printed as all they point to, out of automation and the inspector ([8269394](https://github.com/auron-labs/mygo/commit/8269394ce6749453e013a9ff207f865423251450))
+* **ui:** leave the lists Reconcile was given alone as their entries change ([f709956](https://github.com/auron-labs/mygo/commit/f709956a82dde8df2ddecaebd62518135012d338))
+* **ui:** let a slider keep touch drags inside a draggable row ([91b57fe](https://github.com/auron-labs/mygo/commit/91b57fe02493c2f24b4a496a5e6178abaf4b8660))
+* **ui:** let a split divider and a column edge keep touch drags inside a draggable ([834562a](https://github.com/auron-labs/mygo/commit/834562a9a49b9686a82bde4755258ace32e977fd))
+* **ui:** let window shortcuts pass through inert overlays ([6794ce1](https://github.com/auron-labs/mygo/commit/6794ce11e22d7d2e4b335b9644766f254e3313fa))
+* **ui:** move the hover, the press and the focus with a reparented element ([dbbd12a](https://github.com/auron-labs/mygo/commit/dbbd12a6290e7deefcb8fb32c2eca82cc5fdedb3))
+* **ui:** offer Paste when tapping a password's caret ([f9b6a1d](https://github.com/auron-labs/mygo/commit/f9b6a1db0f8f6217fd8d70f430e11be6e9ee49e0))
+* **ui:** put what a layer holds on the window's pixels at fractional scales ([676e035](https://github.com/auron-labs/mygo/commit/676e035b1e5142fbe4a6502372431c487e4bdaea))
+* **ui:** repaint dynamic children after a reentrant frame ([d6fcba5](https://github.com/auron-labs/mygo/commit/d6fcba5fab9273803ae4c9a7e7a9d9045a5bc3b7))
+* **ui:** repaint what a posed element holds when it moves ([78bf67c](https://github.com/auron-labs/mygo/commit/78bf67cae1fe267781075f963e39f7b1b9c91d1e))
+* **ui:** report no write for RangeCalendar's Months and ShortcutRecorder's Placeholder ([44b1b21](https://github.com/auron-labs/mygo/commit/44b1b21f661bb036a99ddb3acf0f79e0d2db5575))
+* **ui:** size a grid's tracks for an item spanning several once, as CSS does ([58f3af1](https://github.com/auron-labs/mygo/commit/58f3af1d8ecafe07ae1bdc4c6738bac923e1ef14))
+* **ui:** take presses and drags on scroll bars where poses show them ([2926f4b](https://github.com/auron-labs/mygo/commit/2926f4bd6dba42693c43453365cdfff5c77814c5))
+* **updater:** retry failed background installs and keep checkbox on close ([1e53e80](https://github.com/auron-labs/mygo/commit/1e53e8062aeeed33420f827d96988428f488028e))
+* **vec:** draw edges millions of pixels long without a panic or a freeze ([c2910de](https://github.com/auron-labs/mygo/commit/c2910dea31fffe04c1bb22997752bf488bd059b9))
+* **videoplayer:** keep calls in order, and those made before the video is ready ([8c4ba16](https://github.com/auron-labs/mygo/commit/8c4ba16b69897419ccf82a3618682a500a43904f))
+* **windows:** draw CJK menu labels in the face Windows links for them ([6c11716](https://github.com/auron-labs/mygo/commit/6c11716eb161e67fdb237d6eaf16c584a927b38c))
+
+
+### Performance Improvements
+
+* **editor:** reuse line break opportunities when resizing wrapped diffs ([b35d4a1](https://github.com/auron-labs/mygo/commit/b35d4a129d132a45316c8b77115342be135008ea))
+* **gl:** specialize class shaders and draw opaque fill cores unblended ([6d9e7d8](https://github.com/auron-labs/mygo/commit/6d9e7d831d453977fcec0667e2f83dc7a1ebc5bf))
+* **shader:** copy single call arguments directly ([70d27f6](https://github.com/auron-labs/mygo/commit/70d27f6784c856806ca19595aaef8386943663b2))
+* **shader:** copy uniform array elements directly into locals ([2061c80](https://github.com/auron-labs/mygo/commit/2061c80f4a5d71de2192ef08906cf1158c3d6e07))
+* **ui:** decouple Router from package init and fingers ([d052544](https://github.com/auron-labs/mygo/commit/d052544b6120b483d5b4c952ff692dcc95603063))
+
 ## [0.17.0](https://github.com/auron-labs/mygo/compare/v0.16.0...v0.17.0) (2026-12-15)
 
 
