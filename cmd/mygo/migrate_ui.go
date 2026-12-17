@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/auron-labs/mygo/internal/nativelib"
 	"github.com/auron-labs/mygo/internal/uimigrate"
 )
 
@@ -77,7 +78,22 @@ func migrateUI(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	results, err := uimigrate.Files(sources)
+	root, _ := nativelib.ModuleRoot(dir)
+	var module string
+	if root != "" {
+		data, err := os.ReadFile(filepath.Join(root, "go.mod"))
+		if err != nil {
+			return err
+		}
+		for line := range strings.SplitSeq(string(data), "\n") {
+			line, _, _ = strings.Cut(line, "//")
+			if fields := strings.Fields(line); len(fields) >= 2 && fields[0] == "module" {
+				module = strings.Trim(fields[1], `"`)
+				break
+			}
+		}
+	}
+	results, err := uimigrate.ModuleFiles(sources, root, module)
 	if err != nil {
 		return err
 	}
@@ -133,7 +149,7 @@ var oldModulePaths = []string{
 
 // oldModuleImport returns the first import of source from an old module, or "".
 func oldModuleImport(source []byte) string {
-	// uimigrate.Files has parsed every source already.
+	// uimigrate.ModuleFiles has parsed every source already.
 	f, err := parser.ParseFile(token.NewFileSet(), "", source, parser.ImportsOnly)
 	if err != nil {
 		return ""
