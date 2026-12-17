@@ -33,9 +33,38 @@ private final class PreviewView: UIView, AVCapturePhotoCaptureDelegate, AVCaptur
                 }
             }
             self.session.commitConfiguration()
+            // The session has chosen the camera's format by now, which resets its zoom.
+            if codes, !self.formats.contains("qr") { self.prepareForBarcodes(d) }
             DispatchQueue.global(qos: .userInitiated).async { self.session.startRunning() }
         }
     }
+
+    // prepareForBarcodes zooms in until a barcode fills the preview from where the lens focuses:
+    // the wide lens of recent iPhones focuses no closer than 20 cm or so, where a barcode at 1x is
+    // too small to read, and nearer it is a blur.
+    private func prepareForBarcodes(_ d: AVCaptureDevice) {
+        do {
+            try d.lockForConfiguration()
+        } catch {
+            NSLog("mygo: camera: cannot set up for barcodes: %@", error.localizedDescription)
+            return
+        }
+        defer { d.unlockForConfiguration() }
+        if d.isFocusModeSupported(.continuousAutoFocus) { d.focusMode = .continuousAutoFocus }
+        if d.isAutoFocusRangeRestrictionSupported { d.autoFocusRangeRestriction = .near }
+        // The nearest focus in millimeters, or -1 when the lens does not say.
+        let nearest = Double(d.minimumFocusDistance)
+        guard nearest > 0 else { return }
+        let size = CMVideoFormatDescriptionGetDimensions(d.activeFormat.formatDescription)
+        // The field of view is across the sensor's long side, which a portrait screen has upright.
+        let long = 2 * nearest * tan(Double(d.activeFormat.videoFieldOfView) * .pi / 360)
+        let across = long * Double(size.height) / Double(size.width)
+        d.videoZoomFactor = min(max(CGFloat(across / PreviewView.barcodeView), 1), d.maxAvailableVideoZoomFactor)
+    }
+
+    // barcodeView is the width in millimeters that shows across a portrait screen at the nearest
+    // focus: a small retail barcode, 30 mm wide, over 60% of it.
+    static let barcodeView = 50.0
 
     // typeOf is the metadata object read for each format. UPC-A is read as EAN-13, as iOS
     // reports it.
