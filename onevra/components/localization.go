@@ -77,6 +77,7 @@ type localization struct {
 	PinTab                    string
 	UnpinTab                  string
 	NewTab                    string
+	Details                   string
 	Weekdays                  [7]string
 
 	messages     l10n.Messages
@@ -155,6 +156,7 @@ func localized() localization {
 		{&words.PinTab, "pinTab"},
 		{&words.UnpinTab, "unpinTab"},
 		{&words.NewTab, "newTab"},
+		{&words.Details, "details"},
 	} {
 		*field.value = m.Text(field.key)
 	}

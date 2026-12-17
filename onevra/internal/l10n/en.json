@@ -359,5 +359,6 @@
   "closeTabsToRight": "Close tabs to the right",
   "pinTab": "Pin tab",
   "unpinTab": "Unpin tab",
-  "newTab": "New tab"
+  "newTab": "New tab",
+  "details": "Details"
 }

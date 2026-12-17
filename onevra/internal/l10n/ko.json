@@ -144,5 +144,6 @@
   "closeTabsToRight": "오른쪽 탭 닫기",
   "pinTab": "탭 고정",
   "unpinTab": "탭 고정 해제",
-  "newTab": "새 탭"
+  "newTab": "새 탭",
+  "details": "세부 정보"
 }

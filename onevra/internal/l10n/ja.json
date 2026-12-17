@@ -144,5 +144,6 @@
   "closeTabsToRight": "右側のタブを閉じる",
   "pinTab": "タブを固定",
   "unpinTab": "タブの固定を解除",
-  "newTab": "新しいタブ"
+  "newTab": "新しいタブ",
+  "details": "詳細"
 }

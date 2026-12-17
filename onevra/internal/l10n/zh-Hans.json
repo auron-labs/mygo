@@ -144,5 +144,6 @@
   "closeTabsToRight": "关闭右侧标签页",
   "pinTab": "固定标签页",
   "unpinTab": "取消固定标签页",
-  "newTab": "新建标签页"
+  "newTab": "新建标签页",
+  "details": "详细信息"
 }
