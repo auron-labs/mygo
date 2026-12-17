@@ -44,7 +44,6 @@ import (
 	"time"
 
 	"github.com/auron-labs/mygo"
-	"github.com/auron-labs/mygo/internal/update"
 	"github.com/auron-labs/mygo/plugins/updater/internal/frontend"
 )
 
@@ -700,7 +699,7 @@ func (u *updater) recheck(s *session, r *release) *release {
 	if err != nil || found == nil || s.ctx.Err() != nil {
 		return r
 	}
-	if update.Compare(found.version, r.version) > 0 {
+	if mygo.CompareUpdateVersions(found.version, r.version) > 0 {
 		r = found
 	}
 	u.checked(nil, r.version, true)
