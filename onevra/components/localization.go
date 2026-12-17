@@ -54,6 +54,29 @@ type localization struct {
 	CloseSettings             string
 	CloseToast                string
 	HoldDone                  string
+	Dismiss                   string
+	Copy                      string
+	Copied                    string
+	CopyAll                   string
+	FollowOutput              string
+	NoOutput                  string
+	PreviousPage              string
+	NextPage                  string
+	RowsPerPage               string
+	DropFiles                 string
+	BrowseFiles               string
+	EntryKey                  string
+	EntryValue                string
+	AddEntry                  string
+	NoEntries                 string
+	Filter                    string
+	NoMatches                 string
+	Clear                     string
+	CloseOtherTabs            string
+	CloseTabsToRight          string
+	PinTab                    string
+	UnpinTab                  string
+	NewTab                    string
 	Weekdays                  [7]string
 
 	messages     l10n.Messages
@@ -109,6 +132,29 @@ func localized() localization {
 		{&words.CloseSettings, "closeSettings"},
 		{&words.CloseToast, "closeToast"},
 		{&words.HoldDone, "holdDone"},
+		{&words.Dismiss, "dismiss"},
+		{&words.Copy, "copy"},
+		{&words.Copied, "copied"},
+		{&words.CopyAll, "copyAll"},
+		{&words.FollowOutput, "followOutput"},
+		{&words.NoOutput, "noOutput"},
+		{&words.PreviousPage, "previousPage"},
+		{&words.NextPage, "nextPage"},
+		{&words.RowsPerPage, "rowsPerPage"},
+		{&words.DropFiles, "dropFiles"},
+		{&words.BrowseFiles, "browseFiles"},
+		{&words.EntryKey, "entryKey"},
+		{&words.EntryValue, "entryValue"},
+		{&words.AddEntry, "addEntry"},
+		{&words.NoEntries, "noEntries"},
+		{&words.Filter, "filter"},
+		{&words.NoMatches, "noMatches"},
+		{&words.Clear, "clear"},
+		{&words.CloseOtherTabs, "closeOtherTabs"},
+		{&words.CloseTabsToRight, "closeTabsToRight"},
+		{&words.PinTab, "pinTab"},
+		{&words.UnpinTab, "unpinTab"},
+		{&words.NewTab, "newTab"},
 	} {
 		*field.value = m.Text(field.key)
 	}

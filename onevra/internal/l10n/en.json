@@ -295,5 +295,69 @@
         "type": "int"
       }
     }
-  }
+  },
+  "dismiss": "Dismiss",
+  "copy": "Copy",
+  "copied": "Copied",
+  "copyAll": "Copy all",
+  "followOutput": "Follow output",
+  "noOutput": "No output",
+  "previousPage": "Previous page",
+  "nextPage": "Next page",
+  "rowsPerPage": "Rows per page",
+  "pageRange": "{start}–{end} of {total}",
+  "@pageRange": {
+    "placeholders": {
+      "start": {
+        "type": "int"
+      },
+      "end": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "pageOf": "Page {page} of {pages}",
+  "@pageOf": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
+  "dropFiles": "Drop files here",
+  "browseFiles": "or click to browse",
+  "entryKey": "Key",
+  "entryValue": "Value",
+  "addEntry": "Add entry",
+  "noEntries": "No entries",
+  "removeEntry": "Remove {label}",
+  "@removeEntry": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "filter": "Filter",
+  "noMatches": "No matches",
+  "clear": "Clear",
+  "closeTab": "Close {label}",
+  "@closeTab": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "closeOtherTabs": "Close other tabs",
+  "closeTabsToRight": "Close tabs to the right",
+  "pinTab": "Pin tab",
+  "unpinTab": "Unpin tab",
+  "newTab": "New tab"
 }
