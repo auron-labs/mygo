@@ -44,7 +44,7 @@ func calendarMonth(d time.Time, delta int) time.Time {
 
 // calendarWithDay returns value on day, keeping its time of day and location.
 func calendarWithDay(value, day time.Time) time.Time {
-	return time.Date(day.Year(), day.Month(), day.Day(), value.Hour(), value.Minute(), value.Second(), value.Nanosecond(), value.Location())
+	return civilTime(day.Year(), day.Month(), day.Day(), value.Hour(), value.Minute(), value.Second(), value.Nanosecond(), value.Location())
 }
 
 type calendarView uint8

@@ -26,7 +26,7 @@ func (t *TimeControl) OnChange(fn func()) *TimeControl {
 // timePickerSet moves value to hour and minute, reporting whether it changed.
 func timePickerSet(value *ui.Signal[time.Time], hour, minute int) bool {
 	current := value.Peek()
-	next := time.Date(current.Year(), current.Month(), current.Day(), hour, minute, current.Second(), current.Nanosecond(), current.Location())
+	next := civilTime(current.Year(), current.Month(), current.Day(), hour, minute, current.Second(), current.Nanosecond(), current.Location())
 	if next.Equal(current) {
 		return false
 	}
@@ -42,7 +42,7 @@ func timePickerSet(value *ui.Signal[time.Time], hour, minute int) bool {
 // columns; Enter/Space activates it. Escape/outside press discards the draft.
 // Opening reveals the current hour and minute. External changes reset the draft.
 // Confirmation preserves the date, seconds, nanoseconds and location, subject to
-// time.Date's normalization of nonexistent/ambiguous local times at DST changes.
+// civilTime's resolution of nonexistent and ambiguous local times at DST changes.
 // Disable a parent before construction; Label names the trigger.
 func TimePicker(value *ui.Signal[time.Time]) *TimeControl {
 	if value == nil {
