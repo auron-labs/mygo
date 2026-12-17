@@ -271,3 +271,91 @@ func TestTextBoxMultilineType(t *testing.T) {
 		t.Errorf("typed %q", got)
 	}
 }
+
+func TestTextBoxClearable(t *testing.T) {
+	for _, multiline := range []bool{false, true} {
+		for _, buffered := range []bool{false, true} {
+			value := ui.NewSignal("")
+			var buffer *ui.TextBuffer
+			if buffered {
+				buffer = ui.NewTextBuffer("")
+			}
+			text := func() string {
+				if buffered {
+					return buffer.String()
+				}
+				return value.Peek()
+			}
+			changes := 0
+			options := ui.NewSignal(TextBoxOptions{Multiline: multiline, Clearable: true})
+			tt := textBoxTester(false, 300, 120, value, buffer, options, func(in *TextBoxControl) {
+				in.Label("Query").OnChange(func() { changes++ }).Trailing(func() { ui.Text("hint") }).Style(s.Width(240))
+			})
+			if tt.HasText("Clear") || !tt.HasText("hint") {
+				t.Fatal("empty field must show the trailing content, not the clear button")
+			}
+			tt.ClickAt(ui.Point{X: 20, Y: 15})
+			tt.Type("abc")
+			if !tt.HasText("Clear") || tt.HasText("hint") {
+				t.Fatal("clear button must replace the trailing content while there is text")
+			}
+			changes = 0
+			tt.SetFocused(true)
+			if err := tt.Click("Clear"); err != nil {
+				t.Fatal(err)
+			}
+			if text() != "" || changes != 1 {
+				t.Fatalf("clear left %q after %d changes", text(), changes)
+			}
+			if !tt.Focused("Query") {
+				t.Fatal("clearing lost the focus")
+			}
+			if tt.HasText("Clear") || !tt.HasText("hint") {
+				t.Fatal("trailing content must return once empty")
+			}
+			tt.Type("xy")
+			if text() != "xy" {
+				t.Fatalf("typing after clear: %q", text())
+			}
+			changes = 0
+			tt.Key(0, ui.KeyEscape)
+			if text() != "" || changes != 1 {
+				t.Fatalf("escape left %q after %d changes", text(), changes)
+			}
+			if got := tt.Untracked(); len(got) != 0 {
+				t.Fatalf("untracked reads: %v", got)
+			}
+		}
+	}
+}
+
+func TestTextBoxClearableEscapeWhenEmptyGoesOn(t *testing.T) {
+	value := ui.NewSignal("")
+	escaped := false
+	tt := ui.NewTester(func() {
+		ui.Box().Children(func() {
+			TextBox(value, TextBoxOptions{Clearable: true}).Label("Query").Style(s.Width(240))
+		}).OnKey(func(k ui.KeyEvent) bool { escaped = k.Key == ui.KeyEscape; return escaped })
+	}, 300, 60)
+	tt.ClickAt(ui.Point{X: 20, Y: 15})
+	tt.Key(0, ui.KeyEscape)
+	if !escaped {
+		t.Fatal("escape in an empty field must reach what holds it")
+	}
+	escaped = false
+	tt.Type("a")
+	tt.Key(0, ui.KeyEscape)
+	if escaped || value.Peek() != "" {
+		t.Fatalf("escape in a filled field must only clear it: escaped=%v value=%q", escaped, value.Peek())
+	}
+}
+
+func TestTextBoxClearableNotWhenReadOnly(t *testing.T) {
+	value := ui.NewSignal("kept")
+	tt := ui.NewTester(func() {
+		TextBox(value, TextBoxOptions{Clearable: true, ReadOnly: true}).Label("Query").Style(s.Width(240))
+	}, 300, 60)
+	if tt.HasText("Clear") {
+		t.Fatal("a read-only field shows no clear button")
+	}
+}

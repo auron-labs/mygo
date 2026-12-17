@@ -1,6 +1,9 @@
 package components
 
 import (
+	"math"
+
+	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
@@ -31,6 +34,13 @@ type TextBoxOptions struct {
 	Capitalize  ui.CapitalizeKind
 	Autofill    ui.AutofillKind
 	Autocorrect *bool
+	// Clearable shows a small X at the end of the field while it holds text:
+	// clicking it empties the field, runs OnChange and keeps the focus in the
+	// field. Escape in a non-empty field clears it too; in an empty one Escape
+	// goes on to what holds the field, as a popover or dialog. It has no effect
+	// on a read-only field. With Trailing, the button takes its place while the
+	// field holds text.
+	Clearable bool
 }
 
 // TextBoxControl exposes layout on Element and editing on the input, a
@@ -41,6 +51,12 @@ type TextBoxControl struct {
 	ui.Element
 	input *ui.TextInputElement
 	area  *ui.TextAreaElement
+
+	hasText  func() bool
+	slot     bool
+	tail     func()
+	tailMade *ui.Signal[int]
+	clear    func()
 }
 
 // Label supplies the accessible name of the input.
@@ -137,7 +153,7 @@ func TextBox(value *ui.Signal[string], options TextBoxOptions) *TextBoxControl {
 		t.input = ui.TextInputBase(value)
 		t.Element = t.input.Element
 	}
-	return styleTextBox(t, options)
+	return styleTextBox(t, options, func() bool { return value.Get() != "" })
 }
 
 // TextBoxBuffer creates a text input editing an application-owned buffer.
@@ -152,10 +168,12 @@ func TextBoxBuffer(value *ui.TextBuffer, options TextBoxOptions) *TextBoxControl
 		t.input = ui.TextInputBufferBase(value)
 		t.Element = t.input.Element
 	}
-	return styleTextBox(t, options)
+	return styleTextBox(t, options, func() bool { value.Edits(); return value.Len() > 0 })
 }
 
-func styleTextBox(t *TextBoxControl, options TextBoxOptions) *TextBoxControl {
+// styleTextBox applies options to t; hasText reports, tracked, whether the
+// field holds any text.
+func styleTextBox(t *TextBoxControl, options TextBoxOptions, hasText func() bool) *TextBoxControl {
 	if t.area != nil {
 		t.area.ReadOnly(options.ReadOnly)
 	} else {
@@ -172,8 +190,89 @@ func styleTextBox(t *TextBoxControl, options TextBoxOptions) *TextBoxControl {
 	if options.LeadingIcon != nil || options.LeadingText != "" {
 		t.Element.DrawOver(func(p *ui.Painter, r ui.Rect) { drawTextBoxLeading(p, r, options) })
 	}
+	t.hasText = hasText
+	if options.Clearable && !options.ReadOnly {
+		t.ensureSlot(true)
+	}
 	dimmed(t.Element)
 	return t
+}
+
+// Trailing builds content at the end of the field, such as a Kbd shortcut
+// hint, over padding the field grows to leave it room for one icon or a short
+// hint. With Clearable, the clear button takes its place while the field holds
+// text. Pointer presses on it do not focus the field, so make it a hint or its
+// own control.
+func (t *TextBoxControl) Trailing(content func()) *TextBoxControl {
+	t.tail = content
+	t.ensureSlot(false)
+	t.tailMade.Set(t.tailMade.Peek() + 1)
+	return t
+}
+
+// ensureSlot reserves room at the end of the field and puts over it the
+// clear button, when clearable, and the content Trailing gave.
+func (t *TextBoxControl) ensureSlot(clearable bool) {
+	if clearable {
+		t.clearable()
+	}
+	if t.slot {
+		return
+	}
+	t.slot = true
+	t.tailMade = ui.NewSignal(0)
+	t.Element.Style(themed(func(th *ui.Theme) s.Attr { return s.PaddingRight(th.Space(8)) }))
+	box := s.Of(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Right(0), s.Direction(s.Horizontal), s.Align(s.Center),
+		themed(func(th *ui.Theme) s.Attr { return s.PaddingRight(th.Space(1.5)) }))
+	if t.area != nil {
+		box = s.Of(box, s.Align(s.Start), themed(func(th *ui.Theme) s.Attr { return s.PaddingTop(th.Space(1.5)) }))
+	}
+	t.Element.Children(func() {
+		ui.Box().Style(box).KeepFocus().Children(func() {
+			ui.Dynamic(func() {
+				t.tailMade.Get()
+				switch {
+				case t.clear != nil && t.tail != nil:
+					ui.Show(t.hasText, t.clearButton, t.tail)
+				case t.clear != nil:
+					ui.Show(t.hasText, t.clearButton)
+				case t.tail != nil:
+					t.tail()
+				}
+			})
+		})
+	})
+}
+
+// clearButton is the X that empties the field.
+func (t *TextBoxControl) clearButton() {
+	IconButton(lucide.X(), localized().Clear, IconButtonCompact).OnClick(func() {
+		t.clear()
+		t.Element.Focus()
+	})
+}
+
+// clearable lets the user empty the field, by the X and by Escape.
+func (t *TextBoxControl) clearable() {
+	t.clear = func() {
+		if t.area != nil {
+			t.area.ReplaceText(0, math.MaxInt, "")
+		} else {
+			t.input.ReplaceText(0, math.MaxInt, "")
+		}
+	}
+	key := func(k ui.TextKey) bool {
+		if k.Key != ui.KeyEscape || k.Mods != 0 || !t.hasText() {
+			return false
+		}
+		t.clear()
+		return true
+	}
+	if t.area != nil {
+		t.area.OnTextKey(key)
+	} else {
+		t.input.OnTextKey(key)
+	}
 }
 
 // textBoxFace is the field's surface, border and padding, which reserves
