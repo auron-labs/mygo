@@ -55,7 +55,7 @@ A release is a tag of the Go module in a version line of the fork's own, which r
 
 - Paths: `.github/workflows/release.yml`, `release-please-config.json`, `.release-please-manifest.json`, `.goreleaser.yaml`, `CHANGELOG.md`, `framework/internal/generator/project.go` (`Version`)
 - Check: `goreleaser check`
-- Upstream changes: skip changes to the five workflows above, and take the rest of an upstream release commit (`mygo.Version`, the `package.json` versions, `bun.lock`). Port changes to `ci.yml`. Skip upstream's pinning of `go get`, `go run` and `go install` to `@v<mygo.Version>` (in `mygo init` and in the install passages of the docs and the website): that version is upstream's, which the fork's module does not tag, so they stay on `@latest`. Never push upstream's `v*` tags to origin: their commits declare upstream's module path, and Go resolves `@latest` to the highest release tag.
+- Upstream changes: skip changes to the five workflows above, and take the rest of an upstream release commit (`mygo.Version`, the `package.json` versions, `bun.lock`). Port changes to `ci.yml`. Skip upstream's pinning of `go get`, `go run` and `go install` to `@v<mygo.Version>` (in `mygo init` and in the install passages of the docs, the website and `packages/cli/README.md`): that version is upstream's, which the fork's module does not tag, so they stay on `@latest`. Never push upstream's `v*` tags to origin: their commits declare upstream's module path, and Go resolves `@latest` to the highest release tag.
 
 ## The web template runs the CLI as a Go tool
 
@@ -93,7 +93,7 @@ git show --binary --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(
 
 - Paths: `go.mod` and every Go import, `cmd/mygo` (the `-X github.com/auron-labs/mygo.production=1` flag), `packages/cli/index.js`, the Kotlin of `native/internal/roundtrip` and `plugins/sqlite/internal/sqlitecore`
 - Check: `git grep -nI 'egoist/mygo' -- ':!.fork'` lists only `/releases/` URLs, other repositories, the credit and the old paths `migrate-ui` recognises (`cmd/mygo/migrate_ui.go` and its test, which are never rewritten); `go build ./... && go test ./internal/nativegen`
-- Upstream changes: use the pipeline above instead of `upstream apply`'s plain cherry-pick; when `git apply --3way` leaves conflicts, resolve them on the rewritten text. Skip no part of an upstream change for this rule.
+- Upstream changes: use the pipeline above instead of `upstream apply`'s plain cherry-pick; when `git apply --3way` leaves conflicts, resolve them on the rewritten text. Apply changes to `cmd/mygo/migrate_ui.go` and its test by hand, as the rewritten patch does not match the old paths they keep. Skip no part of an upstream change for this rule.
 
 ## Fork-only trees
 
@@ -113,11 +113,11 @@ git show --binary --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(
 
 ## Terminal command events
 
-`terminal.Options.OnCommand` reports shell commands from OSC 133 C and D markers, with their command lines (`cmdline` or `cmdline_url`) and finish statuses, for local shells and `Conn` sources. The zsh shell integration emits the typed command line; when Powerlevel10k emits its own integration marks, the integration uses those and suppresses only its empty-prompt C/D pair. `Mirror`'s synthetic C and D row marks carry `aid=mygo-mirror`, which the tracker suppresses as command events while retaining their prompt-row semantics. `ShellStatus` and `OnShellStatus` (upstream's) read the same markers (idle or running, last exit code), and zsh's directory report (OSC 7) skips subshells, command substitutions and redirected output.
+`terminal.Options.OnCommand` reports shell commands from OSC 133 C and D markers, with their command lines (`cmdline` or `cmdline_url`) and finish statuses, for local shells and `Conn` sources. The zsh shell integration emits the typed command line; when Powerlevel10k emits its own integration marks, the integration uses those and suppresses only its empty-prompt C/D pair. `Mirror`'s synthetic C and D row marks carry `aid=mygo-mirror`, which the tracker suppresses as command events while retaining their prompt-row semantics. `ShellStatus` and `OnShellStatus` (upstream's) read the same markers, also when only `OnCommand` is set (idle or running, last exit code), and zsh's directory report (OSC 7) skips subshells, command substitutions and redirected output.
 
-- Paths: `plugins/terminal/terminal.go` (`Options.OnCommand`, `Options.OnShellStatus`, `events`, `write`, `fire`), `plugins/terminal/osc133.go` (`promptTracker`, `ShellStatus`), `plugins/terminal/shell_status_test.go`, `plugins/terminal/shell_integration.go`, `plugins/terminal/mirror.go`, their tests, `docs/plugins/terminal.md`, `docs-zh/plugins/terminal.md`
+- Paths: `plugins/terminal/terminal.go` (`Options.OnCommand`, `Options.OnShellStatus`, `events`, `write`, `fire`), `plugins/terminal/osc133.go` (`promptTracker`, `ShellStatus`, and the OSC 7501 of upstream's `OnProgramStatus`), `plugins/terminal/shell_status_test.go`, `plugins/terminal/shell_integration.go`, `plugins/terminal/mirror.go`, their tests, `docs/plugins/terminal.md`, `docs-zh/plugins/terminal.md`
 - Check: `go test ./plugins/terminal`
-- Upstream changes: take upstream's changes to the terminal, shell integration and mirror, keeping this callback and the mirror's marker suppression; prefer upstream's API if it adds the same.
+- Upstream changes: take upstream's changes to the terminal, shell integration and mirror, keeping this callback and the mirror's marker suppression; upstream's `promptTracker` is in `shell_integration.go`, so port its changes to `osc133.go`, whose OSC payloads are bounded by `maxOSCPayload` rather than 64 bytes; prefer upstream's API if it adds the same.
 
 ## `mygo vet` reports both checks
 
@@ -245,7 +245,8 @@ A click that the macOS GUI tests make on a flyout's popover waits until it has f
 
 - Paths: `plugins/camera/camera.go`, `plugins/camera/ios/CameraPlugin.swift`, `plugins/camera/android/CameraPlugin.kt`, `examples/mobile/main.go`, `docs/mobile/plugins.md`
 - Check: `GOOS=android GOARCH=arm64 CGO_ENABLED=1 go vet ./plugins/camera` (with the NDK's clang); manual, on a phone: `examples/mobile` reads an EAN-13 code and lights the torch.
-- Upstream changes: take upstream's changes to the camera and keep the formats and the torch; prefer upstream's API if it adds the same.
+- Upstream changes: take upstream's changes to the camera and keep the formats and the torch, with `Code.Format` set by `ReadCodes` too (`QR`); prefer upstream's API if it adds the same.
+
 ## Paste on a password's caret
 
 A finger tapping the caret of a password input again shows the edit menu, as it does for other inputs. Upstream asks the input method's client for the selection, which passwords do not have.
@@ -253,3 +254,11 @@ A finger tapping the caret of a password input again shows the edit menu, as it 
 - Paths: `ui/touch_text.go` (`caretSelection`, `textDown`, `textTapped`), `ui/touch_more_test.go`
 - Check: `go test -run TestTouchEditMenuOnPassword ./ui`
 - Upstream changes: prefer upstream's implementation where the check passes; drop the local one then.
+
+## Growing text is shaped again only at its end
+
+A text that grows at its end, as a reply streamed into a panel, keeps the lines before the last two of its last paragraph and shapes only the rest, on every platform, in any style and script but those read right to left. Streaming a long reply stays cheap.
+
+- Paths: `internal/text/layout.go` (`grownFrom`, `hasRTL`, `keptGlyphs`, `LayoutInto`, `LayoutFrom`, `populateLayout`), `ui/text.go` (`shape`), `internal/text/grow_test.go`, `ui/textgrow_bench_test.go`
+- Check: `go test -run Growing ./internal/text`
+- Upstream changes: upstream keeps lines on Windows alone, for paragraphs of one span (`stableLines`): skip changes to that and take its test cases; prefer upstream's implementation once it covers as much.
