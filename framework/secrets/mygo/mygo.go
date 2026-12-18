@@ -14,7 +14,7 @@ import (
 
 type platformSecrets interface {
 	Get(string) ([]byte, error)
-	Set(string, []byte) error
+	Set(string, []byte, ...mygoplatform.SecretOptions) error
 	Delete(string) error
 }
 
