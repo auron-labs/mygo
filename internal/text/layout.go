@@ -636,6 +636,10 @@ type System struct {
 	outGlyphs map[glyphKey]struct{}
 	outRuns   map[runKey]struct{}
 	outMasks  map[uint64]struct{}
+	// Unlike outGlyphs, these pixels survive MakeRoom, but only until
+	// the end of this frame.
+	retryGlyphs map[glyphKey]bitmap
+	retryBytes  int
 	// glyphsOut tells that the coverage atlas left out glyphs, rather than
 	// masks only (GlyphsLeftOut).
 	glyphsOut bool
@@ -821,6 +825,7 @@ func (s *System) Reuse() {
 	s.frame += liveLayoutFrames
 	s.MaskAtlas, s.ColorAtlas = newAtlases()
 	clear(s.glyphs)
+	s.clearRetryGlyphs()
 	s.clearFastGlyphs()
 	clear(s.runs)
 	clear(s.masks)
@@ -1035,6 +1040,7 @@ func (s *System) SetFontRendering(antialias, hinting, subpixels string) {
 		s.clearLayouts()
 		clear(s.marks)
 		clear(s.glyphs)
+		s.clearRetryGlyphs()
 		clear(s.places)
 		s.clearFastGlyphs()
 		clear(s.runs)
@@ -1240,6 +1246,7 @@ func (s *System) forgetAll(f fontForgetter) {
 	clear(s.marks)
 	clear(s.fonts)
 	clear(s.glyphs)
+	s.clearRetryGlyphs()
 	clear(s.places)
 	s.clearFastGlyphs()
 	clear(s.runs)
@@ -1261,6 +1268,7 @@ func (s *System) Forget() {
 func (s *System) EndFrame() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.clearRetryGlyphs()
 	for k, f := range s.recent {
 		// Windows take turns: a mask drawn again within a few frames is
 		// probably drawn by every frame of its window.
