@@ -11,7 +11,7 @@ func osc133(mark string) string { return "\x1b]133;" + mark + "\a" }
 func feedOSC133(p *promptTracker, parts ...string) []commandEvent {
 	var events []commandEvent
 	for _, part := range parts {
-		events = append(events, p.feed([]byte(part), nil)...)
+		events = append(events, p.feed([]byte(part), nil, nil)...)
 	}
 	return events
 }
@@ -108,7 +108,7 @@ func TestOSC133Commands(t *testing.T) {
 		var p promptTracker
 		var got []commandEvent
 		for i := range len(data) {
-			got = append(got, p.feed([]byte{data[i]}, nil)...)
+			got = append(got, p.feed([]byte{data[i]}, nil, nil)...)
 		}
 		want := []commandEvent{
 			{running: true, line: "echo hi"},
@@ -234,8 +234,8 @@ func TestOSC133Bounds(t *testing.T) {
 
 	t.Run("overlong prompt mark is ignored", func(t *testing.T) {
 		var p promptTracker
-		p.feed([]byte(osc133("C")), nil)
-		p.feed([]byte(osc133("A;"+strings.Repeat("x", maxOSCPayload))), nil)
+		p.feed([]byte(osc133("C")), nil, nil)
+		p.feed([]byte(osc133("A;"+strings.Repeat("x", maxOSCPayload))), nil, nil)
 		if p.atPrompt {
 			t.Fatal("overlong prompt mark was accepted")
 		}
@@ -244,12 +244,12 @@ func TestOSC133Bounds(t *testing.T) {
 	t.Run("the payload cap is exact", func(t *testing.T) {
 		payload := "A;" + strings.Repeat("x", maxOSCPayload-len("133;A;"))
 		var p promptTracker
-		p.feed([]byte(osc133(payload)), nil)
+		p.feed([]byte(osc133(payload)), nil, nil)
 		if !p.atPrompt {
 			t.Fatal("a payload at the cap was ignored")
 		}
 		p.atPrompt = false
-		p.feed([]byte(osc133(payload+"x")), nil)
+		p.feed([]byte(osc133(payload+"x")), nil, nil)
 		if p.atPrompt {
 			t.Fatal("a payload past the cap was accepted")
 		}

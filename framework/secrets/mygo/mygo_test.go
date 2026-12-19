@@ -35,7 +35,7 @@ func (f *fakePlatformSecrets) Get(key string) ([]byte, error) {
 	return value, nil
 }
 
-func (f *fakePlatformSecrets) Set(key string, value []byte) error {
+func (f *fakePlatformSecrets) Set(key string, value []byte, _ ...mygoplatform.SecretOptions) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.err != nil {

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // streamed returns the text of a reply streamed in steps of about 40
@@ -102,6 +103,39 @@ func TestLayoutGrowing(t *testing.T) {
 				t.Errorf("lines kept from step to step: %v in place, %v from the step before, want %v", ownedKept, sharedKept, c.kept)
 			}
 		})
+	}
+}
+
+// A paragraph of one span grows by tails of other scripts, punctuation and
+// emoji, each of which lays out as it does anew, whatever the line it is
+// laid out again from starts with.
+func TestLayoutGrowingByTails(t *testing.T) {
+	s := newSystem()
+	cases := []string{
+		strings.Repeat("订单状态为 pending 时，用户可以通过 App 修改收货地址和联系方式。", 6),
+		strings.Repeat("中文 hello ABC 说明 小组第1次提交。", 10),
+		"订单发货之前，用户可以在订单详情页面修改收货地址和联系方式。",
+		"Before dispatch you can change the shipping address on the order details page. ",
+		"订单状态为 pending 时，用户可以通过 App 修改收货地址和联系方式。",
+		"Hello 123 中文！测试 AV office 12.5% 中文，word-break test... ",
+		"a veryveryverylongwordwithnospaces and more text. ",
+	}
+	for _, width := range []float32{110, 237.5, 327, 791} {
+		for _, row := range cases {
+			p := Params{Text: strings.Repeat(row, 10), Width: width, Style: Style{Size: 16}}
+			var prev *Layout
+			for step, tail := range []string{"", row, row, " 123", "hello", " world", "中文标点，", "继续测试。", "  office", "！", "🙂", "é", " שלום"} {
+				p.Text += tail
+				p.Spans = EncodeSpans([]Span{{End: utf8.RuneCountInString(p.Text)}})
+				got := s.LayoutFrom(prev, p)
+				var want Layout
+				s.LayoutInto(&want, p)
+				if msg := layoutDiff(got, &want); msg != "" {
+					t.Fatalf("width %v, %.20q, step %d: %s", width, row, step, msg)
+				}
+				prev = got
+			}
+		}
 	}
 }
 

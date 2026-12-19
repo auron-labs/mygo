@@ -20,8 +20,14 @@
 //
 //	cam, err := camera.New(win, camera.Options{Formats: []camera.Format{camera.EAN13, camera.UPCA}, OnCode: ...})
 //
+// To read the QR codes in an image, a screenshot, a photo the user picked or
+// one pasted, on phones and on macOS, with no camera:
+//
+//	codes, err := camera.ReadCodes(ctx, png)
+//
 // The preview shows under the content, as a web view does. On desktops and in
-// browsers New reports errors.ErrUnsupported.
+// browsers New reports errors.ErrUnsupported; so does ReadCodes on Windows,
+// Linux and in browsers.
 package camera
 
 import (
@@ -66,7 +72,7 @@ const (
 	UPCE Format = "upce"
 )
 
-// Code is a code the camera saw.
+// Code is a code the camera saw, or a QR code ReadCodes read.
 type Code struct {
 	// Text is what the code holds: a barcode's digits, its check digit last.
 	Text string

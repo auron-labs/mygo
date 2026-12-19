@@ -43,8 +43,8 @@ type commandEvent struct {
 	exitCode int
 }
 
-// Track only OSC 133, across read boundaries. Other control strings are
-// opaque and OSC payloads are bounded; a TUI's text must not mark a prompt
+// Track OSC 133 and optionally OSC 7501 across read boundaries. Other
+// control strings are opaque and OSC payloads are bounded; a TUI's text must not mark a prompt
 // or a command.
 type promptTracker struct {
 	state    byte
@@ -57,6 +57,7 @@ type promptTracker struct {
 	// (A, N) that resume took, unlike running, which D ends.
 	inCommand bool
 	status    ShellStatus
+	programs  *programTracker
 }
 
 const (
@@ -70,25 +71,33 @@ const (
 
 // feed calls resume at the byte after a new prompt following a command.
 // A resume that returns false leaves the command pending.
-func (p *promptTracker) feed(data []byte, resume func(int) bool) []commandEvent {
+// query answers a program status query at its position in the stream.
+func (p *promptTracker) feed(data []byte, resume func(int) bool, query func(int)) []commandEvent {
 	var events []commandEvent
-	for i, b := range data {
+	for i := 0; i < len(data); i++ {
+		if p.state == trackNormal {
+			// Skip ordinary text up to the next escape, as win32InputMode does.
+			n := bytes.IndexByte(data[i:], 0x1b)
+			if n < 0 {
+				return events
+			}
+			i += n
+			p.state = trackEscape
+			continue
+		}
+		b := data[i]
 		if b == 0x18 || b == 0x1a { // CAN / SUB
 			p.state, p.length = trackNormal, 0
 			p.body = p.body[:0]
 			continue
 		}
 		switch p.state {
-		case trackNormal:
-			if b == 0x1b {
-				p.state = trackEscape
-			}
 		case trackEscape:
 			p.escape(b)
 		case trackOSC:
 			switch b {
 			case 7:
-				p.finish(&events, i+1, resume)
+				p.finish(&events, i+1, resume, query)
 				p.state = trackNormal
 			case 0x1b:
 				p.state = trackOSCEscape
@@ -100,7 +109,7 @@ func (p *promptTracker) feed(data []byte, resume func(int) bool) []commandEvent 
 			}
 		case trackOSCEscape:
 			if b == '\\' {
-				p.finish(&events, i+1, resume)
+				p.finish(&events, i+1, resume, query)
 				p.state = trackNormal
 			} else {
 				p.escape(b) // ESC aborted the previous OSC.
@@ -131,12 +140,33 @@ func (p *promptTracker) escape(b byte) {
 		p.atPrompt = false
 		p.inCommand = false
 		p.status = ShellStatus{}
+		if p.programs != nil {
+			clear(p.programs.records)
+			p.programs.dirty = true
+		}
 	case 0x1b:
 		p.state = trackEscape
 	}
 }
 
-func (p *promptTracker) finish(events *[]commandEvent, end int, resume func(int) bool) {
+func (p *promptTracker) finish(events *[]commandEvent, end int, resume func(int) bool, query func(int)) {
+	if p.programs != nil && bytes.HasPrefix(p.body, []byte(programPrefix)) {
+		// Count ESC ] and either BEL or the two bytes of ST.
+		size := len(p.body) + 3
+		if p.state == trackOSCEscape {
+			size++
+		}
+		if size > maxProgramSequence {
+			return
+		}
+		report := string(p.body[len(programPrefix):])
+		if report == "?" {
+			query(end)
+		} else {
+			p.programs.report(report)
+		}
+		return
+	}
 	overlong := p.length > maxOSCPayload
 	if len(p.body) < len("133;") || !bytes.Equal(p.body[:len("133;")], []byte("133;")) {
 		return
@@ -156,6 +186,9 @@ func (p *promptTracker) finish(events *[]commandEvent, end int, resume func(int)
 	}
 	switch mark[0] {
 	case 'A', 'N':
+		if mark[0] == 'A' && p.programs != nil {
+			p.programs.expire()
+		}
 		p.atPrompt = true
 		if p.inCommand && (resume == nil || resume(end)) {
 			p.inCommand = false
