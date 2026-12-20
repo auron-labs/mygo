@@ -324,6 +324,8 @@ type engine struct {
 	// focusVisible says the focus came from the keyboard.
 	focusVisible bool
 	pointer      Point
+	pressAt      Point
+	pressBy      PointerType
 	pointerIn    bool
 	mods         Modifiers
 	cursor       style.CursorShape
