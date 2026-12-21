@@ -35,6 +35,7 @@ import (
 	"github.com/auron-labs/mygo"
 	"github.com/auron-labs/mygo/internal/jsexpr"
 	"github.com/auron-labs/mygo/internal/wait"
+	"github.com/auron-labs/mygo/protocol"
 	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
@@ -190,7 +191,7 @@ func TestMain(m *testing.M) {
 	usePlugins(mux)
 	useBench(mux)
 	useSchemeStreams(mux)
-	if err := mygo.Protocol.Handle("app", mux); err != nil {
+	if err := protocol.Handle("app", mux); err != nil {
 		panic(err)
 	}
 	// Another scheme, so another origin than app:// (TestSchemeCORS).
@@ -213,7 +214,7 @@ func TestMain(m *testing.M) {
 		w.Header().Set("Content-Type", "text/javascript")
 		io.WriteString(w, `fetch("/data").then(r => r.text()).then(t => parent.postMessage("script, " + t, "*"), e => parent.postMessage("fetch failed: " + e, "*"))`)
 	})
-	if err := mygo.Protocol.Handle("assets", assets); err != nil {
+	if err := protocol.Handle("assets", assets); err != nil {
 		panic(err)
 	}
 	mygo.App.OnWindowAllClosed(func() {})
