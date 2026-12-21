@@ -102,7 +102,7 @@ touchscreens.
   Send.
 - **Theme:** `theme.Onevra` follows the system's text scale (iOS Dynamic Type,
   Android's font scale) and the system's dark mode. Apps with their own palette
-  can wrap it with `theme.Follow` the same way.
+  can call `theme.Follow` to apply the same preferences.
 - **`shells/plain`** on phones draws no header, caption buttons, or drag
   regions. MyGo's root keeps content inside the safe area and fills the
   system bars with the root's background.
