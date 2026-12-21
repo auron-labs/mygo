@@ -20,6 +20,29 @@ func TestPalettes(t *testing.T) {
 	}
 }
 
+func TestFollow(t *testing.T) {
+	base := LightPalette()
+	if got := Follow(LightPalette(), ui.Preferences{}); *got != *base {
+		t.Errorf("zero preferences changed the theme: %+v", got)
+	}
+	got := Follow(LightPalette(), ui.Preferences{TextScale: 1.5, HighContrast: true})
+	if got.FontSize != base.FontSize*1.5 {
+		t.Errorf("font size = %v, want %v", got.FontSize, base.FontSize*1.5)
+	}
+	if got.Border == base.Border || got.Border != base.Border.Mix(base.Text, 0.45) {
+		t.Errorf("border = %v, want %v", got.Border, base.Border.Mix(base.Text, 0.45))
+	}
+	if got.TextMuted == base.TextMuted || got.TextMuted != base.TextMuted.Mix(base.Text, 0.4) {
+		t.Errorf("muted text = %v, want %v", got.TextMuted, base.TextMuted.Mix(base.Text, 0.4))
+	}
+	if got.Focus.A != 255 {
+		t.Errorf("focus alpha = %v, want 255", got.Focus.A)
+	}
+	if got.Scrollbar != base.Scrollbar.Alpha(1.6) {
+		t.Errorf("scrollbar = %v, want %v", got.Scrollbar, base.Scrollbar.Alpha(1.6))
+	}
+}
+
 func TestApplyFollowsAppearance(t *testing.T) {
 	var c *ui.Context
 	tt := ui.NewTester(func() {
