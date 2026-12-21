@@ -184,6 +184,9 @@ type virtual[T any, K comparable] struct {
 	// wantH high, rather than the row (reveal).
 	wantPart     bool
 	wantY, wantH float32
+	// wantEnd says want is the last row, whichever it is as the rows are
+	// placed: rows added after ScrollToEnd included.
+	wantEnd bool
 	// wantFrames counts re-aims of a capped walk: while estimates stood
 	// in for measured rows, the want stays pending for the next layout.
 	wantFrames int
@@ -710,7 +713,7 @@ func (v *virtual[T, K]) landed() {
 // little scrolling as shows it.
 func (v *virtual[T, K]) show(i int, align style.Alignment) {
 	v.takeOver()
-	v.want, v.wantAlign, v.wantPart, v.wantFrames = i, align, false, 0
+	v.want, v.wantAlign, v.wantPart, v.wantFrames, v.wantEnd = i, align, false, 0, false
 	v.e.mark(v.id, dirtyWindow|dirtyPaint|dirtyAccess)
 }
 
@@ -1243,6 +1246,13 @@ func (v *virtual[T, K]) layout(full bool) {
 		v.anchor = 0
 	} else {
 		v.anchor = max(0, min(v.anchor, v.n-1))
+	}
+	if v.wantEnd {
+		// The end as the items are now, which may have grown since.
+		v.wantEnd = false
+		if v.want >= 0 && !v.wantPart {
+			v.want = v.n - 1
+		}
 	}
 	// Scrolled up past the anchor: the rows above, measured as they come,
 	// so that the rows in view move by as much as the wheel did.
