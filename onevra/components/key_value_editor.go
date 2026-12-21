@@ -137,7 +137,7 @@ func KeyValueEditor(items *ui.Signal[[]KeyValue], options KeyValueEditorOptions)
 					key.AutoFocus()
 				}
 				value := TextBox(r.value, TextBoxOptions{}).Label(valuePlaceholder).Placeholder(valuePlaceholder).OnChange(commit)
-				value.input.Password(func() bool {
+				value.Password(func() bool {
 					return options.Masked || options.Secret != nil && options.Secret(KeyValue{r.key.Get(), r.value.Get()})
 				})
 				value.Style(s.Grow(2), s.Basis(0), s.MinWidth(0))

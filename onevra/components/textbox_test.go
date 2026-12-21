@@ -350,6 +350,65 @@ func TestTextBoxClearableEscapeWhenEmptyGoesOn(t *testing.T) {
 	}
 }
 
+func TestTextBoxPassword(t *testing.T) {
+	for _, form := range []string{"function", "signal"} {
+		t.Run(form, func(t *testing.T) {
+			value := ui.NewSignal("secret")
+			reveal := ui.NewSignal(false)
+			hidden := ui.NewSignal(true)
+			tt := ui.NewTester(func() {
+				ui.Current().SetTheme(theme.LightPalette())
+				box := TextBox(value, TextBoxOptions{}).Label("Password")
+				if form == "function" {
+					box.Password(func() bool { return !reveal.Get() })
+				} else {
+					box.Password(hidden)
+				}
+			}, 300, 100)
+			field := func() ui.AccessInfo {
+				info, ok := tt.AccessNamed("Password")
+				if !ok {
+					t.Fatal("password field is missing from the access tree")
+				}
+				return info
+			}
+			toggle := func() {
+				if form == "function" {
+					reveal.Set(!reveal.Get())
+				} else {
+					hidden.Set(!hidden.Get())
+				}
+				tt.Frame()
+			}
+			if info := field(); !info.Password || info.Value != "" || value.Peek() != "secret" {
+				t.Fatalf("masked field reads %+v, value %q", info, value.Peek())
+			}
+			toggle()
+			if info := field(); info.Password || info.Value != "secret" || value.Peek() != "secret" {
+				t.Fatalf("revealed field reads %+v, value %q", info, value.Peek())
+			}
+			toggle()
+			if info := field(); !info.Password || info.Value != "" || value.Peek() != "secret" {
+				t.Fatalf("masked again field reads %+v, value %q", info, value.Peek())
+			}
+		})
+	}
+}
+
+func TestTextBoxPasswordConstantAndMultiline(t *testing.T) {
+	value := ui.NewSignal("secret")
+	tt := ui.NewTester(func() {
+		TextBox(value, TextBoxOptions{}).Label("Password").Password(true)
+		TextBox(value, TextBoxOptions{Multiline: true}).Label("Notes").Password(true)
+	}, 300, 200)
+	if info, ok := tt.AccessNamed("Password"); !ok || !info.Password || info.Value != "" {
+		t.Fatalf("constant true password field reads %+v", info)
+	}
+	if info, ok := tt.AccessNamed("Notes"); !ok || info.Password || info.Value != "secret" {
+		t.Fatalf("multiline field reads %+v", info)
+	}
+}
+
 func TestTextBoxClearableNotWhenReadOnly(t *testing.T) {
 	value := ui.NewSignal("kept")
 	tt := ui.NewTester(func() {
