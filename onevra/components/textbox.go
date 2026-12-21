@@ -102,11 +102,19 @@ func (t *TextBoxControl) OnSubmit(fn func()) *TextBoxControl {
 	return t
 }
 
-// Password hides the text of a single-line input while on is true. It does
-// nothing for a multiline input.
-func (t *TextBoxControl) Password(on bool) *TextBoxControl {
+// Password hides the text of a single-line input while v is true: it shows
+// bullets in place of the text and tells assistive technology it is a
+// password. It takes a bool, or a function, signal or memo giving one, and
+// follows its changes, as a field's show button shows the text again:
+//
+//	reveal := ui.NewSignal(false)
+//	TextBox(pw, TextBoxOptions{}).Password(func() bool { return !reveal.Get() })
+//	ui.Toggle(reveal, "Show password")
+//
+// It does nothing for a multiline input.
+func (t *TextBoxControl) Password[V ui.BoolValue](v V) *TextBoxControl {
 	if t.input != nil {
-		t.input.Password(on)
+		t.input.Password(v)
 	}
 	return t
 }
