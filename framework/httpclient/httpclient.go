@@ -3,8 +3,10 @@ package httpclient
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -20,6 +22,10 @@ const DefaultTimeout = 30 * time.Second
 // MaxRetryCount prevents an accidental retry configuration from stalling work.
 const MaxRetryCount = 5
 
+// MaxErrorBodyLimit is the largest error response body Options.ErrorBodyLimit
+// may capture.
+const MaxErrorBodyLimit = 1 << 20
+
 // Options are the shared settings for an outbound HTTP client.
 type Options struct {
 	BaseURL   string
@@ -28,6 +34,12 @@ type Options struct {
 	Transport http.RoundTripper
 	Logger    *slog.Logger
 	Retry     *RetryOptions
+
+	// ErrorBodyLimit is the maximum number of bytes of an unsuccessful
+	// response body kept on ResponseError.Body. Zero (the default) captures
+	// nothing; values above MaxErrorBodyLimit are capped at that size.
+	// Captured bodies are never included in ResponseError.Error() or logs.
+	ErrorBodyLimit int
 
 	// OnResponse, when set, is called synchronously for every HTTP response
 	// (success or failure, including 304), before any error is returned. It is
@@ -46,13 +58,16 @@ type RetryOptions struct {
 
 // Client adds framework defaults while preserving access to Resty.
 type Client struct {
-	resty      *resty.Client
-	download   *resty.Client
-	logger     *slog.Logger
-	onResponse func(ctx context.Context, info ResponseInfo)
+	resty          *resty.Client
+	download       *resty.Client
+	logger         *slog.Logger
+	onResponse     func(ctx context.Context, info ResponseInfo)
+	errorBodyLimit int
 }
 
-// ResponseError reports an unsuccessful HTTP status without exposing its body.
+// ResponseError reports an unsuccessful HTTP status. Error and the client's
+// logs never include the response body; callers opt in to capturing it with
+// Options.ErrorBodyLimit. Both requests and downloads fill Body when enabled.
 type ResponseError struct {
 	Operation  string
 	Method     string
@@ -62,10 +77,27 @@ type ResponseError struct {
 	RetryAfter time.Duration
 	// RateLimit holds the parsed rate-limit headers.
 	RateLimit RateLimit
+	// Body holds the start of the response body, up to
+	// Options.ErrorBodyLimit bytes. It is nil unless capture is enabled. Do
+	// not log it: error bodies may contain user data or secrets.
+	Body []byte
+	// BodyTruncated reports that the response body was longer than
+	// Options.ErrorBodyLimit and Body holds only its start.
+	BodyTruncated bool
 }
 
 func (e *ResponseError) Error() string {
 	return fmt.Sprintf("%s: %s %s returned HTTP %d", e.Operation, e.Method, e.Host, e.StatusCode)
+}
+
+// DecodeBody JSON-decodes the captured error body into v, such as a 422's
+// field errors or a 409's current revision. It returns an error when no body
+// was captured or when the body is not valid JSON (including when truncated).
+func (e *ResponseError) DecodeBody(v any) error {
+	if len(e.Body) == 0 {
+		return errors.New("httpclient: response error body is empty; enable capture with Options.ErrorBodyLimit")
+	}
+	return json.Unmarshal(e.Body, v)
 }
 
 type operationKey struct{}
@@ -80,6 +112,9 @@ func (discardLogger) Debugf(string, ...any) {}
 func New(options Options) (*Client, error) {
 	if options.Timeout < 0 {
 		return nil, errors.New("http client timeout must not be negative")
+	}
+	if options.ErrorBodyLimit < 0 {
+		return nil, errors.New("http client error body limit must not be negative")
 	}
 	if err := validateBaseURL(options.BaseURL); err != nil {
 		return nil, err
@@ -102,7 +137,13 @@ func New(options Options) (*Client, error) {
 	// timeout and retries do not apply; the caller's context bounds them.
 	downloadClient := newResty(options, 0, false)
 
-	client := &Client{resty: restyClient, download: downloadClient, logger: logger, onResponse: options.OnResponse}
+	client := &Client{
+		resty:          restyClient,
+		download:       downloadClient,
+		logger:         logger,
+		onResponse:     options.OnResponse,
+		errorBodyLimit: min(options.ErrorBodyLimit, MaxErrorBodyLimit),
+	}
 	restyClient.OnAfterResponse(client.afterResponse)
 	restyClient.OnError(client.afterError)
 	downloadClient.OnError(client.afterError)
@@ -170,7 +211,7 @@ func (c *Client) afterResponse(_ *resty.Client, response *resty.Response) error 
 		return nil
 	}
 
-	return &ResponseError{
+	responseError := &ResponseError{
 		Operation:  info.Operation,
 		Method:     info.Method,
 		Host:       info.Host,
@@ -178,6 +219,35 @@ func (c *Client) afterResponse(_ *resty.Client, response *resty.Response) error 
 		RetryAfter: info.RetryAfter,
 		RateLimit:  info.RateLimit,
 	}
+	if c.errorBodyLimit > 0 {
+		responseError.Body, responseError.BodyTruncated = c.captureErrorBody(response.Body())
+	}
+	return responseError
+}
+
+// captureErrorBody copies up to the client's error body limit, never aliasing
+// body, and reports whether the body was longer than the limit.
+func (c *Client) captureErrorBody(body []byte) ([]byte, bool) {
+	if c.errorBodyLimit <= 0 || len(body) == 0 {
+		return nil, false
+	}
+	if len(body) > c.errorBodyLimit {
+		return append([]byte(nil), body[:c.errorBodyLimit]...), true
+	}
+	return append([]byte(nil), body...), false
+}
+
+// readErrorBody captures an error body from a stream, reading at most one byte
+// past the limit to detect truncation.
+func (c *Client) readErrorBody(reader io.Reader) ([]byte, bool) {
+	if c.errorBodyLimit <= 0 {
+		return nil, false
+	}
+	data, err := io.ReadAll(io.LimitReader(reader, int64(c.errorBodyLimit)+1))
+	if err != nil {
+		return nil, false
+	}
+	return c.captureErrorBody(data)
 }
 
 func (c *Client) notify(ctx context.Context, info ResponseInfo) {

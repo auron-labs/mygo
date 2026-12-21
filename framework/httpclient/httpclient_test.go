@@ -111,6 +111,135 @@ func TestResponseErrorAndSafeMetric(t *testing.T) {
 	}
 }
 
+func TestErrorBodyCapture(t *testing.T) {
+	t.Parallel()
+
+	t.Run("default captures nothing", func(t *testing.T) {
+		t.Parallel()
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+			writer.Header().Set("Content-Type", "application/json")
+			writer.WriteHeader(http.StatusUnprocessableEntity)
+			_, _ = io.WriteString(writer, `{"message":"invalid"}`)
+		}))
+		t.Cleanup(server.Close)
+
+		client, err := New(Options{BaseURL: server.URL, Logger: slog.New(slog.DiscardHandler)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = client.Request(context.Background(), "widgets.update").Put("/widgets/42")
+		responseError, ok := errors.AsType[*ResponseError](err)
+		if !ok {
+			t.Fatalf("error = %v", err)
+		}
+		if responseError.Body != nil || responseError.BodyTruncated {
+			t.Fatalf("body = %q, truncated = %v", responseError.Body, responseError.BodyTruncated)
+		}
+		var decoded struct {
+			Message string `json:"message"`
+		}
+		if err := responseError.DecodeBody(&decoded); err == nil {
+			t.Fatal("DecodeBody succeeded without capture")
+		}
+	})
+
+	t.Run("captures and decodes without exposing in logs", func(t *testing.T) {
+		t.Parallel()
+		const responseBody = `{"message":"invalid widget","fields":{"name":"is required"}}`
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+			writer.Header().Set("Content-Type", "application/json")
+			writer.WriteHeader(http.StatusUnprocessableEntity)
+			_, _ = io.WriteString(writer, responseBody)
+		}))
+		t.Cleanup(server.Close)
+
+		var output bytes.Buffer
+		client, err := New(Options{
+			BaseURL:        server.URL,
+			Logger:         slog.New(slog.NewTextHandler(&output, nil)),
+			ErrorBodyLimit: 4096,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		response, err := client.Request(context.Background(), "widgets.update").Put("/widgets/42")
+		responseError, ok := errors.AsType[*ResponseError](err)
+		if !ok {
+			t.Fatalf("error = %v", err)
+		}
+		if string(responseError.Body) != responseBody || responseError.BodyTruncated {
+			t.Fatalf("body = %q, truncated = %v", responseError.Body, responseError.BodyTruncated)
+		}
+		if strings.Contains(err.Error(), "invalid widget") || strings.Contains(output.String(), "invalid widget") {
+			t.Fatalf("body leaked: log=%q error=%q", output.String(), err)
+		}
+
+		var decoded struct {
+			Message string            `json:"message"`
+			Fields  map[string]string `json:"fields"`
+		}
+		if err := responseError.DecodeBody(&decoded); err != nil {
+			t.Fatal(err)
+		}
+		if decoded.Message != "invalid widget" || decoded.Fields["name"] != "is required" {
+			t.Fatalf("decoded = %+v", decoded)
+		}
+
+		response.Body()[0] = '!'
+		if responseError.Body[0] == '!' {
+			t.Fatal("captured body aliases the response buffer")
+		}
+	})
+
+	t.Run("truncates over the limit", func(t *testing.T) {
+		t.Parallel()
+		const responseBody = `{"message":"a long error body"}`
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+			writer.WriteHeader(http.StatusConflict)
+			_, _ = io.WriteString(writer, responseBody)
+		}))
+		t.Cleanup(server.Close)
+
+		client, err := New(Options{
+			BaseURL:        server.URL,
+			Logger:         slog.New(slog.DiscardHandler),
+			ErrorBodyLimit: 10,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = client.Request(context.Background(), "widgets.update").Put("/widgets/42")
+		responseError, ok := errors.AsType[*ResponseError](err)
+		if !ok {
+			t.Fatalf("error = %v", err)
+		}
+		if string(responseError.Body) != responseBody[:10] || !responseError.BodyTruncated {
+			t.Fatalf("body = %q, truncated = %v", responseError.Body, responseError.BodyTruncated)
+		}
+		if strings.Contains(err.Error(), responseBody) {
+			t.Fatalf("body leaked in error: %v", err)
+		}
+		var decoded map[string]any
+		if err := responseError.DecodeBody(&decoded); err == nil {
+			t.Fatal("DecodeBody succeeded on a truncated body")
+		}
+	})
+
+	t.Run("caps the limit", func(t *testing.T) {
+		t.Parallel()
+		client, err := New(Options{
+			Logger:         slog.New(slog.DiscardHandler),
+			ErrorBodyLimit: 2 * MaxErrorBodyLimit,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if client.errorBodyLimit != MaxErrorBodyLimit {
+			t.Fatalf("error body limit = %d, want %d", client.errorBodyLimit, MaxErrorBodyLimit)
+		}
+	})
+}
+
 func TestSuppliedTransport(t *testing.T) {
 	t.Parallel()
 
@@ -150,6 +279,7 @@ func TestInvalidOptions(t *testing.T) {
 		{BaseURL: "example.test"},
 		{BaseURL: "ftp://example.test"},
 		{Timeout: -time.Second},
+		{ErrorBodyLimit: -1},
 		{Retry: &RetryOptions{}},
 		{Retry: &RetryOptions{Count: MaxRetryCount + 1}},
 		{Retry: &RetryOptions{Count: 1, WaitTime: time.Second, MaxWaitTime: time.Millisecond}},
