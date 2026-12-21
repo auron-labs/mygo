@@ -177,9 +177,16 @@ func Sheet(open *ui.Signal[bool], o SheetOptions, content func()) {
 							style.AlignSelf(style.Center), style.NoShrink(true), style.Top(8))
 						ui.Box().Style(style.Height(12), style.NoShrink(true))
 					}
-					// Clear of the home indicator, which it reaches down under.
+					// Clear of the home indicator, which it reaches down under,
+					// and of the part of the panel below the current detent.
 					ui.Column().Style(style.Dynamic(func() style.Attr {
-						return style.Of(style.Grow(1), style.Padding(0, 0, safe.Get().Bottom, 0))
+						hidden := float32(0)
+						if d := detent.Get(); d != closed {
+							if h := ui.Untrack(panel.Bounds).H; h > 0 {
+								hidden = rest(d) / 100 * h
+							}
+						}
+						return style.Of(style.Grow(1), style.Padding(0, 0, safe.Get().Bottom+hidden, 0))
 					})).Children(content)
 				})
 			})
