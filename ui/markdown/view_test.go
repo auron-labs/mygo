@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/auron-labs/mygo/internal/platform"
+	"github.com/auron-labs/mygo/internal/uihook"
 	"github.com/auron-labs/mygo/internal/wait"
 	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
@@ -83,7 +84,7 @@ func TestViewFootnoteDefinedTwice(t *testing.T) {
 
 // accessNamed returns the node of the tree of role named name.
 func accessNamed(tt *ui.Tester, role platform.AccessRole, name string) (platform.AccessNode, bool) {
-	for _, n := range tt.Access().Nodes {
+	for _, n := range uihook.AccessTree(tt).Nodes {
 		if n.Role == role && n.Label == name {
 			return n, true
 		}
@@ -665,7 +666,7 @@ func TestRevealedAtOnce(t *testing.T) {
 
 func checkBoxes(tt *ui.Tester) []platform.AccessNode {
 	var boxes []platform.AccessNode
-	for _, n := range tt.Access().Nodes {
+	for _, n := range uihook.AccessTree(tt).Nodes {
 		if n.Role == ui.RoleCheckBox {
 			boxes = append(boxes, n)
 		}

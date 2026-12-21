@@ -1,11 +1,9 @@
 package e2e
 
 import (
-	"strings"
 	"sync/atomic"
 
 	"github.com/auron-labs/mygo"
-	"github.com/auron-labs/mygo/internal/platform"
 	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
@@ -50,18 +48,6 @@ func onMain[T any](fn func() T) (v T) {
 // window's frames.
 func setOnMain[T any](s *ui.Signal[T], v T) {
 	mygo.RunOnMain(func() { s.Set(v) })
-}
-
-// keyShortcuts returns an Access function telling the keys, pairs of
-// modifiers and a key, that press the element (aria-keyshortcuts), as
-// menus write them.
-func keyShortcuts(keys ...any) func(n *platform.AccessNode) {
-	var s []string
-	for i := 0; i+1 < len(keys); i += 2 {
-		s = append(s, ui.ShortcutText(keys[i].(ui.Modifiers), keys[i+1].(ui.Key)))
-	}
-	all := strings.Join(s, " ")
-	return func(n *platform.AccessNode) { n.KeyShortcuts = all }
 }
 
 // webViewSlot shows the web view v holds, styled st, once it holds one:

@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/auron-labs/mygo"
-	"github.com/auron-labs/mygo/internal/platform"
 	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
@@ -25,7 +24,7 @@ func TestAccessDescribedByErrorMessageSearch(t *testing.T) {
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(20), style.Gap(10)).Draw(countFrames(&frames)).Children(func() {
 			hint := ui.Text("Titles only")
 			msg := ui.Text("Type a word")
-			ui.TextInput(query).Label("Find").Access(func(n *platform.AccessNode) { n.States |= platform.AccessSearch }).
+			ui.TextInput(query).Search().Label("Find").
 				DescribedBy(hint).Invalid(bad).ErrorMessage(msg)
 		})
 	}

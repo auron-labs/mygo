@@ -3,6 +3,7 @@ package editor
 import (
 	"testing"
 
+	"github.com/auron-labs/mygo/internal/uihook"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -23,7 +24,7 @@ func TestDiffSplitFindSearchesBothSides(t *testing.T) {
 	tt.Frame()
 	tt.Frame()
 	finds := 0
-	for _, n := range tt.Access().Nodes {
+	for _, n := range uihook.AccessTree(tt.Tester).Nodes {
 		if n.Role == ui.RoleGroup && n.Label == "Find" {
 			finds++
 		}
