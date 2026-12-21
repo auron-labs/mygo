@@ -256,10 +256,10 @@ var uiMethods = set(
 	"Second", "Select", "SelectColumns", "SelectMany", "Selectable", "Selected",
 	"SelectedColumns", "SelectedTexts", "Selecting", "SelectionColor", "SelectionTextColor",
 	"SetChanged", "SetTextSelection", "Shown", "Size", "Sort", "SortBy", "Step", "Style",
-	"TabStop", "TextClient", "TextInputClient", "TextRanges", "TextSelection", "Tooltip",
-	"TooltipAtPointer", "TooltipFollowsPointer", "TooltipPlacement", "TooltipTruncated",
-	"TrackLines", "TrackScroll", "Transitioning", "TruncateMiddle", "TruncateStart",
-	"Truncated", "TypeToEdit", "Unselectable", "Valid", "Validate", "Value",
+	"TabStop", "TextClient", "TextInputClient", "TextRanges", "TextSelection", "ToggleAt",
+	"Toggles", "Tooltip", "TooltipAtPointer", "TooltipFollowsPointer", "TooltipPlacement",
+	"TooltipTruncated", "TrackLines", "TrackScroll", "Transitioning", "TruncateMiddle",
+	"TruncateStart", "Truncated", "TypeToEdit", "Unselectable", "Valid", "Validate", "Value",
 	"VirtualColumns", "Visible", "WindowToLocal",
 )
 
