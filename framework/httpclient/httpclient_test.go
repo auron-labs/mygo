@@ -225,6 +225,36 @@ func TestErrorBodyCapture(t *testing.T) {
 		}
 	})
 
+	t.Run("refuses to decode a truncated body even when its prefix is valid JSON", func(t *testing.T) {
+		t.Parallel()
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+			writer.WriteHeader(http.StatusConflict)
+			_, _ = io.WriteString(writer, `null but longer than four bytes`)
+		}))
+		t.Cleanup(server.Close)
+
+		client, err := New(Options{
+			BaseURL:        server.URL,
+			Logger:         slog.New(slog.DiscardHandler),
+			ErrorBodyLimit: 4,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = client.Request(context.Background(), "widgets.update").Put("/widgets/42")
+		responseError, ok := errors.AsType[*ResponseError](err)
+		if !ok {
+			t.Fatalf("error = %v", err)
+		}
+		if string(responseError.Body) != "null" || !responseError.BodyTruncated {
+			t.Fatalf("body = %q, truncated = %v", responseError.Body, responseError.BodyTruncated)
+		}
+		var decoded any
+		if err := responseError.DecodeBody(&decoded); err == nil {
+			t.Fatal("DecodeBody succeeded on a truncated body")
+		}
+	})
+
 	t.Run("caps the limit", func(t *testing.T) {
 		t.Parallel()
 		client, err := New(Options{

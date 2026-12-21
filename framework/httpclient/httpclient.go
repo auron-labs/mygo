@@ -92,10 +92,13 @@ func (e *ResponseError) Error() string {
 
 // DecodeBody JSON-decodes the captured error body into v, such as a 422's
 // field errors or a 409's current revision. It returns an error when no body
-// was captured or when the body is not valid JSON (including when truncated).
+// was captured or when the body is truncated or not valid JSON.
 func (e *ResponseError) DecodeBody(v any) error {
 	if len(e.Body) == 0 {
 		return errors.New("httpclient: response error body is empty; enable capture with Options.ErrorBodyLimit")
+	}
+	if e.BodyTruncated {
+		return errors.New("httpclient: response error body was truncated; raise Options.ErrorBodyLimit")
 	}
 	return json.Unmarshal(e.Body, v)
 }
