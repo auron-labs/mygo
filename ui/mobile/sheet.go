@@ -113,6 +113,7 @@ func Sheet(open *ui.Signal[bool], o SheetOptions, content func()) {
 		}
 	}
 	safe := c.SafeArea()
+	size := c.Size()
 	ui.Show(shown, func() {
 		ui.Overlay(func() {
 			var panel ui.Element
@@ -181,10 +182,9 @@ func Sheet(open *ui.Signal[bool], o SheetOptions, content func()) {
 					// and of the part of the panel below the current detent.
 					ui.Column().Style(style.Dynamic(func() style.Attr {
 						hidden := float32(0)
-						if d := detent.Get(); d != closed {
-							if h := ui.Untrack(panel.Bounds).H; h > 0 {
-								hidden = rest(d) / 100 * h
-							}
+						if i := detent.Get(); i != closed {
+							ds := detents()
+							hidden = max(tall()-ds[min(i, len(ds)-1)], 0) * size.Get().Height
 						}
 						return style.Of(style.Grow(1), style.Padding(0, 0, safe.Get().Bottom+hidden, 0))
 					})).Children(content)

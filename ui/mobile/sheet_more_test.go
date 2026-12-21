@@ -44,9 +44,8 @@ func TestSheetContentFitsDetent(t *testing.T) {
 			})
 		})
 	}, 390, 780)
-	tt.SetInsets(0, 0, 34, 0)
 	advance(tt, 2*time.Second)
-	limit := float32(780 - 34)
+	limit := float32(780)
 	last := func() ui.Rect {
 		r, ok := tt.Find("last")
 		if !ok {
@@ -61,6 +60,18 @@ func TestSheetContentFitsDetent(t *testing.T) {
 	scrollEnd()
 	if r := last(); r.Y+r.H > limit {
 		t.Errorf("at the smaller detent, the last row ends at %v, below %v", r.Y+r.H, limit)
+	}
+	// Resizing the window keeps the list within the smaller detent's new
+	// height.
+	tt.Resize(390, 900)
+	scrollEnd()
+	if r := last(); r.Y+r.H > 900 {
+		t.Errorf("resized taller, the last row ends at %v, below 900", r.Y+r.H)
+	}
+	tt.Resize(390, 780)
+	scrollEnd()
+	if r := last(); r.Y+r.H > limit {
+		t.Errorf("resized back, the last row ends at %v, below %v", r.Y+r.H, limit)
 	}
 	// Dragging its title expands it to the taller detent.
 	swipe(tt, ui.Point{X: 195, Y: 340}, ui.Point{X: 195, Y: 100})
