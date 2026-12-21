@@ -4,17 +4,11 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"testing"
 
 	"github.com/auron-labs/mygo"
 	"github.com/auron-labs/mygo/apptest"
 	"github.com/auron-labs/mygo/ui"
 )
-
-// TestMain runs the tests inside the app, on the fake desktop.
-func TestMain(m *testing.M) {
-	os.Exit(apptest.Run(m))
-}
 
 // mail is a tiny mail app: its methods are the wiring the tests call, as
 // the app's menus, buttons and listeners would.
