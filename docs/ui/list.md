@@ -84,6 +84,30 @@ ui.List(results, key, row).Children(func() {
 })
 ```
 
+## Content above the rows
+
+`Leading(el)` puts an element above row 0 inside the list's scroll content:
+a large title, filter chips, a search field, or anything else that scrolls
+with the rows. The whole screen can then be one list, keeping its
+virtualisation and `EndReached`, rather than a `List` inside a `ScrollView`.
+`el` spans the list's width, keeps its own style, and stays shown when the
+list has no rows. The list starts at the top of `el`, and scrolling up past
+row 0 brings it back; section headers stay below it until it scrolls out of
+view. `el` does not scroll sideways with `RowWidth`.
+
+```go
+ui.List(messages, Message.Key, messageRow).
+	Leading(ui.Column().Style(s.Padding(16), s.Gap(8)).Children(func() {
+		ui.Text("Messages").Style(s.FontSize(28), s.FontWeight(s.Bold))
+		ui.Row().Style(s.Gap(8)).Children(func() {
+			ui.Button("All")
+			ui.Button("Unread")
+		})
+	})).
+	Header(func(m Message) bool { return m.IsDay }).
+	NearEnd(20).EndReached(loadMore)
+```
+
 ## Selection and keyboard
 
 A list choosing rows (`Select`, `SelectMany`) is one stop of Tab, with a focus

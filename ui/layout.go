@@ -695,6 +695,8 @@ func (e *engine) arrangeOneOutOfFlow(c nodeID, cs *cstyle, bl, bt, pw, ph, w, h 
 // rows, and tells them from children given it besides.
 type rowsOwner interface {
 	isRow(c nodeID) bool
+	// leadingNode returns the node of the list's leading element, or 0.
+	leadingNode() nodeID
 	// empty reports whether it has no rows to show, and laidEmpty
 	// whether it had none as its other children were last laid out.
 	empty() bool
@@ -719,7 +721,17 @@ func (e *engine) arrangeListExtras(id nodeID, w, h float32, rows rowsOwner) {
 	if empty && shows {
 		l, t, r, b := s.edges()
 		sx, sy := s.scrolls()
+		// The leading element lays itself out as part of the list's
+		// content, not as an empty-state child in the flow.
+		lead := rows.leadingNode()
+		hidden := lead != 0 && e.n(lead).flags&flagHidden == 0
+		if hidden {
+			e.n(lead).flags |= flagHidden
+		}
 		e.flex(id, s, max(w-l-r, 0), max(h-t-b, 0), true, sx, sy, l, t)
+		if hidden {
+			e.n(lead).flags &^= flagHidden
+		}
 	}
 	e.arrangeOutOfFlow(id, s, w, h, rtl, rows)
 }
