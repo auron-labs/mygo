@@ -152,15 +152,32 @@ func (s *Shell) phoneTopBar(mode topBarMode) {
 // and it hides while the keyboard covers it, as the system's bar does.
 func (s *Shell) phoneTabBar(tabs []Tab) {
 	safe := ui.Current().SafeArea()
-	bar := ui.Row().Key("tab-bar").Style(style.Width(style.Fill), style.NoShrink(true), style.Background(style.Palette.Surface),
+	colors := s.options.TabBar
+	background, selected, unselected := style.Palette.Surface, style.Palette.Accent, style.Palette.TextMuted
+	if colors.Background.IsSet() {
+		background = colors.Background
+	}
+	if colors.Selected.IsSet() {
+		selected = colors.Selected
+	}
+	if colors.Unselected.IsSet() {
+		unselected = colors.Unselected
+	}
+	barStyle := style.Of(
+		style.Width(style.Fill), style.NoShrink(true), style.Background(background),
 		style.Padding(func() style.Edges { return style.Pad(0, 0, safe.Get().Bottom, 0) }),
-		style.Margin(func() style.Edges { return style.Pad(0, 0, -safe.Get().Bottom, 0) })).Role(ui.RoleTabList)
+		style.Margin(func() style.Edges { return style.Pad(0, 0, -safe.Get().Bottom, 0) }),
+	)
+	if colors.TopBorder.IsSet() {
+		barStyle = style.Of(barStyle, style.BorderWidth(1, 0, 0, 0), style.BorderColor(colors.TopBorder))
+	}
+	bar := ui.Row().Key("tab-bar").Style(barStyle).Role(ui.RoleTabList)
 	bar.Hidden(func() bool { return safe.Get().Bottom > keyboardCoversBar })
 	bar.Children(func() {
 		for i, tab := range tabs {
-			color := style.Palette.TextMuted
+			color := unselected
 			if tab.Selected {
-				color = style.Palette.Accent
+				color = selected
 			}
 			item := ui.Column().Key(i).Style(style.Grow(1), style.Basis(0), style.Align(style.Center), style.Justify(style.Center), style.Gap(2),
 				themed(func(t *ui.Theme) style.Attr { return style.Height(max(52, t.Rem(3.5))) })).
