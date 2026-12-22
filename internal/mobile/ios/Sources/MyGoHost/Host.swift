@@ -1,6 +1,7 @@
 // The calls Go makes of the host (HostCalls), on the main thread.
 
 import UIKit
+import Darwin
 import WebKit
 import UserNotifications
 import UniformTypeIdentifiers
@@ -600,6 +601,28 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
         r.level = Double(d.batteryLevel)
         r.charging = d.batteryState == .charging || d.batteryState == .full
         r.lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        return r
+    }
+
+    func deviceInfo() -> DeviceInfoReply {
+        var r = DeviceInfoReply()
+        r.manufacturer = "Apple"
+        var model = ""
+        var info = utsname()
+        if uname(&info) == 0 {
+            model = withUnsafeBytes(of: info.machine) { raw in
+                guard let p = raw.baseAddress?.assumingMemoryBound(to: CChar.self) else { return "" }
+                return String(cString: p)
+            }
+        }
+        #if targetEnvironment(simulator)
+        if let id = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"], !id.isEmpty {
+            model = id
+        }
+        #endif
+        r.model = model
+        let d = UIDevice.current
+        r.name = d.name == d.model ? "" : d.name
         return r
     }
 

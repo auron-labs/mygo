@@ -35,9 +35,15 @@ func TestDeviceOnDesktop(t *testing.T) {
 		t.Errorf("Share = %v, want %v", err, errors.ErrUnsupported)
 	}
 
-	// A computer does not know its battery.
+	// A computer does not know its battery or what model of phone it is.
 	if b := Power.Battery(); b.Level != -1 || b.Charging || b.LowPower {
 		t.Errorf("Battery = %+v, want level -1", b)
+	}
+	if m := Device.Model(); m != "" {
+		t.Errorf("Device.Model = %q, want none", m)
+	}
+	if n := Device.Name(); n != "" {
+		t.Errorf("Device.Name = %q, want none", n)
 	}
 
 	// A window without a navigation bar takes no buttons.

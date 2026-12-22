@@ -205,6 +205,9 @@ var calls = []msg{
 	{name: "TogglePictureInPicture", doc: "moves Player's video into or out of picture in picture", args: []field{f("Player", "int")}},
 	{name: "PictureInPictureRestored", doc: "the app shows Player's video again: the system may finish restoring it", args: []field{f("Player", "int")}},
 	{name: "SetAppBadge", doc: "the count on the app's icon (iOS) or launcher (Android); zero clears it. Not shown unless the person allows badges", args: []field{f("Count", "int")}},
+	{name: "DeviceInfo", doc: "the device's model identifier, manufacturer and the name the user gave it", wait: true, reply: []field{
+		f("Model", "string"), f("Manufacturer", "string"), f("Name", "string"),
+	}},
 }
 
 // events go from the host to Go.

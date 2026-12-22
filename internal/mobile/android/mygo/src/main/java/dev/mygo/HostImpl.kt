@@ -935,6 +935,14 @@ object HostImpl : HostCalls {
         return r
     }
 
+    override fun deviceInfo(): DeviceInfoReply {
+        val r = DeviceInfoReply()
+        r.model = Build.MODEL
+        r.manufacturer = Build.MANUFACTURER
+        r.name = Settings.Global.getString(app.contentResolver, Settings.Global.DEVICE_NAME) ?: ""
+        return r
+    }
+
     /**
      * Gives the configuration of a's resources the night mode the app chose,
      * below Android 12, as AppCompat's setDefaultNightMode does there: the
