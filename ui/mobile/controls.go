@@ -6,11 +6,23 @@ import (
 	"github.com/auron-labs/mygo/ui"
 )
 
+// SwitchOptions configures a Switch.
+type SwitchOptions struct {
+	// OnColor is the switch's color when on. The zero value uses the look's
+	// own: the system green on Cupertino and the theme's accent on Material.
+	OnColor style.Color
+}
+
 // Switch shows a switch of the system's size and color, turning on: a
 // UISwitch on Cupertino, green when on, and Material's, whose knob grows
 // as it turns on, on Material: on at the end, the left right to left. A
-// tap turns it, with a light tap of the haptics.
-func Switch(on *ui.Signal[bool], label string) ui.Element {
+// tap turns it, with a light tap of the haptics. OnColor overrides the
+// color when it is on.
+func Switch(on *ui.Signal[bool], label string, options ...SwitchOptions) ui.Element {
+	var o SwitchOptions
+	if len(options) > 0 {
+		o = options[0]
+	}
 	c := ui.Current()
 	cupertino := Current() == Cupertino
 	w, h := float32(51), float32(31)
@@ -18,6 +30,9 @@ func Switch(on *ui.Signal[bool], label string) ui.Element {
 	if !cupertino {
 		w, h = 52, 32
 		onColor = style.Palette.Accent
+	}
+	if o.OnColor.IsSet() {
+		onColor = o.OnColor
 	}
 	sw := ui.Box().Style(style.Dynamic(func() style.Attr {
 		bg := style.Palette.Border

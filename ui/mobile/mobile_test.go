@@ -668,6 +668,11 @@ func TestPulledPastShowsNoGap(t *testing.T) {
 				ui.Box().Style(style.Width(style.Fill), style.Grow(1))
 			})
 		}, ui.Point{X: 200, Y: 650}, ui.Point{X: 200, Y: 0}, ui.Point{X: 6, Y: 797}, ui.Point{X: 200, Y: 700}},
+		{"sheet fit content", func(open *ui.Signal[bool]) {
+			Sheet(open, SheetOptions{FitContent: true, NoGrabber: true}, func() {
+				ui.Box().Style(style.Width(style.Fill), style.Height(200))
+			})
+		}, ui.Point{X: 200, Y: 700}, ui.Point{X: 200, Y: 100}, ui.Point{X: 6, Y: 797}, ui.Point{X: 200, Y: 700}},
 		{"drawer", func(open *ui.Signal[bool]) {
 			Drawer(open, DrawerOptions{Width: 200}, func() {})
 		}, ui.Point{X: 100, Y: 400}, ui.Point{X: 400, Y: 400}, ui.Point{X: 3, Y: 400}, ui.Point{X: 150, Y: 400}},
@@ -1058,6 +1063,52 @@ func TestSwitchRightToLeft(t *testing.T) {
 		}
 		if turned := knob("Bluetooth"); given != "right" || turned != "left" {
 			t.Errorf("%v around one given right to left: its knob is on the %s off and the %s on", want.d, given, turned)
+		}
+	}
+}
+
+// OnColor colors an on Switch on both looks, and without it each keeps
+// its own default: the system green on Cupertino and the theme's accent on
+// Material.
+func TestSwitchOnColor(t *testing.T) {
+	prev := Current()
+	defer SetLook(prev)
+
+	light := ui.LightTheme()
+	green := style.RGB(0x05, 0x96, 0x69)
+	for _, l := range []Look{Cupertino, Material} {
+		SetLook(l)
+		defaultColor := light.Accent
+		if l == Cupertino {
+			defaultColor = style.RGB(0x34, 0xC7, 0x59)
+		}
+		for _, tc := range []struct {
+			name    string
+			options []SwitchOptions
+			want    style.Color
+		}{
+			{"default", nil, defaultColor},
+			{"rgb", []SwitchOptions{{OnColor: green}}, green},
+			{"palette", []SwitchOptions{{OnColor: style.Palette.Success}}, light.Success},
+		} {
+			on := ui.NewSignal(true)
+			tt := ui.NewTester(func() {
+				ui.Current().SetTheme(ui.LightTheme())
+				ui.Row().Style(style.Width(style.Fill)).Children(func() {
+					Switch(on, "Wi-Fi", tc.options...)
+				})
+			}, 200, 100)
+			advance(tt, time.Second)
+			r, ok := tt.Find("Wi-Fi")
+			if !ok {
+				t.Fatalf("look %d %s: switch not found", l, tc.name)
+			}
+			// On, the knob is at the right: the left of the track shows its color.
+			got := tt.Image().RGBAAt(int(r.X+8), int(r.Y+r.H/2))
+			want := color.RGBA{R: tc.want.R, G: tc.want.G, B: tc.want.B, A: tc.want.A}
+			if got != want {
+				t.Errorf("look %d %s: track = %v, want %v", l, tc.name, got, want)
+			}
 		}
 	}
 }

@@ -122,6 +122,9 @@ or dismisses the sheet. On desktops, `PresentSheet` shows the child as a window
 
 For an overlay sheet drawn inside a single native UI view (works identically on
 desktops, browsers and in `ui.Tester`), use `mobile.Sheet` from `ui/mobile`.
+`SheetOptions.FitContent` makes it hug its content plus the bottom safe inset
+instead of resting at window-height detents, capped at `MaxDetent` of the
+window's height (0.9 by default), where its content scrolls.
 
 ## Fingers
 
