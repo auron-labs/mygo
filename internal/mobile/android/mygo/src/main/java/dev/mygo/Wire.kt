@@ -1452,6 +1452,18 @@ class SetAppBadgeCall(
     }
 }
 
+class DeviceInfoReply(
+    @JvmField var model: String = "",
+    @JvmField var manufacturer: String = "",
+    @JvmField var name: String = "",
+) {
+    fun encode(w: WireWriter) {
+        w.string(model)
+        w.string(manufacturer)
+        w.string(name)
+    }
+}
+
 /** The calls Go makes of the host, on the UI thread. */
 interface HostCalls {
     /** the app's bundle and the system's settings, asked once at start */
@@ -1615,6 +1627,8 @@ interface HostCalls {
     fun pictureInPictureRestored(c: PictureInPictureRestoredCall)
     /** the count on the app's icon (iOS) or launcher (Android); zero clears it. Not shown unless the person allows badges */
     fun setAppBadge(c: SetAppBadgeCall)
+    /** the device's model identifier, manufacturer and the name the user gave it */
+    fun deviceInfo(): DeviceInfoReply
 }
 
 /** Runs a call on h and encodes its reply, null for a call not waited for. */
@@ -1721,6 +1735,7 @@ fun dispatchCall(h: HostCalls, buf: ByteArray): ByteArray? {
         97 -> h.togglePictureInPicture(TogglePictureInPictureCall(r))
         98 -> h.pictureInPictureRestored(PictureInPictureRestoredCall(r))
         99 -> h.setAppBadge(SetAppBadgeCall(r))
+        100 -> { h.deviceInfo().encode(w); return w.toByteArray() }
     }
     return null
 }

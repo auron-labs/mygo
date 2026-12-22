@@ -111,6 +111,9 @@ touchscreens.
   screens, and while no tab is selected the shell shows the content as a
   pushed screen whose back button — and the system Back key — run `OnBack`.
   iOS's edge-swipe back needs the app's routing on `ui.Router`.
+  `ShellOptions.TabBar` colours the phone's bottom tab bar — background,
+  selected and unselected icons and labels, and an optional 1-DIP top border
+  — with unset colours keeping the theme's; desktops ignore it.
 
 Desktop-only on phones, or compact:
 

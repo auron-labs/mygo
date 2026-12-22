@@ -19,6 +19,51 @@ func device() (platform.DeviceBackend, bool) {
 	return d, ok
 }
 
+// DeviceModule reports the phone or tablet the app is running on. Use the
+// Device singleton.
+type DeviceModule struct{}
+
+// Device reports the device's model name and the name its user gave it. Both
+// are "" on desktops and in browsers.
+var Device = &DeviceModule{}
+
+// Model returns the device's model name, such as "Pixel 9" or "iPhone 16
+// Pro", or "" on desktops and in browsers. It needs no permission.
+//
+// Android has no public API for a device's marketing name: there Model is
+// the manufacturer and model the system reports, such as "Samsung
+// SM-S921B", or the model alone for Google and makers that include their
+// name in it.
+func (*DeviceModule) Model() string {
+	needsApp("Device.Model")
+	return onMainValue(func() string {
+		if d, ok := device(); ok {
+			return d.DeviceModel()
+		}
+		return ""
+	})
+}
+
+// Name returns the name the user gave this device, such as "Jane's iPhone",
+// or "" where the platform will not say, including on desktops and in
+// browsers. It needs no permission.
+//
+// On Android it is the device name in the system's settings. On iOS 16 and
+// later, Name is "" unless the app's provisioning profile has the
+// entitlement com.apple.developer.device-information.user-assigned-device-name:
+// the system then gives only the generic "iPhone" or "iPad". Enabling that
+// capability on the profile is enough, as signing the app already copies
+// the profile's entitlements into it.
+func (*DeviceModule) Name() string {
+	needsApp("Device.Name")
+	return onMainValue(func() string {
+		if d, ok := device(); ok {
+			return d.DeviceName()
+		}
+		return ""
+	})
+}
+
 // HapticsModule plays the feel of what happens on a phone's screen. Use the
 // Haptics singleton.
 type HapticsModule struct{}

@@ -1865,6 +1865,11 @@ type DeviceBackend interface {
 	SaveFile(path, name string, done func(saved string, err error))
 	// Battery tells the state of the battery.
 	Battery() BatteryStatus
+	// DeviceModel is the device's human-readable model name, such as
+	// "Pixel 9" or "iPhone 16 Pro".
+	DeviceModel() string
+	// DeviceName is the name the user gave the device, or "".
+	DeviceName() string
 	// SetBarItems sets the buttons at the end of w's navigation bar.
 	SetBarItems(w Window, items []BarItem)
 }

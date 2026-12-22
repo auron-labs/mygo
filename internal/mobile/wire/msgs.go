@@ -103,6 +103,7 @@ const (
 	CallTogglePictureInPicture   = 97
 	CallPictureInPictureRestored = 98
 	CallSetAppBadge              = 99
+	CallDeviceInfo               = 100
 )
 
 // Numbers of events.
@@ -2066,6 +2067,29 @@ func (m *SetAppBadge) Encode(w *Writer) {
 
 // Wait reports whether the caller waits for the host to run it.
 func (*SetAppBadge) Wait() bool { return false }
+
+// DeviceInfo is the device's model identifier, manufacturer and the name the user gave it.
+type DeviceInfo struct {
+}
+
+func (m *DeviceInfo) Encode(w *Writer) {
+	w.Uvarint(CallDeviceInfo)
+}
+
+// Wait reports whether the caller waits for the host to run it.
+func (*DeviceInfo) Wait() bool { return true }
+
+type DeviceInfoReply struct {
+	Model        string
+	Manufacturer string
+	Name         string
+}
+
+func (m *DeviceInfoReply) Decode(r *Reader) {
+	m.Model = r.String()
+	m.Manufacturer = r.String()
+	m.Name = r.String()
+}
 
 // ReadyEvent is the app finished launching.
 type ReadyEvent struct {
