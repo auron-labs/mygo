@@ -804,19 +804,51 @@ func (t *Tester) Type(s string) {
 	t.Frame()
 }
 
-// Focus gives the focus to the element labeled or showing s.
+// Focus gives the focus to the element labeled or showing s, or to the
+// one around it that takes it. Of several matches, it prefers the first
+// whose focus target is a text input, then the first that takes the
+// focus and does not merely hold another match, in Find's order.
 func (t *Tester) Focus(s string) error {
-	id := t.find(s)
-	if id == 0 {
+	ids := t.findAll(s)
+	if len(ids) == 0 {
 		return fmt.Errorf("ui: no element labeled %q", s)
 	}
-	for id != 0 && t.e.n(id).flags&(flagFocusable|flagTextInput) == 0 {
-		id = t.e.n(id).parent
+	e := t.e
+	var targets []nodeID
+	for _, id := range ids {
+		for id != 0 && e.n(id).flags&(flagFocusable|flagTextInput) == 0 {
+			id = e.n(id).parent
+		}
+		if id == 0 {
+			continue
+		}
+		if e.n(id).flags&flagTextInput != 0 {
+			e.setFocus(id, true)
+			t.Frame()
+			return nil
+		}
+		targets = append(targets, id)
 	}
-	if id == 0 {
+	var focusable nodeID
+	for i, id := range targets {
+		// A focusable container that also names another match, as a Router
+		// page titled like its button, gives way to the match inside it.
+		holds := false
+		for _, later := range targets[i+1:] {
+			if later != id && e.inside(later, id) {
+				holds = true
+				break
+			}
+		}
+		if !holds {
+			focusable = id
+			break
+		}
+	}
+	if focusable == 0 {
 		return fmt.Errorf("ui: %q does not take the focus", s)
 	}
-	t.e.setFocus(id, true)
+	e.setFocus(focusable, true)
 	t.Frame()
 	return nil
 }
