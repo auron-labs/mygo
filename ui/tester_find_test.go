@@ -2,6 +2,7 @@ package ui
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -196,4 +197,66 @@ func shownTexts(tt *Tester) []string {
 		walk(l.root)
 	}
 	return out
+}
+
+// Focus takes the field named by its placeholder, not the text label
+// showing the same words first, and prefers a text input among matches.
+func TestTesterFocusPrefersTextInput(t *testing.T) {
+	v := NewSignal("")
+	tt := NewTester(func() {
+		Column().Children(func() {
+			Text("Username")
+			TextInput(v).Placeholder("Username")
+		})
+	}, 390, 400)
+	if err := tt.Focus("Username"); err != nil {
+		t.Fatal(err)
+	}
+	if !tt.Focused("Username") || tt.e.focused == 0 || tt.e.n(tt.e.focused).flags&flagTextInput == 0 {
+		t.Error("Focus did not focus the text input")
+	}
+
+	tt2 := NewTester(func() {
+		Column().Children(func() {
+			Button("Search")
+			TextInput(NewSignal("")).Placeholder("Search")
+		})
+	}, 390, 400)
+	if err := tt2.Focus("Search"); err != nil {
+		t.Fatal(err)
+	}
+	if tt2.e.focused == 0 || tt2.e.n(tt2.e.focused).flags&flagTextInput == 0 {
+		t.Error("Focus chose a button over a text input")
+	}
+}
+
+// Focus takes the first match that takes the focus when no match is a
+// text input, skipping matches that take none.
+func TestTesterFocusPicksFocusableMatch(t *testing.T) {
+	tt := NewTester(func() {
+		Column().Children(func() {
+			Text("Sign in")
+			Button("Sign in").OnClick(func() {})
+		})
+	}, 390, 400)
+	if err := tt.Focus("Sign in"); err != nil {
+		t.Fatal(err)
+	}
+	if !tt.Focused("Sign in") || tt.e.focused == 0 || tt.e.n(tt.e.focused).flags&flagFocusable == 0 {
+		t.Error("Focus did not focus the button")
+	}
+}
+
+// Focus fails with the existing errors when no match is shown, or when
+// the matches take no focus.
+func TestTesterFocusErrors(t *testing.T) {
+	tt := NewTester(func() {
+		Text("Username")
+	}, 390, 400)
+	if err := tt.Focus("Missing"); err == nil || !strings.Contains(err.Error(), `no element labeled "Missing"`) {
+		t.Errorf("Focus unknown label: %v", err)
+	}
+	if err := tt.Focus("Username"); err == nil || !strings.Contains(err.Error(), `"Username" does not take the focus`) {
+		t.Errorf("Focus label without a focus target: %v", err)
+	}
 }

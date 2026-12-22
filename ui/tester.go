@@ -804,19 +804,36 @@ func (t *Tester) Type(s string) {
 	t.Frame()
 }
 
-// Focus gives the focus to the element labeled or showing s.
+// Focus gives the focus to the element labeled or showing s, or to the
+// one around it that takes it. Of several matches, it prefers the first
+// whose focus target is a text input, then the first that takes the
+// focus, in Find's order.
 func (t *Tester) Focus(s string) error {
-	id := t.find(s)
-	if id == 0 {
+	ids := t.findAll(s)
+	if len(ids) == 0 {
 		return fmt.Errorf("ui: no element labeled %q", s)
 	}
-	for id != 0 && t.e.n(id).flags&(flagFocusable|flagTextInput) == 0 {
-		id = t.e.n(id).parent
+	var focusable nodeID
+	for _, id := range ids {
+		for id != 0 && t.e.n(id).flags&(flagFocusable|flagTextInput) == 0 {
+			id = t.e.n(id).parent
+		}
+		if id == 0 {
+			continue
+		}
+		if t.e.n(id).flags&flagTextInput != 0 {
+			t.e.setFocus(id, true)
+			t.Frame()
+			return nil
+		}
+		if focusable == 0 {
+			focusable = id
+		}
 	}
-	if id == 0 {
+	if focusable == 0 {
 		return fmt.Errorf("ui: %q does not take the focus", s)
 	}
-	t.e.setFocus(id, true)
+	t.e.setFocus(focusable, true)
 	t.Frame()
 	return nil
 }
