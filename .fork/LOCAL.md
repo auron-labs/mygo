@@ -262,3 +262,35 @@ A text that grows at its end, as a reply streamed into a panel, keeps the lines 
 - Paths: `internal/text/layout.go` (`grownFrom`, `hasRTL`, `keptGlyphs`, `LayoutInto`, `LayoutFrom`, `populateLayout`), `ui/text.go` (`shape`), `internal/text/grow_test.go`, `ui/textgrow_bench_test.go`
 - Check: `go test -run Growing ./internal/text`
 - Upstream changes: upstream keeps lines on Windows alone, for paragraphs of one span (`stableLines`): skip changes to that and take its test cases; prefer upstream's implementation once it covers as much.
+
+## Phone sheets fit their content
+
+A `ui/mobile` sheet's content ends at the visible edge of its current detent (above the safe area), so a scrolling list in a half-open sheet reaches its last row. `SheetOptions.FitContent` makes a sheet hug its content plus the bottom safe inset, up to `MaxDetent` of the window (0.9 by default), scrolling past it.
+
+- Paths: `ui/mobile/sheet.go`, `ui/mobile/sheet_more_test.go`, `ui/mobile/mobile_test.go`, `docs/mobile/interface.md`
+- Check: `go test -run 'TestSheet' ./ui/mobile`
+- Upstream changes: take upstream's changes to sheets and keep both behaviours; prefer upstream's option if it adds the same.
+
+## `Tester.Focus` finds the control
+
+`ui.Tester.Focus` looks at every match, not only the first: it prefers a text input, skips matches with nothing to focus (a label named like its field), and skips a focusable container (a `Router` page titled like its button) for a control inside it.
+
+- Paths: `ui/tester.go` (`Focus`), `ui/tester_find_test.go`
+- Check: `go test -run TestTesterFocus ./ui`
+- Upstream changes: take upstream's changes to the tester and keep this choice of target; prefer upstream's implementation where the check passes.
+
+## Content above a list's rows
+
+`ListElement.Leading(el)` puts an element above row 0 inside a `ui.List`'s scroll content, scrolling with the rows while the list stays virtual and keeps `EndReached`, `ScrollTo`, `FollowEnd`, sticky headers and its empty state.
+
+- Paths: `ui/list_leading.go`, `ui/list_leading_test.go`, `ui/layout.go`, `ui/virtual.go`, `docs/ui/list.md`, `internal/uimigrate/uiapi.go` (generated: `go test ./internal/uimigrate -update`)
+- Check: `go test -run Leading ./ui`
+- Upstream changes: take upstream's changes to lists and keep `Leading`; prefer upstream's API if it adds the same; regenerate `uiapi.go` instead of resolving conflicts in it.
+
+## The phone's model and name
+
+`mygo.Device` gives the phone's model (iOS marketing names, Android's manufacturer and model) and its name where the system allows, through the host message `DeviceInfo`.
+
+- Paths: `device.go`, `device_test.go`, `internal/mobile/device.go`, `internal/mobile/device_test.go`, `internal/mobile/wire/` (`DeviceInfo`, generated: `go generate ./internal/mobile/wire`), `internal/mobile/ios/Sources/MyGoHost/Host.swift`, `internal/mobile/android/.../HostImpl.kt`, `internal/platform/platform.go` (`DeviceBackend`), `docs/mobile/plugins.md`, `docs-zh/mobile/plugins.md`
+- Check: `go test -run Device . ./internal/mobile`
+- Upstream changes: take upstream's changes to the wire messages and the hosts, regenerating the wire code, and keep `DeviceInfo`; prefer upstream's API if it adds the same.
