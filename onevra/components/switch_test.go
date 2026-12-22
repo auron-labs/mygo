@@ -2,6 +2,7 @@ package components
 
 import (
 	"bytes"
+	"image/color"
 	"testing"
 	"time"
 
@@ -35,6 +36,39 @@ func TestSwitchToggle(t *testing.T) {
 		tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 		if on.Peek() {
 			t.Errorf("dark=%v: click did not turn off", dark)
+		}
+	}
+}
+
+// OnColor colors an on track, with plain colors and theme tokens alike;
+// without it the track keeps the theme's accent.
+func TestSwitchOnColor(t *testing.T) {
+	pal := theme.LightPalette()
+	for _, tc := range []struct {
+		name    string
+		options []SwitchOptions
+		want    s.Color
+	}{
+		{"default", nil, pal.Accent},
+		{"zero option", []SwitchOptions{{}}, pal.Accent},
+		{"rgb", []SwitchOptions{{OnColor: s.RGB(0x05, 0x96, 0x69)}}, s.RGB(0x05, 0x96, 0x69)},
+		{"palette", []SwitchOptions{{OnColor: s.Palette.Success}}, pal.Success},
+	} {
+		on := ui.NewSignal(true)
+		tt := ui.NewTester(func() {
+			ui.Current().SetTheme(theme.LightPalette())
+			Switch(on, "Wi-Fi", tc.options...)
+		}, 200, 100)
+		tt.Advance(time.Second)
+		r, ok := tt.Find("Wi-Fi")
+		if !ok {
+			t.Fatalf("%s: switch not found", tc.name)
+		}
+		// On, the knob is at the right: the left of the track shows its color.
+		got := tt.Image().RGBAAt(int(r.X+4), int(r.Y+r.H/2))
+		want := color.RGBA{R: tc.want.R, G: tc.want.G, B: tc.want.B, A: tc.want.A}
+		if got != want {
+			t.Errorf("%s: track = %v, want %v", tc.name, got, want)
 		}
 	}
 }

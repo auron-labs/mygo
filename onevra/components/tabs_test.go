@@ -251,6 +251,115 @@ func TestTabsSegmentedThumb(t *testing.T) {
 	}
 }
 
+// TestTabsSegmentedFlat checks that Flat keeps the chosen thumb's fill but
+// drops its cast shadow.
+func TestTabsSegmentedFlat(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		for _, flat := range []bool{false, true} {
+			selected := ui.NewSignal(0)
+			tt := ui.NewTesterWith(func() {
+				c := ui.Current()
+				c.SetTheme(theme.Palette(dark))
+				TabsWith(selected, TabsOptions{Variant: TabsSegmented, Flat: flat}, "General", "Appearance", "Advanced")
+			}, 400, 100, ui.TesterOptions{ReduceMotion: true})
+			var tabs []ui.AccessInfo
+			for _, a := range tt.AccessAll() {
+				if a.Role == ui.RoleTab {
+					tabs = append(tabs, a)
+				}
+			}
+			if len(tabs) != 3 {
+				t.Fatalf("dark=%v flat=%v: %d tabs", dark, flat, len(tabs))
+			}
+			chosen, other := tabs[0].Bounds, tabs[2].Bounds
+			// Just below the chosen tab, inside the track's bottom inset, is
+			// where its cast shadow falls and another tab shows the bare track.
+			y := int(chosen.Y + chosen.H + 1.5)
+			img := tt.Image()
+			below := img.RGBAAt(int(chosen.X+chosen.W/2), y)
+			track := img.RGBAAt(int(other.X+other.W/2), y)
+			if flat && below != track {
+				t.Fatalf("dark=%v: flat thumb casts a shadow: below %v, track %v", dark, below, track)
+			}
+			if !flat && below == track {
+				t.Fatalf("dark=%v: shadowed thumb draws no shadow: below %v, track %v", dark, below, track)
+			}
+			if flat {
+				label, ok := tt.Find("General")
+				if !ok {
+					t.Fatalf("dark=%v: missing label", dark)
+				}
+				thumb := img.RGBAAt(int(label.X+label.W/2), int(label.Y-2))
+				bare := img.RGBAAt(int(other.X+other.W/2), int(label.Y-2))
+				if thumb == bare {
+					t.Fatalf("dark=%v: flat thumb %v does not contrast with track", dark, thumb)
+				}
+			}
+		}
+	}
+}
+
+// TestTabsSegmentedHeight checks that Height fixes the track's visible height
+// on fine and coarse pointers alike.
+func TestTabsSegmentedHeight(t *testing.T) {
+	for _, pointerCoarse := range []bool{false, true} {
+		selected := ui.NewSignal(0)
+		opts := ui.TesterOptions{ReduceMotion: true}
+		if pointerCoarse {
+			opts.Preferences = coarse()
+		}
+		tt := ui.NewTesterWith(func() {
+			c := ui.Current()
+			c.SetTheme(theme.LightPalette())
+			TabsWith(selected, TabsOptions{Variant: TabsSegmented, Height: 28}, "General", "Appearance", "Advanced")
+		}, 400, 100, opts)
+		list, ok := tt.AccessByRole(ui.RoleTabList, "")
+		if !ok {
+			t.Fatalf("pointerCoarse=%v: missing tab list", pointerCoarse)
+		}
+		if list.Bounds.H != 28 {
+			t.Fatalf("pointerCoarse=%v: track height %v, want 28", pointerCoarse, list.Bounds.H)
+		}
+		for _, a := range tt.AccessAll() {
+			if a.Role == ui.RoleTab && a.Bounds.H != 24 {
+				t.Fatalf("pointerCoarse=%v: tab height %v, want 24", pointerCoarse, a.Bounds.H)
+			}
+		}
+	}
+}
+
+// TestTabsSegmentedHeightHitSlop checks that a coarse pointer can choose a
+// compact tab by clicking just outside its visible box, within the slop that
+// keeps its touch target.
+func TestTabsSegmentedHeightHitSlop(t *testing.T) {
+	selected := ui.NewSignal(0)
+	tt := ui.NewTesterWith(func() {
+		c := ui.Current()
+		c.SetTheme(theme.LightPalette())
+		ui.Column().Style(s.Padding(30)).Children(func() {
+			TabsWith(selected, TabsOptions{Variant: TabsSegmented, Height: 28}, "General", "Appearance", "Advanced")
+		})
+	}, 400, 100, ui.TesterOptions{Preferences: coarse(), ReduceMotion: true})
+	tt.Frame()
+	var tabs []ui.AccessInfo
+	for _, a := range tt.AccessAll() {
+		if a.Role == ui.RoleTab {
+			tabs = append(tabs, a)
+		}
+	}
+	if len(tabs) != 3 {
+		t.Fatalf("got %d tabs", len(tabs))
+	}
+	second := tabs[1].Bounds
+	// Five DIPs below the 24-DIP tab is outside its visible box but inside
+	// its 10-DIP vertical hit slop for the 44-DIP touch minimum.
+	at := ui.Point{X: second.X + second.W/2, Y: second.Y + second.H + 5}
+	tt.ClickAt(at)
+	if selected.Peek() != 1 {
+		t.Fatalf("click in vertical slop selected %d, want 1", selected.Peek())
+	}
+}
+
 // TestTabsSegmentedThumbAnimation checks that the thumb moves to the chosen
 // segment instead of jumping there, and finishes when the frame settles.
 func TestTabsSegmentedThumbAnimation(t *testing.T) {

@@ -328,6 +328,56 @@ not, to track the remaining allowance. The hook runs once per attempt when
 retries are enabled, must be cheap, and never receives the body. Retries do not
 yet honor `Retry-After`.
 
+### Read an error response body
+
+`ResponseError.Error()` never includes the response body. To act on a JSON
+error body, such as a 422's field errors or a 409's current revision, opt in
+when constructing the client with `ErrorBodyLimit`. The client then keeps up
+to that many bytes on `ResponseError.Body` and sets `ResponseError.BodyTruncated`
+when the body was longer; values above `MaxErrorBodyLimit` (1 MiB) are capped.
+Captured bodies never enter the error string or the client's logs, and the
+client does not log them; do not log them yourself.
+
+```go
+client, err := httpclient.New(httpclient.Options{
+	BaseURL:        "https://api.example.com",
+	Timeout:        10 * time.Second,
+	ErrorBodyLimit: 16 << 10,
+	Logger:         logger,
+})
+if err != nil {
+	return fmt.Errorf("create catalog client: %w", err)
+}
+
+type apiError struct {
+	Message string            `json:"message"`
+	Fields  map[string]string `json:"fields"`
+}
+_, err = client.Request(ctx, "catalog.update").SetBody(input).Put("/items/42")
+if responseError, ok := errors.AsType[*httpclient.ResponseError](err); ok {
+	switch responseError.StatusCode {
+	case http.StatusUnprocessableEntity:
+		var apiErr apiError
+		if err := responseError.DecodeBody(&apiErr); err == nil {
+			// apiErr.Fields has the per-field validation messages.
+			_ = apiErr
+		}
+	case http.StatusConflict:
+		var apiErr apiError
+		if err := responseError.DecodeBody(&apiErr); err == nil {
+			// apiErr.Message explains the conflict.
+			_ = apiErr
+		}
+	}
+} else if err != nil {
+	return fmt.Errorf("update catalog item: %w", err)
+}
+```
+
+`DecodeBody` returns an error when no body was captured, when `ErrorBodyLimit`
+is zero, or when the body is not valid JSON (including after truncation).
+Downloads fill `Body` the same way when `ErrorBodyLimit` is set.
+
 ## Download a large file
 
 `Client.Download` streams a file to disk with progress, SHA-256 hashing and

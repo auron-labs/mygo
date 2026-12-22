@@ -230,6 +230,37 @@ func TestDownloadReplacesExistingAndKeepsItOnFailure(t *testing.T) {
 	assertFile(t, dest, f.content)
 }
 
+func TestDownloadCapturesErrorBody(t *testing.T) {
+	t.Parallel()
+	const body = `{"message":"server exploded"}`
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Content-Type", "application/json")
+		writer.WriteHeader(http.StatusBadGateway)
+		_, _ = writer.Write([]byte(body))
+	}))
+	t.Cleanup(server.Close)
+
+	client, err := New(Options{
+		BaseURL:        server.URL,
+		Logger:         slog.New(slog.DiscardHandler),
+		ErrorBodyLimit: 10,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = client.Download(t.Context(), "t", "/f", filepath.Join(t.TempDir(), "file"), DownloadOptions{})
+	responseError, ok := errors.AsType[*ResponseError](err)
+	if !ok {
+		t.Fatalf("error = %v", err)
+	}
+	if string(responseError.Body) != body[:10] || !responseError.BodyTruncated {
+		t.Fatalf("body = %q, truncated = %v", responseError.Body, responseError.BodyTruncated)
+	}
+	if strings.Contains(err.Error(), "server exploded") {
+		t.Fatalf("body leaked in error: %v", err)
+	}
+}
+
 func TestDownloadCancelKeepsPartialFileForResume(t *testing.T) {
 	t.Parallel()
 	f, client, dest := newFileServer(t, 4096)

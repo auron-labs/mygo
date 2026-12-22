@@ -16,6 +16,9 @@ type SwitchOptions struct {
 	// Compact draws a smaller switch for dense rows, such as table cells and
 	// toolbars. Its knob grows into the same glass lens, scaled with it.
 	Compact bool
+	// OnColor is the track's color when the switch is on. The zero value
+	// uses the theme's accent.
+	OnColor s.Color
 }
 
 // switchDrag follows one press of a switch: when and where it began,
@@ -201,7 +204,11 @@ func Switch(on *ui.Signal[bool], label string, options ...SwitchOptions) ui.Elem
 			g := switchGeometry(t, o.Compact)
 			pos, lift := knob.Peek(), held.Peek()
 			off := t.Resolve(t.Border).Mix(t.Resolve(t.Text), 0.15)
-			p.Fill(r, off.Mix(t.Resolve(t.Accent), pos), r.H/2)
+			on := t.Accent
+			if o.OnColor.IsSet() {
+				on = o.OnColor
+			}
+			p.Fill(r, off.Mix(t.Resolve(on), pos), r.H/2)
 			// Held, the knob grows into a lens well past the track, as
 			// AppKit's does, so that the glass bends the track's edges.
 			lw, lh := g.kw+(1.75*r.H-g.kw)*lift, g.kh+(1.5*r.H-g.kh)*lift

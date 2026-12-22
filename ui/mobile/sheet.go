@@ -141,6 +141,7 @@ func Sheet(open *ui.Signal[bool], o SheetOptions, content func()) {
 		}
 	}
 	safe := c.SafeArea()
+	size := c.Size()
 	ui.Show(shown, func() {
 		ui.Overlay(func() {
 			var panel ui.Element
@@ -211,11 +212,17 @@ func Sheet(open *ui.Signal[bool], o SheetOptions, content func()) {
 							style.AlignSelf(style.Center), style.NoShrink(true), style.Top(8))
 						ui.Box().Style(style.Height(12), style.NoShrink(true))
 					}
-					// Clear of the home indicator, which it reaches down under.
+					// Clear of the home indicator, which it reaches down under,
+					// and of the part of the panel below the current detent.
 					// A fit-content sheet's content shrinks to the cap and
 					// scrolls; one at a detent fills its height.
 					ui.Column().Style(style.Dynamic(func() style.Attr {
-						pad := style.Padding(0, 0, safe.Get().Bottom, 0)
+						hidden := float32(0)
+						if i := detent.Get(); i != closed {
+							ds := detents()
+							hidden = max(tall()-ds[min(i, len(ds)-1)], 0) * size.Get().Height
+						}
+						pad := style.Padding(0, 0, safe.Get().Bottom+hidden, 0)
 						if o.FitContent {
 							return style.Of(pad, style.Overflow(style.Scroll))
 						}

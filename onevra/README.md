@@ -101,7 +101,8 @@ touchscreens.
   its bounds or step allow fractions; the composer's return key defaults to
   Send.
 - **Theme:** `theme.Onevra` follows the system's text scale (iOS Dynamic Type,
-  Android's font scale) and the system's dark mode.
+  Android's font scale) and the system's dark mode. Apps with their own palette
+  can call `theme.Follow` to apply the same preferences.
 - **`shells/plain`** on phones draws no header, caption buttons, or drag
   regions. MyGo's root keeps content inside the safe area and fills the
   system bars with the root's background.
@@ -123,6 +124,10 @@ Desktop-only on phones, or compact:
   resizing of split panes and table columns.
 - The number input's stepper buttons stay compact; scrub or the keyboard's
   arrows cover them by touch.
+- A segmented `Tabs` list takes `TabsOptions.Height` and `Inset` to fit a
+  compact row, and `Flat` drops the thumb's shadow. Under a coarse pointer a
+  set `Height` stays put, with the tabs keeping their touch target through
+  vertical hit slop.
 - Chat components keep fixed type sizes and do not follow the system text
   scale.
 - Over the card stack, a vertical finger drag takes the deck rather than

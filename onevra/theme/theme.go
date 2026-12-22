@@ -83,11 +83,25 @@ func Palette(dark bool) *ui.Theme {
 // install it with Apply.
 func Onevra() *ui.Theme {
 	c := ui.Current()
-	return follow(Palette(c.Theme().Dark), c.Preferences())
+	return Follow(Palette(c.Theme().Dark), c.Preferences())
 }
 
-// follow adjusts t as MyGo's default theme does for the desktop's preferences.
-func follow(t *ui.Theme, p ui.Preferences) *ui.Theme {
+// Follow applies the desktop's text scale (multiplying FontSize) and higher
+// contrast (moving Border and TextMuted toward Text, making Focus opaque, and
+// strengthening Scrollbar) to t, as MyGo's default theme does.
+//
+// Follow mutates and returns t, so pass a fresh theme (one built per call), not
+// a shared one. An app with its own palette can use it where it supplies a
+// theme, such as a Shell's Theme option:
+//
+//	func() *ui.Theme { return theme.Follow(myTheme(c.Theme().Dark), ui.Current().Preferences()) }
+//
+// Or it can follow preference changes with ui.Watch:
+//
+//	ui.Watch(c.Preferences, func(p, _ ui.Preferences) {
+//		c.SetThemes(theme.Follow(light(), p), theme.Follow(dark(), p))
+//	})
+func Follow(t *ui.Theme, p ui.Preferences) *ui.Theme {
 	if p.HighContrast {
 		t.Border = t.Border.Mix(t.Text, 0.45)
 		t.TextMuted = t.TextMuted.Mix(t.Text, 0.4)
@@ -106,6 +120,6 @@ func follow(t *ui.Theme, p ui.Preferences) *ui.Theme {
 func Apply() {
 	c := ui.Current()
 	ui.Watch(c.Preferences, func(p, _ ui.Preferences) {
-		c.SetThemes(follow(LightPalette(), p), follow(DarkPalette(), p))
+		c.SetThemes(Follow(LightPalette(), p), Follow(DarkPalette(), p))
 	})
 }

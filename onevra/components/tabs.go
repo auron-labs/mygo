@@ -17,8 +17,9 @@ const (
 	// animates to it. This is the default.
 	TabsUnderline TabsVariant = iota
 	// TabsSegmented draws the tabs as the segments of a rounded track, with
-	// the chosen one raised on a shadowed, lighter thumb, as macOS draws a
-	// segmented control.
+	// the chosen one raised on a lighter thumb, as macOS draws a segmented
+	// control. TabsOptions.Flat drops the thumb's shadow, and Height and
+	// Inset size the track compactly.
 	TabsSegmented
 	// TabsHighlight sets the chosen tab on a softly filled, rounded block that
 	// slides behind the labels, without a track.
@@ -32,9 +33,10 @@ const (
 //
 // TabsUnderline animates a shared accent underline to the chosen tab and
 // keeps every label's weight, so selection never moves the labels.
-// TabsSegmented raises the chosen tab on a shadowed thumb over a capsule
+// TabsSegmented raises the chosen tab on a lighter thumb over a capsule
 // track and shows its label in a heavier weight, like a macOS segmented
-// control. TabsHighlight slides a rounded block behind the chosen tab's label.
+// control. TabsWith can drop its shadow and set its height and inset.
+// TabsHighlight slides a rounded block behind the chosen tab's label.
 func Tabs(selected *ui.Signal[int], variant TabsVariant, labels ...string) *ui.TabsParts {
 	return TabsWithLeading(selected, variant, nil, labels...)
 }
@@ -67,12 +69,26 @@ type TabsOptions struct {
 	// not fit. The chosen tab's thumb or underline follows the stretched tabs.
 	Fill bool
 	// Radius, when above 0, gives the segmented track this corner radius in
-	// DIPs, and its thumb and tabs the same less the track's inset, in place of
-	// the theme's capsule. Other variants ignore it.
+	// DIPs, and its thumb and tabs the same less the track's inset (Inset, or
+	// 2 by default), in place of the theme's capsule. Other variants ignore it.
 	Radius float32
+	// Flat drops the shadow under the segmented variant's chosen thumb,
+	// keeping its fill. Other variants ignore it.
+	Flat bool
+	// Height, when above 0, fixes the segmented track's visible height in
+	// DIPs instead of sizing it to the tabs and the coarse pointer's minimum
+	// touch target. The tabs take no vertical padding, and where the track is
+	// shorter than TouchMin, the tabs take the difference as vertical hit
+	// slop, keeping the touch target without growing the track. Other
+	// variants ignore it.
+	Height float32
+	// Inset, when above 0, is the gap in DIPs between the segmented track and
+	// its thumb, which also shrinks the tabs' corners by the same amount. Zero
+	// or less keeps the default of 2 DIPs. Other variants ignore it.
+	Inset float32
 }
 
-// tabsInset is the padding between a segmented track and its thumb.
+// tabsInset is the default padding between a segmented track and its thumb.
 const tabsInset = 2
 
 // tabLook is what sets a variant's tabs apart: the tab's padding and the
@@ -89,21 +105,29 @@ type tabLook struct {
 func TabsWith(selected *ui.Signal[int], options TabsOptions, labels ...string) *ui.TabsParts {
 	tabs := ui.TabsBase(selected)
 	list := tabs.List
+	inset := options.Inset
+	if inset <= 0 {
+		inset = tabsInset
+	}
 	look := tabLook{padding: s.Padding(8, 12), radius: func(t *ui.Theme) float32 { return t.Radius }}
 	look.tab = look.radius
 	switch options.Variant {
 	case TabsSegmented:
 		// FitRadii clamps any radius above half the height, so this makes the
 		// track a capsule whatever its height and the theme's spacing.
-		look = tabLook{padding: s.Padding(6, 12), radius: func(t *ui.Theme) float32 { return t.Space(20) }}
+		padding := s.Padding(6, 12)
+		if options.Height > 0 {
+			padding = s.Padding(0, 12)
+		}
+		look = tabLook{padding: padding, radius: func(t *ui.Theme) float32 { return t.Space(20) }}
 		// The track is recessed from the page and the thumb raised from it, with
-		// a cast shadow: the same raised face a toolbar button uses.
+		// a cast shadow unless Flat: the same raised face a toolbar button uses.
 		look.tab = look.radius
 		if options.Radius > 0 {
 			look.radius = func(*ui.Theme) float32 { return options.Radius }
-			look.tab = func(*ui.Theme) float32 { return max(0, options.Radius-tabsInset) }
+			look.tab = func(*ui.Theme) float32 { return max(0, options.Radius-inset) }
 		}
-		list.Style(s.Padding(tabsInset), s.Gap(2), s.AlignSelf(s.Start), themed(func(t *ui.Theme) s.Attr {
+		list.Style(s.Padding(inset), s.Gap(2), s.AlignSelf(s.Start), themed(func(t *ui.Theme) s.Attr {
 			return s.Of(s.Radius(look.radius(t)), s.Background(toolbarTrack(t)))
 		}))
 	case TabsHighlight:
@@ -127,10 +151,22 @@ func TabsWith(selected *ui.Signal[int], options TabsOptions, labels ...string) *
 			if options.Variant == TabsSegmented {
 				// The chosen label is heavier, like a macOS segmented control.
 				tab.Style(s.Checked(s.FontWeight(s.Semibold)))
-				// A coarse pointer takes the touch minimum for the whole track.
-				tab.Style(themed(func(*ui.Theme) s.Attr {
-					return s.MinHeight(max(0, TouchMin()-2*tabsInset))
-				}))
+				if options.Height > 0 {
+					// A set height stays put even on a coarse pointer; hit slop
+					// makes up the touch target around the tabs instead.
+					visibleH := max(0, options.Height-2*inset)
+					tab.Style(s.MinHeight(visibleH), themed(func(*ui.Theme) s.Attr {
+						if touch := TouchMin(); touch > visibleH {
+							return s.HitSlopY((touch - visibleH) / 2)
+						}
+						return s.Of()
+					}))
+				} else {
+					// A coarse pointer takes the touch minimum for the whole track.
+					tab.Style(themed(func(*ui.Theme) s.Attr {
+						return s.MinHeight(max(0, TouchMin()-2*inset))
+					}))
+				}
 			}
 			items = append(items, dimmed(tab))
 			tabContent(tab, i, label, options)
@@ -154,9 +190,11 @@ func TabsWith(selected *ui.Signal[int], options TabsOptions, labels ...string) *
 			box := slide.behind(p, active(), r)
 			radius := box.H / 2
 			if options.Radius > 0 {
-				radius = min(max(0, options.Radius-tabsInset), radius)
+				radius = min(max(0, options.Radius-inset), radius)
 			}
-			p.Shadow(box, radius, 0, 1, 2, 0, shadow)
+			if !options.Flat {
+				p.Shadow(box, radius, 0, 1, 2, 0, shadow)
+			}
 			p.Fill(box, thumb, radius)
 		})
 	case TabsHighlight:

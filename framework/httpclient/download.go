@@ -154,6 +154,9 @@ func (d *download) run(ctx context.Context, expected []byte) (DownloadResult, er
 			offset = 0
 			continue
 		case responseErr != nil:
+			if responseError, ok := responseErr.(*ResponseError); ok && d.client.errorBodyLimit > 0 {
+				responseError.Body, responseError.BodyTruncated = d.client.readErrorBody(body)
+			}
 			_ = body.Close()
 			return DownloadResult{}, responseErr
 		case offset > 0 && status == http.StatusPartialContent:
