@@ -16,10 +16,13 @@ func TestIOSModelName(t *testing.T) {
 		{"iPhone17,1", "iPhone 16 Pro"},
 		{"iPhone17,5", "iPhone 16e"},
 		{"iPhone18,4", "iPhone Air"},
+		{"iPhone18,5", "iPhone 17e"},
 		{"iPad7,1", "iPad Pro (12.9-inch) (2nd generation)"},
 		{"iPad14,1", "iPad mini (6th generation)"},
 		{"iPad14,8", "iPad Air 11-inch (M2)"},
 		{"iPad16,3", "iPad Pro 11-inch (M4)"},
+		{"iPad16,8", "iPad Air 11-inch (8th generation)"},
+		{"iPad16,10", "iPad Air 13-inch (8th generation)"},
 		{"iPad17,4", "iPad Pro 13-inch (M5)"},
 		// A newer device falls back to its family, never the identifier.
 		{"iPhone19,1", "iPhone"},
