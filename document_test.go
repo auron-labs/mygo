@@ -1131,9 +1131,9 @@ func TestDocumentWindowClosesAll(t *testing.T) {
 	a, _ := ds.Open(writeTemp(t, "a.txt", "a"))
 	b, _ := ds.Open(writeTemp(t, "b.txt", "b"))
 	w := a.Window()
-	closed := 0
+	var closed atomic.Int32
 	for _, d := range []*Document[string]{a, b} {
-		d.OnClosed(func() { closed++ })
+		d.OnClosed(func() { closed.Add(1) })
 	}
 	a.Set("a2")
 	b.Set("b2")
@@ -1153,8 +1153,8 @@ func TestDocumentWindowClosesAll(t *testing.T) {
 	w.Close()
 	waitFor(t, "both questions", func() bool { return len(onMainValue(func() []string { return answers })) == 2 })
 	time.Sleep(20 * time.Millisecond)
-	if w.IsDestroyed() || closed != 0 || len(ds.Documents()) != 2 || !fileIs(a.Path(), "a2") {
-		t.Fatalf("after Cancel: destroyed=%v closed=%d", w.IsDestroyed(), closed)
+	if w.IsDestroyed() || closed.Load() != 0 || len(ds.Documents()) != 2 || !fileIs(a.Path(), "a2") {
+		t.Fatalf("after Cancel: destroyed=%v closed=%d", w.IsDestroyed(), closed.Load())
 	}
 	// It asks about b with b shown.
 	if ds.ForWindow(w) != b {
@@ -1163,9 +1163,13 @@ func TestDocumentWindowClosesAll(t *testing.T) {
 
 	answer("Save")
 	w.Close()
-	waitFor(t, "the window to close", func() bool { return w.IsDestroyed() })
-	if closed != 2 || len(ds.Documents()) != 0 || !fileIs(b.Path(), "b2") {
-		t.Errorf("closed=%d, %d documents", closed, len(ds.Documents()))
+	// A window is destroyed before its documents hear that they closed, so
+	// wait for them too.
+	waitFor(t, "the window and its documents to close", func() bool {
+		return w.IsDestroyed() && closed.Load() == 2 && len(ds.Documents()) == 0
+	})
+	if closed.Load() != 2 || len(ds.Documents()) != 0 || !fileIs(b.Path(), "b2") {
+		t.Errorf("closed=%d, %d documents", closed.Load(), len(ds.Documents()))
 	}
 }
 
