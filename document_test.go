@@ -1163,7 +1163,11 @@ func TestDocumentWindowClosesAll(t *testing.T) {
 
 	answer("Save")
 	w.Close()
-	waitFor(t, "the window to close", func() bool { return w.IsDestroyed() && closed.Load() == 2 })
+	// A window is destroyed before its documents hear that they closed, so
+	// wait for them too.
+	waitFor(t, "the window and its documents to close", func() bool {
+		return w.IsDestroyed() && closed.Load() == 2 && len(ds.Documents()) == 0
+	})
 	if closed.Load() != 2 || len(ds.Documents()) != 0 || !fileIs(b.Path(), "b2") {
 		t.Errorf("closed=%d, %d documents", closed.Load(), len(ds.Documents()))
 	}
