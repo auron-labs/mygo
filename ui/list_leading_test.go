@@ -711,3 +711,38 @@ func TestListLeadingScrollToNearestAnimated(t *testing.T) {
 		})
 	}
 }
+
+// TestListLeadingEmptyScrollBy reports no movement when an empty list's
+// leading element fits in the view, and moves it when it does not.
+func TestListLeadingEmptyScrollBy(t *testing.T) {
+	var short *ListElement[int, int]
+	tt := NewTester(func() {
+		short = List([]int{}, self, textRow).Style(style.Height(200), style.Padding(0)).
+			Leading(leadingBox(60))
+	}, 300, 200)
+	for _, dy := range []float32{-10, 10} {
+		if short.ScrollBy(dy) {
+			t.Errorf("short leading ScrollBy(%v) reported movement", dy)
+		}
+	}
+	tt.Frame()
+	if r, ok := tt.Find("Title"); !ok || r.Y != 0 {
+		t.Fatalf("short leading at %v (%v), want 0", r.Y, ok)
+	}
+
+	var tall *ListElement[int, int]
+	tt = NewTester(func() {
+		tall = List([]int{}, self, textRow).Style(style.Height(200), style.Padding(0)).
+			Leading(leadingBox(300))
+	}, 300, 200)
+	if !tall.ScrollBy(50) {
+		t.Fatal("tall leading ScrollBy(50) did not move")
+	}
+	tt.Frame()
+	if r, ok := tt.Find("Title"); !ok || r.Y != -50 {
+		t.Errorf("tall leading after ScrollBy(50) at %v (%v), want -50", r.Y, ok)
+	}
+	if !tall.ScrollBy(1000) || tall.ScrollBy(1) {
+		t.Error("tall leading ScrollBy past the end did not stop")
+	}
+}

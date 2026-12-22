@@ -509,7 +509,11 @@ func (v *virtual[T, K]) scrollBy(dy float64) bool {
 	}
 	if v.n == 0 {
 		// Only the leading element and empty-state content scroll.
-		v.moveTo(v.top(0) + v.off + dy)
+		y := v.top(0) + v.off
+		if to := min(max(y+dy, 0), max(v.total()-float64(v.h), 0)); to == y {
+			return false
+		}
+		v.moveTo(y + dy)
 		v.userMoved = true
 		v.e.flashBars(v.id)
 		v.e.mark(v.id, dirtyWindow|dirtyPaint|dirtyAccess)
