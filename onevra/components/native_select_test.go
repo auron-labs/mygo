@@ -143,13 +143,15 @@ func TestNativeSelectChevronVariants(t *testing.T) {
 		leftPad, rightPad, hiddenRight := pal.Space(2.5)+1, pal.Space(6)+1, pal.Space(2.5)+1
 		images := map[string][]byte{}
 		for _, tc := range []struct {
-			name  string
-			apply func(*NativeSelectParts) *NativeSelectParts
-			right float32
-			ink   bool
+			name   string
+			apply  func(*NativeSelectParts) *NativeSelectParts
+			right  float32
+			ink    bool
+			hidden bool
 		}{
 			{name: "default", right: rightPad, ink: true},
-			{name: "hidden", apply: func(p *NativeSelectParts) *NativeSelectParts { return p.HideChevron() }, right: hiddenRight},
+			{name: "hidden", apply: func(p *NativeSelectParts) *NativeSelectParts { return p.HideChevron() }, right: hiddenRight, hidden: true},
+			{name: "nil hides", apply: func(p *NativeSelectParts) *NativeSelectParts { return p.Chevron(nil) }, right: hiddenRight, hidden: true},
 			{name: "custom", apply: func(p *NativeSelectParts) *NativeSelectParts { return p.Chevron(lucide.ChevronRight()) }, right: rightPad, ink: true},
 			{name: "hidden then custom", apply: func(p *NativeSelectParts) *NativeSelectParts { return p.HideChevron().Chevron(lucide.ChevronRight()) }, right: rightPad, ink: true},
 		} {
@@ -159,7 +161,7 @@ func TestNativeSelectChevronVariants(t *testing.T) {
 				t.Fatalf("dark=%v %s: gaps %v/%v, want %v/%v", dark, tc.name, left, right, leftPad, tc.right)
 			}
 			slot := ui.Rect{X: tr.X + tr.W - 21, Y: tr.Y + tr.H/2 - 9, W: 18, H: 18}
-			if tc.name == "hidden" {
+			if tc.hidden {
 				slot = ui.Rect{X: tr.X + tr.W - 9, Y: tr.Y + tr.H/2 - 9, W: 6, H: 18}
 			}
 			if got := regionHasInk(tt, slot); got != tc.ink {
@@ -213,7 +215,7 @@ func TestNativeSelectRowChevronOrders(t *testing.T) {
 		if !bytes.Equal(images["Row.Chevron"], images["Chevron.Row"]) {
 			t.Fatalf("dark=%v: Row and Chevron call order changed the pixels", dark)
 		}
-		// Row after HideChevron stays hidden as well.
+		// Hiding the chevron before or after Row stays hidden as well.
 		hidden := buildNativeSelect(dark, func(p *NativeSelectParts) *NativeSelectParts { return p.HideChevron().Row() })
 		htr, _, hleft, hright := nativeSelectGaps(t, hidden)
 		if math.Abs(float64(hleft)) > 0.01 || math.Abs(float64(hright)) > 0.01 {
@@ -221,6 +223,14 @@ func TestNativeSelectRowChevronOrders(t *testing.T) {
 		}
 		if math.Abs(float64(htr.W-baseRect.W)) > 0.01 || !bytes.Equal(hidden.Image().Pix, base.Image().Pix) {
 			t.Fatalf("dark=%v HideChevron.Row drew or sized differently from Row", dark)
+		}
+		rowHidden := buildNativeSelect(dark, func(p *NativeSelectParts) *NativeSelectParts { return p.Row().HideChevron() })
+		rhtr, _, rhleft, rhright := nativeSelectGaps(t, rowHidden)
+		if math.Abs(float64(rhleft)) > 0.01 || math.Abs(float64(rhright)) > 0.01 {
+			t.Fatalf("dark=%v Row.HideChevron gaps %v/%v, want 0/0", dark, rhleft, rhright)
+		}
+		if math.Abs(float64(rhtr.W-baseRect.W)) > 0.01 || !bytes.Equal(rowHidden.Image().Pix, base.Image().Pix) {
+			t.Fatalf("dark=%v Row.HideChevron drew or sized differently from Row", dark)
 		}
 	}
 }
