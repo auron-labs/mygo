@@ -673,6 +673,7 @@ func (ed *editor) optionsKey() uint64 {
 	for _, m := range o.gutterMarks {
 		h.int(m.Line)
 		h.color(m.Color)
+		h.int(int(m.Icon))
 	}
 	h.int(len(o.backgrounds))
 	for _, b := range o.backgrounds {
@@ -820,6 +821,7 @@ func (ed *editor) rowKey(line int, g lineGeometry) uint64 {
 	for _, m := range ed.o.gutterMarks {
 		if m.Line == line {
 			h.color(m.Color)
+			h.int(int(m.Icon))
 		}
 	}
 	folded, visible := ed.foldMarker(line)
@@ -1078,6 +1080,7 @@ func (ed *editor) onHover(in bool) {
 	}
 	// The pointer left: the scroll bars' thumbs go, and what rested.
 	ed.pointerIn = false
+	ed.markTip = ""
 	ed.hoverLine = -1
 	ed.link = [2]int{}
 	h := &ed.hover

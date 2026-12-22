@@ -320,6 +320,13 @@ const (
 type GutterMark struct {
 	Line  int
 	Color style.Color
+	// Icon is the shape drawn in Color; the zero value is a dot. The gutter
+	// widens to make room for an icon.
+	Icon GutterIcon
+	// Tooltip shows by the mark while the pointer rests on it, as an
+	// element's tooltip does (ui.Element.Tooltip), and describes it to
+	// assistive technology.
+	Tooltip string
 }
 
 // LineBackground fills lines First to Last, from 0, with Color. The lines

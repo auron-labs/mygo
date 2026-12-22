@@ -1263,8 +1263,7 @@ func (ed *editor) paintGutterLine(p *ui.Painter, r ui.Rect, f *frame, line int, 
 		}
 		for _, m := range ed.o.gutterMarks {
 			if m.Line == line {
-				d := lh * 0.45
-				p.Fill(ui.Rect{X: r.X + 3, Y: ny + (lh-d)/2, W: d, H: d}, m.Color, d/2)
+				paintGutterMark(p, m, r.X+3, ny, lh, ed.lightTheme())
 			}
 		}
 		// Change bars.
