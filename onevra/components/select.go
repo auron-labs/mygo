@@ -83,14 +83,16 @@ func styleSelectTrigger(b ui.Element) ui.Element {
 		s.Hover(s.Background(s.Palette.SurfaceHover)),
 		s.Pressed(s.Background(s.Palette.SurfacePressed)),
 	)
-	b.DrawOver(func(p *ui.Painter, r ui.Rect) {
-		t := p.Theme()
-		size := t.Space(2)
-		cx := r.X + r.W - t.Space(3)
-		cy := r.Y + r.H/2
-		var path ui.Path
-		path.MoveTo(cx-size*0.35, cy-size*0.15).LineTo(cx, cy+size*0.2).LineTo(cx+size*0.35, cy-size*0.15)
-		p.StrokePath(&path, 1.5, s.Palette.TextMuted)
-	})
+	b.DrawOver(selectTriggerChevron)
 	return dimmed(b)
+}
+
+func selectTriggerChevron(p *ui.Painter, r ui.Rect) {
+	t := p.Theme()
+	size := t.Space(2)
+	cx := r.X + r.W - t.Space(3)
+	cy := r.Y + r.H/2
+	var path ui.Path
+	path.MoveTo(cx-size*0.35, cy-size*0.15).LineTo(cx, cy+size*0.2).LineTo(cx+size*0.35, cy-size*0.15)
+	p.StrokePath(&path, 1.5, s.Palette.TextMuted)
 }
