@@ -20,7 +20,7 @@ import (
 // theme's. Set Background, Selected and Unselected with style.Color values;
 // style.LightDark gives a different colour per mode while a plain colour keeps
 // the bar the same in both. TopBorder draws a 1-DIP line along the bar's top
-// when set; unset draws none.
+// when set; unset draws none. Desktops ignore it.
 type TabBarColors struct {
 	Background style.Color // default style.Palette.Surface
 	Selected   style.Color // selected tab's icon and label; default style.Palette.Accent
