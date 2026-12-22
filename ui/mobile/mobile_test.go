@@ -668,6 +668,11 @@ func TestPulledPastShowsNoGap(t *testing.T) {
 				ui.Box().Style(style.Width(style.Fill), style.Grow(1))
 			})
 		}, ui.Point{X: 200, Y: 650}, ui.Point{X: 200, Y: 0}, ui.Point{X: 6, Y: 797}, ui.Point{X: 200, Y: 700}},
+		{"sheet fit content", func(open *ui.Signal[bool]) {
+			Sheet(open, SheetOptions{FitContent: true, NoGrabber: true}, func() {
+				ui.Box().Style(style.Width(style.Fill), style.Height(200))
+			})
+		}, ui.Point{X: 200, Y: 700}, ui.Point{X: 200, Y: 100}, ui.Point{X: 6, Y: 797}, ui.Point{X: 200, Y: 700}},
 		{"drawer", func(open *ui.Signal[bool]) {
 			Drawer(open, DrawerOptions{Width: 200}, func() {})
 		}, ui.Point{X: 100, Y: 400}, ui.Point{X: 400, Y: 400}, ui.Point{X: 3, Y: 400}, ui.Point{X: 150, Y: 400}},
