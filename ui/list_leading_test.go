@@ -604,3 +604,110 @@ func TestListLeadingScrollState(t *testing.T) {
 		t.Errorf("shown again at the top: row 0 at %v (%v), want 100", r.Y, ok)
 	}
 }
+
+// TestListLeadingScrollToNearestTall keeps row 0 whole in view when the
+// leading element is taller than the view, and in the same place every
+// time it is scrolled to.
+func TestListLeadingScrollToNearestTall(t *testing.T) {
+	var l *ListElement[int, int]
+	tt := NewTester(func() {
+		l = List(ints(100), self, textRow).RowHeight(20).
+			Style(style.Padding(0)).Leading(leadingBox(500))
+	}, 300, 400)
+	l.ScrollTo(50, style.Start)
+	tt.Frame()
+	for range 2 {
+		l.ScrollTo(0, 0)
+		tt.Frame()
+		if r, ok := rowBox(l, 0); !ok || r.Y != 0 {
+			t.Fatalf("nearest to row 0: row at %v (%v), want 0", r.Y, ok)
+		}
+		if r, ok := tt.Find("Title"); !ok || r.Y != -500 {
+			t.Errorf("nearest to row 0: leading at %v (%v), want -500", r.Y, ok)
+		}
+	}
+}
+
+// TestListLeadingScrollToNearestSelection keeps the row chosen by the
+// keys in view when scrolling back shows it, with a leading element
+// taller than the view.
+func TestListLeadingScrollToNearestSelection(t *testing.T) {
+	sel := NewSignal(-1)
+	var l *ListElement[int, int]
+	tt := NewTester(func() {
+		l = List(ints(100), self, textRow).RowHeight(20).
+			Style(style.Padding(0)).Leading(leadingBox(500)).Select(sel)
+	}, 300, 400)
+	l.ScrollTo(5, style.Start)
+	tt.Frame()
+	if err := tt.Click("Row 5"); err != nil {
+		t.Fatal(err)
+	}
+	if sel.Peek() != 5 {
+		t.Fatalf("clicked row 5: chose %d", sel.Peek())
+	}
+	for i := 4; i >= 0; i-- {
+		tt.Key(0, KeyUp)
+		if sel.Peek() != i {
+			t.Fatalf("Up chose %d, want %d", sel.Peek(), i)
+		}
+		r, ok := rowBox(l, i)
+		if !ok || r.Y < 0 || r.Y+r.H > 400 {
+			t.Fatalf("Up to row %d: row at %v..%v (%v), want in view", i, r.Y, r.Y+r.H, ok)
+		}
+	}
+}
+
+// TestListLeadingScrollToNearestBeforeLayout scrolls with align 0 while
+// building the view and starts from the top of the leading element, so
+// the nearest place is measured from there.
+func TestListLeadingScrollToNearestBeforeLayout(t *testing.T) {
+	for _, row := range []int{0, 3} {
+		var l *ListElement[int, int]
+		tt := NewTester(func() {
+			l = List(ints(100), self, textRow).RowHeight(20).
+				Style(style.Padding(0)).Leading(leadingBox(60))
+			l.ScrollTo(row, 0)
+		}, 300, 400)
+		if r, ok := tt.Find("Title"); !ok || r.Y != 0 {
+			t.Errorf("ScrollTo(%d, 0) before layout: leading at %v (%v), want 0", row, r.Y, ok)
+		}
+		if r, ok := rowBox(l, row); !ok || r.Y != 60+float32(row*20) {
+			t.Errorf("ScrollTo(%d, 0) before layout: row at %v (%v), want %v", row, r.Y, ok, 60+row*20)
+		}
+	}
+}
+
+// TestListLeadingScrollToNearestAnimated glides with align 0 to the same
+// place as the instant call, with a leading element short and tall.
+func TestListLeadingScrollToNearestAnimated(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		head         float32
+		rowY, titleY float32
+	}{
+		{"short", 60, 60, 0},
+		{"tall", 500, 0, -500},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var l *ListElement[int, int]
+			tt := NewTester(func() {
+				l = List(ints(100), self, textRow).RowHeight(20).
+					Style(style.Padding(0)).Leading(leadingBox(tc.head))
+			}, 300, 400)
+			l.ScrollTo(50, style.Start)
+			tt.Frame()
+			l.ScrollTo(0, 0, Smooth)
+			tt.Frame()
+			for tt.Animating() {
+				tt.Frame()
+			}
+			if r, ok := rowBox(l, 0); !ok || r.Y != tc.rowY {
+				t.Errorf("nearest animated to row 0: row at %v (%v), want %v", r.Y, ok, tc.rowY)
+			}
+			if r, ok := tt.Find("Title"); !ok || r.Y != tc.titleY {
+				t.Errorf("nearest animated to row 0: leading at %v (%v), want %v", r.Y, ok, tc.titleY)
+			}
+		})
+	}
+}

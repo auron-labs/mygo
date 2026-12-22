@@ -670,6 +670,10 @@ func (v *virtual[T, K]) glideTo(i int, align style.Alignment, a []Animation) {
 		y = top + h/2 - view/2
 	default:
 		switch {
+		case i == 0 && v.head > 0 && v.head+h <= view+0.01 && (i < v.anchor || top+h <= off):
+			// Going back to the first row shows the top of the content,
+			// with its leading element, when the row still fits below it.
+			y = 0
 		case top < off:
 			y = top
 		case top+h > off+view:
@@ -1138,10 +1142,10 @@ func (v *virtual[T, K]) layout(full bool) {
 		}
 	}
 	v.head = head
-	if v.head != oldHead && atTop && (v.laid || !v.positioned) && v.want < 0 && v.land == nil && !v.follow {
+	if v.head != oldHead && atTop && (v.laid || !v.positioned) && v.land == nil && !v.follow {
 		v.off = -v.head
 	}
-	if !v.laid && !v.positioned && v.anchor == 0 && v.off == 0 && v.want < 0 && v.land == nil && !v.follow {
+	if !v.laid && !v.positioned && v.anchor == 0 && v.off == 0 && v.land == nil && !v.follow {
 		v.off = -v.head
 	}
 	saved := e.windowing
@@ -1816,9 +1820,10 @@ func (v *virtual[T, K]) scrollTo(i int, align style.Alignment, l, t float32) boo
 		hi := measure(i)
 		switch {
 		case i < v.anchor || i == v.anchor && v.off > 0 || y < pad:
-			if i == 0 && v.head > 0 && (i < v.anchor || y+hi <= 0) {
+			if i == 0 && v.head > 0 && (i < v.anchor || y+hi <= 0) && v.head+hi <= H+0.01 {
 				// Going back to the first row shows the top of the
-				// content, with its leading element.
+				// content, with its leading element, when the row
+				// still fits below it.
 				v.anchor, v.off = 0, -v.head
 				v.keyed = false
 				return capped
