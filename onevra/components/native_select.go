@@ -107,9 +107,13 @@ func (p *NativeSelectParts) applyTrigger() *NativeSelectParts {
 				return s.Padding(t.Space(1.5), right, t.Space(1.5), 0)
 			}),
 		)
-	} else if !room {
+	} else {
 		p.Trigger.Style(themed(func(t *ui.Theme) s.Attr {
-			return s.Padding(t.Space(1.5), t.Space(2.5), t.Space(1.5), t.Space(2.5))
+			right := t.Space(2.5)
+			if room {
+				right = t.Space(6)
+			}
+			return s.Padding(t.Space(1.5), right, t.Space(1.5), t.Space(2.5))
 		}))
 	}
 	return p

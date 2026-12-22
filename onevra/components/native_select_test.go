@@ -151,6 +151,7 @@ func TestNativeSelectChevronVariants(t *testing.T) {
 			{name: "default", right: rightPad, ink: true},
 			{name: "hidden", apply: func(p *NativeSelectParts) *NativeSelectParts { return p.HideChevron() }, right: hiddenRight},
 			{name: "custom", apply: func(p *NativeSelectParts) *NativeSelectParts { return p.Chevron(lucide.ChevronRight()) }, right: rightPad, ink: true},
+			{name: "hidden then custom", apply: func(p *NativeSelectParts) *NativeSelectParts { return p.HideChevron().Chevron(lucide.ChevronRight()) }, right: rightPad, ink: true},
 		} {
 			tt := buildNativeSelect(dark, tc.apply)
 			tr, _, left, right := nativeSelectGaps(t, tt)
@@ -168,6 +169,9 @@ func TestNativeSelectChevronVariants(t *testing.T) {
 		}
 		if bytes.Equal(images["default"], images["custom"]) {
 			t.Fatalf("dark=%v: custom chevron drew the same as the default", dark)
+		}
+		if !bytes.Equal(images["custom"], images["hidden then custom"]) {
+			t.Fatalf("dark=%v: HideChevron before Chevron changed the result", dark)
 		}
 	}
 }
