@@ -17,6 +17,16 @@ type SheetOptions struct {
 	// follows while it shows, as one fitting a list that grows: a change
 	// moves it, in the same order, to the detent it rests at, or the last.
 	DetentsFunc func() []float32
+	// FitContent makes the sheet hug its content, plus the bottom safe-area
+	// inset, instead of resting at fractions of the window's height: a short
+	// confirm sheet, a picker or an account sheet. It still follows Dynamic
+	// Type, copy and safe-area changes as its content lays out. Detents and
+	// DetentsFunc are ignored when it is set.
+	FitContent bool
+	// MaxDetent is the tallest a FitContent sheet goes, as a fraction of the
+	// window's height: 0.9 when it is 0, clamped to (0, 1]. Taller content
+	// scrolls within the sheet.
+	MaxDetent float32
 	// NoGrabber hides the grabber at its top.
 	NoGrabber bool
 	// NoDismiss keeps it from going away by a drag, a tap outside or back.
@@ -40,10 +50,21 @@ const closing = 400 * time.Millisecond
 //	mobile.Sheet(app.filters, mobile.SheetOptions{Detents: []float32{0.5, 0.92}}, func() {
 //		ui.Text("Filters")
 //	})
+//
+// A sheet that hugs its content, and scrolls it past MaxDetent of the
+// window's height:
+//
+//	mobile.Sheet(app.confirm, mobile.SheetOptions{FitContent: true, MaxDetent: 0.9}, func() {
+//		ui.Text("Delete this note?")
+//	})
 func Sheet(open *ui.Signal[bool], o SheetOptions, content func()) {
 	c := ui.Current()
-	// detents are the heights it rests at now, and tall the tallest.
+	// detents are the heights it rests at now, and tall the tallest. A
+	// fit-content sheet has one detent, the whole panel.
 	detents := func() []float32 {
+		if o.FitContent {
+			return []float32{1}
+		}
 		ds := o.Detents
 		if o.DetentsFunc != nil {
 			ds = o.DetentsFunc()
@@ -54,11 +75,18 @@ func Sheet(open *ui.Signal[bool], o SheetOptions, content func()) {
 		return ds
 	}
 	tall := func() float32 {
+		if o.FitContent {
+			return 1
+		}
 		t := float32(0)
 		for _, d := range detents() {
 			t = max(t, d)
 		}
 		return t
+	}
+	maxDetent := float32(0.9)
+	if o.MaxDetent > 0 {
+		maxDetent = min(o.MaxDetent, 1)
 	}
 	bg := o.Background
 	if !bg.IsSet() {
@@ -126,9 +154,15 @@ func Sheet(open *ui.Signal[bool], o SheetOptions, content func()) {
 			})).Modal().OverlayShortcut(0, ui.KeyEscape, dismiss).OnClick(dismiss)
 			back.Children(func() {
 				panel = ui.Column().Style(style.Dynamic(func() style.Attr {
-					return style.Of(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Height(style.Percent(tall()*100)),
+					st := style.Of(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0),
 						style.Background(bg), style.Radius(overlayRadius()), shadow,
 						style.Y(d.at.Get()), style.TranslatePercent(0, rest(detent.Get())), style.Scale(1), ui.Animate(d.transition()))
+					if o.FitContent {
+						st = style.Of(st, style.MaxHeight(style.Percent(maxDetent*100)))
+					} else {
+						st = style.Of(st, style.Height(style.Percent(tall()*100)))
+					}
+					return st
 				})).Role(ui.RoleDialog).Label(o.Label).OnClick(func() {}) // clicks in it stay in it
 				d.on(panel)
 				d.bounds = func() (float32, float32) {
@@ -178,8 +212,14 @@ func Sheet(open *ui.Signal[bool], o SheetOptions, content func()) {
 						ui.Box().Style(style.Height(12), style.NoShrink(true))
 					}
 					// Clear of the home indicator, which it reaches down under.
+					// A fit-content sheet's content shrinks to the cap and
+					// scrolls; one at a detent fills its height.
 					ui.Column().Style(style.Dynamic(func() style.Attr {
-						return style.Of(style.Grow(1), style.Padding(0, 0, safe.Get().Bottom, 0))
+						pad := style.Padding(0, 0, safe.Get().Bottom, 0)
+						if o.FitContent {
+							return style.Of(pad, style.Overflow(style.Scroll))
+						}
+						return style.Of(style.Grow(1), pad)
 					})).Children(content)
 				})
 			})
