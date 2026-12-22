@@ -256,6 +256,17 @@ func TestNativeSelectRowChevronOrders(t *testing.T) {
 		if math.Abs(float64(rntr.W-baseRect.W)) > 0.01 || !bytes.Equal(rowNil.Image().Pix, base.Image().Pix) {
 			t.Fatalf("dark=%v Row.Chevron(nil) drew or sized differently from Row", dark)
 		}
+		// Hiding the chevron and then choosing an icon restores its room and glyph.
+		rowHiddenIcon := buildNativeSelect(dark, func(p *NativeSelectParts) *NativeSelectParts {
+			return p.Row().HideChevron().Chevron(lucide.ChevronRight())
+		})
+		rhitr, _, rhiLeft, rhiRight := nativeSelectGaps(t, rowHiddenIcon)
+		if math.Abs(float64(rhiLeft)) > 0.01 || math.Abs(float64(rhiRight-space(6))) > 0.01 {
+			t.Fatalf("dark=%v Row.HideChevron.Chevron gaps %v/%v, want 0/%v", dark, rhiLeft, rhiRight, space(6))
+		}
+		if math.Abs(float64(rhitr.W-baseRect.W-space(6))) > 0.01 || !bytes.Equal(rowHiddenIcon.Image().Pix, images["Row.Chevron"]) {
+			t.Fatalf("dark=%v Row.HideChevron.Chevron drew or sized differently from Row.Chevron", dark)
+		}
 	}
 }
 
