@@ -87,6 +87,35 @@ func TestSheetContentFitsDetent(t *testing.T) {
 	}
 }
 
+// At a smaller detent the list also clears the home indicator's safe area.
+func TestSheetContentFitsDetentWithSafeArea(t *testing.T) {
+	open := ui.NewSignal(true)
+	tt := ui.NewTester(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill))
+		Sheet(open, SheetOptions{Detents: []float32{0.6, 0.92}}, func() {
+			ui.ScrollView().Style(style.Width(style.Fill), style.Grow(1)).Children(func() {
+				for i := range 30 {
+					row := ui.Box().Style(style.Height(46), style.NoShrink(true))
+					if i == 29 {
+						row.Label("last")
+					}
+				}
+			})
+		})
+	}, 390, 780)
+	tt.SetInsets(0, 0, 34, 0)
+	advance(tt, 2*time.Second)
+	tt.Scroll(ui.Point{X: 195, Y: 500}, 0, 5000)
+	advance(tt, time.Second)
+	r, ok := tt.Find("last")
+	if !ok {
+		t.Fatal("no last row")
+	}
+	if limit := float32(780 - 34); r.Y+r.H > limit {
+		t.Errorf("at the smaller detent, the last row ends at %v, below %v", r.Y+r.H, limit)
+	}
+}
+
 // A sheet of one detent leaves its content where it was: down to the
 // home indicator's safe area.
 func TestSheetSingleDetentContent(t *testing.T) {
