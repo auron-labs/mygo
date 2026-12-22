@@ -1062,6 +1062,52 @@ func TestSwitchRightToLeft(t *testing.T) {
 	}
 }
 
+// OnColor colors an on Switch on both looks, and without it each keeps
+// its own default: the system green on Cupertino and the theme's accent on
+// Material.
+func TestSwitchOnColor(t *testing.T) {
+	prev := Current()
+	defer SetLook(prev)
+
+	light := ui.LightTheme()
+	green := style.RGB(0x05, 0x96, 0x69)
+	for _, l := range []Look{Cupertino, Material} {
+		SetLook(l)
+		defaultColor := light.Accent
+		if l == Cupertino {
+			defaultColor = style.RGB(0x34, 0xC7, 0x59)
+		}
+		for _, tc := range []struct {
+			name    string
+			options []SwitchOptions
+			want    style.Color
+		}{
+			{"default", nil, defaultColor},
+			{"rgb", []SwitchOptions{{OnColor: green}}, green},
+			{"palette", []SwitchOptions{{OnColor: style.Palette.Success}}, light.Success},
+		} {
+			on := ui.NewSignal(true)
+			tt := ui.NewTester(func() {
+				ui.Current().SetTheme(ui.LightTheme())
+				ui.Row().Style(style.Width(style.Fill)).Children(func() {
+					Switch(on, "Wi-Fi", tc.options...)
+				})
+			}, 200, 100)
+			advance(tt, time.Second)
+			r, ok := tt.Find("Wi-Fi")
+			if !ok {
+				t.Fatalf("look %d %s: switch not found", l, tc.name)
+			}
+			// On, the knob is at the right: the left of the track shows its color.
+			got := tt.Image().RGBAAt(int(r.X+8), int(r.Y+r.H/2))
+			want := color.RGBA{R: tc.want.R, G: tc.want.G, B: tc.want.B, A: tc.want.A}
+			if got != want {
+				t.Errorf("look %d %s: track = %v, want %v", l, tc.name, got, want)
+			}
+		}
+	}
+}
+
 // Material rows add an Ink OnPointer listener for press ripples without
 // claiming drags: swiping a SwipeRow or dismissing a Sheet starting on one
 // still drags the container, while a Slider inside a SwipeRow keeps its
