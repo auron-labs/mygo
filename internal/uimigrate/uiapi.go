@@ -104,12 +104,12 @@ var uiNames = set(
 	"PrimaryButton", "PrimarySplitButton", "ProgressBar", "Project", "RadialGradient",
 	"Radio", "RadioBase", "RadioGroup", "RangeCalendar", "RangeCalendarElement",
 	"RangeSlider", "Rating", "Reader", "Reconcile", "ReconcileByIndex", "Recorder",
-	"RecorderOptions", "Rect", "Refresh", "RegisterFont", "Remake", "RemakeCause",
-	"RemakeKey", "RemakeMount", "RemakeRead", "RemakeSameKey", "Render", "RenderDraw",
-	"RepeatForever", "Reserved", "ReturnDefault", "ReturnDone", "ReturnGo", "ReturnKeyKind",
-	"ReturnNext", "ReturnSearch", "ReturnSend", "RichText", "RightToLeft", "RoleAlert",
-	"RoleAlertDialog", "RoleArticle", "RoleBanner", "RoleButton", "RoleCell", "RoleCheckBox",
-	"RoleColorWell", "RoleColumnHeader", "RoleComboBox", "RoleComplementary",
+	"RecorderOptions", "Rect", "Refresh", "RefreshCoalesced", "RegisterFont", "Remake",
+	"RemakeCause", "RemakeKey", "RemakeMount", "RemakeRead", "RemakeSameKey", "Render",
+	"RenderDraw", "RepeatForever", "Reserved", "ReturnDefault", "ReturnDone", "ReturnGo",
+	"ReturnKeyKind", "ReturnNext", "ReturnSearch", "ReturnSend", "RichText", "RightToLeft",
+	"RoleAlert", "RoleAlertDialog", "RoleArticle", "RoleBanner", "RoleButton", "RoleCell",
+	"RoleCheckBox", "RoleColorWell", "RoleColumnHeader", "RoleComboBox", "RoleComplementary",
 	"RoleContentInfo", "RoleDeletion", "RoleDialog", "RoleDisclosure", "RoleForm",
 	"RoleGrid", "RoleGroup", "RoleHeading", "RoleImage", "RoleInsertion", "RoleLink",
 	"RoleList", "RoleListBox", "RoleListItem", "RoleLog", "RoleMain", "RoleMenu",
@@ -310,8 +310,8 @@ var contextMethods = set(
 // pointerFuncs are the functions of package ui taking a pointer to what is not a signal: &x given them is what they take.
 var pointerFuncs = set(
 	"Animate", "Avatar", "BackButton", "ForwardButton", "Meter", "Pick", "Reconcile",
-	"ReconcileByIndex", "Refresh", "SidebarItem", "TextAreaBuffer", "TextAreaBufferBase",
-	"TextInputBuffer", "TextInputBufferBase", "Video",
+	"ReconcileByIndex", "Refresh", "RefreshCoalesced", "SidebarItem", "TextAreaBuffer",
+	"TextAreaBufferBase", "TextInputBuffer", "TextInputBufferBase", "Video",
 )
 
 // stylesElsewhere are 0.x's style methods that some elements of 1.0 have
