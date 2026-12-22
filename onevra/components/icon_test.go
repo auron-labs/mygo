@@ -74,6 +74,11 @@ func TestIconAccessorFollowsSignal(t *testing.T) {
 	if !bytes.Equal(tt.Image().Pix, want(lucide.EyeOff()).Image().Pix) {
 		t.Fatal("icon did not update to EyeOff after the signal changed")
 	}
+	revealed.Set(false)
+	tt.Frame()
+	if !bytes.Equal(tt.Image().Pix, want(lucide.Eye()).Image().Pix) {
+		t.Fatal("icon did not return to Eye after the signal changed back")
+	}
 }
 
 func TestIconAccessor(t *testing.T) {
