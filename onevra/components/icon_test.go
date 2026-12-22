@@ -53,6 +53,29 @@ func TestIconSources(t *testing.T) {
 	}
 }
 
+func TestIconAccessorFollowsSignal(t *testing.T) {
+	revealed := ui.NewSignal(false)
+	tt := ui.NewTester(func() {
+		components.Icon(func() *ui.SVG {
+			if revealed.Get() {
+				return lucide.EyeOff()
+			}
+			return lucide.Eye()
+		}).Label("reveal")
+	}, 100, 100)
+	want := func(svg *ui.SVG) *ui.Tester {
+		return ui.NewTester(func() { ui.Icon(svg).Label("reveal") }, 100, 100)
+	}
+	if !bytes.Equal(tt.Image().Pix, want(lucide.Eye()).Image().Pix) {
+		t.Fatal("initial icon does not match Eye")
+	}
+	revealed.Set(true)
+	tt.Frame()
+	if !bytes.Equal(tt.Image().Pix, want(lucide.EyeOff()).Image().Pix) {
+		t.Fatal("icon did not update to EyeOff after the signal changed")
+	}
+}
+
 func TestIconAccessor(t *testing.T) {
 	calls, builds := 0, 0
 	var empty func() *ui.SVG
