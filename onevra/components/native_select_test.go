@@ -322,6 +322,36 @@ func TestNativeSelectRowShrinks(t *testing.T) {
 	}
 }
 
+func TestNativeSelectRowDisabled(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		build := func(disabled bool) *ui.Tester {
+			return ui.NewTester(func() {
+				c := ui.Current()
+				c.SetTheme(theme.Palette(dark))
+				ui.Column().Disabled(disabled).Children(func() {
+					ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Background(s.Palette.Background)).Children(func() {
+						ui.Text("Destination").Style(s.Grow(1), s.MinWidth(0))
+						NativeSelect(ui.NewSignal("harbor-backups"), []NativeSelectOption[string]{
+							{Value: "harbor-backups", Label: "harbor-backups"},
+							{Value: "other", Label: "Other"},
+						}).Row().Trigger.Label("Destination value")
+					})
+				})
+			}, 320, 100)
+		}
+		enabled, disabled := build(false), build(true)
+		if bytes.Equal(enabled.Image().Pix, disabled.Image().Pix) {
+			t.Fatalf("dark=%v: disabled row looks the same as enabled", dark)
+		}
+		if err := disabled.Click("Destination value"); err != nil {
+			t.Fatal(err)
+		}
+		if len(disabled.Menu()) != 0 {
+			t.Fatalf("dark=%v: disabled row opened its menu", dark)
+		}
+	}
+}
+
 func TestNativeSelectRowMenu(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		for _, order := range []string{"Row", "Row.Chevron", "Chevron.Row"} {
