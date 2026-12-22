@@ -246,6 +246,16 @@ func TestNativeSelectRowChevronOrders(t *testing.T) {
 		if math.Abs(float64(rihtr.W-baseRect.W)) > 0.01 || !bytes.Equal(rowIconHidden.Image().Pix, base.Image().Pix) {
 			t.Fatalf("dark=%v Row.Chevron.HideChevron drew or sized differently from Row", dark)
 		}
+		rowNil := buildNativeSelect(dark, func(p *NativeSelectParts) *NativeSelectParts {
+			return p.Row().Chevron(nil)
+		})
+		rntr, _, rnleft, rnright := nativeSelectGaps(t, rowNil)
+		if math.Abs(float64(rnleft)) > 0.01 || math.Abs(float64(rnright)) > 0.01 {
+			t.Fatalf("dark=%v Row.Chevron(nil) gaps %v/%v, want 0/0", dark, rnleft, rnright)
+		}
+		if math.Abs(float64(rntr.W-baseRect.W)) > 0.01 || !bytes.Equal(rowNil.Image().Pix, base.Image().Pix) {
+			t.Fatalf("dark=%v Row.Chevron(nil) drew or sized differently from Row", dark)
+		}
 	}
 }
 
