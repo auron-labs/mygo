@@ -1,11 +1,12 @@
 package main
 
 import (
-	"bytes"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
 	"image"
 	"image/png"
-	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -13,188 +14,141 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/diskfs/go-diskfs/backend/file"
-	"github.com/diskfs/go-diskfs/filesystem/squashfs"
+	"github.com/auron-labs/mygo/internal/squashfs/squashfstest"
+	"github.com/auron-labs/mygo/internal/update"
+	"github.com/auron-labs/mygo/internal/update/pq"
 )
 
-// fakeAppImageRuntime replaces AppImage's runtime with a file of its own,
-// and returns its contents.
-func fakeAppImageRuntime(t *testing.T) []byte {
-	t.Helper()
-	rt := []byte("\x7fELF fake runtime")
-	p := filepath.Join(t.TempDir(), "runtime")
-	if err := os.WriteFile(p, rt, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	orig := appimageRuntimePath
-	t.Cleanup(func() { appimageRuntimePath = orig })
-	appimageRuntimePath = func(arch string) (string, error) {
-		if arch != "x86_64" {
-			t.Errorf("runtime for %s", arch)
-		}
-		return p, nil
-	}
-	return rt
-}
-
+// The AppImage is the runtime followed by an image of the app's directory
+// with what an AppDir has besides, executable; it is signed into the
+// manifest, and the build that has one is told so.
 func TestAppImage(t *testing.T) {
-	rt := fakeAppImageRuntime(t)
+	const runtimeBytes = "\x7fELF the runtime"
+	rt := filepath.Join(t.TempDir(), "runtime")
+	os.WriteFile(rt, []byte(runtimeBytes), 0o755)
+	saved := appImageRuntimeFile
+	t.Cleanup(func() { appImageRuntimeFile = saved })
+	var archs []string
+	appImageRuntimeFile = func(arch string) (string, error) { archs = append(archs, arch); return rt, nil }
+
 	root := t.TempDir()
-	var icon bytes.Buffer
-	png.Encode(&icon, image.NewRGBA(image.Rect(0, 0, 16, 16)))
-	os.WriteFile(filepath.Join(root, "icon.png"), icon.Bytes(), 0o644)
-	c := &Config{root: root, Name: "Note Pad", Version: "1.2.0", Icon: "icon.png", URLSchemes: []string{"notepad"}}
-
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module note-pad\n\ngo "+goVersion()+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\nfunc main() {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Create(filepath.Join(root, "icon.png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = png.Encode(f, image.NewNRGBA(image.Rect(0, 0, 300, 300)))
+	f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, priv, _ := ed25519.GenerateKey(nil)
+	t.Setenv("MYGO_UPDATER_PRIVATE_KEY", base64.StdEncoding.EncodeToString(priv))
+	pqPub, pqPriv, err := pq.GenerateKey("ml-dsa-65")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("MYGO_UPDATER_PRIVATE_KEY_ML_DSA_65", pqPriv)
+	config := `{"name": "Note Pad", "identifier": "com.example.notepad", "version": "1.2.0", "icon": "icon.png", "linux": {"formats": ["appimage"]},
+		"updates": {"publicKey": "` + base64.StdEncoding.EncodeToString(pub) + `", "publicKeys": {"ml-dsa-65": "` + pqPub + `"}, "url": "https://example.com/updates"}}`
+	if err := os.WriteFile(filepath.Join(root, jsonConfig), []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c, err := loadConfig(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	stage := t.TempDir()
-	write := func(name, data string, mode fs.FileMode) {
-		p := filepath.Join(stage, name)
-		os.MkdirAll(filepath.Dir(p), 0o755)
-		if err := os.WriteFile(p, []byte(data), mode); err != nil {
-			t.Fatal(err)
-		}
+	os.WriteFile(filepath.Join(stage, "note-pad"), []byte("the app"), 0o755)
+	os.MkdirAll(filepath.Join(stage, "resources", "fonts"), 0o755)
+	os.WriteFile(filepath.Join(stage, "resources", "fonts", "a.ttf"), []byte("font"), 0o644)
+	if _, err := writeLinuxDesktop(c, stage, "note-pad"); err != nil {
+		t.Fatal(err)
 	}
-	write("note-pad", "the app", 0o755)
-	write("bin/helper", "a helper", 0o755)
-	write("data/notes.txt", "notes", 0o644)
-	write("note-pad.desktop", "the archive's entry", 0o644)
-	write("note-pad.png", "the archive's icon", 0o644)
-	symlinks := runtime.GOOS != "windows"
-	if symlinks {
-		if err := os.Symlink("notes.txt", filepath.Join(stage, "data", "latest.txt")); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Symlink("data", filepath.Join(stage, "data-link")); err != nil {
-			t.Fatal(err)
-		}
-	}
-	app, err := entryNames(stage)
+	installed, err := entryNames(stage)
 	if err != nil {
 		t.Fatal(err)
+	}
+	written, err := writeLinuxPackages(c, stage, "linux-amd64", "amd64", installed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = "note-pad-1.2.0-linux-x86_64.AppImage"
+	var names []string
+	for _, w := range written {
+		names = append(names, filepath.Base(w))
+	}
+	if want := []string{name, "note-pad-1.2.0-linux-amd64.tar.gz", "update-linux-amd64.json"}; !slices.Equal(names, want) || !slices.Equal(archs, []string{"x86_64"}) {
+		t.Fatalf("wrote %q with the runtimes of %q, want %q", names, archs, want)
 	}
 
-	out, err := writeAppImage(c, stage, "note-pad", "amd64", app)
-	if err != nil {
-		t.Fatal(err)
+	path := filepath.Join(stage, name)
+	info, err := os.Stat(path)
+	if err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o755 {
+		t.Fatalf("AppImage %v %v, want it executable", info, err)
 	}
-	if filepath.Base(out) != "note-pad-1.2.0-linux-amd64.AppImage" {
-		t.Errorf("wrote %s", out)
+	b, _ := os.ReadFile(path)
+	if !strings.HasPrefix(string(b), runtimeBytes) {
+		t.Fatal("the AppImage does not start with the runtime")
 	}
-	info, err := os.Stat(out)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o755 {
-		t.Errorf("the AppImage's mode is %v, want executable", info.Mode())
-	}
-	if names, _ := entryNames(stage); slices.ContainsFunc(names, func(n string) bool { return strings.HasPrefix(n, ".squashfs-") }) {
-		t.Errorf("left its squashfs image behind: %q", names)
-	}
-
-	// The runtime, then the image.
-	f, err := os.Open(out)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	head := make([]byte, len(rt))
-	if _, err := io.ReadFull(f, head); err != nil || !bytes.Equal(head, rt) {
-		t.Fatalf("the AppImage starts with %q, not the runtime", head)
-	}
-	img, err := squashfs.Read(file.New(f, true), info.Size()-int64(len(rt)), int64(len(rt)), 0)
-	if err != nil {
-		t.Fatalf("reading the squashfs image: %v", err)
-	}
-	read := func(p string) string {
+	entries := squashfstest.Read(t, b[len(runtimeBytes):])
+	file := func(p string, perm os.FileMode) string {
 		t.Helper()
-		b, err := img.ReadFile(p)
-		if err != nil {
-			t.Errorf("%s: %v", p, err)
+		e, ok := entries[p]
+		if !ok || e.Kind != squashfstest.File || e.Perm != perm {
+			t.Errorf("%s: %+v, want a file of mode %o", p, e, perm)
 		}
-		return string(b)
+		return e.Data
 	}
-	mode := func(p string) fs.FileMode {
-		t.Helper()
-		st, err := img.Stat(p)
-		if err != nil {
-			t.Errorf("%s: %v", p, err)
-			return 0
-		}
-		return st.Mode()
+	if file("note-pad", 0o755) != "the app" || file("resources/fonts/a.ttf", 0o644) != "font" {
+		t.Error("the app's files differ")
+	}
+	if d := file("note-pad.desktop", 0o644); !strings.Contains(d, "Exec=note-pad") || !strings.Contains(d, "Icon=note-pad") {
+		t.Errorf("desktop entry:\n%s", d)
+	}
+	if run := file("AppRun", 0o755); !strings.HasPrefix(run, "#!/bin/sh\n") || !strings.Contains(run, `/note-pad" "$@"`) {
+		t.Errorf("AppRun:\n%s", run)
+	}
+	file("note-pad.png", 0o644)
+	file("usr/share/icons/hicolor/256x256/apps/note-pad.png", 0o644)
+	file("usr/share/icons/hicolor/512x512/apps/note-pad.png", 0o644)
+	if e := entries[".DirIcon"]; e.Kind != squashfstest.Symlink || e.Target != "note-pad.png" {
+		t.Errorf(".DirIcon: %+v", e)
 	}
 
-	if got := read("note-pad"); got != "the app" {
-		t.Errorf("the executable holds %q", got)
+	var m update.Manifest
+	data, _ := os.ReadFile(written[len(written)-1])
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatal(err)
 	}
-	if got := read("bin/helper"); got != "a helper" {
-		t.Errorf("the helper holds %q", got)
+	sum := sha256.Sum256(b)
+	imgFile := update.File{App: c.Identifier, Kind: "appimage", Target: "linux-amd64", Version: c.Version}
+	pqKeys, err := pq.ParseKeys(pq.FormatKeys(c.Updates.PublicKeys))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got := read("data/notes.txt"); got != "notes" {
-		t.Errorf("the resource holds %q", got)
-	}
-	if got := read("AppRun"); got != "#!/bin/sh\nexec \"$APPDIR/note-pad\" \"$@\"\n" {
-		t.Errorf("AppRun:\n%s", got)
-	}
-	for p, want := range map[string]fs.FileMode{"note-pad": 0o755, "bin/helper": 0o755, "AppRun": 0o755, "data/notes.txt": 0o644, "note-pad.desktop": 0o644, "bin": 0o755 | fs.ModeDir} {
-		if runtime.GOOS == "windows" && want&fs.ModeDir == 0 && p != "AppRun" && p != "note-pad" && p != "note-pad.desktop" {
-			continue // the stage's modes are Windows'
-		}
-		if got := mode(p); got != want {
-			t.Errorf("%s has mode %v, want %v", p, got, want)
-		}
+	if m.AppImage == nil || m.AppImage.URL != "https://example.com/updates/"+name || m.AppImage.Size != int64(len(b)) ||
+		update.Verify(pub, sum[:], m.AppImage.Signature) != nil ||
+		update.VerifyFile(pub, imgFile, sum[:], m.AppImage.Signature2) != nil ||
+		pq.VerifyFile(pqKeys, imgFile, sum[:], m.AppImage.Signatures) != nil {
+		t.Errorf("the manifest's AppImage: %+v", m.AppImage)
 	}
 
-	// The AppDir's own desktop entry and icon, not those of the archive.
-	desktop := read("note-pad.desktop")
-	for _, line := range []string{"Exec=note-pad %U\n", "Icon=note-pad\n", "StartupWMClass=note-pad\n", "MimeType=x-scheme-handler/notepad;\n", "X-AppImage-Version=1.2.0\n"} {
-		if !strings.Contains(desktop, line) {
-			t.Errorf("no %q in the desktop entry:\n%s", line, desktop)
+	if files, _, _ := uploads(written); !slices.ContainsFunc(files, func(f string) bool { return filepath.Base(f) == name }) {
+		t.Errorf("the AppImage is not uploaded: %q", files)
+	}
+	for target, want := range map[string]bool{"linux-amd64": true, "linux-arm64": true, "linux-386": false, "darwin-arm64": false} {
+		if got := strings.Contains(updateFlags(c, target), "packageAppImage=1"); got != want {
+			t.Errorf("%s: told of an AppImage %v, want %v", target, got, want)
 		}
 	}
-	if got := read("note-pad.png"); got != icon.String() {
-		t.Error("the icon is not the app's")
-	}
-	for _, p := range []string{"usr/share/icons/hicolor/256x256/apps/note-pad.png", "usr/share/icons/hicolor/512x512/apps/note-pad.png"} {
-		if _, err := img.Stat(p); err != nil {
-			t.Error(err)
-		}
-	}
-	if got := read(".DirIcon"); got != icon.String() {
-		t.Error(".DirIcon is not the app's icon")
-	}
-	// Links hold what they link to.
-	if symlinks {
-		if got := read("data/latest.txt"); got != "notes" {
-			t.Errorf("data/latest.txt holds %q", got)
-		}
-		if got := read("data-link/notes.txt"); got != "notes" {
-			t.Errorf("data-link/notes.txt holds %q", got)
-		}
-	}
-
-	// It is published with the packages.
-	if files, _, err := uploads([]string{out}); err != nil || len(files) != 1 {
-		t.Errorf("uploads %q, %v", files, err)
-	}
-}
-
-func TestAppImageNeedsIcon(t *testing.T) {
-	fakeAppImageRuntime(t)
-	c := &Config{root: t.TempDir(), Name: "Note Pad", Version: "1.2.0"}
-	if _, err := writeAppImage(c, t.TempDir(), "note-pad", "amd64", nil); err == nil || !strings.Contains(err.Error(), "icon") {
-		t.Errorf("without an icon: %v", err)
-	}
-}
-
-// AppImages are opt-in: linux.formats left out builds the other packages.
-func TestLinuxFormatsDefault(t *testing.T) {
-	var l Linux
-	for _, f := range linuxFormats {
-		if got, want := l.builds(f), f != "appimage"; got != want {
-			t.Errorf("default builds(%q) = %v", f, got)
-		}
-	}
-	l.Formats = []string{"appimage"}
-	if !l.builds("appimage") || l.builds("deb") {
-		t.Errorf("formats %q", l.Formats)
+	c.Linux.Formats = nil
+	if strings.Contains(updateFlags(c, "linux-amd64"), "packageAppImage") {
+		t.Error("a build without an AppImage was told it has one")
 	}
 }

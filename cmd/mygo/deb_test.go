@@ -173,7 +173,7 @@ func TestLinuxPackagePermissions(t *testing.T) {
 			t.Errorf("rpm resource mode = %o, want 644", rpmModes["/opt/my-app/config.yaml"])
 		}
 	}
-	written, err := writeArchive(c, stage, "linux-amd64", []string{"my-app", "config.yaml"})
+	written, err := writeArchive(c, stage, "linux-amd64", []string{"my-app", "config.yaml"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -400,6 +400,7 @@ func TestLinuxFormatsName(t *testing.T) {
 		{[]string{"deb", "rpm", "pkgbuild"}, true},
 		{[]string{"appimage"}, true},
 		{[]string{"snap"}, false},
+		{[]string{"flatpak"}, false},
 		{[]string{"deb", "Deb"}, false},
 		{[]string{"arch"}, false},
 	} {

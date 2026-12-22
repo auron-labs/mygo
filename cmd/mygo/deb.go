@@ -47,25 +47,22 @@ type Linux struct {
 	// applications menu.
 	Command commandNames `json:"command"`
 	// Formats lists the packages mygo build writes: "deb", "rpm",
-	// "pkgbuild" and "appimage" (default all but "appimage"). The archive
-	// with install.sh is always written, as install.sh updates the app
-	// from it and the PKGBUILD packages it; an empty list writes it alone.
+	// "pkgbuild" and "appimage" (default all but the AppImage, whose
+	// runtime mygo build downloads). The archive with install.sh is
+	// always written, as install.sh updates the app from it and the
+	// PKGBUILD packages it; an empty list writes it alone.
 	Formats []string `json:"formats"`
 }
 
-// linuxFormats are the packages linux.formats chooses from, and
-// defaultLinuxFormats those it builds when it is left out: an AppImage
-// downloads AppImage's runtime the first time, so apps ask for it.
-var (
-	linuxFormats        = []string{"deb", "rpm", "pkgbuild", "appimage"}
-	defaultLinuxFormats = []string{"deb", "rpm", "pkgbuild"}
-)
+// linuxFormats are the packages linux.formats chooses from.
+var linuxFormats = []string{"deb", "rpm", "pkgbuild", "appimage"}
 
 // builds reports whether mygo build writes the package of format, which
-// linux.formats lists, or defaultLinuxFormats when it is left out.
+// linux.formats lists, or, when it is left out, every one but the
+// AppImage.
 func (l *Linux) builds(format string) bool {
 	if l.Formats == nil {
-		return slices.Contains(defaultLinuxFormats, format)
+		return format != "appimage"
 	}
 	return slices.Contains(l.Formats, format)
 }

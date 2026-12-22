@@ -571,11 +571,10 @@ export interface LinuxConfig {
    */
   command?: string | string[];
   /**
-   * The packages `mygo build` writes (default: `["deb", "rpm", "pkgbuild"]`):
-   * `appimage` adds an AppImage of the app, which runs on the system's GTK
-   * and WebKitGTK. The archive with install.sh is always written, as
-   * install.sh updates the app from it and the PKGBUILD packages it; `[]`
-   * writes it alone.
+   * The packages `mygo build` writes (default: all but `appimage`, whose
+   * runtime `mygo build` downloads). The archive with
+   * install.sh is always written, as install.sh updates the app from it and
+   * the PKGBUILD packages it; `[]` writes it alone.
    */
   formats?: ("deb" | "rpm" | "pkgbuild" | "appimage")[];
 }
