@@ -123,6 +123,10 @@ Desktop-only on phones, or compact:
   resizing of split panes and table columns.
 - The number input's stepper buttons stay compact; scrub or the keyboard's
   arrows cover them by touch.
+- A segmented `Tabs` list takes `TabsOptions.Height` and `Inset` to fit a
+  compact row, and `Flat` drops the thumb's shadow. Under a coarse pointer a
+  set `Height` stays put, with the tabs keeping their touch target through
+  vertical hit slop.
 - Chat components keep fixed type sizes and do not follow the system text
   scale.
 - Over the card stack, a vertical finger drag takes the deck rather than
