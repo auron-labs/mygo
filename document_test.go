@@ -1018,8 +1018,8 @@ func TestDocumentClosesAlone(t *testing.T) {
 	b, _ := ds.Open(writeTemp(t, "b.txt", "b"))
 	c, _ := ds.Open(writeTemp(t, "c.txt", "c"))
 	w := a.Window()
-	closed := 0
-	b.OnClosed(func() { closed++ })
+	var closed atomic.Int32
+	b.OnClosed(func() { closed.Add(1) })
 	b.Select()
 
 	b.Set("unsaved")
@@ -1027,15 +1027,15 @@ func TestDocumentClosesAlone(t *testing.T) {
 	b.Close()
 	waitFor(t, "the question", func() bool { return len(asked.all()) == 1 })
 	time.Sleep(20 * time.Millisecond)
-	if b.Window() != w || closed != 0 {
+	if b.Window() != w || closed.Load() != 0 {
 		t.Fatal("Cancel closed the document")
 	}
 
 	answer("Save")
 	b.Close()
-	waitFor(t, "the document to close", func() bool { return b.Window() == nil })
-	if w.IsDestroyed() || closed != 1 || !fileIs(b.Path(), "unsaved") {
-		t.Fatalf("destroyed=%v closed=%d", w.IsDestroyed(), closed)
+	waitFor(t, "the document to close", func() bool { return b.Window() == nil && closed.Load() == 1 })
+	if w.IsDestroyed() || closed.Load() != 1 || !fileIs(b.Path(), "unsaved") {
+		t.Fatalf("destroyed=%v closed=%d", w.IsDestroyed(), closed.Load())
 	}
 	// The window shows the one after it.
 	if ds.ForWindow(w) != c || len(ds.Documents()) != 2 {
