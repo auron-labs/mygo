@@ -138,6 +138,12 @@ func iosModelName(identifier string) string {
 		return "iPhone Air"
 	case "iPhone18,5":
 		return "iPhone 17e"
+	case "iPhone19,2":
+		return "iPhone 18 Pro"
+	case "iPhone19,3", "iPhone19,7":
+		return "iPhone 18 Pro Max"
+	case "iPhone19,4":
+		return "iPhone Duo"
 
 	case "iPad7,1", "iPad7,2":
 		return "iPad Pro (12.9-inch) (2nd generation)"
@@ -196,9 +202,9 @@ func iosModelName(identifier string) string {
 	case "iPad16,5", "iPad16,6":
 		return "iPad Pro 13-inch (M4)"
 	case "iPad16,8", "iPad16,9":
-		return "iPad Air 11-inch (8th generation)"
+		return "iPad Air 11-inch (M4)"
 	case "iPad16,10", "iPad16,11":
-		return "iPad Air 13-inch (8th generation)"
+		return "iPad Air 13-inch (M4)"
 	case "iPad17,1", "iPad17,2":
 		return "iPad Pro 11-inch (M5)"
 	case "iPad17,3", "iPad17,4":
