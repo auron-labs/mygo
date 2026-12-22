@@ -153,6 +153,7 @@ func TestNativeSelectChevronVariants(t *testing.T) {
 			{name: "hidden", apply: func(p *NativeSelectParts) *NativeSelectParts { return p.HideChevron() }, right: hiddenRight, hidden: true},
 			{name: "nil hides", apply: func(p *NativeSelectParts) *NativeSelectParts { return p.Chevron(nil) }, right: hiddenRight, hidden: true},
 			{name: "custom", apply: func(p *NativeSelectParts) *NativeSelectParts { return p.Chevron(lucide.ChevronRight()) }, right: rightPad, ink: true},
+			{name: "custom then hidden", apply: func(p *NativeSelectParts) *NativeSelectParts { return p.Chevron(lucide.ChevronRight()).HideChevron() }, right: hiddenRight, hidden: true},
 			{name: "hidden then custom", apply: func(p *NativeSelectParts) *NativeSelectParts { return p.HideChevron().Chevron(lucide.ChevronRight()) }, right: rightPad, ink: true},
 		} {
 			tt := buildNativeSelect(dark, tc.apply)
@@ -174,6 +175,9 @@ func TestNativeSelectChevronVariants(t *testing.T) {
 		}
 		if !bytes.Equal(images["custom"], images["hidden then custom"]) {
 			t.Fatalf("dark=%v: HideChevron before Chevron changed the result", dark)
+		}
+		if !bytes.Equal(images["hidden"], images["custom then hidden"]) {
+			t.Fatalf("dark=%v: HideChevron after custom Chevron left the icon or its room", dark)
 		}
 	}
 }
@@ -231,6 +235,16 @@ func TestNativeSelectRowChevronOrders(t *testing.T) {
 		}
 		if math.Abs(float64(rhtr.W-baseRect.W)) > 0.01 || !bytes.Equal(rowHidden.Image().Pix, base.Image().Pix) {
 			t.Fatalf("dark=%v Row.HideChevron drew or sized differently from Row", dark)
+		}
+		rowIconHidden := buildNativeSelect(dark, func(p *NativeSelectParts) *NativeSelectParts {
+			return p.Row().Chevron(lucide.ChevronRight()).HideChevron()
+		})
+		rihtr, _, rihleft, rihright := nativeSelectGaps(t, rowIconHidden)
+		if math.Abs(float64(rihleft)) > 0.01 || math.Abs(float64(rihright)) > 0.01 {
+			t.Fatalf("dark=%v Row.Chevron.HideChevron gaps %v/%v, want 0/0", dark, rihleft, rihright)
+		}
+		if math.Abs(float64(rihtr.W-baseRect.W)) > 0.01 || !bytes.Equal(rowIconHidden.Image().Pix, base.Image().Pix) {
+			t.Fatalf("dark=%v Row.Chevron.HideChevron drew or sized differently from Row", dark)
 		}
 	}
 }
