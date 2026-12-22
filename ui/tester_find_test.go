@@ -247,6 +247,27 @@ func TestTesterFocusPicksFocusableMatch(t *testing.T) {
 	}
 }
 
+// Focus picks a button named as its Router page's title, not the page
+// that holds it.
+func TestTesterFocusSkipsRouterPage(t *testing.T) {
+	r := NewRouter("/signin")
+	tt := NewTester(func() {
+		r.View(func(rt *Route) {
+			rt.Title("Sign in")
+			Button("Sign in").OnClick(func() {})
+		})
+	}, 400, 300)
+	if err := tt.Focus("Sign in"); err != nil {
+		t.Fatal(err)
+	}
+	if f := tt.e.focused; f == 0 || tt.e.ext[f] == nil || tt.e.ext[f].role != RoleButton {
+		t.Fatalf("Focus focused %v, not the button", f)
+	}
+	if !tt.Focused("Sign in") {
+		t.Error("Focused does not report the button")
+	}
+}
+
 // Focus fails with the existing errors when no match is shown, or when
 // the matches take no focus.
 func TestTesterFocusErrors(t *testing.T) {
