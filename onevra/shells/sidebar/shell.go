@@ -16,6 +16,18 @@ import (
 	"github.com/auron-labs/mygo/ui"
 )
 
+// TabBarColors colour the phone's bottom tab bar; an unset colour keeps the
+// theme's. Set Background, Selected and Unselected with style.Color values;
+// style.LightDark gives a different colour per mode while a plain colour keeps
+// the bar the same in both. TopBorder draws a 1-DIP line along the bar's top
+// when set; unset draws none.
+type TabBarColors struct {
+	Background style.Color // default style.Palette.Surface
+	Selected   style.Color // selected tab's icon and label; default style.Palette.Accent
+	Unselected style.Color // other tabs; default style.Palette.TextMuted
+	TopBorder  style.Color // 1-DIP line along the bar's top; unset draws none
+}
+
 // ShellOptions describes a window and its default sidebar-and-content page.
 // Content builders run synchronously on the UI thread.
 type ShellOptions struct {
@@ -94,6 +106,10 @@ type ShellOptions struct {
 	// sidebar's footer; OnBack reports the back. Nil Tabs leaves the phone
 	// without a tab bar.
 	Tabs func() []Tab
+	// TabBar colours the phone's bottom tab bar. An unset colour keeps the
+	// theme's. Desktops ignore it. style.LightDark gives a different colour
+	// per mode while a plain colour keeps the bar the same in both.
+	TabBar TabBarColors
 	// TopActions builds trailing controls at the top bar's end on phones,
 	// such as the account or Settings button that opens a pushed screen.
 	// Phones only: desktops leave footer routes to the sidebar's LeftToolbar.

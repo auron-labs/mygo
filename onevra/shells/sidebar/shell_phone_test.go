@@ -76,10 +76,124 @@ func TestPhoneShellTabsSwitchContent(t *testing.T) {
 	if img.RGBAAt(195, 780) != img.RGBAAt(195, 840) {
 		t.Fatal("the bar's background breaks at the safe area")
 	}
+	// Without a TopBorder, the bar has no line along its top.
+	if got := img.RGBAAt(195, 844-phoneBottomInset-52); got != img.RGBAAt(195, 840) {
+		t.Fatalf("the default bar's top is %+v, want its background %+v", got, surface)
+	}
 	tap(t, tt, "Import")
 	tt.Frame()
 	if !tt.HasText("Body import") || tt.HasText("Body home") {
 		t.Fatalf("a finger tap did not switch tabs: %q", tt.Texts())
+	}
+}
+
+// TestPhoneShellTabBarColors draws the tab bar with its own colours: the
+// background reaches under the home indicator, the top border paints, and
+// selected and unselected tabs take their own icon and label colours.
+func TestPhoneShellTabBarColors(t *testing.T) {
+	onPhone(t)
+	background := style.RGB(18, 28, 38)
+	selected := style.RGB(240, 80, 30)
+	unselected := style.RGB(60, 170, 220)
+	border := style.RGB(120, 200, 90)
+	s := newShell(ShellOptions{
+		Content: func() { ui.Text("Body") },
+		Tabs: func() []Tab {
+			return []Tab{
+				{Icon: lucide.House(), Label: "Home", Selected: true},
+				{Icon: lucide.FolderInput(), Label: "Import"},
+			}
+		},
+		TabBar: TabBarColors{
+			Background: background,
+			Selected:   selected,
+			Unselected: unselected,
+			TopBorder:  border,
+		},
+		Theme: func() *ui.Theme { return theme.LightPalette() },
+	})
+	tt := ui.NewTester(s.view, 390, 844)
+	tt.SetInsets(phoneTopInset, 12, phoneBottomInset, 9)
+	img := tt.Image()
+	is := func(x, y int, want style.Color) bool {
+		p := img.RGBAAt(x, y)
+		return p.R == want.R && p.G == want.G && p.B == want.B && p.A == want.A
+	}
+	if !is(195, 840, background) || !is(195, 780, background) {
+		t.Fatalf("the custom background does not reach under the home indicator: %+v",
+			img.RGBAAt(195, 840))
+	}
+	// The top border is a single 1-DIP line across the bar.
+	borderY := -1
+	for y := int(phoneTopInset); y < 844; y++ {
+		if is(195, y, border) {
+			if borderY >= 0 {
+				t.Fatalf("the top border spans rows %d and %d", borderY, y)
+			}
+			borderY = y
+		}
+	}
+	if borderY < 0 {
+		t.Fatal("the tab bar's top border did not paint")
+	}
+	for x := 9; x < 378; x++ {
+		if !is(x, borderY, border) {
+			t.Fatalf("the top border stops at x=%d", x)
+		}
+	}
+	if !is(195, borderY+1, background) {
+		t.Fatalf("below the top border is %+v, want the background", img.RGBAAt(195, borderY+1))
+	}
+	// Selected and unselected labels take their own colours.
+	has := func(r ui.Rect, want style.Color) bool {
+		for y := int(r.Y); y < int(r.Y+r.H); y++ {
+			for x := int(r.X); x < int(r.X+r.W); x++ {
+				if is(x, y, want) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	home, ok := tt.Find("Home")
+	if !ok {
+		t.Fatalf("Home label missing: %q", tt.Texts())
+	}
+	importTab, ok := tt.Find("Import")
+	if !ok {
+		t.Fatalf("Import label missing: %q", tt.Texts())
+	}
+	if !has(home, selected) || has(home, unselected) {
+		t.Fatalf("selected tab does not use its own colour: %+v", home)
+	}
+	if !has(importTab, unselected) || has(importTab, selected) {
+		t.Fatalf("unselected tab does not use its own colour: %+v", importTab)
+	}
+}
+
+// TestPhoneShellTabBarLightDarkBackground checks that a LightDark background
+// follows the window's light and dark appearance.
+func TestPhoneShellTabBarLightDarkBackground(t *testing.T) {
+	onPhone(t)
+	light := style.RGB(245, 240, 230)
+	dark := style.RGB(25, 30, 40)
+	s := newShell(ShellOptions{
+		Content: func() { ui.Text("Body") },
+		Tabs:    func() []Tab { return []Tab{{Label: "Home", Selected: true}} },
+		TabBar:  TabBarColors{Background: style.LightDark(light, dark)},
+		Theme:   theme.Onevra,
+	})
+	tt := ui.NewTester(s.view, 390, 844)
+	tt.SetInsets(phoneTopInset, 12, phoneBottomInset, 9)
+	for _, tc := range []struct {
+		dark bool
+		want style.Color
+	}{{false, light}, {true, dark}} {
+		tt.SetDark(tc.dark)
+		got := tt.Image().RGBAAt(195, 840)
+		if got.R != tc.want.R || got.G != tc.want.G || got.B != tc.want.B {
+			t.Fatalf("dark=%v: background=%+v want %+v", tc.dark, got, tc.want)
+		}
 	}
 }
 
