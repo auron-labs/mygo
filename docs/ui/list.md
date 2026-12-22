@@ -90,10 +90,19 @@ ui.List(results, key, row).Children(func() {
 a large title, filter chips, a search field, or anything else that scrolls
 with the rows. The whole screen can then be one list, keeping its
 virtualisation and `EndReached`, rather than a `List` inside a `ScrollView`.
-`el` spans the list's width, keeps its own style, and stays shown when the
-list has no rows. The list starts at the top of `el`, and scrolling up past
-row 0 brings it back; section headers stay below it until it scrolls out of
-view. `el` does not scroll sideways with `RowWidth`.
+`el` spans the list's content width and keeps its style and children; its
+`Width` and `Margin` are ignored (use padding inside it for insets), and it
+does not scroll sideways with `RowWidth`. The list starts at the top of
+`el`, and scrolling up past row 0 brings it back; section headers stay below
+it until it scrolls out of view. A hidden `el` takes no room. With
+`Children`, the empty state lays out below `el`, and the list's content
+height, scroll bar and hugging include both.
+
+When the items change while the list shows its top, the list keeps its
+anchor row in place, as before, which can scroll `el` away;
+`KeepOffset(true)` keeps the top showing it. Give `Leading` an element made
+beside the list, in the same window: a group or run cannot be moved into it,
+and `Leading` then does nothing.
 
 ```go
 ui.List(messages, Message.Key, messageRow).

@@ -147,11 +147,17 @@ type virtual[T any, K comparable] struct {
 	// leading is the element above row 0, inside the scroll content
 	// (ListElement.Leading), and leadGen its generation. leadH is the
 	// height it measured, and head the height of the content before row
-	// 0: leadH, plus the gap between it and row 0 when there are rows.
+	// 0: leadH, plus the gap between it and what follows it when there is
+	// a row or empty-state content.
 	leading nodeID
 	leadGen uint32
 	leadH   float32
 	head    float64
+	// extrasH is the height of the in-flow children shown while the list
+	// has no rows (Children), and hasExtras whether there are any. They
+	// sit below the leading element, inside the content.
+	extrasH   float32
+	hasExtras bool
 
 	// The place: the anchor row, of anchorKey when keyed, and how far its
 	// top is above the view's. At the top with a leading element, anchor
@@ -362,7 +368,7 @@ func (v *virtual[T, K]) leadingNode() nodeID {
 // total returns the height of the content.
 func (v *virtual[T, K]) total() float64 {
 	if v.n == 0 {
-		return v.head
+		return v.head + float64(v.extrasH)
 	}
 	if v.fixed > 0 {
 		return v.head + float64(v.n)*float64(v.fixed+v.gap) - float64(v.gap)
@@ -403,16 +409,33 @@ func (v *virtual[T, K]) contentSize() (float32, float32) {
 	return 0, float32(v.total())
 }
 
-func (v *virtual[T, K]) bar() (float64, float64, float64) {
-	return v.top(v.anchor) + v.off, v.total(), float64(v.h)
+// scrollTop returns how far the view is scrolled into the content.
+func (v *virtual[T, K]) scrollTop() float64 {
+	return v.top(v.anchor) + v.off
 }
+
+func (v *virtual[T, K]) bar() (float64, float64, float64) {
+	return v.scrollTop(), v.total(), float64(v.h)
+}
+
+// setExtras records the height of the in-flow children shown while the
+// list is empty, and whether there are any, reporting whether they changed.
+func (v *virtual[T, K]) setExtras(h float32, has bool) bool {
+	if v.extrasH == h && v.hasExtras == has {
+		return false
+	}
+	v.extrasH, v.hasExtras = h, has
+	return true
+}
+
+func (v *virtual[T, K]) laysExtras() bool { return v.hasExtras }
 
 // moveTo puts the top of the view at y in the content.
 func (v *virtual[T, K]) moveTo(y float64) {
 	y = max(y, 0)
 	if v.n == 0 || y < v.head {
 		if v.n == 0 {
-			y = min(y, max(v.head-float64(v.h), 0))
+			y = min(y, max(v.total()-float64(v.h), 0))
 		}
 		v.anchor, v.off = 0, y-v.head
 	} else {
@@ -424,7 +447,7 @@ func (v *virtual[T, K]) moveTo(y float64) {
 }
 
 // clampOff keeps off at or below the top of the content, and, with no
-// rows, no further than the end of the leading element.
+// rows, no further than the end of what it shows.
 func (v *virtual[T, K]) clampOff() {
 	if v.anchor == 0 {
 		v.off = max(v.off, -v.head)
@@ -432,7 +455,7 @@ func (v *virtual[T, K]) clampOff() {
 		v.off = max(v.off, 0)
 	}
 	if v.n == 0 {
-		v.off = min(v.off, max(v.head-float64(v.h), 0)-v.head)
+		v.off = min(v.off, max(v.total()-float64(v.h), 0)-v.head)
 	}
 }
 
@@ -475,7 +498,7 @@ func (v *virtual[T, K]) scrollBy(dy float64) bool {
 	if v.land == nil {
 		v.dropRetained()
 	}
-	if dy == 0 || dy < 0 && v.anchor == 0 && v.off <= -v.head || dy > 0 && v.atEnd || v.n == 0 && v.leadingNode() == 0 {
+	if dy == 0 || dy < 0 && v.anchor == 0 && v.off <= -v.head || dy > 0 && v.atEnd || v.n == 0 && v.total() == 0 {
 		return false
 	}
 	if v.stale {
@@ -485,7 +508,7 @@ func (v *virtual[T, K]) scrollBy(dy float64) bool {
 		v.sync()
 	}
 	if v.n == 0 {
-		// Only the leading element scrolls.
+		// Only the leading element and empty-state content scroll.
 		v.moveTo(v.top(0) + v.off + dy)
 		v.userMoved = true
 		v.e.flashBars(v.id)
@@ -572,7 +595,7 @@ func (v *virtual[T, K]) notch(dx, dy float32) (float32, float32) {
 		}
 	}
 	switch {
-	case dy == 0, v.n == 0 && v.head == 0:
+	case dy == 0, v.n == 0 && v.total() == 0:
 		return 0, 0
 	case dy > 0 && (!v.atEnd || v.following && v.lagFrom > 0), dy < 0 && (v.anchor > 0 || v.off > -v.head):
 		return 0, dy
@@ -1101,14 +1124,16 @@ func (v *virtual[T, K]) layout(full bool) {
 	oldHead := v.head
 	atTop := v.anchor == 0 && v.off <= -oldHead
 	var leadH float32
-	if v.leading != 0 {
-		leadH = e.heightAt(v.leading, v.w, inf)
+	leadNode := v.leadingNode()
+	leadShown := leadNode != 0 && e.n(leadNode).flags&flagHidden == 0
+	if leadShown {
+		leadH = e.heightAt(leadNode, v.w, inf)
 	}
 	v.leadH = leadH
 	head := 0.0
-	if v.leading != 0 {
+	if leadShown {
 		head = float64(leadH)
-		if v.n > 0 {
+		if v.n > 0 || v.hasExtras {
 			head += float64(v.gap)
 		}
 	}
@@ -1139,11 +1164,10 @@ func (v *virtual[T, K]) layout(full bool) {
 		v.sync()
 	}
 	if v.n == 0 {
-		if v.anchor != 0 || v.off > 0 {
-			v.anchor, v.off = 0, -v.head
-		} else {
-			v.anchor = 0
+		if v.anchor != 0 || v.off > max(v.total()-float64(v.h), 0)-v.head {
+			v.off = -v.head
 		}
+		v.anchor = 0
 	} else {
 		v.anchor = max(0, min(v.anchor, v.n-1))
 	}
@@ -1259,7 +1283,7 @@ func (v *virtual[T, K]) layout(full bool) {
 		end = i
 		bottom := y - gap
 		if v.n == 0 {
-			bottom = y
+			bottom = y + float64(v.extrasH)
 		}
 		if end == v.n && below == 0 && bottom < H-0.01 && (v.anchor > 0 || v.top(v.anchor)+v.off > 0) {
 			// The end is above the bottom of the view: back to show it at
@@ -1279,7 +1303,7 @@ func (v *virtual[T, K]) layout(full bool) {
 			v.clampOff()
 			continue
 		}
-		if lead == 0 && end == v.n && below == 0 && v.anchor == 0 && v.off <= -v.head && bottom < H-0.01 {
+		if v.n > 0 && lead == 0 && end == v.n && below == 0 && v.anchor == 0 && v.off <= -v.head && bottom < H-0.01 {
 			// The rows fit: Justify puts them at the bottom, as a chat's
 			// first messages, or in the middle.
 			switch st.Justify {
@@ -1295,12 +1319,15 @@ func (v *virtual[T, K]) layout(full bool) {
 		v.atEnd = end == v.n && bottom <= H+0.01
 		break
 	}
-	if v.leading != 0 {
+	if leadShown {
 		// The leading element spans the view, scrolling with the rows and
 		// not sideways with them.
-		y := lead - v.off - v.top(v.anchor)
-		e.place(v.leading, l, t+float32(y))
-		e.arrange(v.leading, v.w, v.leadH)
+		y := -v.off - v.top(v.anchor)
+		if v.n > 0 {
+			y += lead
+		}
+		e.place(leadNode, l, t+float32(y))
+		e.arrange(leadNode, v.w, v.leadH)
 	}
 	// Above the anchor, beyond the top of the view.
 	y := -v.off
@@ -1789,6 +1816,13 @@ func (v *virtual[T, K]) scrollTo(i int, align style.Alignment, l, t float32) boo
 		hi := measure(i)
 		switch {
 		case i < v.anchor || i == v.anchor && v.off > 0 || y < pad:
+			if i == 0 && v.head > 0 && (i < v.anchor || y+hi <= 0) {
+				// Going back to the first row shows the top of the
+				// content, with its leading element.
+				v.anchor, v.off = 0, -v.head
+				v.keyed = false
+				return capped
+			}
 			align = style.Start
 		case y+hi > H:
 			align = style.End

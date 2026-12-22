@@ -155,6 +155,34 @@ func TestListLeadingSpansViewNotSideways(t *testing.T) {
 	}
 }
 
+// TestListLeadingHomeShowsTop moves to the first row with Home showing
+// the top of the content, with its leading element.
+func TestListLeadingHomeShowsTop(t *testing.T) {
+	sel := NewSignal(-1)
+	var l *ListElement[int, int]
+	tt := NewTester(func() {
+		l = List(ints(100), self, func(i int, r ListRow) {
+			Textf("Row %d", i)
+		}).RowHeight(20).Style(style.Padding(0)).Leading(leadingBox(60)).Select(sel)
+	}, 300, 300)
+	tt.e.setFocus(l.id, true)
+	tt.Key(0, KeyEnd)
+	if sel.Peek() != 99 {
+		t.Fatalf("End chose %d, want 99", sel.Peek())
+	}
+	tt.Key(0, KeyHome)
+	tt.Frame()
+	if sel.Peek() != 0 {
+		t.Errorf("Home chose %d, want 0", sel.Peek())
+	}
+	if r, ok := tt.Find("Title"); !ok || r.Y != 0 {
+		t.Errorf("Home: leading at %v (%v), want 0", r.Y, ok)
+	}
+	if r, ok := rowBox(l, 0); !ok || r.Y != 60 {
+		t.Errorf("Home: row 0 at %v (%v), want 60", r.Y, ok)
+	}
+}
+
 // TestListLeadingScrollToAndScrollBy scrolls a list with a leading
 // element to rows, to the top, and by its leading element.
 func TestListLeadingScrollToAndScrollBy(t *testing.T) {
@@ -345,6 +373,184 @@ func TestListLeadingEmpty(t *testing.T) {
 	}
 	if len(l.v.rows) != 0 {
 		t.Errorf("empty again: %d rows", len(l.v.rows))
+	}
+}
+
+// TestListLeadingEmptyWithChildren lays the empty state out below the
+// leading element, with the content height of both, without overlap.
+func TestListLeadingEmptyWithChildren(t *testing.T) {
+	for _, gap := range []float32{0, 8} {
+		var l *ListElement[int, int]
+		tt := NewTester(func() {
+			l = List([]int{}, self, textRow).
+				Style(style.Height(400), style.Padding(0), style.Gap(gap)).
+				Leading(leadingBox(60))
+			l.Children(func() { Text("Nothing here") })
+		}, 300, 400)
+		title, ok := tt.Find("Title")
+		if !ok {
+			t.Fatal("no leading title")
+		}
+		none, ok := tt.Find("Nothing here")
+		if !ok {
+			t.Fatal("no empty message")
+		}
+		wantY := 60 + gap
+		if title.Y != 0 || none.Y != wantY {
+			t.Errorf("gap %v: leading at %v, message at %v, want 0 and %v", gap, title.Y, none.Y, wantY)
+		}
+		if got := l.ContentHeight(); got != wantY+none.H {
+			t.Errorf("gap %v: ContentHeight %v, want %v", gap, got, wantY+none.H)
+		}
+		if off, content, view := l.v.bar(); off != 0 || content != float64(wantY+none.H) || view != 400 {
+			t.Errorf("gap %v: bar %v of %v in %v", gap, off, content, view)
+		}
+	}
+}
+
+// TestListLeadingEmptyWithChildrenHugs is as high as the leading element
+// and the empty state together when it has no fixed height.
+func TestListLeadingEmptyWithChildrenHugs(t *testing.T) {
+	var l *ListElement[int, int]
+	tt := NewTester(func() {
+		Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			l = List([]int{}, self, textRow).
+				Style(style.Padding(0), style.Gap(8)).
+				Leading(leadingBox(60))
+			l.Children(func() { Text("Nothing here") })
+		})
+	}, 300, 400)
+	title, _ := tt.Find("Title")
+	none, ok := tt.Find("Nothing here")
+	if !ok {
+		t.Fatal("no empty message")
+	}
+	if title.Y != 0 || none.Y != 68 {
+		t.Errorf("leading at %v, message at %v, want 0 and 68", title.Y, none.Y)
+	}
+	if r := l.Bounds(); r.H != 60+8+none.H {
+		t.Errorf("list is %v high, want %v", r.H, 60+8+none.H)
+	}
+}
+
+// TestListLeadingEmptyWithChildrenJustify keeps the leading element at the
+// top and justifies the empty state in the room below it.
+func TestListLeadingEmptyWithChildrenJustify(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		j    style.Alignment
+	}{{"center", style.Center}, {"end", style.End}} {
+		var l *ListElement[int, int]
+		tt := NewTester(func() {
+			l = List([]int{}, self, textRow).
+				Style(style.Height(400), style.Padding(0), style.Justify(tc.j)).
+				Leading(leadingBox(60))
+			l.Children(func() { Text("Nothing here") })
+		}, 300, 400)
+		title, _ := tt.Find("Title")
+		none, ok := tt.Find("Nothing here")
+		if !ok {
+			t.Fatalf("%s: no empty message", tc.name)
+		}
+		if title.Y != 0 {
+			t.Errorf("%s: leading at %v, want 0", tc.name, title.Y)
+		}
+		want := 400 - none.H // End
+		if tc.j == style.Center {
+			want = 60 + (400-60-none.H)/2
+		}
+		if abs32(none.Y-want) > 0.01 || none.Y < title.Y+title.H {
+			t.Errorf("%s: message at %v, want %v below the leading element", tc.name, none.Y, want)
+		}
+		if got := l.ContentHeight(); got != 60+none.H {
+			t.Errorf("%s: ContentHeight %v, want %v", tc.name, got, 60+none.H)
+		}
+	}
+}
+
+// TestListLeadingEmptyWithChildrenScrolls scrolls the leading element and
+// the empty state together when they are taller than the list.
+func TestListLeadingEmptyWithChildrenScrolls(t *testing.T) {
+	var l *ListElement[int, int]
+	tt := NewTester(func() {
+		l = List([]int{}, self, textRow).
+			Style(style.Height(200), style.Padding(0)).
+			Leading(leadingBox(60))
+		l.Children(func() {
+			Column().Children(func() {
+				for i := range 50 {
+					Box().Style(style.Height(20)).Children(func() {
+						if i == 0 {
+							Text("First")
+						} else if i == 49 {
+							Text("Last")
+						}
+					})
+				}
+			})
+		})
+	}, 300, 200)
+	if off, content, view := l.v.bar(); off != 0 || content != 60+50*20 || view != 200 {
+		t.Fatalf("bar %v of %v in %v, want 0 of 1060 in 200", off, content, view)
+	}
+	tt.MoveTo(Point{150, 100})
+	tt.Scroll(Point{150, 100}, 0, 100)
+	tt.Frame()
+	if r, ok := tt.Find("Title"); !ok || r.Y != -100 {
+		t.Errorf("scrolled 100: leading at %v (%v), want -100", r.Y, ok)
+	}
+	if r, ok := tt.Find("First"); !ok || r.Y != -40 {
+		t.Errorf("scrolled 100: first extra at %v (%v), want -40", r.Y, ok)
+	}
+	tt.Scroll(Point{150, 100}, 0, 100000)
+	tt.Frame()
+	if !l.AtEnd() {
+		t.Error("scrolled to the end: AtEnd false")
+	}
+	if off, content, view := l.v.bar(); off != content-view {
+		t.Errorf("at the end: bar %v of %v in %v", off, content, view)
+	}
+	if r, ok := tt.Find("Last"); !ok || r.Y+20 != 200 {
+		t.Errorf("at the end: last extra ends at %v (%v), want 200", r.Y+20, ok)
+	}
+}
+
+// TestListLeadingHiddenTakesNoRoom takes no height or gap while the
+// leading element is hidden, and lays out again as it shows and hides.
+func TestListLeadingHiddenTakesNoRoom(t *testing.T) {
+	hide := NewSignal(true)
+	var l *ListElement[int, int]
+	tt := NewTester(func() {
+		l = List(ints(5), self, textRow).RowHeight(20).
+			Style(style.Padding(0), style.Gap(8)).
+			Leading(Box().Style(style.Height(60)).Hidden(hide).Children(func() {
+				Text("Title")
+			}))
+	}, 300, 400)
+	if r, ok := rowBox(l, 0); !ok || r.Y != 0 {
+		t.Fatalf("hidden: row 0 at %v (%v), want 0", r.Y, ok)
+	}
+	if got := l.ContentHeight(); got != 5*20+4*8 {
+		t.Errorf("hidden: ContentHeight %v", got)
+	}
+	hide.Set(false)
+	tt.Frame()
+	if r, ok := rowBox(l, 0); !ok || r.Y != 68 {
+		t.Errorf("shown: row 0 at %v (%v), want 68", r.Y, ok)
+	}
+	if r, ok := tt.Find("Title"); !ok || r.Y != 0 {
+		t.Errorf("shown: leading at %v (%v), want 0", r.Y, ok)
+	}
+	if got := l.ContentHeight(); got != 68+5*20+4*8 {
+		t.Errorf("shown: ContentHeight %v", got)
+	}
+	hide.Set(true)
+	tt.Frame()
+	if r, ok := rowBox(l, 0); !ok || r.Y != 0 {
+		t.Errorf("hidden again: row 0 at %v (%v), want 0", r.Y, ok)
+	}
+	if got := l.ContentHeight(); got != 5*20+4*8 {
+		t.Errorf("hidden again: ContentHeight %v", got)
 	}
 }
 

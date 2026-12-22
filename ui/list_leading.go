@@ -3,15 +3,21 @@ package ui
 // Leading puts el above row 0, inside the list's scroll content, as a
 // title, filter chips or anything else that scrolls with the rows: the
 // whole screen can be one list, rather than a List inside a ScrollView,
-// keeping its virtualisation, EndReached and NearEnd. el is as wide as
-// the list and keeps its own style and children; it does not scroll
-// sideways with rows wider than the list (RowWidth). It stays shown while
-// the list has no rows, unlike Children, which show only then.
+// keeping its virtualisation, EndReached and NearEnd. It stays shown while
+// the list has no rows, unlike Children, which show only then; with
+// Children, the empty state lays out below el. A hidden el takes no room.
+//
+// el spans the list's content width and is laid out there: its own Width
+// and Margin are ignored (use padding inside it for insets), and it does
+// not scroll sideways with rows wider than the list (RowWidth). Give it an
+// element made beside the list, in the same window: a group or run cannot
+// be moved into it, and Leading then does nothing.
 //
 // The list starts at the top of el. Scrolling up past row 0 brings el
 // back into view; section headers (Header) stay pinned at the top of the
-// list only once el has scrolled out of view. Give it before the list
-// shows, as an element made beside the list.
+// list only once el has scrolled out of view. As the items change while
+// the list shows its top, it keeps its anchor row in place, which can
+// scroll el away: KeepOffset(true) keeps it showing.
 //
 //	ui.List(messages, Message.Key, messageRow).
 //		Leading(ui.Column().Children(func() {

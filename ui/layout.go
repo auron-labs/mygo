@@ -108,10 +108,17 @@ func (e *engine) window(id nodeID) {
 		n.dirty &^= dirtyWindow
 		if x := e.ext[id]; x != nil && x.virt != nil && n.laid {
 			x.virt.layout(false)
-			if r, ok := x.virt.(rowsOwner); ok && r.empty() != r.laidEmpty() {
-				// Its other children show, or hide, as it empties or
-				// fills (arrangeListExtras).
-				e.mark(id, dirtyLayout)
+			if r, ok := x.virt.(rowsOwner); ok {
+				if r.empty() != r.laidEmpty() {
+					// Its other children show, or hide, as it empties or
+					// fills (arrangeListExtras).
+					e.mark(id, dirtyLayout)
+				} else if r.laysExtras() {
+					// Its empty-state content scrolls with the leading
+					// element.
+					nn := e.n(id)
+					e.arrangeListExtras(id, nn.w, nn.h, r)
+				}
 			}
 		}
 	}
@@ -697,6 +704,15 @@ type rowsOwner interface {
 	isRow(c nodeID) bool
 	// leadingNode returns the node of the list's leading element, or 0.
 	leadingNode() nodeID
+	// scrollTop returns how far the view is scrolled into the content.
+	scrollTop() float64
+	// setExtras records the height of the in-flow children shown while
+	// the list has no rows, and whether there are any, reporting whether
+	// they changed.
+	setExtras(h float32, has bool) bool
+	// laysExtras reports whether it has in-flow children laid out below
+	// a leading element, which scroll with it.
+	laysExtras() bool
 	// empty reports whether it has no rows to show, and laidEmpty
 	// whether it had none as its other children were last laid out.
 	empty() bool
@@ -718,20 +734,42 @@ func (e *engine) arrangeListExtras(id nodeID, w, h float32, rows rowsOwner) {
 		shows = e.showListExtra(id, c, empty, rows) || shows
 	}
 	rtl := e.rtlAt(id)
+	extrasH, hasExtras := float32(0), false
 	if empty && shows {
 		l, t, r, b := s.edges()
 		sx, sy := s.scrolls()
-		// The leading element lays itself out as part of the list's
-		// content, not as an empty-state child in the flow.
+		innerW, innerH := max(w-l-r, 0), max(h-t-b, 0)
 		lead := rows.leadingNode()
-		hidden := lead != 0 && e.n(lead).flags&flagHidden == 0
-		if hidden {
-			e.n(lead).flags |= flagHidden
+		if lead == 0 {
+			e.flex(id, s, innerW, innerH, true, sx, sy, l, t)
+		} else {
+			// The leading element lays itself out as part of the list's
+			// content, not as an empty-state child in the flow: the extras
+			// go below it, in the room it leaves.
+			leadShown := e.n(lead).flags&flagHidden == 0
+			var leadH float32
+			if leadShown {
+				leadH = e.heightAt(lead, innerW, inf)
+			}
+			offset := float32(0)
+			if leadShown {
+				offset = leadH + s.Gap
+			}
+			if leadShown {
+				e.n(lead).flags |= flagHidden
+			}
+			_, extrasH, _, _ = e.flex(id, s, innerW, inf, false, sx, false, 0, 0)
+			extrasH, hasExtras = max(extrasH, 0), true
+			avail := max(innerH-offset, extrasH)
+			scroll := float32(rows.scrollTop())
+			e.flex(id, s, innerW, avail, true, sx, false, l, t+offset-scroll)
+			if leadShown {
+				e.n(lead).flags &^= flagHidden
+			}
 		}
-		e.flex(id, s, max(w-l-r, 0), max(h-t-b, 0), true, sx, sy, l, t)
-		if hidden {
-			e.n(lead).flags &^= flagHidden
-		}
+	}
+	if rows.setExtras(extrasH, hasExtras) {
+		e.mark(id, dirtyLayout)
 	}
 	e.arrangeOutOfFlow(id, s, w, h, rtl, rows)
 }
