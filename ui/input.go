@@ -1600,6 +1600,11 @@ func (e *engine) reveal(id nodeID) {
 		// Room for its focus ring, which reaches past its box.
 		pad = e.ringReach(id)
 	}
+	if e.focused == id && e.inline != nil {
+		if run := e.inline.focusedRun(id); run != 0 {
+			r = e.shownBox(run)
+		}
+	}
 	if x := e.ext[id]; x != nil && e.focused == id && e.n(id).flags&flagTextInput != 0 {
 		if ed, ok := x.widget.(textEditor); ok {
 			var st platform.TextInputState
