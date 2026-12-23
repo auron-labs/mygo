@@ -324,6 +324,19 @@ st.OnInput = func(ev editor.InputEvent) bool {
   }
   ```
 
+- `ScrollMarks` adds bookmarks or other app marks to the vertical scroll bar.
+  Each `editor.ScrollMark` colors a zero-based, end-exclusive range of lines
+  `[Start, End)` (up to the first 2,000 marks). Update the ranges and call
+  `st.Refresh()` when editing moves the lines they refer to. Marks share a
+  lane with diagnostics, which draw over them:
+
+  ```go
+  st.ScrollMarks = []editor.ScrollMark{
+  	{Start: 24, End: 25, Color: bookmarkColor},
+  }
+  st.Refresh()
+  ```
+
 - `NoScrollbarCarets` hides the caret marks on the vertical scroll bar while
   keeping its thumb and the marks of changes, matches, and diagnostics.
 - `Font` (`editor.Font`) and `LineHeight` (13 DIP monospace, 1.5× by default).

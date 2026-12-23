@@ -89,6 +89,7 @@ type options struct {
 	// NoScrollbars). scrollbar is how the bars look (Scrollbar).
 	keepScrollbars, hideScrollbars bool
 	scrollbar                      ScrollbarStyle
+	scrollMarks                    []ScrollMark
 	// minDigits is how many digits the gutter has room for at least.
 	minDigits int
 	// gutterPad is the space after the gutter: zero uses the default,

@@ -185,6 +185,15 @@ st.OnInput = func(ev editor.InputEvent) bool {
   }
   ```
 
+- `ScrollMarks` 在垂直滚动条上添加书签等应用标记。每个 `editor.ScrollMark` 为零基、左闭右开的行范围 `[Start, End)` 着色（最多绘制前 2,000 个标记）。编辑移动对应行后更新范围并调用 `st.Refresh()`。标记与诊断共用一条轨道，诊断画在标记上方：
+
+  ```go
+  st.ScrollMarks = []editor.ScrollMark{
+  	{Start: 24, End: 25, Color: bookmarkColor},
+  }
+  st.Refresh()
+  ```
+
 - `NoScrollbarCarets` 隐藏垂直滚动条上的光标位置标记，保留滚动条滑块及更改、搜索和诊断标记。
 - `Font`（`editor.Font`）和 `LineHeight`（默认是 13 DIP 的等宽字体，1.5 倍行高）。
 - `CursorShape`（`CursorBar`、`CursorBlock`、`CursorUnderline`、`CursorNone`）。
