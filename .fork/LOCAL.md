@@ -215,12 +215,12 @@ A box scrolls only the axes its overflow names: a vertical `ScrollView` with con
 - Check: `go test -run 'Interaction' ./ui && go test ./internal/platform ./plugins/automation`
 - Upstream changes: take upstream's changes to events, clicks and async fetches and keep the hook's calls; regenerate `uiapi.go` instead of resolving conflicts in it.
 
-## Homebrew casks and AppImages
+## Homebrew casks
 
-`macos.homebrew` has `mygo build` write a Homebrew cask of the disk images (`<cask>.rb`), which `-upload` publishes with them, and generated projects carry a `homebrew.yml` workflow that commits it to the tap once the release is published. `"appimage"` in `linux.formats` (opt-in, not in the default formats) adds an AppImage of amd64 and arm64 builds, its squashfs written in Go (go-diskfs) around AppImage's pinned type2 runtime. `-upload` also publishes the macOS installer package, except one signed for the Mac App Store.
+`macos.homebrew` has `mygo build` write a Homebrew cask of the disk images (`<cask>.rb`), which `-upload` publishes with them, and generated projects carry a `homebrew.yml` workflow that commits it to the tap once the release is published. `-upload` also publishes the macOS installer package, except one signed for the Mac App Store. AppImages (`"appimage"` in `linux.formats`) are upstream's, which replaced the fork's own.
 
-- Paths: `cmd/mygo/homebrew.go`, `cmd/mygo/appimage.go`, their tests, `cmd/mygo/build.go` (`runBuild`: `writeCask`, `shipped`; `writeLinuxPackages`), `cmd/mygo/deb.go` (`linuxFormats`, `defaultLinuxFormats`, `builds`), `cmd/mygo/publish.go` (`uploads`, `shipped`, `storeInstaller`, `uploadHeader`, `contentTypes`), `cmd/mygo/config.go` (`MacOS.Homebrew`, `validateHomebrew`), `packages/cli/index.d.ts`, `framework/internal/generator/_native/.github/workflows/homebrew.yml` and `_template/`'s, `docs/distribution.md`, `docs/github-actions.md`, `docs/configuration.md`, `docs/updates.md`, `go.mod` (go-diskfs)
-- Check: `go test -run 'TestAppImage|TestLinuxFormatsDefault|TestCask|TestValidateHomebrew|TestConfigTypes|Checksum' ./cmd/mygo`
+- Paths: `cmd/mygo/homebrew.go`, its tests, `cmd/mygo/build.go` (`runBuild`: `writeCask`, `shipped`), `cmd/mygo/publish.go` (`uploads`, `shipped`, `storeInstaller`, `uploadHeader`, `contentTypes`), `cmd/mygo/config.go` (`MacOS.Homebrew`, `validateHomebrew`), `packages/cli/index.d.ts`, `framework/internal/generator/_native/.github/workflows/homebrew.yml` and `_template/`'s, `docs/distribution.md`, `docs/github-actions.md`, `docs/configuration.md`, `docs/updates.md`
+- Check: `go test -run 'TestAppImage|TestLinuxFormats|TestCask|TestValidateHomebrew|TestConfigTypes|Checksum' ./cmd/mygo`
 - Upstream changes: port upstream's changes to packaging and uploads around these; prefer upstream's option if it adds the same, and keep apps' configurations working.
 
 ## Icons keep their pictures in faded or cached layers
