@@ -72,6 +72,7 @@ set this module's `production` flag.
 go build ./... && GOOS=linux go build ./... && GOOS=windows go build ./...  # all must pass
 go vet ./... && GOOS=linux go vet ./... && GOOS=windows go vet ./...
 go vet -tags mygo_noinspector ./...        # production builds, without the inspector of native UI
+go test -tags mygo_devbrowser -run DevBrowser .   # the browser tabs of mygo dev, in its builds alone
 go fix -slicesbackward=false -stditerators=false ./...  # modern Go idioms (and per GOOS, tags): CI fails on what go fix -diff prints
 GOOS=js GOARCH=wasm go vet $(GOOS=js GOARCH=wasm go list ./... | grep -vE '/cmd/mygo|/framework/settings$|/framework/settings/bbolt$|/framework/jobs/jobsettings$')  # browsers, all but the CLI and what imports bbolt
 GOOS=ios GOARCH=arm64 CGO_ENABLED=1 CC="$(xcrun --sdk iphoneos --find clang) -isysroot $(xcrun --sdk iphoneos --show-sdk-path) -arch arm64" go vet ./...  # iPhones (Xcode)
