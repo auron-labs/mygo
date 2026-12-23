@@ -40,24 +40,29 @@ no `Ref` to find it; for where the layout put it, settle the motion first
 
 `Click`, `Hover`, `Focus` and `RightClick` target the center of that box
 and return an error if no matching element exists. When several elements
-show `s`, `Click` clicks the one a user means, in `Find`'s order: among
-the matches that handle the press in the topmost layer that has one, it
-prefers a target with `OnClick` (a button, a switch, a row with
-`OnClick`) over another handler (a field, `OnPointer`, `OnPress`, or
-selectable text), and skips a match whose target holds another match's
-reachable control; then one that takes the focus itself and holds no
-control; else a plain text, or a text under a focus-only
-ancestor, and nothing taking clicks covers it. So a button labeled
-"Save" is clicked rather than a toast saying "Save" above the view, a
-switch rather than same-named text in a focusable form row or a `Router`
-page titled like its button, and a list row in an overlay rather than a
-button on the page below. Selectable text does not beat a control with
-`OnClick` in its layer. When the matches that handle clicks are covered
-(by a dialog's backdrop, a popup) or out of the window, `Click` returns
-an error and sends nothing rather than clicking a text under a focus-only
-ancestor, though a plain text with no focusable ancestor is still
-clicked; so does a role-only control with no handler or focus when
-nothing handles clicks. `ClickAt`, `RightClickAt`, `MoveTo`, `Press` and
+show `s`, `Click` clicks the one a user means:
+
+1. Among the matches whose target handles the press, it picks the
+   topmost layer that has one, and in that layer the first in `Find`'s
+   order. A real handler (`OnClick`, `OnPointer` or `OnPress`, a text
+   field) or a web view taking the press comes before selectable text. A
+   match whose target holds another match's reachable control is skipped.
+2. Else, the first match that takes the focus itself and holds no such
+   control.
+3. Else, the first plain text, or text under a focus-only ancestor, that
+   a click reaches with nothing covering it.
+
+So a button labeled "Save" is clicked rather than a toast saying "Save"
+above the view, a switch rather than same-named text in a focusable form
+row or a `Router` page titled like its button, and a list row in an
+overlay rather than a button on the page below.
+
+`Click` returns an error and sends nothing when no element shows `s`;
+when matches handle clicks but none can be reached (covered by a dialog's
+backdrop or popup, under a scroll bar, without size, or outside the
+window), though a plain text with no focusable ancestor is still clicked;
+or when no match handles clicks and one is a control by role alone, with
+no handler or focus. `ClickAt`, `RightClickAt`, `MoveTo`, `Press` and
 `Release` send input at explicit `ui.Point` coordinates, whatever is
 there.
 

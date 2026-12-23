@@ -562,24 +562,29 @@ func (t *Tester) Find(s string) (Rect, bool) {
 }
 
 // Click clicks the middle of the element labeled or showing s, as it
-// shows (Find). Of several, it clicks the one a user means, in Find's
-// order: among the matches that handle the press in the topmost layer
-// that has one, it prefers a target with OnClick (a button, a switch, a
-// row with OnClick) over another handler (a field, OnPointer or OnPress,
-// or selectable text), and skips a match whose target holds another
-// match's reachable control; then one that takes the focus itself and
-// holds no control; else a plain text, or a text under a focus-only
-// ancestor, that a click reaches, nothing covering it. Selectable text
-// does not beat a control with OnClick in its layer. So a button is
-// clicked rather than a toast showing the same words, a switch rather
-// than a same-named text in a focusable form row, and a list row in an
-// overlay rather than a button on the page below. It returns an error,
-// sending nothing, when no element shows s; when the matches that handle
-// clicks are covered or out of the window (it does not fall back to a
-// text under the same focus-only ancestor, though a plain text with no
-// focusable ancestor is still clicked); or when no match handles clicks
-// and one is a control with no handler or focus. ClickAt clicks a point
-// whatever is there.
+// shows (Find). Of several, it clicks the one a user means:
+//
+//  1. Among the matches whose target handles the press, it picks the
+//     topmost layer that has one, and in that layer the first in Find's
+//     order. A real handler (OnClick, OnPointer or OnPress, a text field)
+//     or a web view taking the press comes before selectable text. A
+//     match is skipped when its target holds another match's reachable
+//     control.
+//  2. Else, the first match that takes the focus itself and holds no
+//     control.
+//  3. Else, the first plain text, or text under a focus-only ancestor,
+//     that a click reaches with nothing covering it.
+//
+// So a button is clicked rather than a toast showing the same words, a
+// switch rather than a same-named text in a focusable form row or a
+// Router page, and a list row in an overlay rather than a button below.
+//
+// Click returns an error, sending nothing, when no element shows s; when
+// matches handle clicks but none can be reached (covered, under a scroll
+// bar, without size or outside the window), though a plain text with no
+// focusable ancestor is still clicked; or when no match handles clicks
+// and one is a control by role alone, with no handler or focus. ClickAt
+// clicks a point whatever is there.
 func (t *Tester) Click(s string) error {
 	id, err := t.clickTarget(s)
 	if err != nil {
@@ -607,6 +612,7 @@ func (t *Tester) clickTarget(s string) (nodeID, error) {
 		}
 	}
 	live := make([]bool, len(ids))
+	pageOwn := make([]bool, len(ids))
 	for i, id := range ids {
 		r := e.shownBox(id)
 		if !t.reachable(r) {
@@ -615,7 +621,7 @@ func (t *Tester) clickTarget(s string) (nodeID, error) {
 		if taken, own := t.pageTakes(id, r); taken {
 			// A web view takes the press, whatever is over it.
 			if own {
-				return id, nil
+				pageOwn[i] = true
 			}
 			continue
 		}
@@ -655,26 +661,42 @@ func (t *Tester) clickTarget(s string) (nodeID, error) {
 		}
 	}
 	var best nodeID
-	bestLayer, bestClick := 0, false
+	bestLayer, bestRank := 0, 0
 	var chosenFocus, plain, fallback nodeID
+	// Within the topmost layer that handles the press, a real handler or
+	// a web view taking it comes before selectable text, which only
+	// selects. Matches of the same rank keep Find's order.
+	const (
+		rankSelection = 1
+		rankPress     = 2
+	)
 	for i, id := range ids {
+		w := want[i]
+		if pageOwn[i] {
+			layer := e.layerIndex(id)
+			if best == 0 || layer > bestLayer || layer == bestLayer && bestRank < rankPress {
+				best, bestLayer, bestRank = id, layer, rankPress
+			}
+			continue
+		}
 		if !live[i] {
 			continue
 		}
-		w := want[i]
-		switch {
-		case handlers[i]:
+		if handlers[i] {
 			if holders[i] {
 				continue
 			}
-			click := false
-			if x := e.ext[w]; x != nil && x.onClick != nil {
-				click = true
+			rank := rankPress
+			if e.textSelectionTarget(w) {
+				rank = rankSelection
 			}
 			layer := e.layerIndex(id)
-			if best == 0 || layer > bestLayer || layer == bestLayer && click && !bestClick {
-				best, bestLayer, bestClick = id, layer, click
+			if best == 0 || layer > bestLayer || layer == bestLayer && rank > bestRank {
+				best, bestLayer, bestRank = id, layer, rank
 			}
+			continue
+		}
+		switch {
 		case w == id:
 			if !holders[i] && chosenFocus == 0 {
 				chosenFocus = id

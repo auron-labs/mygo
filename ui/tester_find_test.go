@@ -652,3 +652,86 @@ func TestTesterClickLoneTextInFocusableColumn(t *testing.T) {
 		t.Errorf("Click on the lone text: %v", err)
 	}
 }
+
+// Click ranks a web view taking the press with the handlers in its layer
+// and Find's order: an earlier same-named button still gets the click,
+// rather than a later box holding a web view.
+func TestTesterClickWebViewRankedInFindOrder(t *testing.T) {
+	page := newTestWebView()
+	for _, tc := range []struct {
+		name         string
+		webViewFirst bool
+		wantClicks   int
+	}{
+		{"button before web view", false, 1},
+		{"web view before button", true, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			clicks := 0
+			tt := NewTester(func() {
+				Column().Children(func() {
+					button := func() {
+						Button("Preview").Style(style.Height(32)).OnClick(func() { clicks++ })
+					}
+					view := func() {
+						Box().Label("Preview").Style(style.Width(200), style.Height(100)).Children(func() {
+							WebView(page).Style(style.Width(style.Fill), style.Height(style.Fill))
+						})
+					}
+					if tc.webViewFirst {
+						view()
+						button()
+					} else {
+						button()
+						view()
+					}
+				})
+			}, 300, 200)
+			if err := tt.Click("Preview"); err != nil {
+				t.Fatal(err)
+			}
+			if clicks != tc.wantClicks {
+				t.Errorf("the button got %d clicks, want %d", clicks, tc.wantClicks)
+			}
+		})
+	}
+}
+
+// Within a layer, a later control with OnClick does not beat an earlier
+// handler of another kind, as a list row or a field: Find's order holds.
+func TestTesterClickEarlierHandlerBeforeSameNamedButton(t *testing.T) {
+	t.Run("list row", func(t *testing.T) {
+		sel := NewSignal("")
+		clicks := 0
+		tt := NewTester(func() {
+			Column().Children(func() {
+				List([]string{"Inbox", "Settings"}, func(s string) string { return s }, func(s string, r ListRow) {
+					Text(s)
+				}).Select(sel).Style(style.Width(200), style.Height(120))
+				Button("Settings").OnClick(func() { clicks++ })
+			})
+		}, 300, 200)
+		if err := tt.Click("Settings"); err != nil {
+			t.Fatal(err)
+		}
+		if sel.Get() != "Settings" || clicks != 0 {
+			t.Errorf("selected %q and the button got %d clicks, want the list row and 0", sel.Get(), clicks)
+		}
+	})
+	t.Run("text field", func(t *testing.T) {
+		value := NewSignal("")
+		clicks := 0
+		tt := NewTester(func() {
+			Column().Children(func() {
+				TextInput(value).Label("Search").Style(style.Width(200), style.Height(32))
+				Button("Search").OnClick(func() { clicks++ })
+			})
+		}, 300, 200)
+		if err := tt.Click("Search"); err != nil {
+			t.Fatal(err)
+		}
+		if !tt.Focused("Search") || clicks != 0 {
+			t.Errorf("focused=%v and the button got %d clicks, want the field and 0", tt.Focused("Search"), clicks)
+		}
+	})
+}
