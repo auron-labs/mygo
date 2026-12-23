@@ -339,9 +339,9 @@ type effectState struct {
 	// atlases are the generations of the glyph atlases its glyphs are
 	// in: atlases that made room since moved them, or left them out.
 	atlases [2]uint64
-	// fleeting says its content drew masks the atlas held for that frame
-	// alone (node.fleeting), which the next frame draws over: it draws
-	// again, as the masks then last.
+	// fleeting says it drew masks that last for its frame alone
+	// (System.TransientUses): it renders again in the next, as renderers
+	// may draw it from its scene later, having freed its texture.
 	fleeting bool
 }
 
@@ -659,7 +659,7 @@ func (p *Painter) paintLayer(id nodeID, st *effectState, x, y float32) (inLayer 
 		// The content moved to the layer's corner, untransformed, so that
 		// it paints the pixels it paints in the window, and nothing
 		// beyond its part of the layer.
-		fleeting := e.text.TransientUses()
+		uses := e.text.TransientUses()
 		sp := &Painter{e: e, s: ls, prev: ls, scale: s, opacity: 1, clip: unbounded, layerOf: id, copying: p.copying, copies: p.copies}
 		content := func() { sp.self(id, x-x0/s, y-y0/s, [3]int32{}, [3]int32{}, false) }
 		if part {
@@ -677,11 +677,10 @@ func (p *Painter) paintLayer(id nodeID, st *effectState, x, y float32) (inLayer 
 			e.forgetPaint(id)
 			return false
 		}
-		st.stale = false
+		st.stale, st.fleeting = false, e.text.TransientUses() != uses
 		st.img.Changed()
 		p.s.Canvases = append(p.s.Canvases, st.img)
 		st.x0, st.y0, st.scale, st.look, st.ring, st.theme, st.drawn = fx, fy, s, look, ring, e.theme, true
-		st.fleeting = e.text.TransientUses() != fleeting
 		// The atlases as the content left them: its first glyphs, as a
 		// window's first emoji or its subpixel ones (ClearType), size an
 		// empty atlas anew (System.alloc), which moves no glyph painted.
