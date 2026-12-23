@@ -242,7 +242,10 @@ func TestShellIntegrationZshCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer term.Close()
+	defer func() {
+		term.Close()
+		wait.For(t, "zsh exit", term.Done()) // it writes its history first
+	}()
 	term.Resize(80, 24)
 	wait.Until(t, "the zsh prompt", func() bool { return strings.Contains(term.Text(), "ready>") })
 	const line = "printf x | cat; sh -c 'exit 7'"
@@ -323,7 +326,10 @@ PROMPT='theme> '
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer term.Close()
+	defer func() {
+		term.Close()
+		wait.For(t, "zsh exit", term.Done()) // it writes its history first
+	}()
 	term.Resize(80, 24)
 	wait.Until(t, "the theme prompt", func() bool { return strings.Contains(term.Text(), "theme>") })
 
@@ -702,6 +708,7 @@ func TestShellIntegrationShells(t *testing.T) {
 			defer func() {
 				p.Close()
 				<-read
+				p.Wait() // it writes its history before exit
 				if t.Failed() {
 					t.Logf("output: %q", s.output())
 				}
