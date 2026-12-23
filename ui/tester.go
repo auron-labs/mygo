@@ -563,20 +563,23 @@ func (t *Tester) Find(s string) (Rect, bool) {
 
 // Click clicks the middle of the element labeled or showing s, as it
 // shows (Find). Of several, it clicks the one a user means, in Find's
-// order and preferring what actually handles the press: first a match
-// whose target has OnClick (a button, a switch, a row with OnClick) and
-// does not hold another match's control; then another match whose target
-// takes presses (a field, OnPointer or OnPress) and holds no control;
-// then one that takes the focus itself and holds no control; else a
-// plain text, or a text under a focus-only ancestor, that a click
-// reaches, nothing covering it. Selection text does not beat a control
-// with OnClick. So a button is clicked rather than a toast showing the
-// same words, and a switch rather than a same-named text in a focusable
-// form row. It returns an error, sending nothing, when no element shows
-// s, a match that handles clicks is covered or out of the window (it
-// does not fall back to a text under the same focus-only ancestor), or
-// no match handles clicks and one is a control with no handler or focus.
-// ClickAt clicks a point whatever is there.
+// order: among the matches that handle the press in the topmost layer
+// that has one, it prefers a target with OnClick (a button, a switch, a
+// row with OnClick) over another handler (a field, OnPointer or OnPress,
+// or selectable text), and skips a match whose target holds another
+// match's reachable control; then one that takes the focus itself and
+// holds no control; else a plain text, or a text under a focus-only
+// ancestor, that a click reaches, nothing covering it. Selectable text
+// does not beat a control with OnClick in its layer. So a button is
+// clicked rather than a toast showing the same words, a switch rather
+// than a same-named text in a focusable form row, and a list row in an
+// overlay rather than a button on the page below. It returns an error,
+// sending nothing, when no element shows s; when the matches that handle
+// clicks are covered or out of the window (it does not fall back to a
+// text under the same focus-only ancestor, though a plain text with no
+// focusable ancestor is still clicked); or when no match handles clicks
+// and one is a control with no handler or focus. ClickAt clicks a point
+// whatever is there.
 func (t *Tester) Click(s string) error {
 	id, err := t.clickTarget(s)
 	if err != nil {
@@ -598,28 +601,12 @@ func (t *Tester) clickTarget(s string) (nodeID, error) {
 	anyHandler := false
 	for i, id := range ids {
 		want[i] = e.pressTarget(id)
-		if w := want[i]; w != 0 && e.n(w).flags&(flagClickable|flagTextInput) != 0 {
+		if w := want[i]; w != 0 && e.n(w).flags&(flagClickable|flagTextInput) != 0 && !e.disabledIn(id, 0) {
 			handlers[i] = true
 			anyHandler = true
 		}
 	}
-	// A holder's target takes a press for another match inside it, as an
-	// OnClick row around a switch: the switch is what the user means.
-	holders := make([]bool, len(ids))
-	for i := range ids {
-		if want[i] == 0 {
-			continue
-		}
-		for j := range ids {
-			if j == i || !handlers[j] || want[j] == want[i] || !e.inside(want[j], want[i]) {
-				continue
-			}
-			holders[i] = true
-			break
-		}
-	}
-	var chosen [4]nodeID
-	var plain, fallback nodeID
+	live := make([]bool, len(ids))
 	for i, id := range ids {
 		r := e.shownBox(id)
 		if !t.reachable(r) {
@@ -645,24 +632,52 @@ func (t *Tester) clickTarget(s string) (nodeID, error) {
 			// A run of a RichText: its paragraph takes the press, for it.
 			got = w
 		}
-		if got != w {
+		if got == w {
+			live[i] = true
+		}
+	}
+	// A holder's target takes a press for another match inside it, as an
+	// OnClick row around a switch: the switch is what the user means. An
+	// inner match only holds the outer one when it can actually be
+	// clicked: enabled, reachable and not merely text selection.
+	holders := make([]bool, len(ids))
+	for i := range ids {
+		if want[i] == 0 {
 			continue
 		}
+		for j := range ids {
+			if j == i || !handlers[j] || !live[j] || e.textSelectionTarget(want[j]) ||
+				want[j] == want[i] || !e.inside(want[j], want[i]) {
+				continue
+			}
+			holders[i] = true
+			break
+		}
+	}
+	var best nodeID
+	bestLayer, bestClick := 0, false
+	var chosenFocus, plain, fallback nodeID
+	for i, id := range ids {
+		if !live[i] {
+			continue
+		}
+		w := want[i]
 		switch {
 		case handlers[i]:
 			if holders[i] {
 				continue
 			}
-			tier := 2
+			click := false
 			if x := e.ext[w]; x != nil && x.onClick != nil {
-				tier = 1
+				click = true
 			}
-			if chosen[tier] == 0 {
-				chosen[tier] = id
+			layer := e.layerIndex(id)
+			if best == 0 || layer > bestLayer || layer == bestLayer && click && !bestClick {
+				best, bestLayer, bestClick = id, layer, click
 			}
 		case w == id:
-			if !holders[i] && chosen[3] == 0 {
-				chosen[3] = id
+			if !holders[i] && chosenFocus == 0 {
+				chosenFocus = id
 			}
 		case w == 0:
 			if plain == 0 {
@@ -678,10 +693,8 @@ func (t *Tester) clickTarget(s string) (nodeID, error) {
 			}
 		}
 	}
-	for tier := 1; tier <= 3; tier++ {
-		if chosen[tier] != 0 {
-			return chosen[tier], nil
-		}
+	if best != 0 {
+		return best, nil
 	}
 	if anyHandler {
 		// A handler exists but none could be reached: do not fall back to
@@ -693,17 +706,35 @@ func (t *Tester) clickTarget(s string) (nodeID, error) {
 		return 0, fmt.Errorf("ui: no element labeled %q takes a click at its middle: another or a scroll bar covers it, it has no size, or it is outside the window", s)
 	}
 	for i, id := range ids {
-		if want[i] != 0 {
+		if handlers[i] || want[i] == id {
 			continue
 		}
 		if x := e.ext[id]; x != nil && interactiveRole(AccessRole(x.role)) {
 			return 0, fmt.Errorf("ui: no element labeled %q handles clicks", s)
 		}
 	}
+	if chosenFocus != 0 {
+		return chosenFocus, nil
+	}
 	if fallback != 0 {
 		return fallback, nil
 	}
 	return 0, fmt.Errorf("ui: no element labeled %q takes a click at its middle: another or a scroll bar covers it, it has no size, or it is outside the window", s)
+}
+
+// textSelectionTarget reports whether id is clickable only for its text
+// selection, not as a control with a handler of its own.
+func (e *engine) textSelectionTarget(id nodeID) bool {
+	x := e.ext[id]
+	if x == nil || x.onClick != nil {
+		return false
+	}
+	if e.n(id).kind == kindText {
+		tn, ok := x.widgetOf().(*textNode)
+		return ok && tn.selectable
+	}
+	sc, ok := x.widget.(*selScope)
+	return ok && sc.made
 }
 
 // interactiveRole reports whether r is a control a user acts on with a
@@ -714,7 +745,7 @@ func interactiveRole(r AccessRole) bool {
 		RoleToggleButton, RoleMenuButton, RolePopUpButton, RoleComboBox,
 		RoleMenuItem, RoleMenuItemCheckBox, RoleMenuItemRadio,
 		RoleDisclosure, RoleStepper, RoleColorWell, RoleTab, RoleTreeItem,
-		RoleOption, RoleListItem:
+		RoleOption:
 		return true
 	}
 	return false
