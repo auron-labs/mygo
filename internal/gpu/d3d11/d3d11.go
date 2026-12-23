@@ -281,6 +281,7 @@ type swapChainDesc1 struct {
 }
 
 type texture struct {
+	bgra     bool // uploaded directly from a video plane
 	tex, srv uintptr
 	rtv      uintptr // of a texture drawn into
 	// chroma is the texture of the chroma of a frame of video in NV12,
@@ -996,12 +997,16 @@ func (r *Renderer) imageView(img *scene.Image) uintptr {
 		}
 		return 0
 	}
+	if s := img.Surface; s != nil && s.Native == 0 && s.Format == scene.SurfaceBGRA && s.Planes[0].Pix != nil &&
+		img.W <= r.maxTexture && img.H <= r.maxTexture {
+		return r.bgraView(img, s.Planes[0])
+	}
 	if s := img.Surface; s != nil && (s.Native != 0 || s.Format == scene.SurfaceNV12 &&
 		s.Planes[1].Pix != nil && img.W <= r.maxTexture && img.H <= r.maxTexture) {
 		return r.surfaceView(img, s)
 	}
 	t := r.images[img.ID()]
-	if t != nil && t.chroma != nil {
+	if t != nil && (t.chroma != nil || t.bgra) {
 		// It showed a frame of video in planes, and no longer does.
 		freeTexture(t)
 		delete(r.images, img.ID())
@@ -2325,7 +2330,7 @@ func freeTarget(t *texture) {
 // since, which no frame can draw again. Frames of video in planes have no
 // source.
 func (t *texture) collected() bool {
-	return t.chroma == nil && t.source.Value() == nil
+	return !t.bgra && t.chroma == nil && t.source.Value() == nil
 }
 
 // sweep frees the textures of images no frame drew for a while or
