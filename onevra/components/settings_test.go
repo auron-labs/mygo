@@ -187,9 +187,10 @@ func TestSettingsGroupActions(t *testing.T) {
 			t.Fatalf("narrow %v: action not clicked: %v %d", narrow, err, clicks)
 		}
 		// Actions follow their group into search results but are not searched.
+		// The search field holds the query, one of the texts.
 		state.Query.Set("Refresh")
 		tt.Frame()
-		if tt.HasText("Refresh") || tt.HasText("Alerts") {
+		if countTexts(tt.Texts(), "Refresh") > 1 || tt.HasText("Alerts") {
 			t.Fatal("actions were searched", tt.Texts())
 		}
 		state.Query.Set("sign-in")
@@ -277,7 +278,8 @@ func TestSettingsPlaceholder(t *testing.T) {
 		}
 		state.Query.Set("Hidden")
 		tt.Frame()
-		if tt.HasText("Hidden") {
+		// The search field holds the query, one of the texts.
+		if countTexts(tt.Texts(), "Hidden") > 1 {
 			t.Fatal("placeholder searched", tt.Texts())
 		}
 	}
@@ -447,4 +449,15 @@ func TestSettingsCloseButton(t *testing.T) {
 	if _, ok := tt.Find("Dismiss"); !ok {
 		t.Fatal("close label override missing")
 	}
+}
+
+// countTexts returns how many of texts are s.
+func countTexts(texts []string, s string) int {
+	n := 0
+	for _, t := range texts {
+		if t == s {
+			n++
+		}
+	}
+	return n
 }
