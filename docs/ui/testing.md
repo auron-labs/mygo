@@ -42,11 +42,12 @@ no `Ref` to find it; for where the layout put it, settle the motion first
 and return an error if no matching element exists. When several elements
 show `s`, `Click` clicks the one a user means:
 
-1. Among the matches whose target handles the press, it picks the
-   topmost layer that has one, and in that layer the first in `Find`'s
-   order. A real handler (`OnClick`, `OnPointer` or `OnPress`, a text
-   field) or a web view taking the press comes before selectable text. A
-   match whose target holds another match's reachable control is skipped.
+1. Among the matches whose target handles the press, a real handler
+   (`OnClick`, `OnPointer` or `OnPress`, a text field) or a web view
+   taking the press comes before selectable text, in any layer; among
+   each it picks the topmost layer that has one, and in that layer the
+   first in `Find`'s order. A match whose target holds another match's
+   reachable control is skipped.
 2. Else, the first match that takes the focus itself and holds no such
    control.
 3. Else, the first plain text, or text under a focus-only ancestor, that

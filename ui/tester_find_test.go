@@ -735,3 +735,140 @@ func TestTesterClickEarlierHandlerBeforeSameNamedButton(t *testing.T) {
 		}
 	})
 }
+
+// RightClick does not inherit Click's newer errors: it still reaches a
+// role-only control, and focusable text beside a role-only control or a
+// handler off the window.
+func TestTesterRightClickIgnoresClickRankingErrors(t *testing.T) {
+	t.Run("role-only control", func(t *testing.T) {
+		tt := NewTester(func() {
+			Box().Style(style.Width(50), style.Height(30)).Role(RoleButton).Label("A")
+		}, 300, 200)
+		if err := tt.RightClick("A"); err != nil {
+			t.Errorf("RightClick on a role-only control: %v", err)
+		}
+	})
+	t.Run("focusable text beside role-only control", func(t *testing.T) {
+		tt := NewTester(func() {
+			Column().Focusable().Children(func() {
+				Text("A")
+				Box().Style(style.Width(50), style.Height(30)).Role(RoleTreeItem).Label("A")
+			})
+		}, 300, 200)
+		if err := tt.RightClick("A"); err != nil {
+			t.Errorf("RightClick on focusable text beside a role-only control: %v", err)
+		}
+	})
+	t.Run("focusable text beside off-window handler", func(t *testing.T) {
+		clicks := 0
+		tt := NewTester(func() {
+			Column().Focusable().Children(func() {
+				Text("A")
+				Row().Style(style.Translate(1000, 0)).Children(func() {
+					Box().Style(style.Width(50), style.Height(30)).Role(RoleSwitch).Label("A").OnClick(func() { clicks++ })
+				})
+			})
+		}, 300, 200)
+		if err := tt.RightClick("A"); err != nil {
+			t.Errorf("RightClick on focusable text beside an off-window handler: %v", err)
+		}
+		if clicks != 0 {
+			t.Errorf("RightClick clicked the off-window handler %d times", clicks)
+		}
+	})
+}
+
+// A Selectable element with its own handler is a real handler, not
+// selection-only, so it keeps its place before a same-named button.
+func TestTesterClickSelectableWithOwnHandlerKeepsFindOrder(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		first func(*int) Element
+	}{
+		{"box OnPointer", func(presses *int) Element {
+			return Box().Style(style.Width(50), style.Height(30)).Label("A").Selectable().
+				OnPointer(func(ev PointerEvent) {
+					if ev.Kind == PointerPress {
+						*presses++
+					}
+				})
+		}},
+		{"box OnPress", func(presses *int) Element {
+			return Box().Style(style.Width(50), style.Height(30)).Label("A").Selectable().
+				OnPress(func(down bool) {
+					if down {
+						*presses++
+					}
+				})
+		}},
+		{"text OnPointer", func(presses *int) Element {
+			return Text("A").Selectable().OnPointer(func(ev PointerEvent) {
+				if ev.Kind == PointerPress {
+					*presses++
+				}
+			})
+		}},
+		{"text OnPress", func(presses *int) Element {
+			return Text("A").Selectable().OnPress(func(down bool) {
+				if down {
+					*presses++
+				}
+			})
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			presses, clicks := 0, 0
+			tt := NewTester(func() {
+				Column().Children(func() {
+					tc.first(&presses)
+					Button("A").OnClick(func() { clicks++ })
+				})
+			}, 300, 200)
+			if err := tt.Click("A"); err != nil {
+				t.Fatal(err)
+			}
+			if presses != 1 || clicks != 0 {
+				t.Errorf("the first element got %d presses and the button got %d clicks, want 1 and 0", presses, clicks)
+			}
+		})
+	}
+}
+
+// A Selectable container whose widget is another's, as a List's, is
+// still selection-only: a same-named button takes the click.
+func TestTesterClickSelectableListYieldsToButton(t *testing.T) {
+	clicks := 0
+	tt := NewTester(func() {
+		Column().Children(func() {
+			List([]string{"A"}, func(s string) string { return s }, func(s string, r ListRow) {
+				Text(s)
+			}).Selectable().Style(style.Width(200), style.Height(120))
+			Button("A").OnClick(func() { clicks++ })
+		})
+	}, 300, 200)
+	if err := tt.Click("A"); err != nil {
+		t.Fatal(err)
+	}
+	if clicks != 1 {
+		t.Errorf("the button got %d clicks, want 1", clicks)
+	}
+}
+
+// Selectable text in an overlay does not beat a real button on the page
+// below: selection-only matches come after handlers in every layer.
+func TestTesterClickButtonBeforeSelectableOverlayText(t *testing.T) {
+	clicks := 0
+	tt := NewTester(func() {
+		Button("A").Style(style.Position(style.Absolute), style.Left(240), style.Top(140)).
+			OnClick(func() { clicks++ })
+		Overlay(func() {
+			Text("A").Selectable().Style(style.Position(style.Absolute), style.Left(20), style.Top(20))
+		})
+	}, 400, 300)
+	if err := tt.Click("A"); err != nil {
+		t.Fatal(err)
+	}
+	if clicks != 1 {
+		t.Errorf("the button got %d clicks, want 1", clicks)
+	}
+}
