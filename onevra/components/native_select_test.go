@@ -16,7 +16,7 @@ func TestNativeSelect(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		for _, disabled := range []bool{false, true} {
 			choice, changes := ui.NewSignal(1), 0
-			options := []NativeSelectOption[int]{{1, "Small", false}, {2, "Large", false}, {3, "Unavailable", true}}
+			options := []NativeSelectOption[int]{{Value: 1, Label: "Small"}, {Value: 2, Label: "Large"}, {Value: 3, Label: "Unavailable", Disabled: true}}
 			tt := ui.NewTester(func() {
 				c := ui.Current()
 				c.SetTheme(theme.Palette(dark))
@@ -61,6 +61,44 @@ func TestNativeSelect(t *testing.T) {
 				t.Fatal("dismissal changed selection")
 			}
 		}
+	}
+}
+
+func TestNativeSelectShort(t *testing.T) {
+	choice, changes := ui.NewSignal("harbor-backups"), 0
+	options := []NativeSelectOption[string]{
+		{Value: "harbor-backups", Label: "harbor-backups · S3", Short: "harbor-backups"},
+		{Value: "other", Label: "Other"},
+	}
+	tt := ui.NewTester(func() {
+		NativeSelect(choice, options).OnChange(func() { changes++ })
+	}, 320, 100)
+	if !tt.HasExactText("harbor-backups") || tt.HasText("harbor-backups · S3") {
+		t.Fatalf("trigger texts %q, want only the short label", tt.Texts())
+	}
+	if _, ok := tt.Find("harbor-backups"); !ok {
+		t.Fatalf("trigger is not named by its short label: texts %q", tt.Texts())
+	}
+	if err := tt.Click("harbor-backups"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(tt.Menu(), []string{"harbor-backups · S3", "Other"}) {
+		t.Fatalf("menu %v, want full labels", tt.Menu())
+	}
+	if err := tt.ChooseMenuItem("Other"); err != nil {
+		t.Fatal(err)
+	}
+	if choice.Peek() != "other" || changes != 1 || !tt.HasExactText("Other") || tt.HasText("harbor-backups") {
+		t.Fatalf("choice=%q changes=%d texts=%q, want the label of an option without Short", choice.Peek(), changes, tt.Texts())
+	}
+	if err := tt.Click("Other"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("harbor-backups · S3"); err != nil {
+		t.Fatal(err)
+	}
+	if choice.Peek() != "harbor-backups" || changes != 2 || !tt.HasExactText("harbor-backups") || tt.HasText("harbor-backups · S3") {
+		t.Fatalf("choice=%q changes=%d texts=%q, want the short label back", choice.Peek(), changes, tt.Texts())
 	}
 }
 

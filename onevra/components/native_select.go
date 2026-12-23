@@ -7,10 +7,13 @@ import (
 
 // NativeSelectOption associates an application value with localized menu text.
 // Values should be unique. Disabled options remain visible but cannot be chosen.
+// Short, when not empty, is the trigger's text in place of Label, so the trigger
+// can show a shorter value than the menu item; the menu always shows Label.
 type NativeSelectOption[T comparable] struct {
 	Value    T
 	Label    string
 	Disabled bool
+	Short    string
 }
 
 // NativeSelectParts exposes the styled trigger and the change handler.
@@ -121,9 +124,11 @@ func (p *NativeSelectParts) applyTrigger() *NativeSelectParts {
 
 // NativeSelect chooses a value through MyGo's operating-system menu. The trigger
 // uses Onevra styling, not an OS select widget. It displays the selected option's
-// label (empty if absent) and names itself with that value; callers may replace
-// its Children and should supply an accessible Label such as
-// .Trigger.Label("Destination"), which replaces the value-as-name default.
+// Short when set, else its Label (empty if absent), and names itself with that
+// value; Children adds to the trigger's built-in text rather than replacing it.
+// Set NativeSelectOption.Short for a shorter trigger text than the menu item.
+// Callers should supply an accessible Label such as .Trigger.Label("Destination"),
+// which replaces the value-as-name default.
 // Enter, Space and Down open the focused trigger's menu. An empty option list
 // disables the trigger. The options are read once, when building the select,
 // and their order must stay stable.
@@ -158,6 +163,9 @@ func NativeSelect[T comparable](selected *ui.Signal[T], options []NativeSelectOp
 	label := func() string {
 		for _, option := range options {
 			if option.Value == selected.Get() {
+				if option.Short != "" {
+					return option.Short
+				}
 				return option.Label
 			}
 		}
