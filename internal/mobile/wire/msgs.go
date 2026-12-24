@@ -2860,7 +2860,7 @@ func (m *ScrollEvent) Decode(r *Reader) {
 	m.Phase = r.String()
 }
 
-// KeyEvent is a hardware keyboard's key: Down, its name (as ui names keys) and the text it types.
+// KeyEvent is a hardware keyboard's key: Down, its name (as ui names keys), the text it types, and Code, its place on the keyboard: a USB HID usage on iOS, Linux's evdev code on Android, 0 for none.
 type KeyEvent struct {
 	ID       int
 	Down     bool
@@ -2868,6 +2868,7 @@ type KeyEvent struct {
 	Text     string
 	Mods     int
 	Repeated bool
+	Code     int
 }
 
 func (m *KeyEvent) Decode(r *Reader) {
@@ -2877,6 +2878,7 @@ func (m *KeyEvent) Decode(r *Reader) {
 	m.Text = r.String()
 	m.Mods = r.Int()
 	m.Repeated = r.Bool()
+	m.Code = r.Int()
 }
 
 type KeyReply struct {
