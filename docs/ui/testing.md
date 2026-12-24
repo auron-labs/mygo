@@ -40,15 +40,32 @@ no `Ref` to find it; for where the layout put it, settle the motion first
 
 `Click`, `Hover`, `Focus` and `RightClick` target the center of that box
 and return an error if no matching element exists. When several elements
-show `s`, `Click` clicks the one a user means: the first, in `Find`'s
-order, that takes clicks (a button, a row with `OnClick`, a field, or
-what is inside one, as a button's text) and that a click at its center
-reaches, nothing covering it; else the first that takes no clicks and
-that nothing taking clicks covers. A button labeled "Save" is clicked
-rather than a toast saying "Save" above the view. When every match is
-covered (by a dialog's backdrop, a popup), `Click` returns an error and
-sends nothing; `ClickAt`, `RightClickAt`, `MoveTo`, `Press` and `Release`
-send input at explicit `ui.Point` coordinates, whatever is there.
+show `s`, `Click` clicks the one a user means:
+
+1. Among the matches whose target handles the press, a real handler
+   (`OnClick`, `OnPointer` or `OnPress`, a text field) or a web view
+   taking the press comes before selectable text, in any layer; among
+   each it picks the topmost layer that has one, and in that layer the
+   first in `Find`'s order. A match whose target holds another match's
+   reachable control is skipped.
+2. Else, the first match that takes the focus itself and holds no such
+   control.
+3. Else, the first plain text, or text under a focus-only ancestor, that
+   a click reaches with nothing covering it.
+
+So a button labeled "Save" is clicked rather than a toast saying "Save"
+above the view, a switch rather than same-named text in a focusable form
+row or a `Router` page titled like its button, and a list row in an
+overlay rather than a button on the page below.
+
+`Click` returns an error and sends nothing when no element shows `s`;
+when matches handle clicks but none can be reached (covered by a dialog's
+backdrop or popup, under a scroll bar, without size, or outside the
+window), though a plain text with no focusable ancestor is still clicked;
+or when no match handles clicks and one is a control by role alone, with
+no handler or focus. `ClickAt`, `RightClickAt`, `MoveTo`, `Press` and
+`Release` send input at explicit `ui.Point` coordinates, whatever is
+there.
 
 ## What a tester does
 

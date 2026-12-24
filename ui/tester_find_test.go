@@ -281,3 +281,594 @@ func TestTesterFocusErrors(t *testing.T) {
 		t.Errorf("Focus label without a focus target: %v", err)
 	}
 }
+
+// Click clicks a control named like a text in a focusable row, before or
+// after it, and with or without the row taking the focus: the text's
+// press goes to the row, not the control.
+func TestTesterClickPrefersControlOverSameNamedText(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		focusable bool
+		textFirst bool
+	}{
+		{"plain/text-first", false, true},
+		{"plain/text-after", false, false},
+		{"focusable/text-first", true, true},
+		{"focusable/text-after", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			clicks := 0
+			tt := NewTester(func() {
+				col := Column()
+				if tc.focusable {
+					col.Focusable()
+				}
+				col.Children(func() {
+					if tc.textFirst {
+						Text("Ops Slack")
+					}
+					Box().Style(style.Width(50), style.Height(30)).Role(RoleSwitch).Label("Ops Slack").OnClick(func() { clicks++ })
+					if !tc.textFirst {
+						Text("Ops Slack")
+					}
+				})
+			}, 390, 200)
+			if err := tt.Click("Ops Slack"); err != nil {
+				t.Fatal(err)
+			}
+			if clicks != 1 {
+				t.Errorf("the switch got %d clicks, want 1", clicks)
+			}
+		})
+	}
+}
+
+// Click reaches a control named like the Router page that holds it, and
+// like a text in that page whose press the page takes.
+func TestTesterClickSkipsRouterPage(t *testing.T) {
+	t.Run("page like button", func(t *testing.T) {
+		clicks := 0
+		r := NewRouter("/signin")
+		tt := NewTester(func() {
+			r.View(func(rt *Route) {
+				rt.Title("Sign in")
+				Button("Sign in").OnClick(func() { clicks++ })
+			})
+		}, 400, 300)
+		if err := tt.Click("Sign in"); err != nil {
+			t.Fatal(err)
+		}
+		if clicks != 1 {
+			t.Errorf("the button got %d clicks, want 1", clicks)
+		}
+	})
+	t.Run("page like text and switch", func(t *testing.T) {
+		clicks := 0
+		r := NewRouter("/settings")
+		tt := NewTester(func() {
+			r.View(func(rt *Route) {
+				rt.Title("Settings")
+				Text("Ops Slack")
+				Box().Style(style.Width(50), style.Height(30)).Role(RoleSwitch).Label("Ops Slack").OnClick(func() { clicks++ })
+			})
+		}, 400, 300)
+		if err := tt.Click("Ops Slack"); err != nil {
+			t.Fatal(err)
+		}
+		if clicks != 1 {
+			t.Errorf("the switch got %d clicks, want 1", clicks)
+		}
+	})
+}
+
+// Click on a row with OnClick whose text names a switch clicks the
+// switch, not the row around it.
+func TestTesterClickRowHoldingItsControl(t *testing.T) {
+	rows, switches := 0, 0
+	tt := NewTester(func() {
+		Row().Style(style.Width(200), style.Height(40)).OnClick(func() { rows++ }).Children(func() {
+			Text("Wi-Fi")
+			Box().Style(style.Width(50), style.Height(30)).Role(RoleSwitch).Label("Wi-Fi").OnClick(func() { switches++ })
+		})
+	}, 390, 200)
+	if err := tt.Click("Wi-Fi"); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 0 || switches != 1 {
+		t.Errorf("row got %d clicks and switch %d, want 0 and 1", rows, switches)
+	}
+}
+
+// Click prefers a switch with OnClick to selectable text showing the
+// same name.
+func TestTesterClickPrefersOnClickToSelectableText(t *testing.T) {
+	switches := 0
+	tt := NewTester(func() {
+		Column().Children(func() {
+			Text("Wi-Fi").Selectable()
+			Box().Style(style.Width(50), style.Height(30)).Role(RoleSwitch).Label("Wi-Fi").OnClick(func() { switches++ })
+		})
+	}, 390, 200)
+	if err := tt.Click("Wi-Fi"); err != nil {
+		t.Fatal(err)
+	}
+	if switches != 1 {
+		t.Errorf("the switch got %d clicks, want 1", switches)
+	}
+}
+
+// When a switch named like a text in a focusable column cannot be
+// reached, Click reports it instead of clicking the column through the
+// text.
+func TestTesterClickUnreachableControlUnderFocusableText(t *testing.T) {
+	t.Run("covered", func(t *testing.T) {
+		clicks, cover := 0, 0
+		tt := NewTester(func() {
+			Column().Focusable().Children(func() {
+				Text("Ops Slack")
+				Box().Style(style.Width(50), style.Height(30)).Role(RoleSwitch).Label("Ops Slack").OnClick(func() { clicks++ })
+				Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(20), style.Width(100), style.Height(60)).
+					OnClick(func() { cover++ })
+			})
+		}, 300, 200)
+		if err := tt.Click("Ops Slack"); err == nil {
+			t.Error("Click on the covered switch returned nil")
+		}
+		if clicks != 0 || cover != 0 {
+			t.Errorf("the rejected click reached switch %d times and cover %d", clicks, cover)
+		}
+	})
+	t.Run("off-window", func(t *testing.T) {
+		clicks := 0
+		tt := NewTester(func() {
+			Column().Focusable().Children(func() {
+				Text("Ops Slack")
+				Row().Style(style.Translate(1000, 0)).Children(func() {
+					Box().Style(style.Width(50), style.Height(30)).Role(RoleSwitch).Label("Ops Slack").OnClick(func() { clicks++ })
+				})
+			})
+		}, 300, 200)
+		if err := tt.Click("Ops Slack"); err == nil {
+			t.Error("Click on the switch off the window returned nil")
+		}
+		if clicks != 0 {
+			t.Errorf("the rejected click reached the switch %d times", clicks)
+		}
+	})
+}
+
+// When a switch named like a plain text cannot be reached, Click still
+// clicks the text when nothing else covers it, as before.
+func TestTesterClickPlainTextBesideUnreachableControl(t *testing.T) {
+	clicks, cover := 0, 0
+	tt := NewTester(func() {
+		Column().Children(func() {
+			Text("Ops Slack")
+			Box().Style(style.Width(50), style.Height(30)).Role(RoleSwitch).Label("Ops Slack").OnClick(func() { clicks++ })
+			Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(20), style.Width(100), style.Height(60)).
+				OnClick(func() { cover++ })
+		})
+	}, 300, 200)
+	if err := tt.Click("Ops Slack"); err != nil {
+		t.Errorf("Click on the plain text: %v", err)
+	}
+	if clicks != 0 || cover != 0 {
+		t.Errorf("the click reached switch %d times and cover %d", clicks, cover)
+	}
+}
+
+// A control that only has an interactive role, with no handler and no
+// focus, cannot be clicked, even beside text of the same name or under a
+// focusable ancestor.
+func TestTesterClickRoleOnlyControlErrors(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		build func()
+	}{
+		{"plain column", func() {
+			Column().Children(func() {
+				Text("Continue")
+				Box().Style(style.Width(80), style.Height(30)).Role(RoleButton).Label("Continue")
+			})
+		}},
+		{"focusable column", func() {
+			Column().Focusable().Children(func() {
+				Text("Continue")
+				Box().Style(style.Width(80), style.Height(30)).Role(RoleButton).Label("Continue")
+			})
+		}},
+		{"focusable column control alone", func() {
+			Column().Focusable().Children(func() {
+				Box().Style(style.Width(80), style.Height(30)).Role(RoleSwitch).Label("Continue")
+			})
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tt := NewTester(tc.build, 300, 200)
+			if err := tt.Click("Continue"); err == nil || !strings.Contains(err.Error(), `no element labeled "Continue" handles clicks`) {
+				t.Errorf("Click on a role-only control: %v", err)
+			}
+		})
+	}
+	t.Run("router page", func(t *testing.T) {
+		r := NewRouter("/continue")
+		tt := NewTester(func() {
+			r.View(func(rt *Route) {
+				rt.Title("Continue")
+				Box().Style(style.Width(80), style.Height(30)).Role(RoleButton).Label("Continue")
+			})
+		}, 300, 200)
+		if err := tt.Click("Continue"); err == nil || !strings.Contains(err.Error(), `no element labeled "Continue" handles clicks`) {
+			t.Errorf("Click on a role-only control in a Router page: %v", err)
+		}
+	})
+}
+
+// Click in an overlay reaches its list row rather than a button on the
+// page below with the same label, even though the row takes pointers and
+// the button has OnClick.
+func TestTesterClickOverlayRowBeatsButtonBelow(t *testing.T) {
+	t.Run("list", func(t *testing.T) {
+		sel := NewSignal("")
+		clicks := 0
+		tt := NewTester(func() {
+			Button("Apple").Style(style.Position(style.Absolute), style.Left(240), style.Top(140)).
+				OnClick(func() { clicks++ })
+			Overlay(func() {
+				List([]string{"Pear", "Apple"}, func(s string) string { return s }, func(s string, r ListRow) {
+					Text(s)
+				}).Select(sel).Style(style.Position(style.Absolute), style.Left(20), style.Top(20),
+					style.Width(120), style.Height(120))
+			})
+		}, 400, 300)
+		if err := tt.Click("Apple"); err != nil {
+			t.Fatal(err)
+		}
+		if sel.Get() != "Apple" || clicks != 0 {
+			t.Errorf("selected %q and the button got %d clicks, want the overlay row and 0", sel.Get(), clicks)
+		}
+	})
+	t.Run("pointer box", func(t *testing.T) {
+		clicks, boxes := 0, 0
+		tt := NewTester(func() {
+			Button("Apple").Style(style.Position(style.Absolute), style.Left(240), style.Top(140)).
+				OnClick(func() { clicks++ })
+			Overlay(func() {
+				Box().Label("Apple").Style(style.Position(style.Absolute), style.Left(20), style.Top(20),
+					style.Width(120), style.Height(120)).OnPointer(func(ev PointerEvent) {
+					if ev.Kind == PointerPress {
+						boxes++
+					}
+				})
+			})
+		}, 400, 300)
+		if err := tt.Click("Apple"); err != nil {
+			t.Fatal(err)
+		}
+		if boxes != 1 || clicks != 0 {
+			t.Errorf("the overlay box got %d presses and the button %d clicks, want 1 and 0", boxes, clicks)
+		}
+	})
+}
+
+// An OnClick row is not held by a control inside it that cannot be
+// clicked: disabled, selectable text, or zero-size.
+func TestTesterClickRowIgnoresUnclickableInnerMatch(t *testing.T) {
+	t.Run("disabled control", func(t *testing.T) {
+		rows, switches := 0, 0
+		tt := NewTester(func() {
+			Row().Style(style.Width(200), style.Height(40)).OnClick(func() { rows++ }).Children(func() {
+				Text("Wi-Fi")
+				Box().Style(style.Width(50), style.Height(30)).Role(RoleSwitch).Label("Wi-Fi").
+					Disabled(true).OnClick(func() { switches++ })
+			})
+		}, 390, 200)
+		if err := tt.Click("Wi-Fi"); err != nil {
+			t.Fatal(err)
+		}
+		if rows != 1 || switches != 0 {
+			t.Errorf("row got %d clicks and disabled switch %d, want 1 and 0", rows, switches)
+		}
+	})
+	t.Run("selectable text", func(t *testing.T) {
+		rows := 0
+		tt := NewTester(func() {
+			Row().Label("Wi-Fi").Style(style.Width(300), style.Height(40)).
+				OnClick(func() { rows++ }).Children(func() {
+				Text("Wi-Fi").Selectable()
+			})
+		}, 400, 200)
+		if err := tt.Click("Wi-Fi"); err != nil {
+			t.Fatal(err)
+		}
+		if rows != 1 {
+			t.Errorf("row got %d clicks, want 1", rows)
+		}
+	})
+	t.Run("zero-size control", func(t *testing.T) {
+		rows, boxes := 0, 0
+		tt := NewTester(func() {
+			Row().Label("Wi-Fi").Style(style.Width(300), style.Height(40)).
+				OnClick(func() { rows++ }).Children(func() {
+				Box().Label("Wi-Fi").Style(style.Width(0), style.Height(0)).OnClick(func() { boxes++ })
+			})
+		}, 400, 200)
+		if err := tt.Click("Wi-Fi"); err != nil {
+			t.Fatal(err)
+		}
+		if rows != 1 || boxes != 0 {
+			t.Errorf("row got %d clicks and zero-size box %d, want 1 and 0", rows, boxes)
+		}
+	})
+}
+
+// An unreachable control does not yield to a reachable focus-only match
+// of the same name: Click reports the miss instead.
+func TestTesterClickUnreachableControlNotFocusOnlyMatch(t *testing.T) {
+	switches, covers := 0, 0
+	tt := NewTester(func() {
+		Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(50), style.Height(30)).
+			Role(RoleSwitch).Label("Ops Slack").OnClick(func() { switches++ })
+		Box().Style(style.Position(style.Absolute), style.Left(100), style.Top(0), style.Width(50), style.Height(30)).
+			Focusable().Label("Ops Slack")
+		Box().Style(style.Position(style.Absolute), style.Left(-5), style.Top(-5), style.Width(60), style.Height(40)).
+			OnClick(func() { covers++ })
+	}, 300, 200)
+	if err := tt.Click("Ops Slack"); err == nil {
+		t.Error("Click on the covered switch returned nil")
+	}
+	if switches != 0 || covers != 0 {
+		t.Errorf("the rejected click reached switch %d times and cover %d", switches, covers)
+	}
+}
+
+// A static list item with no handler is still clicked as content, not
+// reported as a control that handles no clicks.
+func TestTesterClickStaticListItem(t *testing.T) {
+	tt := NewTester(func() {
+		Column().Children(func() {
+			Row().Role(RoleListItem).Label("Inbox").Children(func() {
+				Text("Inbox")
+			})
+		})
+	}, 300, 200)
+	if err := tt.Click("Inbox"); err != nil {
+		t.Errorf("Click on a list item: %v", err)
+	}
+	if err := tt.RightClick("Inbox"); err != nil {
+		t.Errorf("RightClick on a list item: %v", err)
+	}
+}
+
+// Click still clicks a lone text under a focusable ancestor: it takes no
+// click handler, but nothing else handles the press.
+func TestTesterClickLoneTextInFocusableColumn(t *testing.T) {
+	tt := NewTester(func() {
+		Column().Focusable().Children(func() {
+			Text("Ops Slack")
+		})
+	}, 390, 200)
+	if err := tt.Click("Ops Slack"); err != nil {
+		t.Errorf("Click on the lone text: %v", err)
+	}
+}
+
+// Click ranks a web view taking the press with the handlers in its layer
+// and Find's order: an earlier same-named button still gets the click,
+// rather than a later box holding a web view.
+func TestTesterClickWebViewRankedInFindOrder(t *testing.T) {
+	page := newTestWebView()
+	for _, tc := range []struct {
+		name         string
+		webViewFirst bool
+		wantClicks   int
+	}{
+		{"button before web view", false, 1},
+		{"web view before button", true, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			clicks := 0
+			tt := NewTester(func() {
+				Column().Children(func() {
+					button := func() {
+						Button("Preview").Style(style.Height(32)).OnClick(func() { clicks++ })
+					}
+					view := func() {
+						Box().Label("Preview").Style(style.Width(200), style.Height(100)).Children(func() {
+							WebView(page).Style(style.Width(style.Fill), style.Height(style.Fill))
+						})
+					}
+					if tc.webViewFirst {
+						view()
+						button()
+					} else {
+						button()
+						view()
+					}
+				})
+			}, 300, 200)
+			if err := tt.Click("Preview"); err != nil {
+				t.Fatal(err)
+			}
+			if clicks != tc.wantClicks {
+				t.Errorf("the button got %d clicks, want %d", clicks, tc.wantClicks)
+			}
+		})
+	}
+}
+
+// Within a layer, a later control with OnClick does not beat an earlier
+// handler of another kind, as a list row or a field: Find's order holds.
+func TestTesterClickEarlierHandlerBeforeSameNamedButton(t *testing.T) {
+	t.Run("list row", func(t *testing.T) {
+		sel := NewSignal("")
+		clicks := 0
+		tt := NewTester(func() {
+			Column().Children(func() {
+				List([]string{"Inbox", "Settings"}, func(s string) string { return s }, func(s string, r ListRow) {
+					Text(s)
+				}).Select(sel).Style(style.Width(200), style.Height(120))
+				Button("Settings").OnClick(func() { clicks++ })
+			})
+		}, 300, 200)
+		if err := tt.Click("Settings"); err != nil {
+			t.Fatal(err)
+		}
+		if sel.Get() != "Settings" || clicks != 0 {
+			t.Errorf("selected %q and the button got %d clicks, want the list row and 0", sel.Get(), clicks)
+		}
+	})
+	t.Run("text field", func(t *testing.T) {
+		value := NewSignal("")
+		clicks := 0
+		tt := NewTester(func() {
+			Column().Children(func() {
+				TextInput(value).Label("Search").Style(style.Width(200), style.Height(32))
+				Button("Search").OnClick(func() { clicks++ })
+			})
+		}, 300, 200)
+		if err := tt.Click("Search"); err != nil {
+			t.Fatal(err)
+		}
+		if !tt.Focused("Search") || clicks != 0 {
+			t.Errorf("focused=%v and the button got %d clicks, want the field and 0", tt.Focused("Search"), clicks)
+		}
+	})
+}
+
+// RightClick does not inherit Click's newer errors: it still reaches a
+// role-only control, and focusable text beside a role-only control or a
+// handler off the window.
+func TestTesterRightClickIgnoresClickRankingErrors(t *testing.T) {
+	t.Run("role-only control", func(t *testing.T) {
+		tt := NewTester(func() {
+			Box().Style(style.Width(50), style.Height(30)).Role(RoleButton).Label("A")
+		}, 300, 200)
+		if err := tt.RightClick("A"); err != nil {
+			t.Errorf("RightClick on a role-only control: %v", err)
+		}
+	})
+	t.Run("focusable text beside role-only control", func(t *testing.T) {
+		tt := NewTester(func() {
+			Column().Focusable().Children(func() {
+				Text("A")
+				Box().Style(style.Width(50), style.Height(30)).Role(RoleTreeItem).Label("A")
+			})
+		}, 300, 200)
+		if err := tt.RightClick("A"); err != nil {
+			t.Errorf("RightClick on focusable text beside a role-only control: %v", err)
+		}
+	})
+	t.Run("focusable text beside off-window handler", func(t *testing.T) {
+		clicks := 0
+		tt := NewTester(func() {
+			Column().Focusable().Children(func() {
+				Text("A")
+				Row().Style(style.Translate(1000, 0)).Children(func() {
+					Box().Style(style.Width(50), style.Height(30)).Role(RoleSwitch).Label("A").OnClick(func() { clicks++ })
+				})
+			})
+		}, 300, 200)
+		if err := tt.RightClick("A"); err != nil {
+			t.Errorf("RightClick on focusable text beside an off-window handler: %v", err)
+		}
+		if clicks != 0 {
+			t.Errorf("RightClick clicked the off-window handler %d times", clicks)
+		}
+	})
+}
+
+// A Selectable element with its own handler is a real handler, not
+// selection-only, so it keeps its place before a same-named button.
+func TestTesterClickSelectableWithOwnHandlerKeepsFindOrder(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		first func(*int) Element
+	}{
+		{"box OnPointer", func(presses *int) Element {
+			return Box().Style(style.Width(50), style.Height(30)).Label("A").Selectable().
+				OnPointer(func(ev PointerEvent) {
+					if ev.Kind == PointerPress {
+						*presses++
+					}
+				})
+		}},
+		{"box OnPress", func(presses *int) Element {
+			return Box().Style(style.Width(50), style.Height(30)).Label("A").Selectable().
+				OnPress(func(down bool) {
+					if down {
+						*presses++
+					}
+				})
+		}},
+		{"text OnPointer", func(presses *int) Element {
+			return Text("A").Selectable().OnPointer(func(ev PointerEvent) {
+				if ev.Kind == PointerPress {
+					*presses++
+				}
+			})
+		}},
+		{"text OnPress", func(presses *int) Element {
+			return Text("A").Selectable().OnPress(func(down bool) {
+				if down {
+					*presses++
+				}
+			})
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			presses, clicks := 0, 0
+			tt := NewTester(func() {
+				Column().Children(func() {
+					tc.first(&presses)
+					Button("A").OnClick(func() { clicks++ })
+				})
+			}, 300, 200)
+			if err := tt.Click("A"); err != nil {
+				t.Fatal(err)
+			}
+			if presses != 1 || clicks != 0 {
+				t.Errorf("the first element got %d presses and the button got %d clicks, want 1 and 0", presses, clicks)
+			}
+		})
+	}
+}
+
+// A Selectable container whose widget is another's, as a List's, is
+// still selection-only: a same-named button takes the click.
+func TestTesterClickSelectableListYieldsToButton(t *testing.T) {
+	clicks := 0
+	tt := NewTester(func() {
+		Column().Children(func() {
+			List([]string{"A"}, func(s string) string { return s }, func(s string, r ListRow) {
+				Text(s)
+			}).Selectable().Style(style.Width(200), style.Height(120))
+			Button("A").OnClick(func() { clicks++ })
+		})
+	}, 300, 200)
+	if err := tt.Click("A"); err != nil {
+		t.Fatal(err)
+	}
+	if clicks != 1 {
+		t.Errorf("the button got %d clicks, want 1", clicks)
+	}
+}
+
+// Selectable text in an overlay does not beat a real button on the page
+// below: selection-only matches come after handlers in every layer.
+func TestTesterClickButtonBeforeSelectableOverlayText(t *testing.T) {
+	clicks := 0
+	tt := NewTester(func() {
+		Button("A").Style(style.Position(style.Absolute), style.Left(240), style.Top(140)).
+			OnClick(func() { clicks++ })
+		Overlay(func() {
+			Text("A").Selectable().Style(style.Position(style.Absolute), style.Left(20), style.Top(20))
+		})
+	}, 400, 300)
+	if err := tt.Click("A"); err != nil {
+		t.Fatal(err)
+	}
+	if clicks != 1 {
+		t.Errorf("the button got %d clicks, want 1", clicks)
+	}
+}

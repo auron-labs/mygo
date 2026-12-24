@@ -562,14 +562,29 @@ func (t *Tester) Find(s string) (Rect, bool) {
 }
 
 // Click clicks the middle of the element labeled or showing s, as it
-// shows (Find). Of several, it clicks the one a user means: the first,
-// in Find's order, that takes clicks (a button, a row with OnClick, a
-// field, or what is inside one, as a button's text) and that a click at
-// its middle reaches, nothing covering it; else the first that takes no
-// clicks and that nothing taking clicks covers, as a text. So a button
-// is clicked rather than a toast showing the same words. It returns an
-// error, sending nothing, when no element shows s or every one is
-// covered; ClickAt clicks a point whatever is there.
+// shows (Find). Of several, it clicks the one a user means:
+//
+//  1. Among the matches whose target handles the press, a real handler
+//     (OnClick, OnPointer or OnPress, a text field) or a web view taking
+//     the press comes before selectable text, in any layer; among each it
+//     picks the topmost layer that has one and the first in Find's order
+//     there. A match is skipped when its target holds another match's
+//     reachable control.
+//  2. Else, the first match that takes the focus itself and holds no
+//     control.
+//  3. Else, the first plain text, or text under a focus-only ancestor,
+//     that a click reaches with nothing covering it.
+//
+// So a button is clicked rather than a toast showing the same words, a
+// switch rather than a same-named text in a focusable form row or a
+// Router page, and a list row in an overlay rather than a button below.
+//
+// Click returns an error, sending nothing, when no element shows s; when
+// matches handle clicks but none can be reached (covered, under a scroll
+// bar, without size or outside the window), though a plain text with no
+// focusable ancestor is still clicked; or when no match handles clicks
+// and one is a control by role alone, with no handler or focus. ClickAt
+// clicks a point whatever is there.
 func (t *Tester) Click(s string) error {
 	id, err := t.clickTarget(s)
 	if err != nil {
@@ -586,43 +601,206 @@ func (t *Tester) clickTarget(s string) (nodeID, error) {
 	if len(ids) == 0 {
 		return 0, fmt.Errorf("ui: no element labeled %q among %q", s, t.Texts())
 	}
-	var plain nodeID
-	for _, id := range ids {
-		r := e.shownBox(id)
-		if !t.reachable(r) {
+	want := make([]nodeID, len(ids))
+	handlers := make([]bool, len(ids))
+	anyHandler := false
+	for i, id := range ids {
+		want[i] = e.pressTarget(id)
+		if w := want[i]; w != 0 && e.n(w).flags&(flagClickable|flagTextInput) != 0 && !e.disabledIn(id, 0) {
+			handlers[i] = true
+			anyHandler = true
+		}
+	}
+	live := make([]bool, len(ids))
+	pageOwn := make([]bool, len(ids))
+	for i, id := range ids {
+		live[i], pageOwn[i] = t.clickReaches(id, want[i])
+	}
+	// A holder's target takes a press for another match inside it, as an
+	// OnClick row around a switch: the switch is what the user means. An
+	// inner match only holds the outer one when it can actually be
+	// clicked: enabled, reachable and not merely text selection.
+	holders := make([]bool, len(ids))
+	for i := range ids {
+		if want[i] == 0 {
 			continue
 		}
-		if taken, own := t.pageTakes(id, r); taken {
-			// A web view takes the press, whatever is over it.
-			if own {
-				return id, nil
-			}
-			continue
-		}
-		if _, under := e.hitUnder(r.Center()); under != 0 {
-			if bar, _, _ := e.barAt(under, r.Center()); bar != 0 {
-				// A scroll bar that shows takes the press.
+		for j := range ids {
+			if j == i || !handlers[j] || !live[j] || e.textSelectionTarget(want[j]) ||
+				want[j] == want[i] || !e.inside(want[j], want[i]) {
 				continue
 			}
+			holders[i] = true
+			break
 		}
-		h := e.hit(r.Center())
-		e.hitScroller = 0
-		want, got := e.pressTarget(id), e.pressTarget(h)
-		if e.n(id).kind == kindRun && h != 0 && h == e.paraOf(e.n(id).parent) {
-			// A run of a RichText: its paragraph takes the press, for it.
-			got = want
+	}
+	var best nodeID
+	bestLayer, bestRank := 0, 0
+	var chosenFocus, plain, fallback nodeID
+	// A real handler or a web view taking the press comes before
+	// selectable text, which only selects, in any layer; among each, the
+	// topmost layer wins, and matches in it keep Find's order.
+	const (
+		rankSelection = 1
+		rankPress     = 2
+	)
+	for i, id := range ids {
+		w := want[i]
+		if pageOwn[i] {
+			layer := e.layerIndex(id)
+			if best == 0 || rankPress > bestRank || rankPress == bestRank && layer > bestLayer {
+				best, bestLayer, bestRank = id, layer, rankPress
+			}
+			continue
 		}
-		if want != 0 && got == want {
-			return id, nil
+		if !live[i] {
+			continue
 		}
-		if want == 0 && got == 0 && plain == 0 {
+		if handlers[i] {
+			if holders[i] {
+				continue
+			}
+			rank := rankPress
+			if e.textSelectionTarget(w) {
+				rank = rankSelection
+			}
+			layer := e.layerIndex(id)
+			if best == 0 || rank > bestRank || rank == bestRank && layer > bestLayer {
+				best, bestLayer, bestRank = id, layer, rank
+			}
+			continue
+		}
+		switch {
+		case w == id:
+			if !holders[i] && chosenFocus == 0 {
+				chosenFocus = id
+			}
+		case w == 0:
+			if plain == 0 {
+				plain = id
+			}
+			if fallback == 0 {
+				fallback = id
+			}
+		default:
+			// A text under a focus-only ancestor.
+			if fallback == 0 {
+				fallback = id
+			}
+		}
+	}
+	if best != 0 {
+		return best, nil
+	}
+	if anyHandler {
+		// A handler exists but none could be reached: do not fall back to
+		// a text whose ancestor takes the focus, as that is the same
+		// silent miss. A plain text on top may still be clicked.
+		if plain != 0 {
+			return plain, nil
+		}
+		return 0, fmt.Errorf("ui: no element labeled %q takes a click at its middle: another or a scroll bar covers it, it has no size, or it is outside the window", s)
+	}
+	for i, id := range ids {
+		if handlers[i] || want[i] == id {
+			continue
+		}
+		if x := e.ext[id]; x != nil && interactiveRole(AccessRole(x.role)) {
+			return 0, fmt.Errorf("ui: no element labeled %q handles clicks", s)
+		}
+	}
+	if chosenFocus != 0 {
+		return chosenFocus, nil
+	}
+	if fallback != 0 {
+		return fallback, nil
+	}
+	return 0, fmt.Errorf("ui: no element labeled %q takes a click at its middle: another or a scroll bar covers it, it has no size, or it is outside the window", s)
+}
+
+// clickReaches reports whether a primary click at the middle of id
+// reaches it as what its press target is (live), and whether a web view
+// whose own page takes the press is there instead.
+func (t *Tester) clickReaches(id, want nodeID) (live, pageOwn bool) {
+	e := t.e
+	r := e.shownBox(id)
+	if !t.reachable(r) {
+		return false, false
+	}
+	if taken, own := t.pageTakes(id, r); taken {
+		// A web view takes the press, whatever is over it.
+		return false, own
+	}
+	if _, under := e.hitUnder(r.Center()); under != 0 {
+		if bar, _, _ := e.barAt(under, r.Center()); bar != 0 {
+			// A scroll bar that shows takes the press.
+			return false, false
+		}
+	}
+	h := e.hit(r.Center())
+	e.hitScroller = 0
+	got := e.pressTarget(h)
+	if e.n(id).kind == kindRun && h != 0 && h == e.paraOf(e.n(id).parent) {
+		// A run of a RichText: its paragraph takes the press, for it.
+		got = want
+	}
+	return got == want, false
+}
+
+// clickTargetByReach returns the match Click chose before it ranked
+// matches: the first a click reaches that takes clicks, else the first
+// plain text a click reaches. RightClick uses it where no menu opens,
+// without Click's newer errors for role-only controls and unreachable
+// handlers.
+func (t *Tester) clickTargetByReach(ids []nodeID) nodeID {
+	e := t.e
+	var plain nodeID
+	for _, id := range ids {
+		want := e.pressTarget(id)
+		live, pageOwn := t.clickReaches(id, want)
+		if pageOwn {
+			return id
+		}
+		if !live {
+			continue
+		}
+		if want != 0 {
+			return id
+		}
+		if plain == 0 {
 			plain = id
 		}
 	}
-	if plain != 0 {
-		return plain, nil
+	return plain
+}
+
+// textSelectionTarget reports whether id is clickable only for its text
+// selection, not as a control with a handler of its own.
+func (e *engine) textSelectionTarget(id nodeID) bool {
+	x := e.ext[id]
+	if x == nil || x.onClick != nil || x.onPress != nil || x.onPointer != nil && !x.fingerPans {
+		return false
 	}
-	return 0, fmt.Errorf("ui: no element labeled %q takes a click at its middle: another or a scroll bar covers it, it has no size, or it is outside the window", s)
+	if e.n(id).kind == kindText {
+		tn, ok := x.widgetOf().(*textNode)
+		return ok && tn.selectable
+	}
+	sc := x.scoped()
+	return sc != nil && sc.made
+}
+
+// interactiveRole reports whether r is a control a user acts on with a
+// press, as a button, switch, check box, link or menu item.
+func interactiveRole(r AccessRole) bool {
+	switch r {
+	case RoleButton, RoleLink, RoleCheckBox, RoleSwitch, RoleRadio, RoleSlider,
+		RoleToggleButton, RoleMenuButton, RolePopUpButton, RoleComboBox,
+		RoleMenuItem, RoleMenuItemCheckBox, RoleMenuItemRadio,
+		RoleDisclosure, RoleStepper, RoleColorWell, RoleTab, RoleTreeItem,
+		RoleOption:
+		return true
+	}
+	return false
 }
 
 // reachable reports whether the middle of r, a box of the content, is in
@@ -637,7 +815,8 @@ func (t *Tester) reachable(r Rect) bool {
 // (menuOwner), which nothing over it takes, not another inside it. A
 // control without one, as a list's row, opens the menu of the content it
 // holds there (#1414), unless that content takes presses of its own.
-// Where no menu opens, the right-click reaches what Click would.
+// Where no menu opens, the right-click reaches the element a click at
+// its middle reaches, as before Click ranked matches.
 func (t *Tester) rightClickTarget(s string) (nodeID, error) {
 	e := t.e
 	ids := t.findAll(s)
@@ -665,7 +844,7 @@ func (t *Tester) rightClickTarget(s string) (nodeID, error) {
 		}
 		switch {
 		case got == 0 && want == 0:
-			if c, err := t.clickTarget(s); err == nil && c == id {
+			if t.clickTargetByReach(ids) == id {
 				return id, nil
 			}
 		case got == want:
