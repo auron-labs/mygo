@@ -5,6 +5,7 @@ package main
 // Link every translation of MyGo's strings for the Windows installer.
 import (
 	_ "github.com/auron-labs/mygo/locales/ja"
+	_ "github.com/auron-labs/mygo/locales/pt-PT"
 	_ "github.com/auron-labs/mygo/locales/zh-Hans"
 	_ "github.com/auron-labs/mygo/locales/zh-Hant"
 )
