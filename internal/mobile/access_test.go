@@ -24,16 +24,16 @@ func decodeAccessTree(buf []byte) []wireAccessNode {
 	r := wire.Reader{Buf: buf}
 	for len(r.Buf) > 0 {
 		n := wireAccessNode{
-			id:     r.Int(),
-			parent: r.Int(),
-			role:   platform.AccessRole(r.Int()),
-			label:  r.String(),
-			value:  r.String(),
-			hint:   r.String(),
-			box:    platform.RectF{X: r.Float(), Y: r.Float(), W: r.Float(), H: r.Float()},
-			states: platform.AccessStates(r.Int()),
+			id:      r.Int(),
+			parent:  r.Int(),
+			role:    platform.AccessRole(r.Int()),
+			label:   r.String(),
+			value:   r.String(),
+			hint:    r.String(),
+			box:     platform.RectF{X: r.Float(), Y: r.Float(), W: r.Float(), H: r.Float()},
+			states:  platform.AccessStates(r.Int()),
 			actions: platform.AccessActions(r.Int()),
-			level:  r.Int(),
+			level:   r.Int(),
 		}
 		out = append(out, n)
 	}

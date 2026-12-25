@@ -88,8 +88,8 @@ type trayTestHandler struct {
 	changed, willOpen          func()
 }
 
-func (h *trayTestHandler) Clicked()              { h.clicks++ }
-func (h *trayTestHandler) RightClicked()         { h.rightClicks++ }
+func (h *trayTestHandler) Clicked()      { h.clicks++ }
+func (h *trayTestHandler) RightClicked() { h.rightClicks++ }
 func (h *trayTestHandler) MenuWillOpen() {
 	h.opens++
 	if h.willOpen != nil {

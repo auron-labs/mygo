@@ -12,10 +12,10 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/ebitengine/purego/objc"
 	"github.com/auron-labs/mygo/internal/platform"
 	"github.com/auron-labs/mygo/internal/wait"
 	"github.com/auron-labs/mygo/transfer"
+	"github.com/ebitengine/purego/objc"
 )
 
 func TestFulfillMacFilePromise(t *testing.T) {

@@ -1348,7 +1348,7 @@ const (
 // MenuItem is a snapshot of a menu item. ID identifies the public item the
 // native item was built from.
 type MenuItem struct {
-	ID             int
+	ID int
 	// Key is the application's MenuItem.ID when set, used to match items
 	// across menu updates without replacing the native items.
 	Key            string

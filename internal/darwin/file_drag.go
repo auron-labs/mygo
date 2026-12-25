@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/ebitengine/purego/objc"
 	"github.com/auron-labs/mygo/internal/platform"
 	"github.com/auron-labs/mygo/transfer"
+	"github.com/ebitengine/purego/objc"
 )
 
 const filePromiseDelegateClass = "MyGoFilePromiseDelegate"
