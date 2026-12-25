@@ -4427,6 +4427,11 @@ closed window is retained.
   and a `float64` offset rather than a `float32` content offset, track
   measured heights in `rowHeights`, and isolate scroll and row updates under
   `dirtyWindow` so scrolling or editing a row never lays out ancestors.
+- **Component theme values** (`ui/theme_key.go`). Each `ThemeKey[T]`
+  has a distinct address even for two keys of the same type. A theme
+  holds a pointer to an immutable table so its copies remain comparable
+  even when a stored value is a slice. Only `With` copies the table.
+  Deriving a theme for preferences or an inactive window shares it.
 - **Paint reuse, translated replay, and layers** (`ui/paint.go`,
   `ui/layer.go`). `engine.paint` builds `cur` from `prev` (swapping them
   afterward). Each node records its slice offsets and lengths relative to its

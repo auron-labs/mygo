@@ -520,6 +520,35 @@ ui.Effect(func() {
 A window not taking the keyboard draws the accent in
 `Theme.InactiveAccent` (see [Windows](windows.md#active-hidden-and-region)).
 
+### Component theme values
+
+A component library can keep a value on a theme with `ui.NewThemeKey[T]`.
+Create the key once and share its pointer. Two keys of the same type
+hold independent values.
+
+```go
+var rimWidth = ui.NewThemeKey[float32]()
+
+func preview() {
+	theme := rimWidth.With(ui.LightTheme(), 2)
+	ui.Themed(theme).Children(func() {
+		ui.Box().Style(s.Width(80), s.Height(32)).Draw(func(p *ui.Painter, r ui.Rect) {
+			width, ok := rimWidth.Lookup(p.Theme())
+			if !ok {
+				width = 1
+			}
+			p.Border(r, s.Palette.Border, width, 4)
+		})
+	})
+}
+```
+
+`With` returns a new theme and leaves its input unchanged. `WithAccent`,
+`WithPreferences` and the copy used when a window becomes inactive keep
+the values. `Lookup` returns the zero value and false for a missing key
+or nil theme. A stored zero value still returns true. Treat reference
+values such as slices and maps as immutable across copies.
+
 ### Themes for part of a view
 
 `ui.Themed(t)` shows what it holds in the theme `t` rather than the
