@@ -83,17 +83,31 @@ A middle-button drag in the code editor selects columns, with a caret on every n
 
 ## Module path
 
-The fork's module is `github.com/auron-labs/mygo`, not `github.com/egoist/mygo`, so upstream's commits are applied with the path rewritten, not cherry-picked as they are (a plain cherry-pick conflicts on most import blocks). The rewrite keeps `/releases/` URLs, which fetch upstream's prebuilt assets, other repositories such as `github.com/egoist/mygo-showcase`, and the credit to upstream in `README.md` and `CONTRIBUTING.md`; `.fork/` is never rewritten. Regular expressions that spell the path escaped (`github\.com\/egoist\/mygo`) are rewritten too. The Kotlin package of a native module follows its import path (`com.github.auron_labs.mygo`), and so does its JNI name (`com_github_auron_1labs_mygo`). Replay a commit from its full sha, keeping its author, date and message and the `(cherry picked from commit ...)` line that marks it as accounted for:
+The fork's module is `github.com/auron-labs/mygo`, not `github.com/egoist/mygo`, so upstream's commits are applied with the path rewritten, not cherry-picked as they are (a plain cherry-pick conflicts on most import blocks). The rewrite keeps `/releases/` URLs, which fetch upstream's prebuilt assets, other repositories such as `github.com/egoist/mygo-showcase`, and the credit to upstream in `README.md` and `CONTRIBUTING.md`; `.fork/` is never rewritten. Regular expressions that spell the path escaped (`github\.com\/egoist\/mygo`) are rewritten too. The Kotlin package of a native module follows its import path (`com.github.auron_labs.mygo`), and so does its JNI name (`com_github_auron_1labs_mygo`). Replay a commit as a three-way merge between its parent and itself, both rewritten, keeping its author, date and message and the `(cherry picked from commit ...)` line that marks it as accounted for. Rewriting the patch and applying it does not work: `git apply --3way` fails on hunks whose context names the module.
 
 ```sh
 SHA=<full upstream sha>
-git show --binary --format= $SHA | perl -pe 's{github\.com/egoist/mygo(?![\w-])(?!/releases/)}{github.com/auron-labs/mygo}g; s{com\.github\.egoist\.mygo}{com.github.auron_labs.mygo}g; s{com/github/egoist/mygo}{com/github/auron_labs/mygo}g; s{com_github_egoist_mygo}{com_github_auron_1labs_mygo}g; s{github\\\.com\\/egoist\\/mygo}{github\\.com\\/auron-labs\\/mygo}g' | git apply --3way --index
+rewrite() { perl -pe 's{github\.com/egoist/mygo(?![\w-])(?!/releases/)}{github.com/auron-labs/mygo}g; s{com\.github\.egoist\.mygo}{com.github.auron_labs.mygo}g; s{com/github/egoist/mygo}{com/github/auron_labs/mygo}g; s{com_github_egoist_mygo}{com_github_auron_1labs_mygo}g; s{github\\\.com\\/egoist\\/mygo}{github\\.com\\/auron-labs\\/mygo}g'; }
+tree() { # the tree of $1, the files the commit changes rewritten
+  export GIT_INDEX_FILE=$(mktemp -u)
+  git read-tree "$1"
+  git diff --name-only --no-renames $SHA^ $SHA | grep -vx 'cmd/mygo/migrate_ui\(_test\)\?\.go' | while read -r f; do
+    read -r mode _ blob _ < <(git ls-tree "$1" -- "$f") || continue
+    git cat-file blob $blob | grep -qI egoist && git update-index --cacheinfo $mode,$(git cat-file blob $blob | rewrite | git hash-object -w --stdin),"$f"
+  done
+  git write-tree; unset GIT_INDEX_FILE
+}
+base=$(git commit-tree $(tree $SHA^) -m base)
+git cherry-pick -n $(git commit-tree $(tree $SHA) -p $base -m theirs)
 { git log -1 --format=%B $SHA; echo; echo "(cherry picked from commit $SHA)"; } | git commit -F - --author="$(git log -1 --format='%an <%ae>' $SHA)" --date="$(git log -1 --format=%aI $SHA)"
+bun .claude/skills/maintain-github-fork/scripts/upstream.ts scrub
 ```
+
+Conflicts in generated files (`internal/uimigrate/uiapi.go`, the wire code of `internal/mobile`) are resolved by regenerating them.
 
 - Paths: `go.mod` and every Go import, `cmd/mygo` (the `-X github.com/auron-labs/mygo.production=1` flag), `packages/cli/index.js`, the Kotlin of `native/internal/roundtrip` and `plugins/sqlite/internal/sqlitecore`
 - Check: `git grep -nI 'egoist/mygo' -- ':!.fork'` lists only `/releases/` URLs, other repositories, the credit and the old paths `migrate-ui` recognises (`cmd/mygo/migrate_ui.go` and its test, which are never rewritten); `go build ./... && go test ./internal/nativegen`
-- Upstream changes: use the pipeline above instead of `upstream apply`'s plain cherry-pick; when `git apply --3way` leaves conflicts, resolve them on the rewritten text. Apply changes to `cmd/mygo/migrate_ui.go` and its test by hand, as the rewritten patch does not match the old paths they keep. Skip no part of an upstream change for this rule.
+- Upstream changes: use the commands above instead of `upstream apply`'s plain cherry-pick. Check changes to `cmd/mygo/migrate_ui.go` and its test by hand, as they keep the old paths. Skip no part of an upstream change for this rule.
 
 ## Fork-only trees
 
@@ -223,14 +237,6 @@ A box scrolls only the axes its overflow names: a vertical `ScrollView` with con
 - Check: `go test -run 'TestAppImage|TestLinuxFormats|TestCask|TestValidateHomebrew|TestConfigTypes|Checksum' ./cmd/mygo`
 - Upstream changes: port upstream's changes to packaging and uploads around these; prefer upstream's option if it adds the same, and keep apps' configurations working.
 
-## Icons keep their pictures in faded or cached layers
-
-An element's layer (a faded group, an effect, a blur or a `Cache`) whose content drew masks the glyph atlas held for that frame alone draws again in the next frame, as nodes do (`node.fleeting`). Before, the layer kept pointing at room the next frames filled with other masks: a button faded while disabled could show pieces of other icons once rendered again, as a capture does.
-
-- Paths: `ui/effect.go` (`effectState.fleeting`, `paintEffect`), `ui/icon_frames_test.go`
-- Check: `go test -run 'TestIcon(InLayer)?KeepsItsMask' ./ui`
-- Upstream changes: take upstream's changes to layers and keep the redraw after frame-only masks; drop it if upstream redraws such layers itself.
-
 ## macOS popover tests wait for the popover to open
 
 A click that the macOS GUI tests make on a flyout's popover waits until it has finished animating in (`popoverDidShow:`), as a click on it before reaches nothing. `macos-tests.sh` runs the whole macOS test suite.
@@ -257,9 +263,9 @@ A finger tapping the caret of a password input again shows the edit menu, as it 
 
 ## Growing text is shaped again only at its end
 
-A text that grows at its end, as a reply streamed into a panel, keeps the lines before the last two of its last paragraph and shapes only the rest, on every platform, in any style and script but those read right to left. Streaming a long reply stays cheap.
+A text that grows at its end, as a reply streamed into a panel, keeps the lines before the last two of its last paragraph and shapes only the rest, on every platform, in any style and script but those read right to left or with OpenType features (which layout may drop for the whole text). Streaming a long reply stays cheap.
 
-- Paths: `internal/text/layout.go` (`grownFrom`, `hasRTL`, `keptGlyphs`, `LayoutInto`, `LayoutFrom`, `populateLayout`), `ui/text.go` (`shape`), `internal/text/grow_test.go`, `ui/textgrow_bench_test.go`
+- Paths: `internal/text/layout.go` (`grownFrom`, `hasRTL`, `keptGlyphs`, `LayoutInto`, `LayoutFrom`, `populateLayout`, `populateLayoutOnce`), `ui/text.go` (`shape`), `internal/text/grow_test.go`, `ui/textgrow_bench_test.go`
 - Check: `go test -run Growing ./internal/text`
 - Upstream changes: upstream keeps lines on Windows alone, for paragraphs of one span (`stableLines`): skip changes to that and take its test cases; prefer upstream's implementation once it covers as much.
 
@@ -294,3 +300,19 @@ A `ui/mobile` sheet's content ends at the visible edge of its current detent (ab
 - Paths: `device.go`, `device_test.go`, `internal/mobile/device.go`, `internal/mobile/device_test.go`, `internal/mobile/wire/` (`DeviceInfo`, generated: `go generate ./internal/mobile/wire`), `internal/mobile/ios/Sources/MyGoHost/Host.swift`, `internal/mobile/android/.../HostImpl.kt`, `internal/platform/platform.go` (`DeviceBackend`), `docs/mobile/plugins.md`, `docs-zh/mobile/plugins.md`
 - Check: `go test -run Device . ./internal/mobile`
 - Upstream changes: take upstream's changes to the wire messages and the hosts, regenerating the wire code, and keep `DeviceInfo`; prefer upstream's API if it adds the same.
+
+## `Tester.Click` hits what takes the press
+
+`ui.Tester.Click` chooses among every match the one that handles the press (a real handler or a web view before selectable text), then one that takes the focus, then plain text, and returns an error rather than clicking text in place of a control it cannot reach. `RightClick` keeps the choice by reach alone.
+
+- Paths: `ui/tester.go` (`clickTarget`, `clickReaches`, `clickTargetByReach`, `textSelectionTarget`, `rightClickTarget`), `ui/tester_find_test.go`, `docs/ui/testing.md`
+- Check: `go test -run 'Tester' ./ui`
+- Upstream changes: take upstream's changes to the tester and keep this ranking; prefer upstream's implementation where the check passes.
+
+## Layouts are safe across goroutines
+
+The layouts the text system shares may have their caret and selection methods called from any goroutine: caret geometry is kept in the layout's side record, not its lines, under `caretMu`.
+
+- Paths: `internal/text/caret.go` (`caretMu`), `internal/text/edit.go`, `internal/text/layout.go` (`layoutExtra`, `caretOf`)
+- Check: `go test -race -run TestShapeTextOnOtherGoroutines ./ui`
+- Upstream changes: take upstream's changes to carets onto `caretOf` and the locked methods (inside the package, call the unlocked `caretAt` and its like); prefer upstream's implementation if it makes layouts safe itself.
