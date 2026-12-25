@@ -1657,6 +1657,10 @@ func (s *System) LayoutInto(dst *Layout, p Params) {
 func grownFrom(l *Layout, p Params) (kept, cut int) {
 	q := l.Params
 	old := q.Text
+	// Features may be dropped for the whole text (populateLayout).
+	if p.Style.Features != "" || spansHaveFeatures(DecodeSpans(p.Spans)) {
+		return 0, 0
+	}
 	if len(p.Text) <= len(old) || p.Text[:len(old)] != old || l.Truncated {
 		return 0, 0
 	}
@@ -2223,12 +2227,109 @@ func (s *System) layoutWithRunes(p Params, runes []rune) *cached {
 }
 
 // populateLayout lays p out into l, whose lines, if any, lay out the runes
-// before from as p does (grownFrom).
+// before from as p does (grownFrom). A font whose OpenType features
+// substitute .notdef (glyph 0) for characters it has, as the tnum of some
+// converted fonts does for digits, lays out without those features.
 func (s *System) populateLayout(l *Layout, p Params, runes []rune, glyphBuf *[]Glyph, from int) {
 	s.made++
+	spans := DecodeSpans(p.Spans)
+	s.populateLayoutOnce(l, p, spans, runes, glyphBuf, from)
+	if p.Style.Features == "" && !spansHaveFeatures(spans) {
+		return
+	}
+	n := missingGlyphs(l)
+	if n == 0 {
+		return
+	}
+	plain, plainSpans, changed := dropBrokenFeatures(l, p, spans)
+	if !changed {
+		return
+	}
+	alt := Layout{Params: plain, Runes: runes}
+	s.populateLayoutOnce(&alt, plain, plainSpans, runes, nil, 0)
+	if missingGlyphs(&alt) < n {
+		l.Lines = append(l.Lines[:0], alt.Lines...)
+		l.Width, l.Height, l.Truncated, l.faces = alt.Width, alt.Height, alt.Truncated, alt.faces
+	}
+}
+
+func spansHaveFeatures(spans []Span) bool {
+	for i := range spans {
+		if spans[i].Features != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// missingGlyphs counts the shaped glyphs of l that are .notdef (glyph 0).
+func missingGlyphs(l *Layout) int {
+	n := 0
+	for i := range l.Lines {
+		for j := range l.Lines[i].Glyphs {
+			if g := &l.Lines[i].Glyphs[j]; !g.Object && g.ID == 0 && g.Font != nil {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// dropBrokenFeatures clears the OpenType features that could have produced
+// l's .notdef glyphs: p.Style.Features and the Features of any span holding
+// a .notdef glyph (or all spans when an ellipsis mark is .notdef).
+func dropBrokenFeatures(l *Layout, p Params, spans []Span) (Params, []Span, bool) {
+	plain, plainSpans := p, spans
+	changed := false
+	clearAllSpans := func() {
+		if !spansHaveFeatures(plainSpans) {
+			return
+		}
+		if len(plainSpans) > 0 && &plainSpans[0] == &spans[0] {
+			plainSpans = slices.Clone(spans)
+		}
+		for i := range plainSpans {
+			if plainSpans[i].Features != "" {
+				plainSpans[i].Features = ""
+				changed = true
+			}
+		}
+	}
+	for i := range l.Lines {
+		for j := range l.Lines[i].Glyphs {
+			g := &l.Lines[i].Glyphs[j]
+			if g.Object || g.ID != 0 || g.Font == nil {
+				continue
+			}
+			if g.Runes == 0 || g.Cluster < 0 {
+				if plain.Style.Features != "" {
+					plain.Style.Features = ""
+					changed = true
+				}
+				clearAllSpans()
+				return plain, plainSpans, changed
+			}
+			if plain.Style.Features != "" {
+				plain.Style.Features = ""
+				changed = true
+			}
+			if len(spans) > 0 {
+				if k := spanIndex(spans, g.Cluster); k < len(spans) && plainSpans[k].Features != "" {
+					if &plainSpans[0] == &spans[0] {
+						plainSpans = slices.Clone(spans)
+					}
+					plainSpans[k].Features = ""
+					changed = true
+				}
+			}
+		}
+	}
+	return plain, plainSpans, changed
+}
+
+func (s *System) populateLayoutOnce(l *Layout, p Params, spans []Span, runes []rune, glyphBuf *[]Glyph, from int) {
 	s.engine().resetScratch()
 	m := metricsOf(s.font(p.Style), p.Style)
-	spans := DecodeSpans(p.Spans)
 	// The layout keeps its parameters as they came; the engine shapes in
 	// the system's language where they name none.
 	if p.Style.Lang == "" {
