@@ -170,7 +170,7 @@ func (ed *textEdit) markAutofill(k platform.AutofillKind) {
 		}
 		ed.autofillShow = func() { id.show++ }
 	}
-	ed.e.x(ed.id).gone = func() { a.remove(ed) }
+	ed.e.x(ed.id).moreOf().gone = func() { a.remove(ed) }
 	ed.e.mark(ed.id, dirtyPaint|dirtyAccess)
 }
 
@@ -201,8 +201,8 @@ func (a *autofills) drop(ed *textEdit) bool {
 		ed.autofillNative = false
 		ed.autofillHole = nil
 		ed.autofillShow = nil
-		if int(ed.id) < len(a.e.ext) && a.e.ext[ed.id] != nil {
-			a.e.ext[ed.id].gone = nil
+		if int(ed.id) < len(a.e.ext) && a.e.ext[ed.id] != nil && a.e.ext[ed.id].more.gone != nil {
+			a.e.ext[ed.id].moreOf().gone = nil
 		}
 		found = true
 	}

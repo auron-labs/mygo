@@ -531,7 +531,7 @@ func (t *Tester) walkLabeled(s string, fn func(nodeID) bool) {
 			return false
 		}
 		if x := e.ext[id]; x != nil && x.label == s || (n.kind == kindText || n.kind == kindRun) && e.texts[id] == s ||
-			n.kind == kindRun && x != nil && x.run != nil && x.run.spans && runSpansMatch(x.run.list, s) {
+			n.kind == kindRun && x != nil && x.more.run != nil && x.more.run.spans && runSpansMatch(x.more.run.list, s) {
 			if fn(id) {
 				return true
 			}
@@ -796,7 +796,7 @@ func (t *Tester) clickTargetByReach(ids []nodeID) nodeID {
 // selection, not as a control with a handler of its own.
 func (e *engine) textSelectionTarget(id nodeID) bool {
 	x := e.ext[id]
-	if x == nil || x.onClick != nil || x.onPress != nil || x.onPointer != nil && !x.fingerPans {
+	if x == nil || x.onClick != nil || x.more.onPress != nil || x.more.onPointer != nil && !x.fingerPans {
 		return false
 	}
 	if e.n(id).kind == kindText {
@@ -881,7 +881,7 @@ func (e *engine) menuOwner(id nodeID) nodeID {
 		if e.n(id).flags&flagDisabled != 0 {
 			return 0
 		}
-		if x := e.ext[id]; x != nil && x.onMenu != nil {
+		if x := e.ext[id]; x != nil && x.more.onMenu != nil {
 			return id
 		}
 	}
