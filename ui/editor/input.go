@@ -543,6 +543,7 @@ func (ed *editor) wheel(ev InputEvent) bool {
 	}
 	moved := false
 	if ev.DY != 0 && !ed.o.fitContent {
+		ed.settleWraps()
 		before := ed.scrollY
 		ed.setScrollShared(ed.scrollY + float64(ev.DY))
 		moved = ed.scrollY != before
@@ -1023,6 +1024,7 @@ func (ed *editor) autoscroll() bool {
 	if !ed.gesture.active {
 		return false
 	}
+	ed.settleWraps()
 	dy := past(ed.pointer.Y, 0, ed.viewH)
 	before := ed.scrollX
 	// As far as the time since the last step goes, in frames of 60 Hz:
