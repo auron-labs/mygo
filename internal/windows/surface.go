@@ -1688,7 +1688,7 @@ func (s *surface) menuShortcut(vk uintptr, roles bool) bool {
 		return false
 	}
 	e := w.b.menus.entries[cmd]
-	if e == nil || (e.role != "") != roles {
+	if e == nil || e.disabled || (e.role != "") != roles {
 		return false
 	}
 	if roles {
