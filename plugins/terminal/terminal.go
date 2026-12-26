@@ -721,6 +721,9 @@ type Terminal struct {
 	doneOnce sync.Once
 	code     atomic.Int64
 
+	// compression is set while a previously shown terminal has no view.
+	compression *compression
+
 	// find is the search, while one goes (Search).
 	find search
 
@@ -1439,6 +1442,7 @@ func (t *Terminal) Text() string {
 	if t.term == nil {
 		return ""
 	}
+	defer t.afterScrollbackRead()
 	return t.term.Text()
 }
 
@@ -1548,6 +1552,7 @@ func (t *Terminal) Close() error {
 		return nil
 	}
 	t.closed = true
+	t.stopCompression()
 	t.offer = nil
 	t.clipReads = nil
 	src, proc, waiting := t.src, t.proc, t.launch != nil
