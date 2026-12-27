@@ -624,6 +624,9 @@ var keys = map[string]platform.Key{
 	"F1": platform.KeyF1, "F2": platform.KeyF2, "F3": platform.KeyF3, "F4": platform.KeyF4, "F5": platform.KeyF5,
 	"F6": platform.KeyF6, "F7": platform.KeyF7, "F8": platform.KeyF8, "F9": platform.KeyF9, "F10": platform.KeyF10,
 	"F11": platform.KeyF11, "F12": platform.KeyF12,
+	"MediaPlayPause": platform.KeyMediaPlayPause, "MediaPlay": platform.KeyMediaPlay, "MediaPause": platform.KeyMediaPause,
+	"MediaStop": platform.KeyMediaStop, "MediaTrackNext": platform.KeyMediaNext, "MediaTrackPrevious": platform.KeyMediaPrevious,
+	"MediaRewind": platform.KeyMediaRewind, "MediaFastForward": platform.KeyMediaFastForward,
 }
 
 func keyOf(name string) platform.Key {

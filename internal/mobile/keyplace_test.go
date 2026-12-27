@@ -43,6 +43,7 @@ func TestHardwareKeyPlaces(t *testing.T) {
 		{"F12's release", "F12", 0x45, 88, 0, up, platform.KeyF12, platform.KeyUnknown, platform.CodeF12},
 		{"Shift", "", 0xE1, 42, shift, rawDown, platform.KeyUnknown, platform.KeyUnknown, platform.CodeShiftLeft},
 		{"Shift's release", "", 0xE1, 42, 0, rawUp, platform.KeyUnknown, platform.KeyUnknown, platform.CodeShiftLeft},
+		{"a remote's play/pause", "MediaPlayPause", 0, 164, 0, down, platform.KeyMediaPlayPause, platform.KeyMediaPlayPause, platform.CodeUnknown},
 		{"no place", "a", 0, 0, 0, down, platform.KeyA, platform.KeyA, platform.CodeUnknown},
 	} {
 		for _, evdev := range []bool{false, true} {

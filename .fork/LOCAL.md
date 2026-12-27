@@ -316,3 +316,11 @@ The layouts the text system shares may have their caret and selection methods ca
 - Paths: `internal/text/caret.go` (`caretMu`), `internal/text/edit.go`, `internal/text/layout.go` (`layoutExtra`, `caretOf`)
 - Check: `go test -race -run TestShapeTextOnOtherGoroutines ./ui`
 - Upstream changes: take upstream's changes to carets onto `caretOf` and the locked methods (inside the package, call the unlocked `caretAt` and its like); prefer upstream's implementation if it makes layouts safe itself.
+
+## Media keys in native UI
+
+`ui.KeyMediaPlayPause`, `KeyMediaNext`, `KeyMediaRewind` and the other `KeyMedia` keys reach `OnKey` and `Shortcut` from TV remotes and keyboards on Android, browsers, Windows and Linux.
+
+- Paths: `ui/keys.go`, `internal/platform/surface.go`, `internal/mobile/surface.go`, `internal/mobile/keyplace_test.go`, `internal/mobile/android/.../SurfaceWindow.kt`, `internal/web/surface.go`, `internal/web/web_test.go`, `internal/windows/surface.go`, `internal/linux/surface.go`, `docs/ui/input.md`, `docs-zh/ui/input.md`, `internal/uimigrate/uiapi.go` (generated: `go test ./internal/uimigrate -update`)
+- Check: `go test -run TestHardwareKeyPlaces ./internal/mobile`
+- Upstream changes: prefer upstream's keys if it adds the same; regenerate `uiapi.go` instead of resolving conflicts in it.

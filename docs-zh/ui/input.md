@@ -132,6 +132,7 @@ ui.Shortcut(ui.Cmd, ui.KeyS, save)
 
 - `ui.Cmd` 在 macOS 和 iOS 上是 Command，在其他平台上是 Control。
 - `ui.KeyBack` 和 `ui.KeyForward` 匹配鼠标的后退/前进键和浏览器键（[`ui.Router`](navigation.md) 会自动处理）。
+- `ui.KeyMediaPlayPause`、`ui.KeyMediaNext`、`ui.KeyMediaRewind` 等 `ui.KeyMedia…` 键匹配窗口在前台时电视遥控器或键盘的媒体键。macOS 和 iOS 不会把它们交给窗口。在 macOS 上，以及其他应用在前台时，由 [`mygo.NowPlaying`](../audio.md) 接收。
 - 焦点优先：如果具有焦点的元素或其祖先在 `OnKey` 中处理了该键，快捷键不会运行。
 - 接收文本的字段会接收输入文字的键：字段具有焦点时，`ui.Shortcut(0, ui.KeyJ, …)` 和 `ui.Shortcut(ui.Shift, ui.KeyJ, …)` 会让出该键，其祖先的 `Element.OnShortcut` 也一样，所以 J 会输入到字段中。带 Cmd 或 Ctrl 的快捷键照常运行；带 Alt 的也照常运行，但在 macOS 和 Mac 上的浏览器中除外，那里 Option 会输入文字。
 - 模态浮层（`ui.Dialog`、`ui.AlertDialog`）打开期间，会暂停在它们外部注册的快捷键。

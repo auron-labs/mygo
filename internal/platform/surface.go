@@ -988,6 +988,16 @@ const (
 	// macOS swipes between pages.
 	KeyBack
 	KeyForward
+	// The media keys of a TV's remote, a keyboard or a headset, where the
+	// system hands them to the window in front.
+	KeyMediaPlayPause
+	KeyMediaPlay
+	KeyMediaPause
+	KeyMediaStop
+	KeyMediaNext
+	KeyMediaPrevious
+	KeyMediaRewind
+	KeyMediaFastForward
 )
 
 // KeyForRune returns the key typing r unshifted, KeyUnknown for others.

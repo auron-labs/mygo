@@ -1652,6 +1652,14 @@ func vkKey(vk uintptr) platform.Key {
 		return platform.KeyBack
 	case 0xA7: // VK_BROWSER_FORWARD
 		return platform.KeyForward
+	case 0xB0: // VK_MEDIA_NEXT_TRACK
+		return platform.KeyMediaNext
+	case 0xB1: // VK_MEDIA_PREV_TRACK
+		return platform.KeyMediaPrevious
+	case 0xB2: // VK_MEDIA_STOP
+		return platform.KeyMediaStop
+	case 0xB3: // VK_MEDIA_PLAY_PAUSE
+		return platform.KeyMediaPlayPause
 	}
 	return platform.KeyUnknown
 }

@@ -293,6 +293,11 @@ ui.Shortcut(ui.Cmd, ui.KeyS, save)
 - `ui.Cmd` is Command on macOS and iOS, and Control elsewhere.
 - `ui.KeyBack` and `ui.KeyForward` match mouse back/forward buttons and
   browser keys (handled automatically by [`ui.Router`](navigation.md)).
+- `ui.KeyMediaPlayPause`, `ui.KeyMediaNext`, `ui.KeyMediaRewind` and the
+  other `ui.KeyMedia…` keys match the media keys of a TV's remote or a
+  keyboard while the window is in front. macOS and iOS don't hand them to
+  windows. [`mygo.NowPlaying`](../audio.md) hears them on macOS, and with
+  another app in front.
 - Focus comes first: if the focused element or an ancestor handles the key
   in `OnKey`, the shortcut does not run.
 - A field taking text takes the keys that type: `ui.Shortcut(0, ui.KeyJ, …)`
