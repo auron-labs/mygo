@@ -20,11 +20,11 @@ func BenchmarkScaledImage(b *testing.B) {
 	for _, scale := range []float32{1.4, 0.7, 0.3} {
 		for i, img := range []*scene.Image{img, translucent} {
 			b.Run(fmt.Sprintf("%v/%s", scale, []string{"opaque", "translucent"}[i]), func(b *testing.B) {
-				op := scene.Op{Kind: scene.OpImage, Image: img, Rect: scene.Rect{W: w, H: h}, Src: scene.Rect{X: 3, Y: 2, W: w * scale, H: h * scale}}
+				op := scene.Op{Kind: scene.OpImage, Rect: scene.Rect{W: w, H: h}, Src: scene.Rect{X: 3, Y: 2, W: w * scale, H: h * scale}}
 				r := renderer{dst: NewImage(w, h), area: image.Rect(0, 0, w, h)}
 				r.updateBounds()
 				for b.Loop() {
-					r.image(&op)
+					r.image(&op, img)
 				}
 			})
 		}

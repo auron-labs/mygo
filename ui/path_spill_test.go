@@ -536,9 +536,10 @@ func TestCanvasRedrawnKeepsItsSpillImage(t *testing.T) {
 		p.ImageRegion(cv.Bitmap(), Rect{}, r)
 	})
 	spill := func() *scene.Image {
-		for _, op := range cv.img.Scene.Ops {
-			if op.Kind == scene.OpImage && op.Image != nil {
-				return op.Image
+		s := cv.img.Scene
+		for i := range s.Ops {
+			if img := s.ImageOf(&s.Ops[i]); s.Ops[i].Kind == scene.OpImage && img != nil {
+				return img
 			}
 		}
 		t.Fatal("the canvas has no spilled image op")
@@ -633,9 +634,10 @@ func TestCanvasStopsSpillingReleasesSpillImage(t *testing.T) {
 		p.ImageRegion(cv.Bitmap(), Rect{}, r)
 	})
 	var spilled *scene.Image
-	for _, op := range cv.img.Scene.Ops {
-		if op.Kind == scene.OpImage && op.Image != nil {
-			spilled = op.Image
+	s := cv.img.Scene
+	for i := range s.Ops {
+		if img := s.ImageOf(&s.Ops[i]); s.Ops[i].Kind == scene.OpImage && img != nil {
+			spilled = img
 			break
 		}
 	}

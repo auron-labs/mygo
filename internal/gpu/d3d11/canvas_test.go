@@ -123,8 +123,8 @@ func TestIdleTrimKeepsCanvases(t *testing.T) {
 	}
 	s.Canvases = nil
 	for _, op := range s.Ops {
-		if op.Image != nil && op.Image.Scene != nil {
-			op.Image.Scene.Ops = nil
+		if img := s.ImageOf(&op); img != nil && img.Scene != nil {
+			img.Scene.Ops = nil
 		}
 	}
 	r.TrimIdle()
@@ -138,7 +138,7 @@ func TestIdleTrimKeepsCanvases(t *testing.T) {
 	if gotStride != stride || !bytes.Equal(got, want) {
 		t.Error("after an idle trim, the canvases were drawn again from their scenes")
 	}
-	c := s.Ops[0].Image
+	c := s.ImageOf(&s.Ops[0])
 	c.Changed()
 	if err := r.draw(s); err != nil {
 		t.Fatal(err)

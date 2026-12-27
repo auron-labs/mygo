@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -188,11 +189,12 @@ func TestIdleTrimKeepsCanvases(t *testing.T) {
 	square := func(x float32) scene.Op {
 		return scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: x, Y: 4, W: 8, H: 8}, Color: white}
 	}
-	show := func(c *scene.Image) scene.Op {
-		return scene.Op{Kind: scene.OpImage, Rect: scene.Rect{W: w, H: h}, Image: c, Src: scene.Rect{W: w, H: h}}
-	}
 	a, b := scene.NewCanvas(w, h), scene.NewCanvas(w, h)
-	frame := &scene.Scene{Width: w, Height: h, Clear: scene.Color{A: 255}}
+	frame := &scene.Scene{Width: w, Height: h, Clear: scene.Color{A: 255}, Images: []*scene.Image{a, b}}
+	a.Scene.Images, b.Scene.Images = frame.Images, frame.Images
+	show := func(c *scene.Image) scene.Op {
+		return scene.Op{Kind: scene.OpImage, Rect: scene.Rect{W: w, H: h}, ImageIdx: int32(1 + slices.Index(frame.Images, c)), Src: scene.Rect{W: w, H: h}}
+	}
 	draw := func(c *scene.Image, ops ...scene.Op) []byte {
 		frame.Canvases = nil
 		if c != nil {
@@ -254,13 +256,13 @@ func TestDrawsVideoAsTheCPURenderer(t *testing.T) {
 	o := offscreen(t)
 	s := gputest.VideoScene()
 	for range 2 {
-		for _, op := range s.Ops {
-			op.Image.Changed()
+		for i := range s.Ops {
+			s.ImageOf(&s.Ops[i]).Changed()
 		}
 		gputest.Compare(t, "vulkan-video", render(t, o, s), s.Width*4, s)
 	}
-	for _, op := range s.Ops {
-		if tex := o.r.images[op.Image.ID()]; tex == nil || tex.chroma == nil {
+	for i := range s.Ops {
+		if tex := o.r.images[s.ImageOf(&s.Ops[i]).ID()]; tex == nil || tex.chroma == nil {
 			t.Fatal("a frame of video drew from RGBA, not its planes")
 		}
 	}
