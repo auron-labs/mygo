@@ -797,6 +797,8 @@ type toucher interface {
 	// typed hears keys typed and commands, which hide them.
 	paintTop(p *Painter)
 	typed()
+	// keyboardShows counts taps asking to show the keyboard again.
+	keyboardShows() uint32
 	// settle springs id's content back to where it rests, as its pull to
 	// refresh starts or ends.
 	settle(id nodeID)

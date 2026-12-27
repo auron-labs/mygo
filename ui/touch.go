@@ -728,19 +728,27 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 			// editor would select what it went over.
 			ev.X, ev.Y = float64(t.x0), float64(t.y0)
 		}
-		if was.waiting {
-			// A tap quicker than the delay: it presses, and lets go.
-			f.pressNow()
-			f.e.schedule(0, f.textTapped)
-			return false
-		}
-		if !was.panning {
-			if !was.grabs {
-				// A tap, which the window takes: then the text it placed the
-				// caret of shows its handle.
-				f.e.schedule(0, f.textTapped)
+		if was.waiting || !was.panning {
+			if was.grabs {
+				// Leave the release to the window, without a text tap.
+				return false
 			}
-			return false
+			tap := f.tx.tap
+			if was.waiting {
+				// A tap quicker than the delay: it presses, and lets go.
+				f.pressNow()
+			}
+			// Release and click synchronously, then inspect this tap's
+			// press target and focus before any queued touch event can
+			// overwrite them.
+			pressed, countAt := e.pressed, e.countAt
+			e.pointerUp(Point{float32(ev.X), float32(ev.Y)}, ev.Button, ev.Canceled, Modifiers(ev.Mods))
+			e.pointerIn = false
+			e.setHover(0)
+			if !e.closed && !e.closing {
+				e.handle(func() { f.textTapped(tap, pressed, countAt) })
+			}
+			return true
 		}
 		t.lift(f.now(), ev.TouchTime, x, y)
 		vx, vy := t.velocity()
