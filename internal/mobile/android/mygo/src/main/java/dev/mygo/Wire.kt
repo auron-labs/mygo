@@ -109,6 +109,7 @@ class AppInfoReply(
     @JvmField var model: String = "",
     @JvmField var restoring: Boolean = false,
     @JvmField var background: Boolean = false,
+    @JvmField var tv: Boolean = false,
 ) {
     fun encode(w: WireWriter) {
         w.string(name)
@@ -128,6 +129,7 @@ class AppInfoReply(
         w.string(model)
         w.bool(restoring)
         w.bool(background)
+        w.bool(tv)
     }
 }
 

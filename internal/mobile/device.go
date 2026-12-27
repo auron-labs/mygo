@@ -262,6 +262,8 @@ func (b *Backend) SetBarItems(pw platform.Window, items []platform.BarItem) {
 	b.call(&m, nil)
 }
 
+func (b *Backend) IsTV() bool { return b.appInfo().TV }
+
 func (b *Backend) PluginCall(plugin, method string, args []byte, done func([]byte, error)) {
 	req := b.request(func(r wire.Reader) {
 		var e wire.PluginResultEvent

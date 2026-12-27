@@ -12,6 +12,7 @@
 | `mygo.Power.Battery` | The battery's level, and the low power mode |
 | `mygo.Device` | The device's model name, and the name the user gave it |
 | `mygo.Power.KeepRunning` | Time to finish work the user started once the app leaves the screen: iOS's background task, Android's short foreground service |
+| `mygo.Device.IsTV` | Whether it is a television, driven by a remote: Android TV, Google TV and Fire TV |
 | `mygo.SetBarItems` | The buttons of a window's system navigation bar |
 | `Context.SafeArea` | What covers the window's edges, to draw in the `Overlay` |
 

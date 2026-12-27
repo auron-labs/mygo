@@ -293,13 +293,13 @@ A `ui/mobile` sheet's content ends at the visible edge of its current detent (ab
 - Check: `go test -run Leading ./ui`
 - Upstream changes: take upstream's changes to lists and keep `Leading`; prefer upstream's API if it adds the same; regenerate `uiapi.go` instead of resolving conflicts in it.
 
-## The phone's model and name
+## The phone's model and name, and TVs
 
-`mygo.Device` gives the phone's model (iOS marketing names, Android's manufacturer and model) and its name where the system allows, through the host message `DeviceInfo`.
+`mygo.Device` gives the phone's model (iOS marketing names, Android's manufacturer and model) and its name where the system allows, through the host message `DeviceInfo`. `Device.IsTV` tells Android TV, Google TV and Fire TV, from the `TV` field of the host message `AppInfo`.
 
 - Paths: `device.go`, `device_test.go`, `internal/mobile/device.go`, `internal/mobile/device_test.go`, `internal/mobile/wire/` (`DeviceInfo`, generated: `go generate ./internal/mobile/wire`), `internal/mobile/ios/Sources/MyGoHost/Host.swift`, `internal/mobile/android/.../HostImpl.kt`, `internal/platform/platform.go` (`DeviceBackend`), `docs/mobile/plugins.md`, `docs-zh/mobile/plugins.md`
 - Check: `go test -run Device . ./internal/mobile`
-- Upstream changes: take upstream's changes to the wire messages and the hosts, regenerating the wire code, and keep `DeviceInfo`; prefer upstream's API if it adds the same.
+- Upstream changes: take upstream's changes to the wire messages and the hosts, regenerating the wire code, and keep `DeviceInfo` and `AppInfo`'s `TV`; prefer upstream's API if it adds the same.
 
 ## `Tester.Click` hits what takes the press
 

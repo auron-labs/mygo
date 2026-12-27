@@ -48,6 +48,10 @@ func TestDeviceOnDesktop(t *testing.T) {
 		t.Errorf("Device.Name = %q, want none", n)
 	}
 
+	if Device.IsTV() {
+		t.Error("Device.IsTV = true on a desktop")
+	}
+
 	// A window without a navigation bar takes no buttons.
 	w, _ := testWindow(t, WindowOptions{})
 	SetBarItems(w, BarItem{Title: "Probe"})

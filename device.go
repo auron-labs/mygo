@@ -18,12 +18,12 @@ func device() (platform.DeviceBackend, bool) {
 	return d, ok
 }
 
-// DeviceModule reports the phone or tablet the app is running on. Use the
+// DeviceModule reports the phone, tablet or TV the app is running on. Use the
 // Device singleton.
 type DeviceModule struct{}
 
-// Device reports the device's model name and the name its user gave it. Both
-// are "" on desktops and in browsers.
+// Device reports the device's model name, the name its user gave it, and
+// whether it is a TV. The names are "" on desktops and in browsers.
 var Device = &DeviceModule{}
 
 // Model returns the device's model name, such as "Pixel 9" or "iPhone 16
@@ -60,6 +60,17 @@ func (*DeviceModule) Name() string {
 			return d.DeviceName()
 		}
 		return ""
+	})
+}
+
+// IsTV reports whether the device is a television: Android TV, Google TV
+// or Fire TV. A remote drives it, with arrows and OK and no pointer
+// (ui.Context's SetSpatialFocus). It is false on desktops and in browsers.
+func (*DeviceModule) IsTV() bool {
+	needsApp("Device.IsTV")
+	return onMainValue(func() bool {
+		d, ok := device()
+		return ok && d.IsTV()
 	})
 }
 

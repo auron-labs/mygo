@@ -29,7 +29,7 @@ import "math"
 // button opens with OK alone, its Up and Down moving on, and a slider
 // takes the arrows along it alone, those across it moving on.
 //
-//	if tv {
+//	if mygo.Device.IsTV() {
 //		ui.Current().SetSpatialFocus(true)
 //	}
 func (c *Context) SetSpatialFocus(on bool) {

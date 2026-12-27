@@ -368,6 +368,8 @@ object HostImpl : HostCalls {
         r.model = Build.MODEL
         r.restoring = restoring
         r.background = activity == null // the system started it for a task
+        // Amazon has apps tell a Fire TV by a feature of its own.
+        r.tv = pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK) || pm.hasSystemFeature("amazon.hardware.fire_tv")
         return r
     }
 

@@ -1943,6 +1943,8 @@ type DeviceBackend interface {
 	DeviceName() string
 	// SetBarItems sets the buttons at the end of w's navigation bar.
 	SetBarItems(w Window, items []BarItem)
+	// IsTV reports whether the device is a television.
+	IsTV() bool
 }
 
 // PluginBackend is a Backend whose host runs plugins' native code: the Swift
