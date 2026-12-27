@@ -91,6 +91,19 @@ const (
 	// macOS swipes between pages. A Router takes them.
 	KeyBack    = Key(platform.KeyBack)
 	KeyForward = Key(platform.KeyForward)
+	// The media keys of a TV's remote, a keyboard or a headset, where the
+	// system hands them to the window in front: Android and browsers do,
+	// Windows and Linux unless the system or another app takes them first,
+	// and macOS and iOS do not. mygo.NowPlaying hears them with another
+	// app in front too.
+	KeyMediaPlayPause   = Key(platform.KeyMediaPlayPause)
+	KeyMediaPlay        = Key(platform.KeyMediaPlay)
+	KeyMediaPause       = Key(platform.KeyMediaPause)
+	KeyMediaStop        = Key(platform.KeyMediaStop)
+	KeyMediaNext        = Key(platform.KeyMediaNext)
+	KeyMediaPrevious    = Key(platform.KeyMediaPrevious)
+	KeyMediaRewind      = Key(platform.KeyMediaRewind)
+	KeyMediaFastForward = Key(platform.KeyMediaFastForward)
 )
 
 // KeyCode is a key by its position on the keyboard, whatever the layout

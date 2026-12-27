@@ -960,6 +960,9 @@ var named = map[string]platform.Key{
 	"PageUp": platform.KeyPageUp, "PageDown": platform.KeyPageDown, "ArrowLeft": platform.KeyLeft, "ArrowRight": platform.KeyRight,
 	"ArrowUp": platform.KeyUp, "ArrowDown": platform.KeyDown, "ContextMenu": platform.KeyContextMenu,
 	"BrowserBack": platform.KeyBack, "BrowserForward": platform.KeyForward,
+	"MediaPlayPause": platform.KeyMediaPlayPause, "MediaPlay": platform.KeyMediaPlay, "MediaPause": platform.KeyMediaPause,
+	"MediaStop": platform.KeyMediaStop, "MediaTrackNext": platform.KeyMediaNext, "MediaTrackPrevious": platform.KeyMediaPrevious,
+	"MediaRewind": platform.KeyMediaRewind, "MediaFastForward": platform.KeyMediaFastForward,
 	"F1": platform.KeyF1, "F2": platform.KeyF2, "F3": platform.KeyF3, "F4": platform.KeyF4, "F5": platform.KeyF5, "F6": platform.KeyF6,
 	"F7": platform.KeyF7, "F8": platform.KeyF8, "F9": platform.KeyF9, "F10": platform.KeyF10, "F11": platform.KeyF11, "F12": platform.KeyF12,
 }

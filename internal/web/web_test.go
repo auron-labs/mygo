@@ -122,6 +122,7 @@ func TestKeyOf(t *testing.T) {
 		{"ArrowLeft", "ArrowLeft", platform.KeyLeft},
 		{"F12", "F12", platform.KeyF12},
 		{"BrowserBack", "BrowserBack", platform.KeyBack},
+		{"MediaPlayPause", "MediaPlayPause", platform.KeyMediaPlayPause},
 		{"Unidentified", "", platform.KeyUnknown},
 	} {
 		if got := keyOf(tc.key, tc.code); got != tc.want {

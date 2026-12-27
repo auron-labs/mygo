@@ -1395,6 +1395,11 @@ var gdkKeys = map[uint32]platform.Key{
 	0xff52: platform.KeyUp, 0xff97: platform.KeyUp, 0xff53: platform.KeyRight, 0xff98: platform.KeyRight,
 	0xff54: platform.KeyDown, 0xff99: platform.KeyDown, 0xff67: platform.KeyContextMenu,
 	0x1008ff26: platform.KeyBack, 0x1008ff27: platform.KeyForward, // XF86Back, XF86Forward
+	// XF86AudioPlay, a keyboard's one key for both, Pause, Stop, Next, Prev,
+	// Rewind and Forward.
+	0x1008ff14: platform.KeyMediaPlayPause, 0x1008ff31: platform.KeyMediaPause, 0x1008ff15: platform.KeyMediaStop,
+	0x1008ff17: platform.KeyMediaNext, 0x1008ff16: platform.KeyMediaPrevious,
+	0x1008ff3e: platform.KeyMediaRewind, 0x1008ff97: platform.KeyMediaFastForward,
 }
 
 func keyvalKey(keyval uint32) platform.Key {

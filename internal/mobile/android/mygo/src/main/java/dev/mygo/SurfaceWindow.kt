@@ -1231,6 +1231,11 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
             KeyEvent.KEYCODE_DPAD_RIGHT to "ArrowRight", KeyEvent.KEYCODE_DPAD_UP to "ArrowUp", KeyEvent.KEYCODE_DPAD_DOWN to "ArrowDown",
             // A TV remote's OK, which a gamepad's A falls back to.
             KeyEvent.KEYCODE_DPAD_CENTER to "Enter",
+            // Left to the system where the content takes none: its media session.
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "MediaPlayPause", KeyEvent.KEYCODE_MEDIA_PLAY to "MediaPlay",
+            KeyEvent.KEYCODE_MEDIA_PAUSE to "MediaPause", KeyEvent.KEYCODE_MEDIA_STOP to "MediaStop",
+            KeyEvent.KEYCODE_MEDIA_NEXT to "MediaTrackNext", KeyEvent.KEYCODE_MEDIA_PREVIOUS to "MediaTrackPrevious",
+            KeyEvent.KEYCODE_MEDIA_REWIND to "MediaRewind", KeyEvent.KEYCODE_MEDIA_FAST_FORWARD to "MediaFastForward",
         )
     }
 }
