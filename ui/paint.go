@@ -1025,7 +1025,12 @@ func (p *Painter) paintKids(id nodeID, st *cstyle, clips bool, ox, oy float32, b
 			// other. The header pinned at the top does not scroll, and
 			// while the next header pushes it up it moves with the rows
 			// without dropping below the top of the view.
-			off, _, _ := xe.scroll.virt.bar()
+			var off float64
+			if rows, ok := xe.scroll.virt.(pixelRows); ok {
+				off = rows.pixelOffset()
+			} else {
+				off, _, _ = xe.scroll.virt.bar()
+			}
 			s := float64(p.scale)
 			d := float32(off - math.Floor(off*s+0.5)/s)
 			if pr, ok := xe.scroll.virt.(pinnedRow); ok {
@@ -1202,6 +1207,12 @@ type sideBar interface {
 // without the container's scroll-snap shift while it sits at the top.
 type pinnedRow interface {
 	pinnedAt() (nodeID, float32)
+}
+
+// pixelRows is a virtual container that knows where its rows line up with
+// the device pixels apart from what it estimates of those not measured.
+type pixelRows interface {
+	pixelOffset() float64
 }
 
 // add appends an op. (Not inlined: appending an Op is large to make in

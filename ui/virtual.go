@@ -453,6 +453,17 @@ func (v *virtual[T, K]) setExtras(h float32, has bool) bool {
 
 func (v *virtual[T, K]) laysExtras() bool { return v.hasExtras }
 
+// pixelOffset returns where the view is in the content for lining its rows
+// up with the device pixels: bar's offset without what it estimates of
+// rows not measured, which changes as any row does, and would have rows
+// that stay where they are take their pixels anew.
+func (v *virtual[T, K]) pixelOffset() float64 {
+	if v.fixed > 0 {
+		return v.top(v.anchor) + v.off
+	}
+	return v.head + v.hs.topWith(v.anchor, float64(v.gap), 0) + v.off
+}
+
 // pinnedAt returns the header stuck at the top of the view and how far
 // from the top of the view it sits (0 while pinned, negative while the
 // next header pushes it up), or (0, 0) for none.
