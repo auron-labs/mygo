@@ -275,7 +275,7 @@ elsewhere keeps the focus where it is: it closes the dialog on top, or
 goes on to the system.
 
 ```go
-if tv {
+if mygo.Device.IsTV() {
 	ui.Current().SetSpatialFocus(true)
 }
 ```

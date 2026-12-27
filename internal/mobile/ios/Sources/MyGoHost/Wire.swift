@@ -90,6 +90,7 @@ public struct AppInfoReply {
     public var model: String = ""
     public var restoring: Bool = false
     public var background: Bool = false
+    public var tv: Bool = false
     public init() {}
     func encode(_ w: inout WireWriter) {
         w.string(name)
@@ -109,6 +110,7 @@ public struct AppInfoReply {
         w.string(model)
         w.bool(restoring)
         w.bool(background)
+        w.bool(tv)
     }
 }
 

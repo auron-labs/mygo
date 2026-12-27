@@ -218,6 +218,7 @@ type AppInfoReply struct {
 	Model         string
 	Restoring     bool
 	Background    bool
+	TV            bool
 }
 
 func (m *AppInfoReply) Decode(r *Reader) {
@@ -238,6 +239,7 @@ func (m *AppInfoReply) Decode(r *Reader) {
 	m.Model = r.String()
 	m.Restoring = r.Bool()
 	m.Background = r.Bool()
+	m.TV = r.Bool()
 }
 
 // TimeZone is the name of the system's time zone; any thread.
