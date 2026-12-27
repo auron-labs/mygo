@@ -333,14 +333,6 @@ A `ui.TextInput` marked as a username, email, password or new password is offere
 - Check: `go test -run Autofill ./ui ./internal/mobile`; manual, on phones: `examples/mobile`'s sign-in screen is filled.
 - Upstream changes: take upstream's changes to text inputs and the hosts, keeping what the hosts are told of marked inputs; regenerate the wire code; prefer upstream's API if it adds the same.
 
-## Phones report a finger as the pointer
-
-`Preferences` on phones says the pointer is coarse and cannot hover. Onevra's touch sizes (`TouchMin`) depend on it.
-
-- Paths: `internal/mobile/services.go`, `internal/mobile/phone_test.go`
-- Check: `go test ./internal/mobile`
-- Upstream changes: prefer upstream's implementation where it does the same; drop the local one then.
-
 ## Hidden windows of native UI are ready on phones
 
 A window of native UI made `Hidden` on a phone is ready to show as soon as it is made, so an app that shows it from `OnReadyToShow`, as the framework's native starters do, is not left blank.
