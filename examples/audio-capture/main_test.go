@@ -8,6 +8,7 @@ import (
 	"github.com/auron-labs/mygo/audio"
 	"github.com/auron-labs/mygo/internal/wait"
 	"github.com/auron-labs/mygo/plugins/audiocapture"
+	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -55,28 +56,56 @@ func open(t *testing.T, m *appModel) *ui.Tester {
 // The level bar and the waveform are drawn anew as sound comes in: a window
 // that heard it shows what one opened after it does.
 func TestMetersFollowSound(t *testing.T) {
-	same := func(what string, tt *ui.Tester, m *appModel) {
+	const width, height = 680, 480
+	m := newModel(audiocapture.NewToneBackend(440, 0.5, audiocapture.PresetSpeech, 3200, false), t.TempDir())
+	// The window that heard sound and a fresh one are shown side by side in
+	// one Tester and frame, so that they share a text system and glyph
+	// atlases: two Testers can rasterize the same glyphs a little
+	// differently, as Windows' text stack does.
+	freshRight := newModel(m.backend, m.outDir)
+	right := ui.NewSignal(freshRight)
+	tt := ui.NewTester(func() {
+		ui.Row().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill))).Children(func() {
+			ui.Box().Style(s.Of(s.Width(width), s.Height(height))).Children(m.view)
+			ui.Box().Style(s.Of(s.Width(width), s.Height(height))).Children(func() {
+				ui.Dynamic(func() { right.Get().view() })
+			})
+		})
+	}, 2*width, height)
+	wait.Until(t, "the devices", func() bool {
+		tt.Frame()
+		return m.state.Peek().devTick > 0
+	})
+	same := func(what string) {
 		t.Helper()
 		fresh := newModel(m.backend, m.outDir)
 		st := m.state.Peek()
 		st.devTick = 0
 		fresh.state.Set(st)
 		fresh.peaks = m.peaks
-		if !bytes.Equal(tt.Image().Pix, open(t, fresh).Image().Pix) {
-			t.Errorf("%s: the window shows what it did before", what)
+		right.Set(fresh)
+		wait.Until(t, "the devices", func() bool {
+			tt.Frame()
+			return fresh.state.Peek().devTick > 0
+		})
+		img := tt.Image()
+		for y := range height {
+			row := img.Pix[y*img.Stride : y*img.Stride+2*width*4]
+			if !bytes.Equal(row[:width*4], row[width*4:]) {
+				t.Errorf("%s: the window shows what it did before", what)
+				return
+			}
 		}
 	}
-	m := newModel(audiocapture.NewToneBackend(440, 0.5, audiocapture.PresetSpeech, 3200, false), t.TempDir())
-	tt := open(t, m)
-	same("nothing heard", tt, m)
+	same("nothing heard")
 	if !tt.HasText("Duration: 0s  |  RMS: -100.0 dBFS  |  Peak: -100.0 dBFS") {
 		t.Errorf("before any sound the level is not silence: %q", tt.Texts())
 	}
 	m.state.Update(func(st uiState) uiState { st.level.RMSDB = -10; return st })
 	tt.Frame()
-	same("a level", tt, m)
+	same("a level")
 	m.peaks = []audio.Peak{{Min: -1, Max: 1}, {Min: -0.2, Max: 0.4}, {Min: -0.5, Max: 0.5}}
 	m.state.Update(func(st uiState) uiState { st.peakTick++; return st })
 	tt.Frame()
-	same("peaks", tt, m)
+	same("peaks")
 }
