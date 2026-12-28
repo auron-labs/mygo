@@ -2904,13 +2904,14 @@ as in Tauri:
 - Downloads (`downloads.go`): links with `download`, and responses a page
   cannot show or that are attachments, become downloads. `OnWillDownload`
   gets the URL, the suggested name and a default path in Downloads (a
-  unique name), which it may change or cancel; `OnDownloadDone` reports
-  the result. WebKit cannot turn what a custom scheme handler serves into a
-  download, and WebView2 would fetch it over the network, so those, links
-  and responses alike, are canceled and the core serves the URL through the
-  scheme's handler into the file (`SchemeDownload`), which its
-  `Content-Disposition` or its URL names: WebKit does not tell the name in a
-  link's `download`. A handler that panics there fails the
+  name that no file has, nor a download that still runs, whose file may
+  not be there yet), which it may change or cancel; `OnDownloadDone`
+  reports the result. WebKit cannot turn what a custom scheme handler
+  serves into a download, and WebView2 would fetch it over the network, so
+  those, links and responses alike, are canceled and the core serves the
+  URL through the scheme's handler into the file (`SchemeDownload`), which
+  its `Content-Disposition` or its URL names: WebKit does not tell the
+  name in a link's `download`. A handler that panics there fails the
   download, as it gives a 500 to a request: the partial file is removed.
 - Permissions (`permissions.go`): the backends route camera, microphone,
   location and notification requests to `WindowHandler.PermissionRequested`;
