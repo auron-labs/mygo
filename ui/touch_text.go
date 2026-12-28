@@ -89,7 +89,7 @@ func (f *fingers) textClient() (contentClient, bool) {
 			return contentClient{ed}, true
 		}
 	case *textEdit:
-		if !ed.password && !ed.autofillNative {
+		if !ed.password && !ed.nativeAutofill() {
 			return contentClient{ed.client()}, true
 		}
 	default:
@@ -105,7 +105,7 @@ func (f *fingers) textClient() (contentClient, bool) {
 // selection is read from the editor.
 func (f *fingers) caretSelection() (platform.TextRange, bool) {
 	if ed, ok := f.e.editor().(*textEdit); ok {
-		if ed.autofillNative {
+		if ed.nativeAutofill() {
 			return platform.TextRange{}, false
 		}
 		if ed.password {
@@ -545,7 +545,7 @@ func (f *fingers) releaseHandle() {
 // selection of the input with the focus.
 func (f *fingers) showEditMenu() {
 	e := f.e
-	if ed, ok := e.editor().(*textEdit); ok && ed.autofillNative {
+	if ed, ok := e.editor().(*textEdit); ok && ed.nativeAutofill() {
 		return
 	}
 	var actions []string
@@ -611,7 +611,7 @@ func (f *fingers) textTapped() {
 	if id == 0 || e.n(id).flags&flagTextInput == 0 {
 		return
 	}
-	if ed, ok := e.editor().(*textEdit); ok && ed.autofillNative {
+	if ed, ok := e.editor().(*textEdit); ok && ed.nativeAutofill() {
 		// The host draws this input: only a tap on it brings a dismissed
 		// keyboard back, and none of ui's handles or menus shows.
 		inside := false
@@ -652,7 +652,7 @@ func (f *fingers) wordChosen(id nodeID) {
 	if e.focused != id {
 		return
 	}
-	if ed, ok := e.editor().(*textEdit); ok && ed.autofillNative {
+	if ed, ok := e.editor().(*textEdit); ok && ed.nativeAutofill() {
 		return
 	}
 	t.id, t.gen = id, e.n(id).gen

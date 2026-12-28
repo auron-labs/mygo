@@ -303,7 +303,8 @@ func TestAutofillScrollClipAndCovers(t *testing.T) {
 		t.Errorf("offscreen focused field = %+v", bf)
 	}
 
-	// A dialog over a field hides it from the snapshot unless focused.
+	// A dialog over a field keeps it in the snapshot with its real clip
+	// and covers: covers only take the pointer, they do not hide it.
 	cover := NewSignal(true)
 	passSig := NewSignal("")
 	var pass Element
@@ -315,19 +316,22 @@ func TestAutofillScrollClipAndCovers(t *testing.T) {
 				OnClick(func() {}).Hidden(func() bool { return !cover.Get() })
 		})
 	})
-	if fields := h2.s.lastFields(); len(fields) != 0 {
-		t.Errorf("covered field reported: %+v", fields)
-	}
 	cover.Set(false)
 	h2.frame()
-	if fields := h2.s.lastFields(); len(fields) != 1 || fields[0].Node != uint64(pass.node()) {
-		t.Errorf("uncovered fields = %+v", fields)
+	uncovered := fieldsOf(t, h2, pass.node())
+	if len(uncovered.Covers) != 0 {
+		t.Errorf("uncovered field covers = %+v", uncovered.Covers)
 	}
 	cover.Set(true)
-	h2.e.handle(func() { h2.e.setFocus(pass.node(), false) })
 	h2.frame()
 	pf := fieldsOf(t, h2, pass.node())
-	if !pf.Focused || pf.Clip != (platform.RectF{}) {
+	if pf.Clip == (platform.RectF{}) || len(pf.Covers) == 0 {
+		t.Errorf("covered field lost its clip or covers: %+v", pf)
+	}
+	h2.e.handle(func() { h2.e.setFocus(pass.node(), false) })
+	h2.frame()
+	pf = fieldsOf(t, h2, pass.node())
+	if !pf.Focused || pf.Clip == (platform.RectF{}) || len(pf.Covers) == 0 {
 		t.Errorf("covered focused field = %+v", pf)
 	}
 }
@@ -377,6 +381,114 @@ func TestAutofillNativeHole(t *testing.T) {
 	}
 	if got := fieldsOf(t, h, input.node()); got.Traits.Autofill != platform.AutofillUsername {
 		t.Errorf("field = %+v", got)
+	}
+}
+
+func TestAutofillNativeCoveredHolesMatchSnapshot(t *testing.T) {
+	userSig, passSig := NewSignal("ann"), NewSignal("secret")
+	open := NewSignal(false)
+	var user, pass Element
+	h := newAutofillHost(t, true, func() {
+		Column().Style(sty.Width(320)).Children(func() {
+			TextInput(userSig).Placeholder("Username").Autofill(AutofillUsername).Label("User").
+				Style(sty.Height(40)).Ref(&user)
+			TextInput(passSig).Placeholder("Password").Autofill(AutofillPassword).Password(true).Label("Pass").
+				Style(sty.Height(40)).Ref(&pass)
+		})
+		Dialog(open, func(panel Element) {
+			Text("Wrong password").Style(sty.Width(200))
+		})
+	})
+	check := func(t *testing.T) {
+		t.Helper()
+		fields := h.s.lastFields()
+		var holes []scene.Rect
+		for _, op := range h.last.Ops {
+			if op.Kind == scene.OpHole {
+				holes = append(holes, op.Rect)
+			}
+		}
+		if len(holes) != 2 || len(fields) != 2 {
+			t.Fatalf("holes = %d, fields = %d: %+v", len(holes), len(fields), fields)
+		}
+		for _, f := range fields {
+			want := scene.Rect{
+				X: float32(f.Clip.X), Y: float32(f.Clip.Y),
+				W: float32(f.Clip.W), H: float32(f.Clip.H),
+			}
+			if !slices.Contains(holes, want) {
+				t.Errorf("no hole at clip %v of field %+v; holes %v", want, f, holes)
+			}
+		}
+	}
+	check(t)
+	open.Set(true)
+	h.frame()
+	check(t)
+}
+
+func TestAutofillNativeReadOnly(t *testing.T) {
+	sig := NewSignal("locked")
+	readOnly := NewSignal(true)
+	var input Element
+	h := newAutofillHost(t, true, func() {
+		Column().Children(func() {
+			TextInput(sig).Autofill(AutofillUsername).ReadOnly(readOnly).Label("User").Ref(&input)
+		})
+	})
+	holes := func() int {
+		n := 0
+		for _, op := range h.last.Ops {
+			if op.Kind == scene.OpHole {
+				n++
+			}
+		}
+		return n
+	}
+	// Read-only is drawn by ui as elsewhere, not by the host.
+	if len(h.s.lastFields()) != 0 {
+		t.Fatalf("read-only field in snapshot: %+v", h.s.lastFields())
+	}
+	if holes() != 0 || len(h.last.Glyphs) == 0 {
+		t.Fatalf("read-only field: holes %d, glyphs %d", holes(), len(h.last.Glyphs))
+	}
+	h.focus(input.node(), true)
+	// As drawn read-only inputs and Tester inputs do, it goes through the
+	// input method path with the inactive state read-only gives.
+	if h.e.textInput != input.node() {
+		t.Errorf("read-only field took the native path: textInput = %d", h.e.textInput)
+	}
+	if st, ok := h.s.lastInput(); !ok || st.Active {
+		t.Errorf("read-only input state = %+v, %v", st, ok)
+	}
+
+	// Editable again, the host draws it and ui leaves the hole.
+	readOnly.Set(false)
+	h.frame()
+	if len(h.s.lastFields()) != 1 {
+		t.Fatalf("editable field snapshot: %+v", h.s.lastFields())
+	}
+	if holes() == 0 || len(h.last.Glyphs) != 0 {
+		t.Errorf("editable field: holes %d, glyphs %d", holes(), len(h.last.Glyphs))
+	}
+	if st, _ := h.s.lastInput(); st.Active {
+		t.Errorf("native editable field told the input method active: %+v", st)
+	}
+	if h.e.textInput != 0 {
+		t.Errorf("native editable field kept the input method: textInput = %d", h.e.textInput)
+	}
+
+	// Read-only again while focused: ui draws it once more.
+	readOnly.Set(true)
+	h.frame()
+	if len(h.s.lastFields()) != 0 {
+		t.Fatalf("read-only field back in snapshot: %+v", h.s.lastFields())
+	}
+	if holes() != 0 || len(h.last.Glyphs) == 0 {
+		t.Errorf("read-only again: holes %d, glyphs %d", holes(), len(h.last.Glyphs))
+	}
+	if h.e.textInput != input.node() {
+		t.Errorf("read-only field again took the native path: textInput = %d", h.e.textInput)
 	}
 }
 

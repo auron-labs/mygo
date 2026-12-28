@@ -71,7 +71,7 @@ func (e *engine) updateTextInput() {
 	native := false
 	if ed != nil {
 		if te, ok := ed.(*textEdit); ok {
-			native = te.autofillNative
+			native = te.nativeAutofill()
 		}
 	}
 	if ed == nil || e.unfocused || native || e.spatial != nil && e.spatial.held() {

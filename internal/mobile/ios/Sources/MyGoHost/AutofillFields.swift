@@ -235,6 +235,9 @@ final class AutofillFields {
                 clip.clipsToBounds = true
                 let field = AutofillField(manager: self)
                 field.fieldID = spec.id
+                // Go keeps this input's last edit sequence across the field's
+                // removal and recreation, so start from it rather than 0.
+                field.seq = spec.seq
                 clip.addSubview(field)
                 surface.autofillContainer.addSubview(clip)
                 entry = Entry(clip: clip, field: field)
@@ -291,10 +294,14 @@ final class AutofillFields {
             // Keep the password's content type in both states.
             field.textContentType = autofillContentType(spec.autofill)
             if spec.seq >= field.seq {
-                if field.text != spec.value {
-                    field.setTextKeepingSelection(spec.value)
+                // A snapshot must not wipe an input method's composition: its
+                // value is reconciled once the composition commits.
+                if field.markedTextRange == nil {
+                    if field.text != spec.value {
+                        field.setTextKeepingSelection(spec.value)
+                    }
+                    field.lastText = field.text ?? ""
                 }
-                field.lastText = field.text ?? ""
             }
             field.updating = false
         }

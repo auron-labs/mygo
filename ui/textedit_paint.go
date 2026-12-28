@@ -241,7 +241,7 @@ func (ed *textEdit) draw(p *Painter, r Rect) {
 	caretW := ts.caretWidth()
 	ed.setWidth(caretRoom(w, caretW))
 	ed.place(w, h, caretW)
-	if ed.autofillHole != nil {
+	if ed.nativeAutofill() {
 		// The host's field draws the text, placeholder, selection and
 		// caret through a hole in the input's content box; the box,
 		// border and focus ring paint around it.

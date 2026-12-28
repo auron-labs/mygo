@@ -240,17 +240,18 @@ func (a *autofills) place() {
 			continue
 		}
 		clip := pb.clip
-		visible := pb.visible && visibleWithCovers(clip, pb.covers)
-		if !visible {
+		if !pb.visible {
 			if !focused {
 				continue
 			}
 			// The focused input stays in the snapshot, clipped away, or
 			// the host would drop the keyboard's first responder as it
-			// scrolls out of view mid-edit.
+			// scrolls out of view mid-edit. A covered input stays too, as
+			// covers only take the pointer; the host keeps its field under
+			// the cover, and its hole is painted beneath it.
 			clip = Rect{}
 		}
-		f := e.autofillField(in, clip, pb, visible)
+		f := e.autofillField(in, clip, pb)
 		list = append(list, f)
 	}
 	if e.zoomed() {
@@ -276,50 +277,8 @@ func (a *autofills) place() {
 	}
 }
 
-// visibleWithCovers reports whether any part of r is outside covers.
-func visibleWithCovers(r Rect, covers []platform.RectF) bool {
-	if r.Empty() {
-		return false
-	}
-	rects := []Rect{r}
-	for _, cf := range covers {
-		c := Rect{X: float32(cf.X), Y: float32(cf.Y), W: float32(cf.W), H: float32(cf.H)}
-		var next []Rect
-		for _, q := range rects {
-			x0, y0 := max(c.X, q.X), max(c.Y, q.Y)
-			x1, y1 := min(c.X+c.W, q.X+q.W), min(c.Y+c.H, q.Y+q.H)
-			if x1 <= x0 || y1 <= y0 {
-				next = append(next, q)
-				continue
-			}
-			add := func(p Rect) {
-				if p.W > 0 && p.H > 0 {
-					next = append(next, p)
-				}
-			}
-			if q.X < x0 {
-				add(Rect{q.X, q.Y, x0 - q.X, q.H})
-			}
-			if x1 < q.X+q.W {
-				add(Rect{x1, q.Y, q.X + q.W - x1, q.H})
-			}
-			if q.Y < y0 {
-				add(Rect{x0, q.Y, x1 - x0, y0 - q.Y})
-			}
-			if y1 < q.Y+q.H {
-				add(Rect{x0, y1, x1 - x0, q.Y + q.H - y1})
-			}
-		}
-		rects = next
-		if len(rects) == 0 {
-			return false
-		}
-	}
-	return len(rects) > 0
-}
-
 // autofillField builds the snapshot entry of in at clip.
-func (e *engine) autofillField(in *autofillInput, clip Rect, pb placedBox, visible bool) platform.AutofillField {
+func (e *engine) autofillField(in *autofillInput, clip Rect, pb placedBox) platform.AutofillField {
 	ed := in.ed
 	id := in.node
 	x := e.x(id)
@@ -340,10 +299,6 @@ func (e *engine) autofillField(in *autofillInput, clip Rect, pb placedBox, visib
 	if label == "" {
 		label = ed.placeholder
 	}
-	covers := pb.covers
-	if !visible {
-		covers = nil
-	}
 	return platform.AutofillField{
 		ID:               in.id,
 		Node:             uint64(id),
@@ -357,7 +312,7 @@ func (e *engine) autofillField(in *autofillInput, clip Rect, pb placedBox, visib
 		Seq:              in.seq,
 		Frame:            rectF(pb.frame),
 		Clip:             rectF(clip),
-		Covers:           covers,
+		Covers:           pb.covers,
 		Opacity:          in.opacity,
 		TextColor:        platform.Color{R: textColor.R, G: textColor.G, B: textColor.B, A: textColor.A},
 		PlaceholderColor: platform.Color{R: placeholder.R, G: placeholder.G, B: placeholder.B, A: placeholder.A},

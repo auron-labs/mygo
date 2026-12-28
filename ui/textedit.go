@@ -1008,11 +1008,16 @@ func (ed *textEdit) moved() {
 	ed.blink()
 }
 
+// nativeAutofill reports whether the host draws the input's text: it is
+// marked on a host that draws it, while it is editable. A read-only input
+// is drawn by ui as elsewhere.
+func (ed *textEdit) nativeAutofill() bool { return ed.autofillNative && !ed.readOnly }
+
 // blink shows the caret for a whole blink from now, in an input that
 // shows one: a read-only input has none, and a native autofill field
 // shows the host's caret.
 func (ed *textEdit) blink() {
-	if !ed.readOnly && !ed.autofillNative {
+	if !ed.readOnly && !ed.nativeAutofill() {
 		ed.e.restartBlink(ed.id)
 	}
 }
