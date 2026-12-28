@@ -5372,15 +5372,17 @@ closed window is retained.
   layer composites masks under a pan and zoom, the CPU renderer skips
   the cells of pixels that sample none of a large mask's ink
   (`raster.inkCells`), and the pixels whose samples are empty. A layer composites what
-  its paths would, within the rounding of its 8 bits. The window's scenes
-  draw spilled paths into the layer's own bitmap, which the next paint
-  reuses; any other scene, as a canvas's or an effect's layer, owns the
-  bitmaps its spilled paths draw into (`Scene.NextSpillImage`), reusing
+  its paths would, within the rounding of its 8 bits. A layer draws into a
+  bitmap of its scene's size (`spillSheet`) only until the scene draws
+  anything else after it, keeps what of it shows, and leaves the bitmap to
+  the next layer: a canvas of many runs of paths keeps none. The window's
+  scenes show what a layer keeps in an image of the layer's own, which the
+  next paint reuses; any other scene, as a canvas's or an effect's layer,
+  owns the images of its spilled paths (`Scene.NextSpillImage`), reusing
   them from drawing to drawing and dropping those a drawing did not use
   when it finishes (`Scene.TrimSpillImages`). A layer of such a scene lets
-  go of it when the paint finishes (`pathSpill.detach`), keeping only its
-  buffers for reuse, so a canvas that is dropped is collected with its
-  bitmaps. The first spill is logged once, and so is a path that still
+  go of it when the paint finishes (`pathSpill.detach`), so a canvas that
+  is dropped is collected with its images. The first spill is logged once, and so is a path that still
   cannot draw (`pathLost`: wider than `pathSpanMax`, or more than
   `pathTilesMax` tiles of it showing). On the
   pixel grid tiles show the pixels of one mask; under a transform off
