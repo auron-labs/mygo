@@ -464,6 +464,7 @@ object HostImpl : HostCalls {
     }
 
     override fun placeViews(c: PlaceViewsCall) { surface(c.id)?.placeViews(c.places) }
+    override fun setAutofillFields(c: SetAutofillFieldsCall) { surface(c.id)?.setAutofillFields(c.fields) }
 
     override fun showWindow(c: ShowWindowCall) {
         val w = windows[c.id] ?: return

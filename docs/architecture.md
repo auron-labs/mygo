@@ -1433,7 +1433,21 @@ exclude `ios` and `android`, which their constraints otherwise include.
   after each frame. Selection handles draw in `ui` (`ui/touch_text.go`), the
   edit menu and the magnifier are the system's. VoiceOver and TalkBack ask for
   the accessibility tree when they read the window (`AccessibilityTree`), which
-  turns on the content's (`AccessibilityOn`).
+  turns on the content's (`AccessibilityOn`). Text inputs marked for autofill
+  (`ui.TextInput(...).Autofill(...)`, `platform.AutofillSurface`) are reported
+  together after each frame as a full snapshot (`SetAutofillFields`, placed
+  with the shared placement geometry and rebuilt when their values, focus,
+  traits, theme or style change; `ui/autofill.go`): Android draws them and
+  gives each its own virtual autofill child (`AutofillManager`), the focused
+  unmarked input staying child 1, while iOS creates a real `UITextField` per
+  field in the surface's underlay, visible through a hole `ui` paints in the
+  input's content box (`ui` keeps drawing the box, border and focus ring) and
+  adds it to VoiceOver in place of the accessibility element. Host edits wait
+  for the resulting text (`AutofillEdited`, carrying a sequence number so a
+  snapshot built before the edit cannot undo it), focus comes back as
+  `AutofillFocused`, and Return as `AutofillSubmit`; the host commits
+  registered password fields when they leave the screen. Unmarked inputs,
+  one-time codes and `TextArea` stay on the focused input's path.
 - **Views in native UI.** A web view or a plugin's view is a window whose
   `Parent` is the surface's, under it in the host, in a view that clips it
   (`PlaceViews`), showing through the frames' holes (`scene.OpHole`) as on

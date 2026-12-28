@@ -60,6 +60,9 @@ type surface struct {
 	marked     string
 	access     *platform.AccessTree
 	accessOn   bool
+	// autofill is the last snapshot the content gave, for the host's edits
+	// and focus, by field.
+	autofill []platform.AutofillField
 }
 
 // renewsOnResize tells that the content makes its GPU renderer's surface
@@ -894,6 +897,26 @@ func (b *Backend) handleSurface(op uint64, r *wire.Reader, w *wire.Writer) bool 
 		e.Decode(r)
 		if s := sf(e.ID); s != nil {
 			s.send(platform.SurfaceEvent{Kind: platform.WebViewPress, X: e.X, Y: e.Y})
+		}
+	case wire.EventAutofillEdited:
+		var e wire.AutofillEditedEvent
+		e.Decode(r)
+		reply := wire.AutofillEditedReply{}
+		if s := sf(e.ID); s != nil {
+			reply.Text = s.autofillEdited(&e)
+		}
+		reply.Encode(w)
+	case wire.EventAutofillFocused:
+		var e wire.AutofillFocusedEvent
+		e.Decode(r)
+		if s := sf(e.ID); s != nil {
+			s.autofillFocused(e.Field)
+		}
+	case wire.EventAutofillSubmit:
+		var e wire.AutofillSubmitEvent
+		e.Decode(r)
+		if s := sf(e.ID); s != nil {
+			s.key(platform.KeyEnter)
 		}
 	case wire.EventTextReplace, wire.EventTextMark, wire.EventTextUnmark, wire.EventTextDelete, wire.EventTextSelect,
 		wire.EventTextCommand, wire.EventTextState, wire.EventTextRange, wire.EventTextBounds, wire.EventTextIndexAt, wire.EventTextInputEnded:

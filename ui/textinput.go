@@ -61,8 +61,23 @@ func (e *engine) editor() textEditor {
 // updateTextInput tells the input method where the focused editor is:
 // nowhere while the window does not have the keyboard.
 func (e *engine) updateTextInput() {
+	if e.autofillPlace != nil {
+		// Before the input method's state: a host that makes an input
+		// inactive must already know of the marked input that took the
+		// keyboard, or the keyboard drops and returns.
+		e.autofillPlace()
+	}
 	ed := e.editor()
-	if ed == nil || e.unfocused || e.spatial != nil && e.spatial.held() {
+	native := false
+	if ed != nil {
+		if te, ok := ed.(*textEdit); ok {
+			native = te.autofillNative
+		}
+	}
+	if ed == nil || e.unfocused || native || e.spatial != nil && e.spatial.held() {
+		if native && e.blink.id != 0 {
+			e.stopBlink(e.blink.id)
+		}
 		if e.textInput != 0 {
 			e.textInput = 0
 			e.tellTextInput(platform.TextInputState{})

@@ -37,6 +37,9 @@ final class SurfaceWindow: HostWindow, UITextInput, UIPointerInteractionDelegate
     var textContentType: UITextContentType! = nil
 
     private var elements: [AccessElement]?
+    /// The marked inputs, as real text fields under the surface.
+    let autofill = AutofillFields()
+    var autofillContainer: UIView { underlay }
 
     /// What Go's renderer adds its layer to, from its thread. The view's own
     /// layer is UIKit's, which allows changes on the main thread alone.
@@ -52,6 +55,7 @@ final class SurfaceWindow: HostWindow, UITextInput, UIPointerInteractionDelegate
 
     override init(id: Int) {
         super.init(id: id)
+        autofill.attach(self)
         layer.addSublayer(drawHost)
         drawHost.frame = bounds
         isMultipleTouchEnabled = true
@@ -179,9 +183,12 @@ final class SurfaceWindow: HostWindow, UITextInput, UIPointerInteractionDelegate
     override func close() {
         link?.invalidate()
         link = nil
+        autofill.removeAll()
         if isFirstResponder { resignFirstResponder() }
         super.close()
     }
+
+    func setAutofillFields(_ fields: [UInt8]) { autofill.set(fields) }
 
     func requestFrame() {
         frameWanted = true
@@ -300,6 +307,17 @@ final class SurfaceWindow: HostWindow, UITextInput, UIPointerInteractionDelegate
             }
             return h.window.hitTest(convert(p, to: h.window), with: e) ?? h.window
         }
+        if let f = autofill.field(at: p) {
+            // An unfocused field yields to the surface, which focuses it
+            // and still scrolls a drag that starts on it; the first
+            // responder takes touches for its caret, selection and paste.
+            guard f.isFirstResponder else { return self }
+            if let t = e?.timestamp, t != pressedAt {
+                pressedAt = t
+                Go.send(Event.viewPressed(id: id, x: Double(p.x), y: Double(p.y)))
+            }
+            return f.hitTest(convert(p, to: f), with: e) ?? f
+        }
         return self
     }
 
@@ -417,6 +435,20 @@ final class SurfaceWindow: HostWindow, UITextInput, UIPointerInteractionDelegate
             let f = k.keyCode.rawValue - UIKeyboardHIDUsage.keyboardF1.rawValue
             let named = (0..<12).contains(f) ? "F\(f + 1)" : SurfaceWindow.keyNames[k.keyCode]
             let plain = k.modifierFlags.isDisjoint(with: [.command, .control])
+            if autofill.firstResponderField != nil {
+                // The field edits its own text: only Tab, Escape and Command
+                // shortcuts that are not editing ones go on to Go; unhandled
+                // presses climb here and would edit the text twice.
+                let isTab = k.keyCode == .keyboardTab || named == "Tab"
+                let isEscape = k.keyCode == .keyboardEscape || named == "Escape"
+                let cmd = k.modifierFlags.contains(.command)
+                let ch = k.charactersIgnoringModifiers.lowercased()
+                let editingCmd = cmd && (["a", "c", "v", "x", "z"].contains(ch) || k.keyCode == .keyboardDeleteOrBackspace)
+                if !(isTab || isEscape || (cmd && !editingCmd)) {
+                    rest.insert(p)
+                    continue
+                }
+            }
             // A key typed while an input method composes is the input
             // method's, as Enter choosing a candidate or Escape giving the
             // composition up, as on macOS.
@@ -493,49 +525,11 @@ final class SurfaceWindow: HostWindow, UITextInput, UIPointerInteractionDelegate
     }
 
     private func setTraits(_ c: SetTextInputCall) -> Bool {
-        let kb: UIKeyboardType
-        switch c.keyboard {
-        case "email": kb = .emailAddress
-        case "number": kb = .numberPad
-        case "decimal": kb = .decimalPad
-        case "phone": kb = .phonePad
-        case "url": kb = .URL
-        case "search": kb = .webSearch
-        case "ascii": kb = .asciiCapable
-        default: kb = .default
-        }
-        let ret: UIReturnKeyType
-        switch c.returnKey {
-        case "done": ret = .done
-        case "go": ret = .go
-        case "next": ret = .next
-        case "search": ret = .search
-        case "send": ret = .send
-        default: ret = .default
-        }
-        let caps: UITextAutocapitalizationType
-        switch c.capitalize {
-        case "none": caps = .none
-        case "words": caps = .words
-        case "characters": caps = .allCharacters
-        case "sentences": caps = .sentences
-        default: caps = (kb == .default || kb == .webSearch) && !c.secure ? .sentences : .none
-        }
-        let correct: UITextAutocorrectionType = c.autocorrect == "off" || c.secure ? .no : c.autocorrect == "on" ? .yes : .default
-        let content: UITextContentType?
-        switch c.autofill {
-        case "username": content = .username
-        case "password": content = .password
-        case "newPassword": content = .newPassword
-        case "oneTimeCode": content = .oneTimeCode
-        case "email": content = .emailAddress
-        case "name": content = .name
-        case "phone": content = .telephoneNumber
-        case "address": content = .fullStreetAddress
-        case "postalCode": content = .postalCode
-        case "creditCard": content = .creditCardNumber
-        default: content = nil
-        }
+        let kb = autofillKeyboardType(c.keyboard)
+        let ret = autofillReturnKeyType(c.returnKey)
+        let caps = autofillCapitalization(c.capitalize, keyboard: kb, secure: c.secure)
+        let correct = autofillAutocorrection(c.autocorrect, secure: c.secure)
+        let content = autofillContentType(c.autofill)
         let changed = kb != keyboardType || ret != returnKeyType || caps != autocapitalizationType || correct != autocorrectionType ||
             c.secure != isSecureTextEntry || content != textContentType
         keyboardType = kb
@@ -729,7 +723,9 @@ final class SurfaceWindow: HostWindow, UITextInput, UIPointerInteractionDelegate
 
     func accessibilityChanged(focus: Int) {
         elements = nil
-        let target = focus != 0 ? accessibilityElements?.first(where: { ($0 as? AccessElement)?.node == focus }) : nil
+        let target = focus != 0 ? accessibilityElements?.first(where: {
+            ($0 as? AccessElement)?.node == focus || ($0 as? AutofillField)?.node == focus
+        }) : nil
         UIAccessibility.post(notification: .layoutChanged, argument: target)
     }
 
@@ -740,10 +736,11 @@ final class SurfaceWindow: HostWindow, UITextInput, UIPointerInteractionDelegate
 
     override var accessibilityElements: [Any]? {
         get {
-            if let e = elements { return e }
+            if let e = elements { return autofill.accessibility(e) }
             guard let nodes = Go.answer(Event.accessibilityTree(id: id), { AccessibilityTreeReply(&$0).nodes }) else { return [] }
-            elements = AccessElement.decode(nodes, in: self)
-            return elements
+            let decoded = AccessElement.decode(nodes, in: self)
+            elements = decoded
+            return autofill.accessibility(decoded)
         }
         set {}
     }
@@ -818,6 +815,62 @@ final class SurfaceWindow: HostWindow, UITextInput, UIPointerInteractionDelegate
     func hideMagnifier() {
         loupe?.invalidate()
         loupe = nil
+    }
+}
+
+func autofillKeyboardType(_ name: String) -> UIKeyboardType {
+    switch name {
+    case "email": return .emailAddress
+    case "number": return .numberPad
+    case "decimal": return .decimalPad
+    case "phone": return .phonePad
+    case "url": return .URL
+    case "search": return .webSearch
+    case "ascii": return .asciiCapable
+    default: return .default
+    }
+}
+
+func autofillReturnKeyType(_ name: String) -> UIReturnKeyType {
+    switch name {
+    case "done": return .done
+    case "go": return .go
+    case "next": return .next
+    case "search": return .search
+    case "send": return .send
+    default: return .default
+    }
+}
+
+func autofillCapitalization(_ name: String, keyboard: UIKeyboardType, secure: Bool) -> UITextAutocapitalizationType {
+    switch name {
+    case "none": return .none
+    case "words": return .words
+    case "characters": return .allCharacters
+    case "sentences": return .sentences
+    default: return (keyboard == .default || keyboard == .webSearch) && !secure ? .sentences : .none
+    }
+}
+
+func autofillAutocorrection(_ name: String, secure: Bool) -> UITextAutocorrectionType {
+    if name == "off" || secure { return .no }
+    if name == "on" { return .yes }
+    return .default
+}
+
+func autofillContentType(_ name: String) -> UITextContentType? {
+    switch name {
+    case "username": return .username
+    case "password": return .password
+    case "newPassword": return .newPassword
+    case "oneTimeCode": return .oneTimeCode
+    case "email": return .emailAddress
+    case "name": return .name
+    case "phone": return .telephoneNumber
+    case "address": return .fullStreetAddress
+    case "postalCode": return .postalCode
+    case "creditCard": return .creditCardNumber
+    default: return nil
     }
 }
 

@@ -274,28 +274,15 @@ func (w *webViews) access(we *webElem, t *platform.AccessTree, parent int) {
 // hole paints the hole showing we's web view: the element's content box,
 // rounded as its border's inner edge less its padding.
 func (w *webViews) hole(p *Painter, we *webElem, r Rect) {
-	e := w.e
-	l, t, rr, bb := e.style(we.id).edges()
-	b := Rect{r.X + l, r.Y + t, r.W - l - rr, r.H - t - bb}
-	if b.W <= 0 || b.H <= 0 {
+	_, fade, ok := w.e.hole(p, we.id, r)
+	if !ok {
 		return
 	}
-	// At the painter's opacity, which add gives it.
-	p.add(scene.Op{Kind: scene.OpHole, Rect: p.snap(b), Radii: e.holeRadii(we.id, r, p.scale), Continuous: continuousCorners})
-	// Nothing over the page is opaque (Painter.covered).
-	p.addHole(p.s.Ops[len(p.s.Ops)-1])
 	we.faded = false
 	if p.copying {
 		// A copy, as the one a drag paints under the pointer, tells
 		// nothing of the page, which stays where the element is.
 		return
-	}
-	// Where a background was painted under it, opaque or through, the
-	// hole's partial erase blends the page with it; where none was, as in
-	// a transparent window, the page itself fades.
-	fade := p.opacity
-	if fade < 1 && w.paintedUnder(we.id) {
-		fade = 1
 	}
 	if fade != we.opacity {
 		we.opacity = fade
@@ -303,10 +290,30 @@ func (w *webViews) hole(p *Painter, we *webElem, r Rect) {
 	}
 }
 
+// hole paints the hole of id's content box in r, rounded as its border's
+// inner edge less its padding, and returns the box and the opacity what
+// shows through it takes: faded when a background was painted under it, as
+// the hole's partial erase blends with that.
+func (e *engine) hole(p *Painter, id nodeID, r Rect) (Rect, float32, bool) {
+	l, t, rr, bb := e.style(id).edges()
+	b := Rect{r.X + l, r.Y + t, r.W - l - rr, r.H - t - bb}
+	if b.W <= 0 || b.H <= 0 {
+		return b, p.opacity, false
+	}
+	// At the painter's opacity, which add gives it.
+	p.add(scene.Op{Kind: scene.OpHole, Rect: p.snap(b), Radii: e.holeRadii(id, r, p.scale), Continuous: continuousCorners})
+	// Nothing over the page is opaque (Painter.covered).
+	p.addHole(p.s.Ops[len(p.s.Ops)-1])
+	fade := p.opacity
+	if fade < 1 && e.paintedUnder(id) {
+		fade = 1
+	}
+	return b, fade, true
+}
+
 // paintedUnder reports whether the window, or an element around id,
 // painted a background, opaque or through, under all of id's content box.
-func (w *webViews) paintedUnder(id nodeID) bool {
-	e := w.e
+func (e *engine) paintedUnder(id nodeID) bool {
 	if e.theme.Resolve(e.style(e.root).Background).A > 0 {
 		return true
 	}
@@ -398,37 +405,16 @@ func (w *webViews) place() {
 				contentChanged = true
 			}
 		}
-		b := e.contentBox(we.id)
-		clip := e.clipOf(we.id).Intersect(b)
-		if b.Empty() || clip.Empty() {
+		pb, ok := e.placeBox(we.id)
+		if !ok || !pb.visible {
 			continue
 		}
-		// In a posed element, as a panel scaled by half, the page shows
-		// where the poses move and scale its box, laid out at its own
-		// size: a picture of it, as the platform shows it.
-		lw, lh := b.W, b.H
-		posed := func(r Rect) Rect { return r }
-		if lb, sb := e.absRect(we.id), e.shownBox(we.id); lb != sb && lb.W > 0 && lb.H > 0 {
-			sx, sy := sb.W/lb.W, sb.H/lb.H
-			posed = func(r Rect) Rect { return Rect{sb.X + (r.X-lb.X)*sx, sb.Y + (r.Y-lb.Y)*sy, r.W * sx, r.H * sy} }
+		p := platform.WebViewPlacement{WebView: n, Frame: rectF(pb.frame), Clip: rectF(pb.clip),
+			Width: float64(pb.width), Height: float64(pb.height), Opacity: float64(we.opacity)}
+		for i, r := range pb.radii {
+			p.Radii[i] = float64(r)
 		}
-		covers := e.covers(we.id, clip)
-		for i, c := range covers {
-			covers[i] = rectF(posed(Rect{float32(c.X), float32(c.Y), float32(c.W), float32(c.H)}))
-		}
-		b, clip = posed(b), posed(clip)
-		// On whole pixels, as the hole is.
-		s := e.scale
-		px := func(r Rect) Rect {
-			return Rect{round(r.X*s) / s, round(r.Y*s) / s, round((r.X+r.W)*s)/s - round(r.X*s)/s, round((r.Y+r.H)*s)/s - round(r.Y*s)/s}
-		}
-		b, clip = px(b), px(clip)
-		p := platform.WebViewPlacement{WebView: n, Frame: rectF(b), Clip: rectF(clip),
-			Width: float64(lw), Height: float64(lh), Opacity: float64(we.opacity)}
-		for i, r := range e.holeRadii(we.id, e.absRect(we.id), s) {
-			p.Radii[i] = float64(r / s)
-		}
-		p.Covers = covers
+		p.Covers = pb.covers
 		list = append(list, p)
 		shown = append(shown, we)
 	}
@@ -445,6 +431,55 @@ func (w *webViews) place() {
 func samePlacement(a, b platform.WebViewPlacement) bool {
 	return a.WebView == b.WebView && a.Frame == b.Frame && a.Clip == b.Clip && a.Width == b.Width &&
 		a.Height == b.Height && a.Radii == b.Radii && a.Opacity == b.Opacity && slices.Equal(a.Covers, b.Covers)
+}
+
+// placedBox is where an element's content box shows in the window, after
+// the poses around it and on whole pixels, as web views and autofill
+// fields are placed under the surface.
+type placedBox struct {
+	frame, clip   Rect
+	covers        []platform.RectF
+	width, height float32 // laid out, before poses
+	radii         [4]float32
+	visible       bool
+}
+
+// placeBox returns where id's content box shows, posed and rounded to
+// whole pixels, its clip, the boxes over it that take the pointer, and the
+// radii of its hole. It reports false for a box with no room.
+func (e *engine) placeBox(id nodeID) (placedBox, bool) {
+	b := e.contentBox(id)
+	if b.Empty() {
+		return placedBox{}, false
+	}
+	clip := e.clipOf(id).Intersect(b)
+	// In a posed element, as a panel scaled by half, what it holds shows
+	// where the poses move and scale its box, laid out at its own size.
+	lw, lh := b.W, b.H
+	posed := func(r Rect) Rect { return r }
+	if lb, sb := e.absRect(id), e.shownBox(id); lb != sb && lb.W > 0 && lb.H > 0 {
+		sx, sy := sb.W/lb.W, sb.H/lb.H
+		posed = func(r Rect) Rect { return Rect{sb.X + (r.X-lb.X)*sx, sb.Y + (r.Y-lb.Y)*sy, r.W * sx, r.H * sy} }
+	}
+	var covers []platform.RectF
+	if !clip.Empty() {
+		covers = e.covers(id, clip)
+		for i, c := range covers {
+			covers[i] = rectF(posed(Rect{float32(c.X), float32(c.Y), float32(c.W), float32(c.H)}))
+		}
+	}
+	b, clip = posed(b), posed(clip)
+	// On whole pixels, as the hole is.
+	s := e.scale
+	px := func(r Rect) Rect {
+		return Rect{round(r.X*s) / s, round(r.Y*s) / s, round((r.X+r.W)*s)/s - round(r.X*s)/s, round((r.Y+r.H)*s)/s - round(r.Y*s)/s}
+	}
+	b, clip = px(b), px(clip)
+	p := placedBox{frame: b, clip: clip, covers: covers, width: lw, height: lh, visible: !clip.Empty()}
+	for i, r := range e.holeRadii(id, e.absRect(id), s) {
+		p.radii[i] = r / s
+	}
+	return p, true
 }
 
 // covers returns the boxes, within clip, of what paints over id and takes

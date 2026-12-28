@@ -522,6 +522,12 @@ type engine struct {
 	// presses beyond what elements do with them, as dragging values and
 	// data out of elements (dragdrop.go), and paints over the frame.
 	web, drop, fileHover, touches, glass, bar, winCtl, maxBtn, material any
+	// autofill is the window's autofill inputs, an *autofills (autofill.go),
+	// nil until an input is marked; autofillPlace gives the surface their
+	// snapshot. They are fields, not methods, so apps without a marked
+	// input link none of it.
+	autofill      any
+	autofillPlace func()
 	// refileHover rechecks passive file drag hover after layout, clipping,
 	// disabled or zoom changes (file_hover.go): nil until OnFileDragHover,
 	// so apps without it link none of it.
