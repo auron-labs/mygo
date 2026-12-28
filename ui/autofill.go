@@ -74,6 +74,9 @@ func (c *autofillClient) Focus() {
 		if int(in.node) >= len(e.nodes) || !e.alive(in.node, in.gen) || in.ed == nil || in.ed.readOnly || e.disabledIn(in.node, 0) {
 			return
 		}
+		if e.focused == in.node {
+			return
+		}
 		e.setFocus(in.node, false)
 	})
 }
@@ -228,27 +231,28 @@ func (a *autofills) place() {
 		if ed.readOnly {
 			continue
 		}
-		focused := e.focused == in.node
-		if e.paintStyle(in.node).Invisible {
+		invisible := false
+		for a := in.node; a != 0; a = e.n(a).parent {
+			if e.paintStyle(a).Invisible {
+				invisible = true
+				break
+			}
+		}
+		if invisible {
 			continue
 		}
 		pb, ok := e.placeBox(in.node)
 		if !ok {
 			continue
 		}
-		if !e.n(in.node).painted && !focused {
-			continue
-		}
 		clip := pb.clip
 		if !pb.visible {
-			if !focused {
-				continue
-			}
-			// The focused input stays in the snapshot, clipped away, or
-			// the host would drop the keyboard's first responder as it
-			// scrolls out of view mid-edit. A covered input stays too, as
-			// covers only take the pointer; the host keeps its field under
-			// the cover, and its hole is painted beneath it.
+			// A mounted input scrolled or clipped out of view stays in the
+			// snapshot, clipped away, so the host can tell it from one that
+			// left the screen. A covered input stays too, as covers only
+			// take the pointer; the host keeps its field under the cover,
+			// and its hole is painted beneath it. A focused input keeps
+			// its first responder while it scrolls out of view mid-edit.
 			clip = Rect{}
 		}
 		f := e.autofillField(in, clip, pb)

@@ -124,6 +124,9 @@ final class AutofillField: UITextField, UITextFieldDelegate {
     // fixFirstEdit intercepts the first edit after turning secure while
     // focused: UIKit clears the text on that key, so we apply it ourselves.
     var fixFirstEdit = false
+    // programmaticFocus marks a becomeFirstResponder that reconcileFocus
+    // asked for, whose delegate call must not echo the focus back to Go.
+    var programmaticFocus = false
     var updating = false
     var covers: [CGRect] = []
     var clipBox = CGRect.zero
@@ -323,7 +326,8 @@ final class AutofillFields {
             let newly = !field.prevFocused
             let showChanged = fs.show != field.lastShow
             if !field.isFirstResponder && (newly || showChanged || !field.endedEditing) {
-                field.becomeFirstResponder()
+                field.programmaticFocus = true
+                if !field.becomeFirstResponder() { field.programmaticFocus = false }
             }
         } else {
             // Resign only when the snapshot has no focused entry, never
@@ -342,6 +346,10 @@ final class AutofillFields {
 
     func beganEditing(_ field: AutofillField) {
         field.endedEditing = false
+        if field.programmaticFocus {
+            field.programmaticFocus = false
+            return
+        }
         guard let surface = surface else { return }
         Go.send(Event.autofillFocused(id: surface.id, field: field.fieldID))
     }
@@ -389,7 +397,13 @@ final class AutofillFields {
     func accessibility(_ elements: [Any]) -> [Any] {
         guard !entries.isEmpty else { return elements }
         var byNode: [Int: AutofillField] = [:]
-        for e in entries.values { byNode[e.field.node] = e.field }
+        for e in entries.values {
+            // A clipped-away field stays for first responder and the
+            // snapshot, not for VoiceOver, unless it keeps the focus.
+            let clip = e.field.clipBox
+            if (clip.width <= 0 || clip.height <= 0) && !e.field.isFirstResponder { continue }
+            byNode[e.field.node] = e.field
+        }
         return elements.map { el in
             if let a = el as? AccessElement, let f = byNode[a.node] {
                 if let label = a.accessibilityLabel, !label.isEmpty { f.accessibilityLabel = label }

@@ -288,17 +288,24 @@ func TestAutofillScrollClipAndCovers(t *testing.T) {
 		})
 	})
 	fields := h.s.lastFields()
-	if len(fields) != 1 || fields[0].Node != uint64(a.node()) {
-		t.Fatalf("visible fields = %+v", fields)
+	if len(fields) != 2 {
+		t.Fatalf("fields = %+v", fields)
 	}
-	if fields[0].Clip.W <= 0 || fields[0].Frame.H <= 0 {
-		t.Errorf("first clip %+v frame %+v", fields[0].Clip, fields[0].Frame)
+	af := fieldsOf(t, h, a.node())
+	if af.Clip.W <= 0 || af.Frame.H <= 0 {
+		t.Errorf("first clip %+v frame %+v", af.Clip, af.Frame)
+	}
+	// An unfocused input scrolled out of view stays in the snapshot with an
+	// empty clip, so the host can tell it from an input that left the screen.
+	bf := fieldsOf(t, h, b.node())
+	if bf.Clip != (platform.RectF{}) || bf.Focused {
+		t.Errorf("offscreen unfocused field = %+v", bf)
 	}
 	// A focused input scrolled out of view stays in the snapshot with an
 	// empty clip, so the host does not drop its first responder.
 	h.e.handle(func() { h.e.setFocus(b.node(), false) })
 	h.frame()
-	bf := fieldsOf(t, h, b.node())
+	bf = fieldsOf(t, h, b.node())
 	if bf.Clip != (platform.RectF{}) || !bf.Focused {
 		t.Errorf("offscreen focused field = %+v", bf)
 	}
@@ -543,6 +550,27 @@ func TestAutofillNativeFocusAndInput(t *testing.T) {
 	h.event(platform.SurfaceEvent{Kind: platform.KeyReleased, Key: platform.KeyEnter})
 	if submits != 1 {
 		t.Errorf("submits = %d, want 1", submits)
+	}
+}
+
+func TestAutofillFocusKeepsFocusVisible(t *testing.T) {
+	sig := NewSignal("")
+	var input Element
+	h := newAutofillHost(t, false, func() {
+		Column().Children(func() {
+			TextInput(sig).Autofill(AutofillUsername).Label("User").Ref(&input)
+		})
+	})
+	// A keyboard focus is visible; the host echoing it back must not hide
+	// the focus ring.
+	h.focus(input.node(), true)
+	if !h.e.focusVisible {
+		t.Fatal("focus is not visible after keyboard focus")
+	}
+	f := fieldsOf(t, h, input.node())
+	f.Client.Focus()
+	if !h.e.focusVisible || h.e.focused != input.node() {
+		t.Errorf("host focus echo changed focus: visible %v, focused %d", h.e.focusVisible, h.e.focused)
 	}
 }
 

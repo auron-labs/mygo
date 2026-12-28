@@ -408,7 +408,7 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
     fun setTextInput(c: SetTextInputCall) {
         val was = input
         input = c
-        tellAutofill(c)
+        tellAutofill(was, c)
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         val traits = was.multiline != c.multiline || was.secure != c.secure || was.keyboard != c.keyboard || was.returnKey != c.returnKey ||
             was.capitalize != c.capitalize || was.autocorrect != c.autocorrect || was.autofill != c.autofill
@@ -776,7 +776,7 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
             s.setClassName(javaClass.name)
             val c = input
             val hint = autofillHint(c)
-            val fields = autofillFields.filter { autofillHintName(it.autofill) != null }
+            val fields = autofillFields.filter { autofillHintName(it.autofill) != null && it.clipW > 0 && it.clipH > 0 }
             val reportFocused = editing && hint != null && autofillFields.none { it.focused }
             val total = fields.size + if (reportFocused) 1 else 0
             if (total == 0) return
@@ -862,7 +862,7 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
         if (c.base == 0L && c.text.length.toLong() == c.length) c.text else document(0, c.length.toInt()).toString()
 
     /** Tells the system's autofill which input entered or left, with its ID and bounds. */
-    private fun tellAutofill(c: SetTextInputCall) {
+    private fun tellAutofill(was: SetTextInputCall, c: SetTextInputCall) {
         val am = context.getSystemService(android.view.autofill.AutofillManager::class.java) ?: return
         val hint = autofillHint(c)
         val reg = if (c.active && hint != null) autofillFields.firstOrNull { it.focused } else null
@@ -871,10 +871,15 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
             reg != null -> reg.id.toInt()
             else -> autofillNode
         }
-        if (autofillFocusedId != 0 && autofillFocusedId != newId) {
+        // Unregistered inputs all share child 1: a move between two of them
+        // keeps the ID and only changes the serial, and still must leave and
+        // enter so AutofillManager learns the new bounds.
+        val movedSame = newId == autofillNode && newId == autofillFocusedId &&
+            (c.serial != was.serial || !was.active)
+        if (autofillFocusedId != 0 && (autofillFocusedId != newId || movedSame)) {
             am.notifyViewExited(surface, autofillFocusedId)
         }
-        if (newId != 0 && newId != autofillFocusedId) {
+        if (newId != 0 && (newId != autofillFocusedId || movedSame)) {
             val at = IntArray(2)
             surface.getLocationOnScreen(at)
             val r = if (reg != null) {
@@ -1361,6 +1366,8 @@ private class AutofillFieldSpec(
     val fy: Double,
     val fw: Double,
     val fh: Double,
+    val clipW: Double,
+    val clipH: Double,
 )
 
 /** Decodes Go's autofill snapshot (internal/mobile/autofill.go, PlaceAutofill). */
@@ -1391,8 +1398,8 @@ private fun parseAutofillFields(b: ByteArray): List<AutofillFieldSpec> {
         val fh = r.float()
         r.float()
         r.float()
-        r.float()
-        r.float() // clip
+        val clipW = r.float()
+        val clipH = r.float()
         repeat(maxOf(0, r.int().toInt())) {
             r.float()
             r.float()
@@ -1403,7 +1410,7 @@ private fun parseAutofillFields(b: ByteArray): List<AutofillFieldSpec> {
         r.float() // font size
         r.int() // font weight
         r.int() // align
-        out.add(AutofillFieldSpec(id, multiline, secure, keyboard, capitalize, autocorrect, autofill, value, disabled, focused, seq, fx, fy, fw, fh))
+        out.add(AutofillFieldSpec(id, multiline, secure, keyboard, capitalize, autocorrect, autofill, value, disabled, focused, seq, fx, fy, fw, fh, clipW, clipH))
     }
     return out
 }
