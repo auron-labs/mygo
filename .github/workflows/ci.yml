@@ -502,6 +502,8 @@ jobs:
           jstest -run 'TestCanvas|TestKeepWords|TestClusterRunHost' ./internal/text
           # The router in the tab's URL and history, with a history of its test's.
           jstest -run 'TestRouterJS|TestRouterBrowser|TestRouterBasePath' ./ui
+          # Text laid out again once a font loads, with a page of its test's.
+          jstest -run TestBrowserFontLoads ./ui
       # The framework's headless packages run in browsers and on servers: they
       # import nothing of MyGo outside the framework, and build everywhere.
       - name: Check the framework's headless packages
