@@ -301,8 +301,10 @@ system's password managers see the whole form: a username, email and
 password marked together offer saved logins and fill them with one pick.
 Android keeps drawing the input and reports each marked input as its own
 autofill field, focused or not. iOS puts a real `UITextField` in the
-input's content box, in the system's font, with its caret, selection and
-context menu, while `ui` keeps drawing the box, border and focus ring.
+input's content box, in the system's font at the element's size and weight,
+with its text, placeholder and caret colours and alignment from the element's
+style, and its caret, selection and context menu, while `ui` keeps drawing the
+box, border and focus ring.
 There, `TextSelection`/`SetTextSelection`, `Composing`, custom fonts,
 `OnTextKey` for keys other than Enter and Tab, and `ui`'s caret and
 context menu do not apply to marked inputs, and a gradient background
