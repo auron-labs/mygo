@@ -1115,9 +1115,11 @@ class AccessibilityChangedCall(
 
 class AnnounceCall(
     @JvmField var text: String = "",
+    @JvmField var interrupt: Boolean = false,
 ) {
     constructor(r: WireReader) : this() {
         text = r.string()
+        interrupt = r.bool()
     }
 }
 
@@ -1725,6 +1727,7 @@ interface HostCalls {
     fun setCursor(c: SetCursorCall)
     /** the tree of accessible elements changed; Focus names the one with the focus, and Layout is whether elements came, went or moved, or the focus did, rather than only what they say */
     fun accessibilityChanged(c: AccessibilityChangedCall)
+    /** a text for the screen reader to read out: after what it is reading, or at once with Interrupt, as an alert's */
     fun announce(c: AnnounceCall)
     /** the system's edit menu at a point, with the actions given (cut, copy, paste, selectAll); TextCommand answers */
     fun showMenu(c: ShowMenuCall)
