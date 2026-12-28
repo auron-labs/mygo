@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -44,7 +43,9 @@ func sized(size float32) *ui.Theme {
 
 // TestViewFollowsFontSize checks that a view follows the font, the text
 // size and the radius of the theme it shows in, as the texts around it do:
-// it then shows what a view made in that theme shows.
+// it then shows what a view made in that theme shows. That view is made in
+// the same window, which has drawn its glyphs: another window draws them
+// for itself, which DirectWrite now and then does with other pixels.
 func TestViewFollowsFontSize(t *testing.T) {
 	type look struct {
 		window, themed *ui.Theme
@@ -52,14 +53,10 @@ func TestViewFollowsFontSize(t *testing.T) {
 	}
 	font, round := *sized(13), *sized(13)
 	font.Font, round.Radius = "monospace", 20
-	// Both views are made in one Tester and frame, so that they share a
-	// text system and glyph atlases: two Testers can rasterize the same
-	// glyphs a little differently, as Windows' text stack does.
-	looksEqual := func(o *Options, stream bool, from, to look) bool {
-		window, themed, rightThemed := ui.NewSignal(from.window), ui.NewSignal(from.themed), ui.NewSignal(to.themed)
-		leftShown, rightShown := ui.NewSignal(false), ui.NewSignal(false)
-		hasThemed := from.themed != nil || to.themed != nil
-		tt := ui.NewTesterWith(func() {
+	follows := func(o *Options, stream bool, from, to look) bool {
+		l := from
+		window, themed, shown := ui.NewSignal(l.window), ui.NewSignal(l.themed), ui.NewSignal(false)
+		tt := ui.NewTester(func() {
 			c := ui.Current()
 			ui.Effect(func() { c.SetTheme(window.Get()) })
 			view := func() {
@@ -69,31 +66,30 @@ func TestViewFollowsFontSize(t *testing.T) {
 					View(everyBlock, o)
 				}
 			}
-			side := func(shown *ui.Signal[bool], th *ui.Signal[*ui.Theme]) {
-				ui.Show(shown, func() {
-					if hasThemed {
-						ui.Themed(th).Children(view)
-					} else {
-						view()
-					}
-				})
-			}
-			ui.Column().Style(style.Width(500)).Children(func() {
-				ui.Column().Style(style.Width(500), style.Height(1600)).Children(func() {
-					side(leftShown, themed)
-				})
-				ui.Column().Style(style.Width(500), style.Height(1600)).Children(func() {
-					side(rightShown, rightThemed)
-				})
+			ui.Show(shown, func() {
+				if l.themed != nil {
+					ui.Themed(themed).Children(view)
+				} else {
+					view()
+				}
 			})
-		}, 500, 3200, ui.TesterOptions{Preferences: from.prefs})
+		}, 500, 1600)
 		defer tt.Close()
-		leftShown.Set(true)
+		for _, l := range []look{from, to} {
+			window.Set(l.window)
+			themed.Set(l.themed)
+			tt.SetPreferences(l.prefs)
+			shown.Set(true)
+			tt.Frame()
+			tt.Image()
+		}
+		followed := tt.Image().Pix
+		shown.Set(false)
 		tt.Frame()
-		window.Set(to.window)
-		themed.Set(to.themed)
-		tt.SetPreferences(to.prefs)
-		rightShown.Set(true)
+		if bytes.Equal(tt.Image().Pix, followed) {
+			t.Fatal("the view did not go")
+		}
+		shown.Set(true)
 		tt.Frame()
 		if u := tt.Untracked(); len(u) != 0 {
 			t.Errorf("untracked reads: %v", u)
@@ -101,11 +97,7 @@ func TestViewFollowsFontSize(t *testing.T) {
 		if w := tt.OwnedWrites(); len(w) != 0 {
 			t.Errorf("owned writes: %v", w)
 		}
-		pix := tt.Image().Pix
-		const rowBytes = 500 * 4
-		top := pix[:1600*rowBytes]
-		bottom := pix[1600*rowBytes : 3200*rowBytes]
-		return bytes.Equal(top, bottom)
+		return bytes.Equal(tt.Image().Pix, followed)
 	}
 	atOnce := &Options{Reveal: &Reveal{Unit: AtOnce, Fade: -1}}
 	for _, c := range []struct {
@@ -123,7 +115,7 @@ func TestViewFollowsFontSize(t *testing.T) {
 		{"the window's theme around a Themed", nil, false, look{window: sized(13), themed: sized(20)}, look{window: sized(26), themed: sized(20)}},
 		{"a font size of its own", &Options{Theme: &Theme{FontSize: 16}}, false, look{window: sized(13)}, look{window: sized(26)}},
 	} {
-		if !looksEqual(c.o, c.stream, c.from, c.to) {
+		if !follows(c.o, c.stream, c.from, c.to) {
 			t.Errorf("%s: the view does not look as one made in the theme", c.name)
 		}
 	}

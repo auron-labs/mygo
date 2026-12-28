@@ -8,7 +8,6 @@ import (
 	"github.com/auron-labs/mygo/audio"
 	"github.com/auron-labs/mygo/internal/wait"
 	"github.com/auron-labs/mygo/plugins/audiocapture"
-	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -16,7 +15,7 @@ func TestAudioCaptureUI(t *testing.T) {
 	fb := audiocapture.NewToneBackend(440, 0.5, audiocapture.PresetSpeech, 3200, false)
 	outDir := t.TempDir()
 	m := newModel(fb, outDir)
-	tt := open(t, m)
+	tt := open(t, m, m.view)
 
 	for _, want := range []string{"Audio Capture", "Fake Tone Generator", "Speech (16 kHz Mono)", "Record", "Ready to record"} {
 		if _, ok := tt.Find(want); !ok {
@@ -42,10 +41,10 @@ func TestAudioCaptureUI(t *testing.T) {
 	}
 }
 
-// open shows the app, with its devices found.
-func open(t *testing.T, m *appModel) *ui.Tester {
+// open shows the app in view, with its devices found.
+func open(t *testing.T, m *appModel, view func()) *ui.Tester {
 	t.Helper()
-	tt := ui.NewTester(m.view, 680, 480)
+	tt := ui.NewTester(view, 680, 480)
 	wait.Until(t, "the devices", func() bool {
 		tt.Frame()
 		return m.state.Peek().devTick > 0
@@ -53,48 +52,25 @@ func open(t *testing.T, m *appModel) *ui.Tester {
 	return tt
 }
 
-// The level bar and the waveform are drawn anew as sound comes in: a window
-// that heard it shows what one opened after it does.
+// The level bar and the waveform are drawn anew as sound comes in: a view
+// that heard it shows what one made after it does. That one is made in the
+// same window, which has drawn its glyphs: another window draws them for
+// itself, which DirectWrite now and then does with other pixels.
 func TestMetersFollowSound(t *testing.T) {
-	const width, height = 680, 480
 	m := newModel(audiocapture.NewToneBackend(440, 0.5, audiocapture.PresetSpeech, 3200, false), t.TempDir())
-	// The window that heard sound and a fresh one are shown side by side in
-	// one Tester and frame, so that they share a text system and glyph
-	// atlases: two Testers can rasterize the same glyphs a little
-	// differently, as Windows' text stack does.
-	freshRight := newModel(m.backend, m.outDir)
-	right := ui.NewSignal(freshRight)
-	tt := ui.NewTester(func() {
-		ui.Row().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill))).Children(func() {
-			ui.Box().Style(s.Of(s.Width(width), s.Height(height))).Children(m.view)
-			ui.Box().Style(s.Of(s.Width(width), s.Height(height))).Children(func() {
-				ui.Dynamic(func() { right.Get().view() })
-			})
-		})
-	}, 2*width, height)
-	wait.Until(t, "the devices", func() bool {
-		tt.Frame()
-		return m.state.Peek().devTick > 0
-	})
+	made := ui.NewSignal(0)
+	tt := open(t, m, func() { ui.DynamicOn(made.Get, func(int) { m.view() }) })
 	same := func(what string) {
 		t.Helper()
-		fresh := newModel(m.backend, m.outDir)
-		st := m.state.Peek()
-		st.devTick = 0
-		fresh.state.Set(st)
-		fresh.peaks = m.peaks
-		right.Set(fresh)
+		heard := tt.Image().Pix
+		tick := m.state.Peek().devTick
+		made.Update(func(n int) int { return n + 1 })
 		wait.Until(t, "the devices", func() bool {
 			tt.Frame()
-			return fresh.state.Peek().devTick > 0
+			return m.state.Peek().devTick > tick
 		})
-		img := tt.Image()
-		for y := range height {
-			row := img.Pix[y*img.Stride : y*img.Stride+2*width*4]
-			if !bytes.Equal(row[:width*4], row[width*4:]) {
-				t.Errorf("%s: the window shows what it did before", what)
-				return
-			}
+		if !bytes.Equal(tt.Image().Pix, heard) {
+			t.Errorf("%s: the window shows what it did before", what)
 		}
 	}
 	same("nothing heard")
