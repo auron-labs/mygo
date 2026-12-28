@@ -144,6 +144,13 @@ final class AutofillField: UITextField, UITextFieldDelegate {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        // A first snapshot with focus can arrive before the field is in a
+        // window, when becomeFirstResponder() fails; try again now.
+        if window != nil { manager?.retryFocus(self) }
+    }
+
     // The content box already leaves room for the element's padding.
     override func textRect(forBounds bounds: CGRect) -> CGRect {
         let r = super.textRect(forBounds: bounds)
@@ -342,6 +349,13 @@ final class AutofillFields {
             e.field.prevFocused = spec.focused
             e.field.lastShow = spec.show
         }
+    }
+
+    func retryFocus(_ field: AutofillField) {
+        guard surface != nil, field.window != nil, field.prevFocused, !field.endedEditing,
+              field.isEnabled, !field.isFirstResponder else { return }
+        field.programmaticFocus = true
+        if !field.becomeFirstResponder() { field.programmaticFocus = false }
     }
 
     func beganEditing(_ field: AutofillField) {

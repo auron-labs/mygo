@@ -60,8 +60,25 @@ func (c *autofillClient) SetText(text string, seq uint64) string {
 			out = ed.whole()
 			return
 		}
-		// As a user's edit: limits, OnChange, buffers and undo apply.
-		ed.replaceAll(text)
+		// Apply only what changed as an edit, so MaxLength cuts what was
+		// inserted rather than the end of the whole text, and OnChange,
+		// buffers and undo apply as for an edit.
+		if ed.composing != "" {
+			ed.setComposing("")
+			ed.changed()
+		}
+		old := []rune(ed.doc.String())
+		next := []rune(text)
+		prefix := 0
+		for prefix < len(old) && prefix < len(next) && old[prefix] == next[prefix] {
+			prefix++
+		}
+		suffix := 0
+		for suffix < len(old)-prefix && suffix < len(next)-prefix &&
+			old[len(old)-1-suffix] == next[len(next)-1-suffix] {
+			suffix++
+		}
+		ed.edit(prefix, len(old)-suffix, string(next[prefix:len(next)-suffix]), editOther)
 		out = ed.whole()
 	})
 	return out

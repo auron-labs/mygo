@@ -223,6 +223,11 @@ func TestAutofillFillsAndLimits(t *testing.T) {
 	if out := limitField.Client.SetText("abcdef", 1); out != "abc" || limitSig.Peek() != "abc" {
 		t.Errorf("limited fill returned %q, signal %q", out, limitSig.Peek())
 	}
+	// At the limit, typing in the middle is refused as it is in ui,
+	// rather than cutting the end of the text.
+	if out := limitField.Client.SetText("abXc", 2); out != "abc" || limitSig.Peek() != "abc" {
+		t.Errorf("mid-text insert at the limit returned %q, signal %q", out, limitSig.Peek())
+	}
 	// Disabled and read-only inputs refuse fills.
 	offField := fieldsOf(t, h, disabled.node())
 	if out := offField.Client.SetText("changed", 2); out != "keep" || disabledSig.Peek() != "keep" {
@@ -389,6 +394,118 @@ func TestAutofillNativeHole(t *testing.T) {
 	if got := fieldsOf(t, h, input.node()); got.Traits.Autofill != platform.AutofillUsername {
 		t.Errorf("field = %+v", got)
 	}
+}
+
+func TestAutofillEditAtMaxLength(t *testing.T) {
+	sig := NewSignal("abcde")
+	var input Element
+	h := newAutofillHost(t, true, func() {
+		Column().Children(func() {
+			TextInput(sig).Autofill(AutofillPassword).MaxLength(5).Label("Pass").Ref(&input)
+		})
+	})
+	f := fieldsOf(t, h, input.node())
+	// Typing a character into the middle of a full input is refused, not
+	// shortened at the end.
+	if out := f.Client.SetText("aXbcde", 1); out != "abcde" || sig.Peek() != "abcde" {
+		t.Errorf("mid-text insert at the limit returned %q, signal %q", out, sig.Peek())
+	}
+	// Deleting still works at the limit, and typing into the gap does.
+	if out := f.Client.SetText("abde", 2); out != "abde" || sig.Peek() != "abde" {
+		t.Errorf("delete at the limit returned %q, signal %q", out, sig.Peek())
+	}
+	if out := f.Client.SetText("abXde", 3); out != "abXde" || sig.Peek() != "abXde" {
+		t.Errorf("insert after delete returned %q, signal %q", out, sig.Peek())
+	}
+	// A whole-value fill still replaces the text, cut to the limit.
+	h.e.handle(func() { sig.Set("") })
+	h.frame()
+	f = fieldsOf(t, h, input.node())
+	if out := f.Client.SetText("abcdef", 4); out != "abcde" || sig.Peek() != "abcde" {
+		t.Errorf("whole fill returned %q, signal %q", out, sig.Peek())
+	}
+}
+
+func TestAutofillNativeExitDrawsText(t *testing.T) {
+	now := time.Now()
+	clock := func() time.Time { return now }
+	count := func(h *autofillhost) (fields, holes, glyphs int) {
+		fields = len(h.s.lastFields())
+		for _, op := range h.last.Ops {
+			if op.Kind == scene.OpHole {
+				holes++
+			}
+		}
+		return fields, holes, len(h.last.Glyphs)
+	}
+	checkExit := func(t *testing.T, h *autofillhost) {
+		t.Helper()
+		fields, holes, _ := count(h)
+		if fields != 0 || holes != 0 {
+			t.Errorf("exiting field: fields %d, holes %d, want none", fields, holes)
+		}
+	}
+	t.Run("show", func(t *testing.T) {
+		show := NewSignal(true)
+		var input Element
+		h := newAutofillHost(t, true, func() {
+			Column().Children(func() {
+				Show(show, func() {
+					input = TextInput(NewSignal("hello")).Autofill(AutofillUsername).Label("User").
+						Style(sty.Width(200), sty.Height(40), Animate(&Transition{Animation: lin100ms}),
+							sty.Exit(sty.Opacity(0)))
+				})
+			})
+		})
+		h.clock = clock
+		h.frame()
+		if fields, holes, _ := count(h); fields != 1 || holes != 1 {
+			t.Fatalf("shown field: fields %d, holes %d, want 1 and 1", fields, holes)
+		}
+		show.Set(false)
+		h.frame()
+		if h.e.n(input.node()).flags&flagExiting == 0 {
+			t.Fatal("field did not start exiting")
+		}
+		checkExit(t, h)
+		if _, _, glyphs := count(h); glyphs == 0 {
+			t.Error("exiting field drew no text")
+		}
+		now = now.Add(34 * time.Millisecond)
+		h.frame()
+		if h.e.n(input.node()).flags&flagExiting == 0 {
+			t.Fatal("field stopped exiting early")
+		}
+		checkExit(t, h)
+	})
+	t.Run("dialog", func(t *testing.T) {
+		now = time.Now()
+		open := NewSignal(true)
+		var panelEl Element
+		h := newAutofillHost(t, true, func() {
+			Dialog(open, func(panel Element) {
+				panelEl = panel
+				panel.Style(sty.Width(220), Animate(&Transition{Pose: true, Animation: lin100ms}),
+					sty.Enter(sty.Y(40)), sty.Exit(sty.Y(40)))
+				TextInput(NewSignal("hello")).Autofill(AutofillUsername).Label("User").
+					Style(sty.Width(200), sty.Height(40))
+			})
+		})
+		h.clock = clock
+		h.frame()
+		if fields, holes, _ := count(h); fields != 1 || holes != 1 {
+			t.Fatalf("field in dialog: fields %d, holes %d, want 1 and 1", fields, holes)
+		}
+		open.Set(false)
+		h.frame()
+		if h.e.n(panelEl.node()).flags&flagExiting == 0 {
+			t.Fatal("dialog did not start exiting")
+		}
+		checkExit(t, h)
+		now = now.Add(34 * time.Millisecond)
+		h.frame()
+		checkExit(t, h)
+	})
 }
 
 func TestAutofillNativeCoveredHolesMatchSnapshot(t *testing.T) {
