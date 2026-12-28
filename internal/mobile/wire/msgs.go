@@ -982,6 +982,7 @@ type OpenFiles struct {
 	Multiple    bool
 	Directories bool
 	Extensions  []string
+	MIMETypes   []string
 }
 
 func (m *OpenFiles) Encode(w *Writer) {
@@ -990,6 +991,7 @@ func (m *OpenFiles) Encode(w *Writer) {
 	w.Bool(m.Multiple)
 	w.Bool(m.Directories)
 	w.Strings(m.Extensions)
+	w.Strings(m.MIMETypes)
 }
 
 // Wait reports whether the caller waits for the host to run it.
