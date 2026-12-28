@@ -1469,7 +1469,9 @@ exclude `ios` and `android`, which their constraints otherwise include.
   after each frame. Selection handles draw in `ui` (`ui/touch_text.go`), the
   edit menu and the magnifier are the system's. VoiceOver and TalkBack ask for
   the accessibility tree when they read the window (`AccessibilityTree`), which
-  turns on the content's (`AccessibilityOn`). Text inputs marked for autofill
+  turns on the content's (`AccessibilityOn`). VoiceOver's elements stay as the
+  tree changes, for it to keep its place, and it scrolls by a page with
+  `AccessScrollDown` and the like. Text inputs marked for autofill
   (`ui.TextInput(...).Autofill(...)`, `platform.AutofillSurface`) are reported
   together after each frame as a full snapshot (`SetAutofillFields`, placed
   with the shared placement geometry and rebuilt when their values, focus,
