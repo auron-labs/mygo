@@ -167,6 +167,16 @@ type textEdit struct {
 	// code makes the input a OneTimeCodeInput's, its text shown a rune
 	// a box (onetimecode.go).
 	code *codeHooks
+	// autofillID is the input's ID in its window's autofill snapshot, 0
+	// when it is not marked (TextInputElement.Autofill). autofillNative
+	// says the host draws its text, so ui leaves its hole and no caret;
+	// autofillHole paints that hole and autofillShow counts taps asking
+	// the host to bring the keyboard back. They are fields set by
+	// autofill.go, so apps without a marked input link none of it.
+	autofillID     uint64
+	autofillNative bool
+	autofillHole   func(*Painter, Rect)
+	autofillShow   func()
 	// tracked tells where a text area's lines are (TrackLines), nil
 	// until asked; geo counts the changes of their places.
 	tracked *Signal[TextLines]
@@ -998,10 +1008,27 @@ func (ed *textEdit) moved() {
 	ed.blink()
 }
 
+// nativeAutofill reports whether the host draws the input's text: it is
+// marked on a host that draws it, while it is editable. A read-only input
+// is drawn by ui as elsewhere, and so is one leaving by an Exit transition:
+// the host drops its field from the snapshot as soon as its element exits.
+func (ed *textEdit) nativeAutofill() bool {
+	if !ed.autofillNative || ed.readOnly {
+		return false
+	}
+	for id := ed.id; id != 0; id = ed.e.n(id).parent {
+		if ed.e.n(id).flags&flagExiting != 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // blink shows the caret for a whole blink from now, in an input that
-// shows one: a read-only input has none.
+// shows one: a read-only input has none, and a native autofill field
+// shows the host's caret.
 func (ed *textEdit) blink() {
-	if !ed.readOnly {
+	if !ed.readOnly && !ed.nativeAutofill() {
 		ed.e.restartBlink(ed.id)
 	}
 }

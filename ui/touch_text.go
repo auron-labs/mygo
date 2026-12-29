@@ -89,7 +89,7 @@ func (f *fingers) textClient() (contentClient, bool) {
 			return contentClient{ed}, true
 		}
 	case *textEdit:
-		if !ed.password {
+		if !ed.password && !ed.nativeAutofill() {
 			return contentClient{ed.client()}, true
 		}
 	default:
@@ -104,9 +104,14 @@ func (f *fingers) textClient() (contentClient, bool) {
 // tap on its caret. A password's input method gets no client, so its
 // selection is read from the editor.
 func (f *fingers) caretSelection() (platform.TextRange, bool) {
-	if ed, ok := f.e.editor().(*textEdit); ok && ed.password {
-		a, b := ed.sel()
-		return platform.TextRange{Start: a, End: b}, true
+	if ed, ok := f.e.editor().(*textEdit); ok {
+		if ed.nativeAutofill() {
+			return platform.TextRange{}, false
+		}
+		if ed.password {
+			a, b := ed.sel()
+			return platform.TextRange{Start: a, End: b}, true
+		}
 	}
 	if c, ok := f.textClient(); ok {
 		return c.Selection().Range, true
@@ -540,6 +545,9 @@ func (f *fingers) releaseHandle() {
 // selection of the input with the focus.
 func (f *fingers) showEditMenu() {
 	e := f.e
+	if ed, ok := e.editor().(*textEdit); ok && ed.nativeAutofill() {
+		return
+	}
 	var actions []string
 	for _, name := range [...]string{"cut", "copy", "paste", "selectAll"} {
 		if e.command(name, false) {
@@ -603,6 +611,23 @@ func (f *fingers) textTapped() {
 	if id == 0 || e.n(id).flags&flagTextInput == 0 {
 		return
 	}
+	if ed, ok := e.editor().(*textEdit); ok && ed.nativeAutofill() {
+		// The host draws this input: only a tap on it brings a dismissed
+		// keyboard back, and none of ui's handles or menus shows.
+		inside := false
+		for p := e.hit(e.pointer); p != 0; p = e.n(p).parent {
+			if p == id {
+				inside = true
+				break
+			}
+		}
+		if inside && !e.disabledIn(id, 0) && !ed.readOnly && ed.autofillShow != nil {
+			ed.autofillShow()
+			e.mark(e.root, dirtyPaint)
+			e.wake()
+		}
+		return
+	}
 	sel, ok := f.caretSelection()
 	if !ok {
 		return
@@ -625,6 +650,9 @@ func (f *fingers) textTapped() {
 func (f *fingers) wordChosen(id nodeID) {
 	e, t := f.e, &f.tx
 	if e.focused != id {
+		return
+	}
+	if ed, ok := e.editor().(*textEdit); ok && ed.nativeAutofill() {
 		return
 	}
 	t.id, t.gen = id, e.n(id).gen

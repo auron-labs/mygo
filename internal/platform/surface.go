@@ -169,6 +169,71 @@ type ViewSurface interface {
 	EmbedView(view uintptr) (WebView, error)
 }
 
+// AutofillSurface is a Surface that tells its host about the text inputs
+// marked for autofill, so that a phone's password manager can see a whole
+// sign-in form and fill it at once.
+type AutofillSurface interface {
+	// PlaceAutofill shows the marked inputs where the content's last frame
+	// placed them, and forgets those no longer there, in the order they
+	// paint. Frame is the input's content box and Clip the part of it that
+	// shows; Covers are the boxes painted over it that take the pointer.
+	PlaceAutofill(fields []AutofillField)
+	// NativeAutofill reports whether the host draws the text of marked
+	// inputs itself (iOS), rather than the content (Android).
+	NativeAutofill() bool
+}
+
+// AutofillField is a marked text input as an AutofillSurface places it.
+type AutofillField struct {
+	// ID is the input's number in the window, stable while it is marked
+	// and never 1, which the host keeps for a focused input it follows
+	// itself. Node is the accessibility node it stands for.
+	ID, Node uint64
+	// Traits are what on-screen keyboards show for it.
+	Traits TextTraits
+	// Value is its text, and Placeholder what shows while it is empty.
+	Value, Placeholder, Label string
+	Disabled, Focused         bool
+	// Show counts requests to bring the keyboard back to the input, and
+	// Seq is the host's last sequence number from an edit it sent.
+	Show uint32
+	Seq  uint64
+	// Frame and Clip are in DIPs relative to the surface, after zoom. Covers
+	// are the boxes over it that take the pointer.
+	Frame, Clip RectF
+	Covers      []RectF
+	// Opacity is how opaque what shows through its hole is.
+	Opacity float64
+	// TextColor, PlaceholderColor, CaretColor and Background are resolved
+	// for the current theme; Background is the element's background over
+	// its ancestors' flat colors.
+	TextColor, PlaceholderColor, CaretColor, Background Color
+	FontSize                                            float64
+	FontWeight                                          int
+	Align                                               AutofillAlign
+	// Client edits the input and takes its focus, on the main thread.
+	Client AutofillClient
+}
+
+// AutofillAlign is where an AutofillField's text starts.
+type AutofillAlign uint8
+
+const (
+	AutofillAlignLeft AutofillAlign = iota
+	AutofillAlignCenter
+	AutofillAlignRight
+)
+
+// AutofillClient is the content's side of an AutofillField. Its methods
+// run on the main thread.
+type AutofillClient interface {
+	// SetText replaces the whole text and returns the text that resulted,
+	// as limits applied; seq is the host's number for that edit.
+	SetText(text string, seq uint64) string
+	// Focus gives the input the keyboard focus.
+	Focus()
+}
+
 // GlassSurface is a Surface that draws the system's glass under its
 // content, as macOS 26's NSGlassEffectView does, where the content leaves a
 // hole.

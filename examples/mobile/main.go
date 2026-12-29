@@ -60,6 +60,11 @@ type app struct {
 	username, email, password, code, phone, url, amount, search, notes *ui.Signal[string]
 	searched                                                           *ui.Signal[string]
 
+	// Sign in.
+	signUser, signPass *ui.Signal[string]
+	signShow           *ui.Signal[bool]
+	signResult         *ui.Signal[string]
+
 	// System.
 	link    *ui.Signal[string]
 	bars    *ui.Signal[bool]
@@ -81,8 +86,12 @@ func newApp() *app {
 		videoNow: ui.NewSignal(videoplayer.State{}),
 		username: ui.NewSignal(""), email: ui.NewSignal(""), password: ui.NewSignal(""), code: ui.NewSignal(""), phone: ui.NewSignal(""),
 		url: ui.NewSignal(""), amount: ui.NewSignal(""), search: ui.NewSignal(""), notes: ui.NewSignal(""),
-		searched: ui.NewSignal(""),
-		link:     ui.NewSignal(""), bars: ui.NewSignal(false), status: ui.NewSignal(""),
+		searched:   ui.NewSignal(""),
+		signUser:   ui.NewSignal(""),
+		signPass:   ui.NewSignal(""),
+		signShow:   ui.NewSignal(false),
+		signResult: ui.NewSignal(""),
+		link:       ui.NewSignal(""), bars: ui.NewSignal(false), status: ui.NewSignal(""),
 		results: ui.NewSignalFunc(map[string]string{}, func(a, b map[string]string) bool { return false }),
 		camOn:   ui.NewSignal(false), mapOn: ui.NewSignal(false),
 	}
@@ -325,6 +334,27 @@ func (a *app) keyboards() {
 			}).Style(s.TextColor(s.Palette.TextMuted))
 			ui.Text("Notes").Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 			ui.TextArea(a.notes).Capitalize(ui.CapitalizeSentences).Label("Notes").Style(s.Height(120))
+		})
+	})
+}
+
+func (a *app) signIn() {
+	submit := func() {
+		a.signResult.Set(fmt.Sprintf("Signed in as %s", a.signUser.Peek()))
+	}
+	ui.ScrollView().Style(fill).Children(func() {
+		ui.Column().Style(s.Padding(16), s.Gap(12)).Children(func() {
+			ui.Text("Sign in").Style(headline)
+			ui.Text("A password manager should offer saved logins for these two fields and fill both with one pick.").Style(muted)
+			ui.Text("Username").Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+			ui.TextInput(a.signUser).Placeholder("Username").Autofill(ui.AutofillUsername).
+				Capitalize(ui.CapitalizeNone).Autocorrect(false).ReturnKey(ui.ReturnNext).Label("Username")
+			ui.Text("Password").Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+			ui.TextInput(a.signPass).Placeholder("Password").Autofill(ui.AutofillPassword).
+				Password(func() bool { return !a.signShow.Get() }).ReturnKey(ui.ReturnDone).OnSubmit(submit).Label("Password")
+			ui.Checkbox(a.signShow, "Show password")
+			ui.PrimaryButton("Sign in").OnClick(submit)
+			ui.Text(a.signResult).Style(muted)
 		})
 	})
 }
@@ -590,6 +620,10 @@ var tabs = []mobile.BarButton{
 	{Label: "System", Icon: icon(func(p *ui.Path, r ui.Rect) {
 		p.MoveTo(r.X+12, r.Y+3).LineTo(r.X+21, r.Y+21).LineTo(r.X+3, r.Y+21).Close()
 	})},
+	{Label: "Sign in", Icon: icon(func(p *ui.Path, r ui.Rect) {
+		p.Circle(r.X+12, r.Y+8, 4)
+		p.MoveTo(r.X+4, r.Y+21).LineTo(r.X+4, r.Y+18).LineTo(r.X+20, r.Y+18).LineTo(r.X+20, r.Y+21)
+	})},
 }
 
 func (a *app) view() {
@@ -601,7 +635,7 @@ func (a *app) view() {
 			c.SetTheme(nil)
 		}
 	})
-	views := []func(){a.widgets, a.lists, a.pagesView, a.keyboards, a.system}
+	views := []func(){a.widgets, a.lists, a.pagesView, a.keyboards, a.system, a.signIn}
 	ui.Column().Style(fill).Children(func() {
 		mobile.TopBar(mobile.TopBarOptions{Title: "Mobile"})
 		// Each tab is made as it first shows, and keeps its scroll.

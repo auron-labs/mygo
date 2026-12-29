@@ -33,4 +33,10 @@ func TestMobile(t *testing.T) {
 	if !tt.HasText("Row 30") && !tt.HasText("Row 1") {
 		t.Errorf("the lists: %q", tt.Texts())
 	}
+	if err := tt.Click("Sign in"); err != nil {
+		t.Fatal(err)
+	}
+	if !tt.HasText("Username") || !tt.HasText("Password") || !tt.HasText("Show password") {
+		t.Errorf("the sign-in screen: %q", tt.Texts())
+	}
 }

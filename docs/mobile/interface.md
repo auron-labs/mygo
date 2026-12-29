@@ -179,6 +179,18 @@ menu of what to do with it (`UIEditMenuInteraction` and Android's floating
 toolbar); the handles at its ends drag them, with the system's magnifier, drawn
 as each system's. Tapping the caret shows the menu too.
 
+Marked sign-in inputs (`AutofillUsername`, `AutofillEmail`,
+`AutofillPassword`, `AutofillNewPassword`) are reported together, so a
+password manager offers saved logins for the form and fills every field in
+one pick, focused or not: Android keeps drawing them and exposes virtual
+autofill children, while iOS draws a real `UITextField` for each marked
+input under the surface's content (keeping `ui`'s box, border and focus
+ring). Unmarked fields, one-time codes and `TextArea` keep the focused
+input's path. On iOS a marked input uses the system's font, caret,
+selection and context menu; `TextSelection`/`SetTextSelection`,
+`Composing`, custom fonts, `OnTextKey` for keys other than Enter and Tab,
+and a gradient background behind the text do not apply to it.
+
 ## Widgets of phones
 
 Package `ui/mobile` is what phones' interfaces are made of and desktops' aren't,

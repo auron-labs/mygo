@@ -72,12 +72,14 @@ func (ed *textEdit) textTraits() platform.TextTraits {
 // The user's input mode is restored on blur.
 func (t *TextInputElement) Keyboard(k KeyboardKind) *TextInputElement {
 	t.ed.traits.Keyboard = k
+	t.ed.markAutofillTraits()
 	return t
 }
 
 // ReturnKey sets what the return key of an on-screen keyboard says.
 func (t *TextInputElement) ReturnKey(k ReturnKeyKind) *TextInputElement {
 	t.ed.traits.ReturnKey = k
+	t.ed.markAutofillTraits()
 	return t
 }
 
@@ -85,19 +87,46 @@ func (t *TextInputElement) ReturnKey(k ReturnKeyKind) *TextInputElement {
 // types.
 func (t *TextInputElement) Capitalize(k CapitalizeKind) *TextInputElement {
 	t.ed.traits.Capitalize = k
+	t.ed.markAutofillTraits()
 	return t
 }
 
 // Autocorrect turns an on-screen keyboard's corrections on or off.
 func (t *TextInputElement) Autocorrect(on bool) *TextInputElement {
 	t.ed.traits.Autocorrect = autocorrect(on)
+	t.ed.markAutofillTraits()
 	return t
 }
 
-// Autofill sets what the system offers to fill the input with.
+// Autofill sets what the system offers to fill the input with. On phones,
+// marking a one-line input AutofillUsername, AutofillEmail,
+// AutofillPassword or AutofillNewPassword lets the system's password
+// managers see it with the other marked inputs of the window and fill the
+// form: Android draws the input and reports them all as autofill fields,
+// while iOS puts a real text field in its place. Other kinds and TextArea
+// stay on the focused input's path.
+//
+// On iOS a marked input is a UIKit text field showing through the input's
+// content box, so some of ui's own editing does not apply there: the
+// system's font, caret, selection and context menu are used instead of
+// custom fonts and ui's caret and menu; TextSelection and
+// SetTextSelection, Composing and OnTextKey for keys other than Enter and
+// Tab are not seen; and a gradient background cannot be reproduced behind
+// the text (its flat color is). Typing, ReturnKey, AutoFocus, focus moves,
+// Password and its reveal toggle, MaxLength, OnChange, OnSubmit, read-only
+// and disabled states and Label work as they do elsewhere.
 func (t *TextInputElement) Autofill(k AutofillKind) *TextInputElement {
 	t.ed.traits.Autofill = k
+	t.ed.markAutofill(k)
 	return t
+}
+
+// markAutofillTraits repaints a marked input when a trait the host reads
+// from its snapshot changes.
+func (ed *textEdit) markAutofillTraits() {
+	if ed.autofillID != 0 {
+		ed.e.mark(ed.id, dirtyPaint)
+	}
 }
 
 // Keyboard sets the keys an on-screen keyboard shows for the area, and

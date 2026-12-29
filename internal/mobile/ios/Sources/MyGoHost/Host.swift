@@ -132,6 +132,7 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
     }
 
     func placeViews(_ c: PlaceViewsCall) { surface(c.id)?.placeViews(c.places) }
+    func setAutofillFields(_ c: SetAutofillFieldsCall) { surface(c.id)?.setAutofillFields(c.fields) }
 
     func showWindow(_ c: ShowWindowCall) {
         guard let w = windows[c.id] else { return }

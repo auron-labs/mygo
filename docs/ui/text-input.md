@@ -295,6 +295,28 @@ ui.TextInput(email).
 	Autofill(ui.AutofillEmail)
 ```
 
+On phones, marking a one-line `TextInput` with `AutofillUsername`,
+`AutofillEmail`, `AutofillPassword` or `AutofillNewPassword` lets the
+system's password managers see the whole form: a username, email and
+password marked together offer saved logins and fill them with one pick.
+Android keeps drawing the input and reports each marked input as its own
+autofill field, focused or not. iOS puts a real `UITextField` in the
+input's content box, in the system's font at the element's size and weight,
+with its text, placeholder and caret colours and alignment from the element's
+style, and its caret, selection and context menu, while `ui` keeps drawing the
+box, border and focus ring.
+There, `TextSelection`/`SetTextSelection`, `Composing`, custom fonts,
+`OnTextKey` for keys other than Enter and Tab, and `ui`'s caret and
+context menu do not apply to marked inputs, and a gradient background
+cannot be reproduced behind the text (its flat color is). Unmarked inputs,
+one-time code inputs and `TextArea` stay on the focused input's path.
+
+```go
+ui.TextInput(user).Autofill(ui.AutofillUsername).Label("Username")
+ui.TextInput(pass).Password(func() bool { return !show.Get() }).
+	Autofill(ui.AutofillPassword).OnSubmit(signIn).Label("Password")
+```
+
 `ui.TextInputBase(value)` and `ui.TextAreaBase(value)` edit as
 `TextInput` and `TextArea` do in an element without a look, which you
 style.

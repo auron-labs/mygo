@@ -354,6 +354,56 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
     private val density get() = HostImpl.density.toDouble()
     /** The virtual view that stands for the input in focus, to autofill. */
     private val autofillNode = 1
+    /** The last autofill snapshot of marked inputs, in the order they paint. */
+    private var autofillFields: List<AutofillFieldSpec> = emptyList()
+    /** The host's last edit sequence number and value of each marked input. */
+    private val autofillSeq = HashMap<Long, Long>()
+    private val autofillValues = HashMap<Long, String>()
+    /** The marked input the system last saw enter, or 1 for an unregistered one. */
+    private var autofillFocusedId = 0
+
+    fun setAutofillFields(bytes: ByteArray) {
+        val specs = parseAutofillFields(bytes)
+        val old = autofillFields.associateBy { it.id }
+        val oldValues = HashMap(autofillValues)
+        val seen = HashSet<Long>()
+        val changes = ArrayList<Pair<Long, String>>()
+        var commit = false
+        for (spec in specs) {
+            seen.add(spec.id)
+            val prev = old[spec.id]
+            val hostSeq = autofillSeq[spec.id] ?: 0L
+            if (spec.seq >= hostSeq) {
+                val v = spec.value
+                if (prev == null) {
+                    autofillValues[spec.id] = v
+                } else if (oldValues[spec.id] != v) {
+                    autofillValues[spec.id] = v
+                    changes.add(spec.id to v)
+                }
+            } else if (prev == null) {
+                autofillValues[spec.id] = spec.value
+            }
+        }
+        for ((id, spec) in old) {
+            if (id in seen) continue
+            val v = autofillValues[id] ?: spec.value
+            if ((spec.autofill == "password" || spec.autofill == "newPassword") && v.isNotEmpty()) commit = true
+            autofillValues.remove(id)
+        }
+        autofillValues.keys.retainAll(seen)
+        autofillFields = specs
+        if (specs.isNotEmpty()) surface.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
+        val am = context.getSystemService(android.view.autofill.AutofillManager::class.java)
+        if (am != null) {
+            for ((id, v) in changes) {
+                if (id in seen) {
+                    am.notifyValueChanged(surface, id.toInt(), android.view.autofill.AutofillValue.forText(v))
+                }
+            }
+            if (commit) am.commit()
+        }
+    }
 
     fun setTextInput(c: SetTextInputCall) {
         val was = input
@@ -394,7 +444,7 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
         c.selEnd = st.selEnd
         c.markStart = st.markStart
         c.markEnd = st.markEnd
-        if (autofillHint(c) != null) {
+        if (autofillFields.none { it.focused } && autofillHint(c) != null) {
             context.getSystemService(android.view.autofill.AutofillManager::class.java)
                 ?.notifyValueChanged(surface, autofillNode, android.view.autofill.AutofillValue.forText(wholeText(c)))
         }
@@ -720,40 +770,83 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
 
         override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider = accessProvider
 
-        // Autofill: to the system, the input in focus is the one field of a
-        // form of its own. The window's surface draws it: only this says what
-        // it is, so that saved passwords and codes from SMS reach it.
+        // Autofill: marked inputs are reported, one virtual child each, with
+        // the input in focus still child 1 when it is of an unregistered kind.
         override fun onProvideAutofillVirtualStructure(s: android.view.ViewStructure, flags: Int) {
             s.setClassName(javaClass.name)
             val c = input
             val hint = autofillHint(c)
-            if (!editing || hint == null) return
-            val child = s.newChild(s.addChildCount(1))
-            child.setAutofillId(s.autofillId!!, autofillNode)
-            child.setClassName("android.widget.EditText")
-            child.setAutofillType(AUTOFILL_TYPE_TEXT)
-            child.setAutofillHints(arrayOf(hint))
-            child.setInputType(inputType(c))
-            child.setDataIsSensitive(c.secure)
-            child.setVisibility(VISIBLE)
-            child.setFocused(true)
-            child.setFocusable(true)
-            child.setEnabled(true)
-            child.setDimens((c.x * density).toInt(), (c.y * density).toInt(), 0, 0, (c.width * density).toInt(), (c.height * density).toInt())
-            child.setAutofillValue(android.view.autofill.AutofillValue.forText(wholeText(c)))
+            val fields = autofillFields.filter { autofillHintName(it.autofill) != null && it.clipW > 0 && it.clipH > 0 }
+            val reportFocused = editing && hint != null && autofillFields.none { it.focused }
+            val total = fields.size + if (reportFocused) 1 else 0
+            if (total == 0) return
+            var index = s.addChildCount(total)
+            if (reportFocused) {
+                val child = s.newChild(index)
+                index++
+                child.setAutofillId(s.autofillId!!, autofillNode)
+                child.setClassName("android.widget.EditText")
+                child.setAutofillType(AUTOFILL_TYPE_TEXT)
+                child.setAutofillHints(arrayOf(hint))
+                child.setInputType(inputType(c))
+                child.setDataIsSensitive(c.secure)
+                child.setVisibility(VISIBLE)
+                child.setFocused(true)
+                child.setFocusable(true)
+                child.setEnabled(true)
+                child.setDimens((c.x * density).toInt(), (c.y * density).toInt(), 0, 0, (c.width * density).toInt(), (c.height * density).toInt())
+                child.setAutofillValue(android.view.autofill.AutofillValue.forText(wholeText(c)))
+            }
+            val d = density
+            for (f in fields) {
+                val fh = autofillHintName(f.autofill) ?: continue
+                val child = s.newChild(index)
+                index++
+                child.setAutofillId(s.autofillId!!, f.id.toInt())
+                child.setClassName("android.widget.EditText")
+                child.setAutofillType(AUTOFILL_TYPE_TEXT)
+                child.setAutofillHints(arrayOf(fh))
+                child.setInputType(inputType(f.keyboard, f.secure, f.multiline, f.capitalize, f.autocorrect))
+                child.setDataIsSensitive(f.secure)
+                child.setVisibility(VISIBLE)
+                child.setFocused(f.focused)
+                child.setFocusable(true)
+                child.setEnabled(!f.disabled)
+                child.setDimens((f.fx * d).toInt(), (f.fy * d).toInt(), 0, 0, (f.fw * d).toInt(), (f.fh * d).toInt())
+                child.setAutofillValue(android.view.autofill.AutofillValue.forText(autofillValues[f.id] ?: f.value))
+            }
         }
 
         override fun autofill(values: android.util.SparseArray<android.view.autofill.AutofillValue>) {
-            val v = values.get(autofillNode) ?: return
-            if (!editing || !v.isText) return
-            edit(Event.textReplace(wid, true, 0, input.length, v.textValue.toString()))
+            for (i in 0 until values.size()) {
+                val id = values.keyAt(i)
+                val v = values.valueAt(i) ?: continue
+                if (!v.isText) continue
+                val text = v.textValue.toString()
+                if (id == autofillNode) {
+                    if (editing) edit(Event.textReplace(wid, true, 0, input.length, text))
+                    continue
+                }
+                val f = autofillFields.firstOrNull { it.id.toInt() == id } ?: continue
+                val seq = (autofillSeq[f.id] ?: 0L) + 1
+                autofillSeq[f.id] = seq
+                val reply = Go.ask(Event.autofillEdited(wid, f.id, text, seq))?.let { AutofillEditedReply(it).text } ?: text
+                autofillValues[f.id] = reply
+                if (reply != text) {
+                    context.getSystemService(android.view.autofill.AutofillManager::class.java)
+                        ?.notifyValueChanged(surface, f.id.toInt(), android.view.autofill.AutofillValue.forText(reply))
+                }
+            }
         }
     }
 
     /** The hint of Android's autofill for an input's traits, null for none. */
-    private fun autofillHint(c: SetTextInputCall): String? = when (c.autofill) {
+    private fun autofillHint(c: SetTextInputCall): String? = autofillHintName(c.autofill)
+
+    private fun autofillHintName(name: String): String? = when (name) {
         "username" -> View.AUTOFILL_HINT_USERNAME
-        "password", "newPassword" -> View.AUTOFILL_HINT_PASSWORD
+        "password" -> View.AUTOFILL_HINT_PASSWORD
+        "newPassword" -> if (android.os.Build.VERSION.SDK_INT >= 33) "newPassword" else View.AUTOFILL_HINT_PASSWORD
         "oneTimeCode" -> "smsOTPCode" // androidx.autofill's HintConstants
         "email" -> View.AUTOFILL_HINT_EMAIL_ADDRESS
         "name" -> View.AUTOFILL_HINT_NAME
@@ -768,31 +861,47 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
     private fun wholeText(c: SetTextInputCall): String =
         if (c.base == 0L && c.text.length.toLong() == c.length) c.text else document(0, c.length.toInt()).toString()
 
-    /** Tells the system's autofill what the input did, for those it knows of. */
+    /** Tells the system's autofill which input entered or left, with its ID and bounds. */
     private fun tellAutofill(was: SetTextInputCall, c: SetTextInputCall) {
         val am = context.getSystemService(android.view.autofill.AutofillManager::class.java) ?: return
-        val had = was.active && autofillHint(was) != null
-        val has = c.active && autofillHint(c) != null
-        val another = c.serial != was.serial || !was.active
-        if (had && (!c.active || another)) {
-            am.notifyViewExited(surface, autofillNode)
-            // A form sent or left: the system may offer to save what it holds.
-            if (was.secure && was.length > 0 && !has) am.commit()
+        val hint = autofillHint(c)
+        val reg = if (c.active && hint != null) autofillFields.firstOrNull { it.focused } else null
+        val newId = when {
+            !c.active || hint == null -> 0
+            reg != null -> reg.id.toInt()
+            else -> autofillNode
         }
-        if (has && (!had || another)) {
+        // Unregistered inputs all share child 1: a move between two of them
+        // keeps the ID and only changes the serial, and still must leave and
+        // enter so AutofillManager learns the new bounds.
+        val movedSame = newId == autofillNode && newId == autofillFocusedId &&
+            (c.serial != was.serial || !was.active)
+        if (autofillFocusedId != 0 && (autofillFocusedId != newId || movedSame)) {
+            am.notifyViewExited(surface, autofillFocusedId)
+        }
+        if (newId != 0 && (newId != autofillFocusedId || movedSame)) {
             val at = IntArray(2)
             surface.getLocationOnScreen(at)
-            val x = at[0] + (c.x * density).toInt()
-            val y = at[1] + (c.y * density).toInt()
-            val r = Rect(x, y, x + (c.width * density).toInt(), y + (c.height * density).toInt())
+            val r = if (reg != null) {
+                val d = density
+                Rect(at[0] + (reg.fx * d).toInt(), at[1] + (reg.fy * d).toInt(),
+                     at[0] + ((reg.fx + reg.fw) * d).toInt(), at[1] + ((reg.fy + reg.fh) * d).toInt())
+            } else {
+                val x = at[0] + (c.x * density).toInt()
+                val y = at[1] + (c.y * density).toInt()
+                Rect(x, y, x + (c.width * density).toInt(), y + (c.height * density).toInt())
+            }
             surface.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
-            am.notifyViewEntered(surface, autofillNode, r)
+            am.notifyViewEntered(surface, newId, r)
         }
+        autofillFocusedId = newId
     }
 
     /** The inputType of EditorInfo for an input's traits. */
-    private fun inputType(c: SetTextInputCall): Int {
-        var t = when (c.keyboard) {
+    private fun inputType(c: SetTextInputCall): Int = inputType(c.keyboard, c.secure, c.multiline, c.capitalize, c.autocorrect)
+
+    private fun inputType(keyboard: String, secure: Boolean, multiline: Boolean, capitalize: String, autocorrect: String): Int {
+        var t = when (keyboard) {
             "number" -> InputType.TYPE_CLASS_NUMBER
             "decimal" -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
             "phone" -> InputType.TYPE_CLASS_PHONE
@@ -800,7 +909,7 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
             "url" -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             else -> InputType.TYPE_CLASS_TEXT
         }
-        if (c.secure) {
+        if (secure) {
             t = if (t and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_NUMBER) {
                 InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             } else {
@@ -809,16 +918,16 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
             return t
         }
         if (t and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return t
-        if (c.multiline) t = t or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-        val plain = c.keyboard.isEmpty() || c.keyboard == "search"
-        t = t or when (c.capitalize) {
+        if (multiline) t = t or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        val plain = keyboard.isEmpty() || keyboard == "search"
+        t = t or when (capitalize) {
             "characters" -> InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
             "words" -> InputType.TYPE_TEXT_FLAG_CAP_WORDS
             "sentences" -> InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             "none" -> 0
             else -> if (plain) InputType.TYPE_TEXT_FLAG_CAP_SENTENCES else 0
         }
-        t = t or when (c.autocorrect) {
+        t = t or when (autocorrect) {
             "off" -> InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             "on" -> InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
             else -> if (plain) InputType.TYPE_TEXT_FLAG_AUTO_CORRECT else 0
@@ -1238,6 +1347,72 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
             KeyEvent.KEYCODE_MEDIA_REWIND to "MediaRewind", KeyEvent.KEYCODE_MEDIA_FAST_FORWARD to "MediaFastForward",
         )
     }
+}
+
+/** A marked text input from Go's autofill snapshot. */
+private class AutofillFieldSpec(
+    val id: Long,
+    val multiline: Boolean,
+    val secure: Boolean,
+    val keyboard: String,
+    val capitalize: String,
+    val autocorrect: String,
+    val autofill: String,
+    val value: String,
+    val disabled: Boolean,
+    val focused: Boolean,
+    val seq: Long,
+    val fx: Double,
+    val fy: Double,
+    val fw: Double,
+    val fh: Double,
+    val clipW: Double,
+    val clipH: Double,
+)
+
+/** Decodes Go's autofill snapshot (internal/mobile/autofill.go, PlaceAutofill). */
+private fun parseAutofillFields(b: ByteArray): List<AutofillFieldSpec> {
+    val r = WireReader(b)
+    val out = ArrayList<AutofillFieldSpec>()
+    while (!r.done()) {
+        val id = r.int()
+        r.int() // node
+        val multiline = r.bool()
+        val secure = r.bool()
+        val keyboard = r.string()
+        r.string() // return key
+        val capitalize = r.string()
+        val autocorrect = r.string()
+        val autofill = r.string()
+        val value = r.string()
+        r.string() // placeholder
+        r.string() // label
+        val disabled = r.bool()
+        val focused = r.bool()
+        r.int() // show
+        val seq = r.int()
+        r.float() // opacity
+        val fx = r.float()
+        val fy = r.float()
+        val fw = r.float()
+        val fh = r.float()
+        r.float()
+        r.float()
+        val clipW = r.float()
+        val clipH = r.float()
+        repeat(maxOf(0, r.int().toInt())) {
+            r.float()
+            r.float()
+            r.float()
+            r.float()
+        }
+        repeat(4) { repeat(4) { r.int() } } // text, placeholder, caret and background colors
+        r.float() // font size
+        r.int() // font weight
+        r.int() // align
+        out.add(AutofillFieldSpec(id, multiline, secure, keyboard, capitalize, autocorrect, autofill, value, disabled, focused, seq, fx, fy, fw, fh, clipW, clipH))
+    }
+    return out
 }
 
 /** An element of native UI, as Go encodes it (AccessibilityTree). */
