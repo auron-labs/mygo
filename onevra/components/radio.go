@@ -6,13 +6,14 @@ import (
 )
 
 // Radio creates a radio button that selects value into selected, with a
-// label. The label is also the accessible name.
+// label. The label is also the accessible name. Under a coarse pointer its
+// row is at least TouchMin high.
 func Radio[T comparable](selected *ui.Signal[T], value T, label string) ui.Element {
 	on := ui.NewMemo(func() bool { return selected.Get() == value })
 	// The row is a group, so the dot lights up as the pointer comes over its
 	// label too, and the dot rings the focus.
 	row := ui.RadioBase(selected, value).Group().FocusRing(false)
-	row.Style(themed(func(t *ui.Theme) s.Attr { return s.Gap(t.Space(2)) }))
+	row.Style(themed(func(t *ui.Theme) s.Attr { return s.Of(s.Gap(t.Space(2)), s.MinHeight(TouchMin())) }))
 	row.Children(func() {
 		dot := ui.Box().Style(s.NoShrink(true), themed(func(t *ui.Theme) s.Attr {
 			face := s.Of(s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(t.Border.Mix(t.Text, 0.25)),

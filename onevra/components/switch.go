@@ -65,7 +65,8 @@ const (
 )
 
 // Switch creates a switch toggling on, with a label. The label is also
-// the accessible name.
+// the accessible name. Under a coarse pointer its row is at least TouchMin
+// high, unless Compact.
 //
 // A tap, Space or Enter toggles it, sliding the knob across, as does a
 // click beside the knob. Holding or dragging the knob lifts it as a glass
@@ -78,7 +79,14 @@ func Switch(on *ui.Signal[bool], label string, options ...SwitchOptions) ui.Elem
 	if len(options) > 0 {
 		o = options[0]
 	}
-	row := ui.Row().Style(themed(func(t *ui.Theme) s.Attr { return s.Gap(t.Space(2)) }))
+	row := ui.Row().Style(themed(func(t *ui.Theme) s.Attr {
+		if o.Compact {
+			return s.Gap(t.Space(2))
+		}
+		// The track keeps its size: MyGo's finger reach covers the rest of
+		// the row's height around it.
+		return s.Of(s.Gap(t.Space(2)), s.MinHeight(TouchMin()))
+	}))
 	row.Children(func() {
 		// SwitchBase toggles a copy, so that the click ending a drag can be
 		// settled on the side the knob was dragged to.

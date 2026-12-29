@@ -8,7 +8,8 @@ import (
 // ToggleButton creates a button that toggles on by click or focused Space.
 // OnChange reports user changes. The label is also the accessible name; for
 // custom content, pass an empty label and use Label and Children.
-// It uses one standard size, a quiet off face and an accent-filled on face.
+// It uses one standard size, at least TouchMin high under a coarse pointer, a
+// quiet off face and an accent-filled on face.
 func ToggleButton(on *ui.Signal[bool], label string) ui.Element {
 	b := ui.ToggleBase(on)
 	b.Style(themed(func(t *ui.Theme) s.Attr {
@@ -20,7 +21,7 @@ func ToggleButton(on *ui.Signal[bool], label string) ui.Element {
 				s.Hover(s.Background(s.Palette.AccentHover), s.BorderColor(s.Palette.AccentHover)),
 				s.Pressed(s.Background(s.Palette.AccentPressed), s.BorderColor(s.Palette.AccentPressed)))
 		}
-		return s.Of(s.Padding(t.Space(1.5), t.Space(3.5)), s.Radius(t.Radius), s.BorderWidth(1), face)
+		return s.Of(s.Padding(t.Space(1.5), t.Space(3.5)), s.Radius(t.Radius), s.BorderWidth(1), s.MinHeight(TouchMin()), face)
 	}))
 	if label != "" {
 		b.Label(label)

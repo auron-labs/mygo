@@ -92,7 +92,9 @@ touchscreens.
   scrolling never moves a control.
 - **Long press** opens a context menu; long menus scroll.
 - **Touch targets:** under a coarse pointer, interactive controls take at
-  least `components.TouchMin` (44 DIPs) around their glyphs.
+  least `components.TouchMin` (44 DIPs) around their glyphs: buttons and
+  toggle buttons are that high, and the rows of check boxes, radio buttons
+  and switches.
 - **Toasts** stay fanned out where the pointer cannot hover, keeping every
   toast's action and close button tappable.
 - **Text entry:** `TextBoxOptions`, `NumberInputOptions`, and chat's
@@ -124,7 +126,8 @@ Desktop-only on phones, or compact:
   generated sidebar app's 720-DIP icon rail and footer (update prompt, account
   card) stay on the desktop.
 - A switch toggles by tap; its knob's drag stays on the desktop, as do drag
-  resizing of split panes and table columns.
+  resizing of split panes and table columns. A `Compact` switch keeps its
+  dense row.
 - The number input's stepper buttons stay compact; scrub or the keyboard's
   arrows cover them by touch.
 - A segmented `Tabs` list takes `TabsOptions.Height` and `Inset` to fit a
