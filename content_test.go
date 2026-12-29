@@ -74,6 +74,28 @@ func TestContentReadyToShow(t *testing.T) {
 	}
 }
 
+// TestContentReadyToShowHiddenOnPhone checks that a hidden window showing
+// Content is ready to show without a frame where hidden windows draw none,
+// so that an app showing it from OnReadyToShow shows it.
+func TestContentReadyToShowHiddenOnPhone(t *testing.T) {
+	onMain(func() { drawsOnlyShown = true })
+	t.Cleanup(func() { onMain(func() { drawsOnlyShown = false }) })
+	var w *Window
+	// As an app does, in one turn of the main thread.
+	onMain(func() {
+		w = NewWindow(WindowOptions{Hidden: true, Content: ui.View(func() { ui.Text("x") })})
+		w.OnReadyToShow(w.Show)
+	})
+	t.Cleanup(w.Destroy)
+	onMain(func() {}) // what the window posted ran
+	if !w.IsVisible() {
+		t.Fatal("the window did not show")
+	}
+	if n := fakeWindow(w).FakeSurface().Frames(); n != 0 {
+		t.Fatalf("%d frames drawn before it showed", n)
+	}
+}
+
 // TestContentViewRunsAfterNewWindow checks that the view of native UI
 // first runs once NewWindow returned, so that the view can use the window
 // NewWindow returns (#1053). The window shows on the main loop's next
