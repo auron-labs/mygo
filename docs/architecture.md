@@ -1106,8 +1106,12 @@ serves StatusNotifierItem and dbusmenu over D-Bus itself.
   (`platform.MaterialSurface`).
 - Message boxes are task dialogs (comctl32 v6, activated from shell32's
   manifest for executables without one); their structs are packed and laid
-  out by hand. Notifications are notification-area balloons, which Windows
-  10+ shows as toasts.
+  out by hand. If the task dialog is unavailable, a plain MessageBox only
+  handles a single OK dialog; custom actions, non-zero defaults or cancel
+  buttons, destructive choices and checkboxes return `ErrUnsupported`
+  without showing a box rather than mapping them to generic buttons.
+  Notifications are notification-area balloons, which Windows 10+ shows as
+  toasts.
 
 ### Browsers (`internal/web`)
 
