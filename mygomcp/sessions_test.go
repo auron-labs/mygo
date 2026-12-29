@@ -51,7 +51,7 @@ func TestFixtureLimits(t *testing.T) {
 	}
 	base.Scale = 0
 	got, err := validateFixtures([]Fixture{base})
-	if err != nil || got[0].Scale != 1 || base.Scale != 0 {
+	if err != nil || got[0].geometry.scale != 1 || base.Scale != 0 {
 		t.Fatal("default scale or immutable input failed")
 	}
 	ctx, cancel := context.WithCancel(t.Context())

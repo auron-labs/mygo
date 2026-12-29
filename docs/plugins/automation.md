@@ -92,6 +92,66 @@ adb forward tcp:9000 localabstract:app
 
 A device on a cable takes a port, `MYGO_AUTOMATION=tcp::9000` through `devicectl device process launch --environment-variables`, at the address of its tunnel (`devicectl device info details`), which `mygo-automation open --socket 'tcp:[<address>]:9000'` reaches, as it does `tcp:localhost:9000` through `adb forward`. Anyone on the phone's networks can reach that port, so use it where you trust them. Input events take `"touch": true` to act as a finger's.
 
+## Flows
+
+A flow is a user's journey through the app, written once as a Go test with
+package `apptest/flow`, that keeps a screenshot of each step for a person to
+look through:
+
+```go
+func TestSignInFlow(t *testing.T) {
+	f := flow.Start(t, flow.Options{}) // an iPhone 17 unless it says otherwise
+	f.Type("Email", "ada@example.com")
+	f.Tap("Sign in")
+	f.WaitText("Welcome, Ada")
+	f.Screenshot("signed in")
+}
+```
+
+The app takes part with a file built only for flows:
+
+```go
+//go:build flow
+
+package main
+
+import (
+	"github.com/auron-labs/mygo/apptest/flow"
+	_ "github.com/auron-labs/mygo/plugins/automation"
+)
+
+func init() { flow.Install() }
+```
+
+`go test` builds the app with that file and runs it headless as the phone,
+needing no display: its screen, safe area and text scale come from package
+`devices`, the keyboard comes up as text takes it, fingers touch, and
+`devices/formfactor`'s `Phone` answers true, which the app checks in place of
+`runtime.GOOS` for its phone layout to show. Steps find elements by their
+labels and wait for them; `Tap` fails on one that the system's bars or the
+keyboard cover. The screenshots and a contact sheet of them land in
+`flow-results/<device>/index.html`.
+
+Headless draws the Go view alone. The system's navigation bar, tab bar and
+keyboard are the Swift and Kotlin hosts', so `flow.Options.States` leaves their
+room without drawing them, and nothing of the host runs: a page pushed, a tab
+chosen or a window that never shows on a phone can behave otherwise there.
+
+The same test drives the app on a simulator or a device. Build it with the
+flow tag, launch it listening as [above](#on-phones), and name the socket:
+
+```sh
+GOFLAGS=-tags=flow mygo build -debug -platform android
+adb install -r build/android/*.apk   # or dist/android, as the config's "out" says
+adb shell "am start -n com.example.app/dev.mygo.MyGoActivity --es mygo.env 'MYGO_AUTOMATION=@app'"
+adb forward tcp:9000 localabstract:app
+MYGO_FLOW_ATTACH=tcp:localhost:9000 MYGO_FLOW_SCREEN=adb go test -count=1 -run Flow .
+```
+
+`MYGO_FLOW_SCREEN=adb` or `simctl` takes the system's screenshot, with its bars
+and keyboard, which the app's own capture lacks. `MYGO_FLOW_DEVICE` names the
+device to stand in for headless, or to file an attached run under.
+
 ## The protocol
 
 A client connects to the socket and writes requests, one JSON object per

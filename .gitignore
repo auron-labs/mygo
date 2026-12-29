@@ -16,3 +16,4 @@ benchmarks/dashboard/*/target
 # What Zig 0.16 fetches into the packages of native libraries.
 zig-pkg/
 .zig-cache/
+/examples/framework-native/flow-results/

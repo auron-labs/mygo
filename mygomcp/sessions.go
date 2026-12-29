@@ -2,6 +2,7 @@
 package mygomcp
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/auron-labs/mygo/devices"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -31,8 +33,15 @@ const (
 type Fixture struct {
 	Name          string
 	Width, Height int
-	Scale         float32 // Zero defaults to 1.
-	Factory       func() (view func(), cleanup func(), err error)
+	Scale         float32 // Zero defaults to 1, or to the Device's.
+	// Device names a phone of package devices in place of Width and Height:
+	// the fixture takes its screen, with States covering it, its insets,
+	// reserved regions, scale and text scale, and a finger for its pointer
+	// (Preferences). It does not tell the view it is on a phone: Factory
+	// builds the view a phone shows.
+	Device  string
+	States  []devices.State
+	Factory func() (view func(), cleanup func(), err error)
 }
 
 type screenshot struct {
@@ -52,12 +61,15 @@ func (x *session) advance(d time.Duration) {
 type session struct {
 	id       string
 	fixture  Fixture
-	tester   *ui.Tester
-	elapsed  time.Duration // simulated time asked for with advance; the frames that input runs are not counted
-	cleanup  func()
-	failed   error
-	shot     *screenshot
-	sequence uint64
+	geometry geometry
+	// textScale is the user's, 0 for the usual.
+	textScale float32
+	tester    *ui.Tester
+	elapsed   time.Duration // simulated time asked for with advance; the frames that input runs are not counted
+	cleanup   func()
+	failed    error
+	shot      *screenshot
+	sequence  uint64
 }
 
 type command struct {
@@ -80,49 +92,63 @@ type service struct {
 	done     chan struct{}
 }
 
-func validateFixtures(fixtures []Fixture) ([]Fixture, error) {
+// validateFixtures validates the fixtures and returns a session for each, with
+// its geometry.
+func validateFixtures(fixtures []Fixture) ([]*session, error) {
 	if len(fixtures) == 0 || len(fixtures) > maxSessions {
 		return nil, errors.New("register between 1 and 16 fixtures")
 	}
-	copyFixtures := append([]Fixture(nil), fixtures...)
+	var sessions []*session
 	total := 0.0
-	for i := range copyFixtures {
-		f := &copyFixtures[i]
-		if f.Scale == 0 {
-			f.Scale = 1
-		}
+	for i, f := range fixtures {
 		if f.Factory == nil || f.Name == "" || !utf8.ValidString(f.Name) || len(f.Name) > 256 {
 			return nil, fmt.Errorf("fixture %d: valid name and factory required", i)
 		}
-		pixels, err := fixturePixels(f.Width, f.Height, f.Scale)
+		x := &session{fixture: f}
+		switch {
+		case f.Device == "" && len(f.States) > 0:
+			return nil, fmt.Errorf("fixture %d: states need a device", i)
+		case f.Device == "":
+			x.geometry = geometry{width: float32(f.Width), height: float32(f.Height), scale: cmp.Or(f.Scale, 1)}
+		case f.Width != 0 || f.Height != 0:
+			return nil, fmt.Errorf("fixture %d: a device gives its own width and height", i)
+		default:
+			g, p, err := deviceGeometry(f.Device, f.States, f.Scale)
+			if err != nil {
+				return nil, fmt.Errorf("fixture %d: %w", i, err)
+			}
+			x.geometry, x.textScale = g, p.TextScale
+		}
+		pixels, err := fixturePixels(x.geometry.width, x.geometry.height, x.geometry.scale)
 		if err != nil {
 			return nil, fmt.Errorf("fixture %d: %w", i, err)
 		}
 		total += pixels
+		sessions = append(sessions, x)
 	}
 	if total > maxTotalPixels {
 		return nil, errors.New("total fixture pixel allocation exceeds limits")
 	}
-	return copyFixtures, nil
+	return sessions, nil
 }
 
 // fixturePixels validates a geometry and returns the pixels it allocates.
-func fixturePixels(width, height int, scale32 float32) (float64, error) {
-	scale := float64(scale32)
+func fixturePixels(width32, height32, scale32 float32) (float64, error) {
+	width, height, scale := float64(width32), float64(height32), float64(scale32)
 	if width <= 0 || height <= 0 || width > maxDimension || height > maxDimension || !finite(scale) || scale <= 0 || scale > 4 {
 		return 0, errors.New("invalid dimensions or scale")
 	}
-	w, h := math.Ceil(float64(width)*scale), math.Ceil(float64(height)*scale)
+	w, h := math.Ceil(width*scale), math.Ceil(height*scale)
 	// NewTester renders at scale 1 before SetScale; budget both geometries.
-	pixels := math.Max(w*h, float64(width)*float64(height))
-	if float64(width)*scale < 1 || float64(height)*scale < 1 || w > maxDimension || h > maxDimension || pixels > maxPixels {
+	pixels := math.Max(w*h, width*height)
+	if width*scale < 1 || height*scale < 1 || w > maxDimension || h > maxDimension || pixels > maxPixels {
 		return 0, errors.New("pixel allocation exceeds limits")
 	}
 	return pixels, nil
 }
 
 func newService(ctx context.Context, fixtures []Fixture) (*service, error) {
-	fixtures, err := validateFixtures(fixtures)
+	sessions, err := validateFixtures(fixtures)
 	if err != nil {
 		return nil, fmt.Errorf("start worker: %w", err)
 	}
@@ -131,8 +157,8 @@ func newService(ctx context.Context, fixtures []Fixture) (*service, error) {
 	}
 	run := rand.Text()
 	s := &service{byID: make(map[string]*session), queue: make(chan command, queueSize), stop: ctx.Done(), done: make(chan struct{})}
-	for i, f := range fixtures {
-		x := &session{id: fmt.Sprintf("%s-%d", run, i), fixture: f}
+	for i, x := range sessions {
+		x.id = fmt.Sprintf("%s-%d", run, i)
 		s.sessions = append(s.sessions, x)
 		s.byID[x.id] = x
 	}
@@ -179,8 +205,12 @@ func (s *service) work(ready chan<- struct{}) {
 			if view == nil {
 				return nil, errors.New("fixture returned a nil view")
 			}
-			x.tester = ui.NewTesterWith(view, float32(x.fixture.Width), float32(x.fixture.Height), ui.TesterOptions{Now: simulatedEpoch})
-			x.tester.SetScale(x.fixture.Scale)
+			x.tester = ui.NewTesterWith(view, x.geometry.width, x.geometry.height, ui.TesterOptions{Now: simulatedEpoch, Preferences: preferences(x.geometry, x.textScale)})
+			if x.geometry.device != "" {
+				x.geometry.apply(x.tester)
+			} else {
+				x.tester.SetScale(x.geometry.scale)
+			}
 			x.tester.SetFocused(true)
 			return struct{}{}, nil
 		})

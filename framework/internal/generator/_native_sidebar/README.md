@@ -63,6 +63,29 @@ the app quits. Replace `sampleImport` with your own work.
 `pdfreport/` writes report PDFs with text, tables, simple line charts and a page
 header and footer, since a native window cannot be exported to PDF. It is pure Go.
 
+## Flows: when a feature is done
+
+A feature is done when a flow walks through it and passes. A flow is a Go test
+that runs the app headless as a phone (an iPhone 17 unless told otherwise) and
+drives it as a finger would, by the labels a person reads. `flow_test.go` has
+one for the preferences; `go test ./...` runs them, and
+
+```sh
+go test -count=1 -run Flow .
+```
+
+runs them alone and writes the contact sheet again. Each `Screenshot` lands in
+`flow-results/<device>/index.html`: look through it before a release.
+`MYGO_FLOW_DEVICE="Pixel 9"` runs the flows as another phone. `flows.go`, built
+only with the `flow` tag, is what they drive the app through; releases have none
+of it.
+
+A headless flow draws the app's view alone: the system's bars and keyboard
+leave their room without being drawn, and no Swift or Kotlin code runs. Run the
+same flows on a simulator or a device to see the real thing, as
+[the automation guide](https://github.com/auron-labs/mygo/blob/main/docs/plugins/automation.md#flows)
+shows.
+
 ## Inspect and interact through MCP
 
 Start the headless UI harness instead of a desktop window:
@@ -75,10 +98,12 @@ Connect an MCP client using Streamable HTTP to `http://127.0.0.1:8080/mcp`.
 Ask it to list sessions, inspect the view, click **Go to Settings**, toggle
 **Toggle compact spacing** and capture a screenshot. The harness reuses the application's view and Onevra
 theme with fresh in-memory state. It never loads or saves your preferences.
+A second fixture shows the screen as on an iPhone 17, under its safe area, and
+`mygo_set_viewport` gives either any phone of `mygo_devices`.
 Stop it with Ctrl+C; restart it to reset the fixture.
 
 The listener requires an explicit loopback IP and port. It has no authentication;
-keep it local and use test state and services when extending `nativeFixture` in
+keep it local and use test state and services when extending `newFixtureView` in
 `mcp.go`. Headless fixtures cannot control a running desktop window, OS dialogs,
 or webviews. See the [MyGo MCP agent guide](https://github.com/auron-labs/mygo/blob/main/mygomcp/docs/AGENT_GUIDE.md)
 for tool inputs and observation rules.

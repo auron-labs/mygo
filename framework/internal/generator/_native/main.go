@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"runtime"
 	"time"
 
 	"github.com/auron-labs/mygo/framework/database"
@@ -27,6 +26,7 @@ import (
 	"mygo-framework/locales"
 
 	"github.com/auron-labs/mygo"
+	"github.com/auron-labs/mygo/devices/formfactor"
 	mygomcp "github.com/auron-labs/mygo/mygomcp"
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/shells/plain"
@@ -255,7 +255,7 @@ func start() error {
 	flag.Parse()
 	if *mcpAddress != "" {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-		err := mygomcp.Run(ctx, *mcpAddress, []mygomcp.Fixture{nativeFixture()})
+		err := mygomcp.Run(ctx, *mcpAddress, []mygomcp.Fixture{nativeFixture(), phoneFixture()})
 		stop()
 		if err != nil {
 			return fmt.Errorf("serve MCP: %w", err)
@@ -326,7 +326,7 @@ func run(dataDir string) (err error) {
 	defer func() { err = errors.Join(err, shutdown(context.Background())) }()
 	s := (&screen{
 		prefs: cell, saver: saver, jobs: jobManager, work: sampleImport, dataDir: dataDir, logDir: logDir,
-		db: db, onPhone: runtime.GOOS == "ios" || runtime.GOOS == "android",
+		db: db, onPhone: formfactor.Phone(),
 	}).init()
 	lifecycleHelper, err := s.newLifecycleHelper(shutdown)
 	if err != nil {

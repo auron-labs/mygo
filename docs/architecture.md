@@ -6837,7 +6837,8 @@ Native library and shader generation commands are listed in [AGENTS.md](../AGENT
 | suite | command | covers |
 |---|---|---|
 | core | `go test .` | lifecycle, quit, documents, IPC, channels, events, Eval, protocol, frontend URLs and serving, menus, trust, single instance, dev ready signal (fake backend); `go test -run '^$' -bench .` measures the Go side of IPC and custom schemes |
-| app tests | `go test ./apptest` | `apptest`, which runs an app's own tests on the fake backend, through a tiny mail app: dialogs answered in order and canceled without an answer, with their windows; notifications in order, clicked, their actions tapped; the badge; URLs opened; windows created; `Reset`; `Install` running `App.Run` headlessly with 60 Hz frames driven over `plugins/automation` |
+| app tests | `go test ./apptest` | `apptest`, which runs an app's own tests on the fake backend, through a tiny mail app: dialogs answered in order and canceled without an answer, with their windows; notifications in order, clicked, their actions tapped; the badge; URLs opened; windows created; `Reset`; `Install` running `App.Run` headlessly with 60 Hz frames driven over `plugins/automation`; and `apptest/flow`, a flow through an app built and run as a phone: its safe area, the keyboard over text input, a tap on what is out of view, the contact sheet |
+| phones headless | `go test ./devices/... ./mygomcp/...` | the MCP server's tools and fixtures, device profiles named by fixtures and `mygo_set_viewport` |
 | generator | `go test ./internal/tsgen` | TS output, json/v2 rules, source lookup; type-checks the output with `tsc` when `bun install` was run |
 | CLI | `go test ./cmd/mygo` | config, Info.plist, icons, universal binaries, template, dev launch/ready/stop (the test binary plays the app), watcher and `go list` inputs, the console's output (replayed as a terminal shows it), resources (platform directories, universal pairs, exclusions, staging, conflicts, dev placement; builds for every OS), frontend embedding (compiles an app with the overlay), `.DS_Store` against a dmgbuild golden file, a real DMG (`hdiutil`); builds and tools are skipped with `-short` |
 | runtime | `bun run test` | the injected runtime, `mygo-runtime` and the plugins' packages (against a fake Go side on the real runtime, `plugins/fake-go.ts`) |
@@ -6877,6 +6878,14 @@ through the fake's `OnOpenDialog`, `OnSaveDialog` and `OnMessageBox`, and
 finds a dialog's `*Window` by the order in which the fake made native
 windows and `App.OnWindowCreated` reported them, as one function
 (`newWindow`) does both.
+
+`apptest/flow` has the fake stand in for a phone (`fake.Backend.SetPhone`:
+windows of the screen's size under its insets, the keyboard's while content
+has text input), `ui` follow fingers (`ui.EmulateTouch`) and
+`devices/formfactor` answer as on the phone. The profiles (`devices`) are data:
+`devices/capture` runs an app on a simulator or emulator that logs what its
+host gives it, and writes the table. The fake draws no system bars and runs no
+host, so what only a host does is seen on a simulator or device alone.
 
 Linux GUI tests run in a container, since no cgo means the test binary
 cross-compiles:
