@@ -756,6 +756,17 @@ func TestThemeChangedInBackground(t *testing.T) {
 	}
 }
 
+// A phone's pointer is a finger, which touch-first layouts size their
+// targets for and which cannot hover.
+func TestPreferencesPointerIsAFinger(t *testing.T) {
+	b, _ := startBackend(t)
+	var p platform.Preferences
+	onMain(b, func() { p = b.Theme().Preferences() })
+	if p.Pointer != platform.PointerCoarse || p.AnyPointer != platform.PointerCoarse || !p.NoHover || !p.NoAnyHover {
+		t.Fatalf("pointer %v, any %v, no hover %v, none %v", p.Pointer, p.AnyPointer, p.NoHover, p.NoAnyHover)
+	}
+}
+
 // Frame requests made in the background, such as after a memory warning, do
 // not wake the host's display loop until the app returns to the foreground.
 func TestRequestFrameDeferredInBackground(t *testing.T) {
