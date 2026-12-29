@@ -173,6 +173,81 @@ func TestTransientCanvas(t *testing.T) {
 	runtime.KeepAlive(kept)
 }
 
+// Once the window is idle, a frame shows the canvases as they were drawn:
+// their scenes draw what they held only in the frame that painted them,
+// as when a canvas copies another and paints part of itself anew. A
+// transient canvas's texture goes, a live canvas's stays.
+func TestIdleTrimKeepsCanvases(t *testing.T) {
+	o, err := NewOffscreen()
+	if err != nil {
+		t.Skip("no Vulkan:", err)
+	}
+	t.Cleanup(o.Release)
+	const w, h = 64, 16
+	white := scene.Color{R: 255, G: 255, B: 255, A: 255}
+	square := func(x float32) scene.Op {
+		return scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: x, Y: 4, W: 8, H: 8}, Color: white}
+	}
+	show := func(c *scene.Image) scene.Op {
+		return scene.Op{Kind: scene.OpImage, Rect: scene.Rect{W: w, H: h}, Image: c, Src: scene.Rect{W: w, H: h}}
+	}
+	a, b := scene.NewCanvas(w, h), scene.NewCanvas(w, h)
+	frame := &scene.Scene{Width: w, Height: h, Clear: scene.Color{A: 255}}
+	draw := func(c *scene.Image, ops ...scene.Op) []byte {
+		frame.Canvases = nil
+		if c != nil {
+			c.Scene.Ops = ops
+			c.Changed()
+			frame.Canvases = []*scene.Image{c}
+			frame.Ops = []scene.Op{show(c)}
+		}
+		return render(t, o, frame)
+	}
+	lit := func(pix []byte) (s string) {
+		for i := range 4 {
+			if pix[(8*w+8+16*i)*4] > 128 {
+				s += "#"
+			} else {
+				s += "."
+			}
+		}
+		return s
+	}
+	idle := func(step string) {
+		before := lit(draw(nil))
+		o.r.Idle()
+		after := lit(draw(nil))
+		if before != after {
+			t.Errorf("%s: the canvas lost what it showed: %s, then %s", step, before, after)
+		}
+	}
+	draw(a, square(4))
+	idle("full paint")
+	draw(b, show(a), square(20))
+	idle("one partial paint")
+	draw(a, square(4))
+	draw(b, show(a), square(20))
+	draw(a, show(b), square(36))
+	idle("two partial paints")
+
+	layer, kept := scene.NewCanvas(16, 16), scene.NewCanvas(16, 16)
+	layer.Transient = true
+	s := &scene.Scene{Width: 16, Height: 16, Canvases: []*scene.Image{layer, kept}}
+	render(t, o, s)
+	if o.r.canvases[layer.ID()] == nil || o.r.canvases[kept.ID()] == nil {
+		t.Fatal("the frame made no textures for the canvases")
+	}
+	o.r.Idle()
+	if o.r.canvases[layer.ID()] != nil {
+		t.Error("an idle trim kept a transient canvas's texture")
+	}
+	if o.r.canvases[kept.ID()] == nil {
+		t.Error("an idle trim freed a live canvas's texture")
+	}
+	runtime.KeepAlive(layer)
+	runtime.KeepAlive(kept)
+}
+
 // TestDrawsVideoAsTheCPURenderer draws frames of video in NV12 from their
 // planes, which the shader converts as the CPU renderer does.
 func TestDrawsVideoAsTheCPURenderer(t *testing.T) {

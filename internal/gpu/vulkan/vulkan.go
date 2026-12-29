@@ -1442,9 +1442,14 @@ func (r *Renderer) sweep() {
 	}
 }
 
-// releaseImages frees what the frames use, but the device's: the next
-// frame makes it again, uploading the atlases whole. Nothing is in flight.
-func (r *Renderer) releaseImages() {
+// releaseImages frees what the frames use, but the device's: everything
+// when all, or once the window is idle all but the textures of live
+// canvases that are not Transient. Nothing can make those again, as a
+// canvas's scene draws what it held only in the frame that painted it,
+// while the atlases hold its glyphs and masks where they were and the
+// canvases it shows hold what they did. The next frame makes the rest
+// again, uploading the atlases whole. Nothing is in flight.
+func (r *Renderer) releaseImages(all bool) {
 	r.destroyImage(r.mask.im)
 	r.destroyImage(r.color.im)
 	r.mask, r.color = atlasImage{}, atlasImage{}
@@ -1454,8 +1459,11 @@ func (r *Renderer) releaseImages() {
 		delete(r.images, key)
 	}
 	for key, t := range r.canvases {
-		r.destroyImage(t.im)
 		t.b.Release()
+		if c := t.canvas.Value(); !all && c != nil && !c.Transient {
+			continue
+		}
+		r.destroyImage(t.im)
 		delete(r.canvases, key)
 	}
 	for id, v := range r.videos {
@@ -1494,9 +1502,11 @@ func (r *Renderer) releaseImages() {
 }
 
 // Idle gives back what drawing frames took, once frames stopped for a
-// while: the images of the atlases, images and canvases, the host buffers,
-// and the window's spare buffers. The next frame makes them again, and
-// draws whole. Windows' renderers call it themselves (SetPost).
+// while: the images of the atlases and images, the textures of transient
+// and collected canvases, the host buffers, and the window's spare
+// buffers. The textures of live canvases stay, as nothing can make them
+// again (releaseImages). The next frame makes the rest again, and draws
+// whole. Windows' renderers call it themselves (SetPost).
 func (r *Renderer) Idle() {
 	if r.released {
 		return
@@ -1505,7 +1515,7 @@ func (r *Renderer) Idle() {
 	if r.out != nil {
 		r.out.trim()
 	}
-	r.releaseImages()
+	r.releaseImages(false)
 	r.ages.Reset()
 	r.diff.Release()
 	trimHeapIdle()
@@ -1526,7 +1536,7 @@ func (r *Renderer) Release() {
 		r.out.release()
 		r.out = nil
 	}
-	r.releaseImages()
+	r.releaseImages(true)
 	r.destroyImage(r.empty)
 	r.empty = nil
 	for i := range r.formats {

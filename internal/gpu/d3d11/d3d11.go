@@ -1279,7 +1279,6 @@ func (r *Renderer) drawCanvas(c *scene.Image) error {
 	t := r.canvases[c.ID()]
 	if t == nil {
 		t = &canvasTexture{canvas: weak.Make(c)}
-		t.b.Classes, t.b.NoClasses = r.b.Classes, r.b.NoClasses
 		r.canvases[c.ID()] = t
 	}
 	t.lastFrame = r.frame // drawn or shown: the sweep keeps a transient canvas's texture
@@ -1318,6 +1317,7 @@ func (r *Renderer) drawCanvas(c *scene.Image) error {
 			return err
 		}
 	}
+	t.b.Classes, t.b.NoClasses = r.b.Classes, r.b.NoClasses
 	if err := r.drawScene(cs, &t.b, t.rtv); err != nil {
 		return err
 	}
@@ -2272,13 +2272,16 @@ const sweepEvery = 120
 
 // TrimIdle gives back what drawing frames took, once the window drew
 // nothing for a while (ui's idle pass, as Metal's and Vulkan's renderers
-// trim themselves): the textures of images, canvases, glyph atlases and
-// blurs, the instance buffer, and what the frame builder and the damage
-// tracking keep, as large as the largest frame drawn. The next frame makes
-// what it draws with again, and draws whole. Once every window on the
-// device is idle, the driver frees what it keeps for drawing too
-// (IDXGIDevice3::Trim). It runs on the main thread, like Render and
-// Release.
+// trim themselves): the textures of images, transient and collected
+// canvases, glyph atlases and blurs, the instance buffer, and what the
+// frame builder and the damage tracking keep, as large as the largest
+// frame drawn. The textures of live canvases stay: nothing can make them
+// again, as a canvas's scene draws what it held only in the frame that
+// painted it, while the atlases hold its glyphs and masks where they were
+// and the canvases it shows hold what they did. The next frame makes what
+// it draws with again, and draws whole. Once every window on the device is
+// idle, the driver frees what it keeps for drawing too (IDXGIDevice3::Trim).
+// It runs on the main thread, like Render and Release.
 func (r *Renderer) TrimIdle() {
 	if r.dev == nil || r.idle {
 		return
@@ -2288,6 +2291,10 @@ func (r *Renderer) TrimIdle() {
 		delete(r.images, id)
 	}
 	for id, t := range r.canvases {
+		if c := t.canvas.Value(); c != nil && !c.Transient {
+			t.b.Release()
+			continue
+		}
 		freeCanvas(t)
 		delete(r.canvases, id)
 	}

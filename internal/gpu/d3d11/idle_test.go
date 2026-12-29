@@ -12,18 +12,20 @@ import (
 )
 
 // TestTrimIdle checks that an idle renderer gives back the textures of
-// its images, canvases, atlases and blurs, its instance buffer and what
-// its builder keeps (#3329), and that the next frame makes them again and
-// draws as the CPU renderer does, the canvases the scene only shows too.
+// its images, transient and collected canvases, atlases and blurs, its
+// instance buffer and what its builder keeps (#3329), while keeping the
+// textures of live canvases, and that the next frame draws as the CPU
+// renderer does, the canvases the scene only shows too.
 func TestTrimIdle(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	for _, tc := range []struct {
-		name  string
-		scene *scene.Scene
+		name     string
+		scene    *scene.Scene
+		canvases int
 	}{
-		{"scene", gputest.Scene()},
-		{"canvas", gputest.CanvasScene()},
+		{"scene", gputest.Scene(), 0},
+		{"canvas", gputest.CanvasScene(), 3},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := tc.scene
@@ -44,9 +46,14 @@ func TestTrimIdle(t *testing.T) {
 			// The next frames only show the canvases drawn.
 			s.Canvases = nil
 			r.TrimIdle()
-			if len(r.images) != 0 || len(r.canvases) != 0 || r.mask.tex != 0 || r.color.tex != 0 || r.instBuf != 0 || r.instCap != 0 || len(r.b.Instances) != 0 {
-				t.Errorf("idle renderer kept %d images, %d canvases, atlases %#x %#x, instance buffer %#x of %d, %d instances built",
-					len(r.images), len(r.canvases), r.mask.tex, r.color.tex, r.instBuf, r.instCap, len(r.b.Instances))
+			if len(r.images) != 0 || len(r.canvases) != tc.canvases || r.mask.tex != 0 || r.color.tex != 0 || r.instBuf != 0 || r.instCap != 0 || len(r.b.Instances) != 0 {
+				t.Errorf("idle renderer kept %d images, %d canvases (want %d), atlases %#x %#x, instance buffer %#x of %d, %d instances built",
+					len(r.images), len(r.canvases), tc.canvases, r.mask.tex, r.color.tex, r.instBuf, r.instCap, len(r.b.Instances))
+			}
+			for _, ct := range r.canvases {
+				if ct.tex == 0 || ct.srv == 0 || ct.rtv == 0 {
+					t.Error("idle renderer kept a live canvas without its texture and views")
+				}
 			}
 			if !r.idle || r.dev.idle != 1 {
 				t.Errorf("idle = %v, the device counts %d idle renderers; want true, 1", r.idle, r.dev.idle)
