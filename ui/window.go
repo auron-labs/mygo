@@ -1072,7 +1072,7 @@ func (h *windowHost) capture() (int, int, []byte) {
 	var img raster.Image
 	img.Resize(s.Width, s.Height)
 	raster.Render(&img, s)
-	return img.W, img.H, img.RGBA()
+	return img.W, img.H, img.TakeRGBA()
 }
 
 // detach lets go of everything once the window closed.

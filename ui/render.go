@@ -67,5 +67,5 @@ func rasterize(s *scene.Scene) *image.RGBA {
 	var img raster.Image
 	img.Resize(s.Width, s.Height)
 	raster.Render(&img, s)
-	return &image.RGBA{Pix: img.RGBA(), Stride: 4 * img.W, Rect: image.Rect(0, 0, img.W, img.H)}
+	return &image.RGBA{Pix: img.TakeRGBA(), Stride: 4 * img.W, Rect: image.Rect(0, 0, img.W, img.H)}
 }

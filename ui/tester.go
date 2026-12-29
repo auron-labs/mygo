@@ -1353,7 +1353,7 @@ func (t *Tester) Image() *image.RGBA {
 	var img raster.Image
 	img.Resize(s.Width, s.Height)
 	raster.Render(&img, s)
-	out := &image.RGBA{Pix: img.RGBA(), Stride: 4 * img.W, Rect: image.Rect(0, 0, img.W, img.H)}
+	out := &image.RGBA{Pix: img.TakeRGBA(), Stride: 4 * img.W, Rect: image.Rect(0, 0, img.W, img.H)}
 	t.drawPages(out, s)
 	return out
 }

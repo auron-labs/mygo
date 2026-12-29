@@ -78,7 +78,7 @@ func (r *renderer) scaledImage(op *scene.Op, opacity, sx, sy float32, x0, y0, x1
 	// When a source row spans at least two device rows, the horizontal
 	// pass is reusable. Bound the extra scratch and keep short damage
 	// and downscaling on the single-pass path.
-	if sy >= -0.5 && sy <= 0.5 && n <= 4096 && y1-y0 >= 24 {
+	if !texelsAssembly && sy >= -0.5 && sy <= 0.5 && n <= 4096 && y1-y0 >= 24 {
 		r.scaledImageReuseRows(op, opacity, sy, cols, minY, maxY, x0, y0, y1)
 		return true
 	}
@@ -90,33 +90,60 @@ func (r *renderer) scaledImage(op *scene.Op, opacity, sx, sy float32, x0, y0, x1
 		row := r.dst.Pix[y*r.dst.Stride+4*x0:][:4*n]
 		cy := imageEdge(dst.Y, dst.Y+dst.H, py)
 		cl, ch := r.clipSolid(y)
-		for i, col := range cols {
-			cov := opacity * (col.coverage * cy)
+		// Only the first and last columns may lie on the image's edge, and
+		// a clip covers whole the pixels from cl to ch.
+		lo, hi := min(max(cl-x0, 0), n), min(max(ch-x0, 0), n)
+		for lo < hi && cols[lo].coverage != 1 {
+			lo++
+		}
+		for lo < hi && cols[hi-1].coverage != 1 {
+			hi--
+		}
+		for i := 0; i < n; i++ {
+			if i == lo && lo < hi {
+				blendTexels(row[4*lo:4*hi], top, bottom, cols[lo:hi], wy, opacity*cy)
+				i = hi - 1
+				continue
+			}
+			cov := opacity * (cols[i].coverage * cy)
 			if x := x0 + i; x < cl || x >= ch {
 				cov *= r.clipCoverage(x, y)
 			}
-			if cov <= 0 {
-				continue
-			}
-			a, b := (*[4]byte)(top[col.left:]), (*[4]byte)(top[col.right:])
-			c, d := (*[4]byte)(bottom[col.left:]), (*[4]byte)(bottom[col.right:])
-			wx, ix, iy := col.weight, 1-col.weight, 1-wy
-			color := [4]float32{
-				scaleChannel(a[0], b[0], c[0], d[0], wx, ix, wy, iy),
-				scaleChannel(a[1], b[1], c[1], d[1], wx, ix, wy, iy),
-				scaleChannel(a[2], b[2], c[2], d[2], wx, ix, wy, iy),
-				scaleChannel(a[3], b[3], c[3], d[3], wx, ix, wy, iy),
-			}
-			p := row[4*i:][:4]
-			// Rounded 8-bit alpha is not enough to skip compositing.
-			if color[3]*cov == 1 {
-				p[0], p[1], p[2], p[3] = to8(color[2]*cov), to8(color[1]*cov), to8(color[0]*cov), 255
-			} else {
-				blend(p, color, cov)
-			}
+			blendTexelsGo(row[4*i:], top, bottom, cols[i:i+1], wy, cov)
 		}
 	}
 	return true
+}
+
+// blendTexelsGo draws a pixel of dst for each of cols, sampled wy of the way
+// from the row of texels top to bottom, with coverage cov. Columns lie within
+// the rows.
+func blendTexelsGo(dst, top, bottom []byte, cols []imageColumn, wy, cov float32) {
+	if cov <= 0 {
+		return
+	}
+	iy := 1 - wy
+	for i, col := range cols {
+		a, b := (*[4]byte)(top[col.left:]), (*[4]byte)(top[col.right:])
+		c, d := (*[4]byte)(bottom[col.left:]), (*[4]byte)(bottom[col.right:])
+		if a[3]|b[3]|c[3]|d[3] == 0 {
+			continue
+		}
+		wx, ix := col.weight, 1-col.weight
+		color := [4]float32{
+			scaleChannel(a[0], b[0], c[0], d[0], wx, ix, wy, iy),
+			scaleChannel(a[1], b[1], c[1], d[1], wx, ix, wy, iy),
+			scaleChannel(a[2], b[2], c[2], d[2], wx, ix, wy, iy),
+			scaleChannel(a[3], b[3], c[3], d[3], wx, ix, wy, iy),
+		}
+		p := dst[4*i:][:4]
+		// Rounded 8-bit alpha is not enough to skip compositing.
+		if color[3]*cov == 1 {
+			p[0], p[1], p[2], p[3] = to8(color[2]*cov), to8(color[1]*cov), to8(color[0]*cov), 255
+		} else {
+			blend(p, color, cov)
+		}
+	}
 }
 
 func scaleChannel(a, b, c, d byte, wx, ix, wy, iy float32) float32 {

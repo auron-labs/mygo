@@ -6022,7 +6022,10 @@ closed window is retained.
   `internal/raster` draws the same scene with the same formulas on the CPU,
   solid spans inside shapes and only the edges of shadows computed, and
   blends ordinary opaque mask glyphs in integers, retaining the general
-  path for gradients, corrected/subpixel text and rounded clip edges. It
+  path for gradients, corrected/subpixel text and rounded clip edges.
+  Scaled images are sampled four channels at once on amd64
+  (`texels_amd64.s`), with the float32 operations of the Go code in the
+  same order, so that every platform draws the same bytes. It
   redraws only what differs from the last scene (`raster.Renderer`, with
   `scene.Differ`, which compares the operations of two scenes from both
   ends), with the effects reading their backdrops that meets and those

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"image"
+	"math/rand/v2"
 	"testing"
 
 	"github.com/auron-labs/mygo/internal/scene"
@@ -107,7 +108,7 @@ func TestScaledImagePreservesRounding(t *testing.T) {
 			r := renderer{dst: dst, area: image.Rect(0, 0, w, h)}
 			r.updateBounds()
 			r.image(&op)
-			if r.imageScale == nil || len(r.imageScale.rows[0]) == 0 {
+			if !texelsAssembly && (r.imageScale == nil || len(r.imageScale.rows[0]) == 0) {
 				t.Fatal("image did not take row-cache path")
 			}
 			if got := dst.Pix[32*dst.Stride+4*tc.x+2]; int(got) != tc.want {
@@ -154,6 +155,59 @@ func TestScaledImageScratchFollowsCurrentSource(t *testing.T) {
 		Render(want, &scene.Scene{Width: w, Height: h, Ops: []scene.Op{original}})
 		if !bytes.Equal(r.Image.Pix, want.Pix) {
 			t.Fatalf("pass %d reused stale horizontal samples", pass)
+		}
+	}
+}
+
+// Assembly draws the bytes that the Go code draws, whatever the texels, the
+// weights and the coverage.
+func TestBlendTexelsMatchesGo(t *testing.T) {
+	if !texelsAssembly {
+		t.Skip("no assembly")
+	}
+	const w = 64
+	rng := rand.New(rand.NewPCG(1, 2))
+	top, bottom, want := make([]byte, 4*w), make([]byte, 4*w), make([]byte, 4*w)
+	cols := make([]imageColumn, w)
+	for round := range 20000 {
+		for _, row := range [][]byte{top, bottom} {
+			for i := 0; i < len(row); i += 4 {
+				a := []int{0, 255, 255, rng.IntN(256)}[rng.IntN(4)]
+				if round%2 == 0 {
+					a = 255
+				}
+				row[i], row[i+1], row[i+2], row[i+3] = byte(rng.IntN(a+1)), byte(rng.IntN(a+1)), byte(rng.IntN(a+1)), byte(a)
+			}
+		}
+		for i := range cols {
+			cols[i] = imageColumn{left: int32(4 * rng.IntN(w)), right: int32(4 * rng.IntN(w)), weight: rng.Float32()}
+		}
+		for i := range want {
+			want[i] = byte(rng.IntN(256))
+		}
+		got := bytes.Clone(want)
+		wy, cov := rng.Float32(), []float32{1, rng.Float32()}[round/2%2]
+		blendTexelsGo(want, top, bottom, cols, wy, cov)
+		blendTexels(got, top, bottom, cols, wy, cov)
+		if !bytes.Equal(got, want) {
+			t.Fatalf("round %d: got %v, want %v", round, got, want)
+		}
+	}
+}
+
+func TestImageRGBASwapsChannels(t *testing.T) {
+	for _, w := range []int{1, 2, 5, 8} {
+		m := NewImage(w, 3)
+		var want []byte
+		for i := range w * 3 {
+			copy(m.Pix[4*i:], []byte{byte(i), byte(i + 50), byte(i + 100), byte(i + 150)})
+			want = append(want, byte(i+100), byte(i+50), byte(i), byte(i+150))
+		}
+		if got := m.RGBA(); !bytes.Equal(got, want) {
+			t.Fatalf("width %d: got %v, want %v", w, got, want)
+		}
+		if got := m.TakeRGBA(); !bytes.Equal(got, want) {
+			t.Fatalf("width %d, in place: got %v, want %v", w, got, want)
 		}
 	}
 }

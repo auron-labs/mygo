@@ -206,7 +206,7 @@ func (l *linearImage) prepareColumns(r *renderer, op *scene.Op, inv scene.Affine
 			break
 		}
 		colHi = x0 + i + 1
-		all[i] = imageColumn{left: int32(4 * ix), weight: u - float32(ix)}
+		all[i] = imageColumn{left: int32(4 * ix), right: int32(4*ix + 4), weight: u - float32(ix)}
 	}
 	if !seen || !contiguous {
 		return nil, x0, x0
@@ -221,7 +221,7 @@ func (l *linearImage) blendRow(dst []byte, y0 int, ty float32, cols []imageColum
 	stride := 4 * l.w
 	row0 := l.pix[y0*stride:][:stride]
 	opacity := l.opacity
-	if ty == 0 {
+	if ty == 0 && !texelsAssembly {
 		for i, col := range cols {
 			p00 := row0[col.left : col.left+8 : col.left+8]
 			if p00[3]|p00[7] == 0 {
@@ -244,30 +244,7 @@ func (l *linearImage) blendRow(dst []byte, y0 int, ty float32, cols []imageColum
 		}
 		return
 	}
-	ity := 1 - ty
-	row1 := l.pix[(y0+1)*stride:][:stride]
-	for i, col := range cols {
-		off := col.left
-		p00 := row0[off : off+8 : off+8]
-		p01 := row1[off : off+8 : off+8]
-		if p00[3]|p00[7]|p01[3]|p01[7] == 0 {
-			continue
-		}
-		tx := col.weight
-		itx := 1 - tx
-		c := [4]float32{
-			scaleChannel(p00[0], p00[4], p01[0], p01[4], tx, itx, ty, ity),
-			scaleChannel(p00[1], p00[5], p01[1], p01[5], tx, itx, ty, ity),
-			scaleChannel(p00[2], p00[6], p01[2], p01[6], tx, itx, ty, ity),
-			scaleChannel(p00[3], p00[7], p01[3], p01[7], tx, itx, ty, ity),
-		}
-		p := dst[4*i : 4*i+4 : 4*i+4]
-		if c[3]*opacity == 1 {
-			p[0], p[1], p[2], p[3] = to8(c[2]*opacity), to8(c[1]*opacity), to8(c[0]*opacity), 255
-		} else {
-			blend(p, c, opacity)
-		}
-	}
+	blendTexels(dst, row0, l.pix[(y0+1)*stride:][:stride], cols, ty, opacity)
 }
 
 // transformed inverse maps pixels into the operation's coordinates.

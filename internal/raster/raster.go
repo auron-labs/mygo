@@ -5,6 +5,7 @@
 package raster
 
 import (
+	"encoding/binary"
 	"image"
 	"math"
 	"runtime"
@@ -39,15 +40,36 @@ func (m *Image) Resize(w, h int) {
 // RGBA returns the pixels as premultiplied RGBA, as image.RGBA holds them.
 func (m *Image) RGBA() []byte {
 	out := make([]byte, 4*m.W*m.H)
-	for y := 0; y < m.H; y++ {
-		src := m.Pix[y*m.Stride:]
-		dst := out[y*4*m.W:]
-		for x := 0; x < m.W; x++ {
-			s, d := src[4*x:4*x+4], dst[4*x:4*x+4]
-			d[0], d[1], d[2], d[3] = s[2], s[1], s[0], s[3]
-		}
+	for y := range m.H {
+		swapRedBlue(out[y*4*m.W:][:4*m.W], m.Pix[y*m.Stride:][:4*m.W])
 	}
 	return out
+}
+
+// TakeRGBA is RGBA in the image's own memory, for an image that is no longer
+// needed.
+func (m *Image) TakeRGBA() []byte {
+	if m.Stride != 4*m.W {
+		return m.RGBA()
+	}
+	pix := m.Pix[:4*m.W*m.H]
+	swapRedBlue(pix, pix)
+	m.Pix = nil
+	return pix
+}
+
+// swapRedBlue copies the pixels of src to dst, which may be src, two at once.
+func swapRedBlue(dst, src []byte) {
+	const greenAlpha, red = 0xff00ff00ff00ff00, 0x000000ff000000ff
+	dst = dst[:len(src)]
+	for len(src) >= 8 && len(dst) >= 8 {
+		v := binary.LittleEndian.Uint64(src)
+		binary.LittleEndian.PutUint64(dst, v&greenAlpha|v>>16&red|v&red<<16)
+		src, dst = src[8:], dst[8:]
+	}
+	if len(src) >= 4 && len(dst) >= 4 {
+		dst[0], dst[1], dst[2], dst[3] = src[2], src[1], src[0], src[3]
+	}
 }
 
 type clip struct {
