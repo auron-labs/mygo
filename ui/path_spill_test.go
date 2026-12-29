@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"weak"
 
 	"github.com/auron-labs/mygo/internal/scene"
 	"github.com/auron-labs/mygo/internal/text"
@@ -425,5 +426,225 @@ func TestPathsDoNotYieldBeforeAtlasReachesMaxSize(t *testing.T) {
 	if tt.e.paths.spill.drawn > 0 {
 		t.Errorf("following frame spilled paths to CPU (%d drawn) with atlas %dx%d",
 			tt.e.paths.spill.drawn, tt.e.text.MaskAtlas.W, tt.e.text.MaskAtlas.H)
+	}
+}
+
+// TestDiscardedCanvasSpillLayerIsFreed makes a new canvas each frame
+// whose paths spill. The engine reuses one layer's buffers rather than
+// keeping a layer for each, and a discarded canvas's image and scene are
+// collected once a later frame has painted.
+func TestDiscardedCanvasSpillLayerIsFreed(t *testing.T) {
+	defer func(was bool) { spillEveryPath = was }(spillEveryPath)
+	spillEveryPath = true
+	const side = 64
+	type watch struct {
+		img weak.Pointer[scene.Image]
+		sc  weak.Pointer[scene.Scene]
+	}
+	var watches []watch
+	tt, el := drawing(side, side, func(p *Painter, r Rect) {
+		cv := NewCanvas(side, side)
+		cv.Draw(p, func(cp *Painter) {
+			var path Path
+			path.MoveTo(4, 4).LineTo(side-4, 4).LineTo(side-4, side-4).LineTo(4, side-4).Close()
+			cp.FillPath(&path, style.RGB(200, 30, 30))
+		})
+		p.ImageRegion(cv.Bitmap(), Rect{}, r)
+		watches = append(watches, watch{weak.Make(cv.img), weak.Make(cv.img.Scene)})
+	})
+	layers := len(tt.e.paths.spill.layers)
+	if layers == 0 {
+		t.Fatal("the canvas's path did not spill")
+	}
+	for range 30 {
+		el.Repaint()
+		tt.Frame()
+		if n := len(tt.e.paths.spill.layers); n != layers {
+			t.Fatalf("discarded canvases left %d spill layers, want %d", n, layers)
+		}
+	}
+	old := watches[len(watches)-2]
+	if !collected(old.img) || !collected(old.sc) {
+		t.Fatal("a discarded canvas's image or scene is still retained")
+	}
+}
+
+// TestKeptCanvasPixelsSurviveSpillLayerReuse draws a canvas once, then
+// paints canvases that spill in later frames past the age after which
+// spill layers are dropped, and checks that the kept canvas's scene still
+// draws its own pixels.
+func TestKeptCanvasPixelsSurviveSpillLayerReuse(t *testing.T) {
+	defer func(was bool) { spillEveryPath = was }(spillEveryPath)
+	spillEveryPath = true
+	const side = 64
+	kept := NewCanvas(side, side)
+	drawn, later := false, false
+	tt, el := drawing(side, side, func(p *Painter, r Rect) {
+		if !drawn {
+			drawn = true
+			kept.Draw(p, func(cp *Painter) {
+				var path Path
+				path.MoveTo(0, 0).LineTo(side, 0).LineTo(side, side).LineTo(0, side).Close()
+				cp.FillPath(&path, style.RGB(200, 30, 30))
+			})
+		}
+		p.ImageRegion(kept.Bitmap(), Rect{}, r)
+		if later {
+			other := NewCanvas(side, side)
+			other.Draw(p, func(cp *Painter) {
+				var path Path
+				path.MoveTo(0, 0).LineTo(side, 0).LineTo(side, side).LineTo(0, side).Close()
+				cp.FillPath(&path, style.RGB(30, 30, 200))
+			})
+		}
+	})
+	before := tt.e.paths.spill.drawn
+	later = true
+	for range 2*pathCrowdedPaints + 5 {
+		el.Repaint()
+		tt.Frame()
+	}
+	if got := tt.e.paths.spill.drawn - before; got < 2*pathCrowdedPaints {
+		t.Fatalf("only %d paths spilled in %d frames", got, 2*pathCrowdedPaints+5)
+	}
+	kept.img.Pix, kept.img.PixVersion = nil, 0
+	if c := tt.Image().RGBAAt(side/2, side/2); c.R < 150 || c.G > 100 || c.B > 100 {
+		t.Fatalf("the kept canvas shows %v after its spill layer was reused", c)
+	}
+}
+
+// TestCanvasRedrawnKeepsItsSpillImage checks that a canvas redrawn each
+// frame keeps one spill image identity, whose version advances with the
+// new pixels it shows.
+func TestCanvasRedrawnKeepsItsSpillImage(t *testing.T) {
+	defer func(was bool) { spillEveryPath = was }(spillEveryPath)
+	spillEveryPath = true
+	const side = 64
+	cv := NewCanvas(side, side)
+	frame := 0
+	tt, el := drawing(side, side, func(p *Painter, r Rect) {
+		frame++
+		fill := style.RGB(200, 30, 30)
+		if frame%2 == 0 {
+			fill = style.RGB(30, 30, 200)
+		}
+		cv.Draw(p, func(cp *Painter) {
+			var path Path
+			path.MoveTo(0, 0).LineTo(side, 0).LineTo(side, side).LineTo(0, side).Close()
+			cp.FillPath(&path, fill)
+		})
+		p.ImageRegion(cv.Bitmap(), Rect{}, r)
+	})
+	spill := func() *scene.Image {
+		for _, op := range cv.img.Scene.Ops {
+			if op.Kind == scene.OpImage && op.Image != nil {
+				return op.Image
+			}
+		}
+		t.Fatal("the canvas has no spilled image op")
+		return nil
+	}
+	img := spill()
+	id, version := img.ID(), img.Version()
+	checkColor := func() {
+		c := tt.Image().RGBAAt(side/2, side/2)
+		if frame%2 == 0 {
+			if c.B < 150 || c.R > 100 || c.G > 100 {
+				t.Fatalf("frame %d: the canvas shows %v, want blue", frame, c)
+			}
+		} else if c.R < 150 || c.G > 100 || c.B > 100 {
+			t.Fatalf("frame %d: the canvas shows %v, want red", frame, c)
+		}
+	}
+	checkColor()
+	for range 4 {
+		el.Repaint()
+		tt.Frame()
+		img = spill()
+		if img.ID() != id {
+			t.Fatalf("frame %d: the spill image is %d, want the same %d", frame, img.ID(), id)
+		}
+		if img.Version() <= version {
+			t.Fatalf("frame %d: the spill image's version %d did not advance from %d", frame, img.Version(), version)
+		}
+		version = img.Version()
+		checkColor()
+	}
+}
+
+// TestCanvasDrawnTwiceShowsSecondDrawing draws a canvas twice in one
+// paint, the second time into two spilled layers, and checks that only
+// the second drawing shows.
+func TestCanvasDrawnTwiceShowsSecondDrawing(t *testing.T) {
+	defer func(was bool) { spillEveryPath = was }(spillEveryPath)
+	spillEveryPath = true
+	const side = 64
+	tt, el := drawing(side, side, func(p *Painter, r Rect) {
+		cv := NewCanvas(side, side)
+		cv.Draw(p, func(cp *Painter) {
+			var path Path
+			path.MoveTo(0, 0).LineTo(side, 0).LineTo(side, side).LineTo(0, side).Close()
+			cp.FillPath(&path, style.RGB(200, 30, 30))
+		})
+		cv.Draw(p, func(cp *Painter) {
+			var top Path
+			top.MoveTo(0, 0).LineTo(side, 0).LineTo(side, side/2).LineTo(0, side/2).Close()
+			cp.FillPath(&top, style.RGB(30, 30, 200))
+			var bottom Path
+			bottom.MoveTo(0, side/2).LineTo(side, side/2).LineTo(side, side).LineTo(0, side).Close()
+			cp.FillPath(&bottom, style.RGB(30, 200, 30))
+		})
+		p.ImageRegion(cv.Bitmap(), Rect{}, r)
+	})
+	for frame := range 2 {
+		if frame > 0 {
+			el.Repaint()
+			tt.Frame()
+		}
+		img := tt.Image()
+		if c := img.RGBAAt(side/2, side/4); c.B < 150 || c.R > 100 || c.G > 100 {
+			t.Fatalf("frame %d: the top of the canvas shows %v, want the second drawing's blue", frame, c)
+		}
+		if c := img.RGBAAt(side/2, 3*side/4); c.G < 150 || c.R > 100 || c.B > 100 {
+			t.Fatalf("frame %d: the bottom of the canvas shows %v, want the second drawing's green", frame, c)
+		}
+	}
+}
+
+// TestCanvasSpillLayersSeparatedByAFill draws two paths with a fill
+// between them, each into a spill layer of its own, and checks that both
+// spill images remain.
+func TestCanvasSpillLayersSeparatedByAFill(t *testing.T) {
+	defer func(was bool) { spillEveryPath = was }(spillEveryPath)
+	spillEveryPath = true
+	const side = 64
+	tt, el := drawing(side, side, func(p *Painter, r Rect) {
+		cv := NewCanvas(side, side)
+		cv.Draw(p, func(cp *Painter) {
+			var top Path
+			top.MoveTo(0, 0).LineTo(side, 0).LineTo(side, 16).LineTo(0, 16).Close()
+			cp.FillPath(&top, style.RGB(200, 30, 30))
+			cp.Fill(Rect{X: 0, Y: 20, W: side, H: 24}, style.RGB(30, 200, 30), 0)
+			var bottom Path
+			bottom.MoveTo(0, 48).LineTo(side, 48).LineTo(side, side).LineTo(0, side).Close()
+			cp.FillPath(&bottom, style.RGB(30, 30, 200))
+		})
+		p.ImageRegion(cv.Bitmap(), Rect{}, r)
+	})
+	for frame := range 2 {
+		if frame > 0 {
+			el.Repaint()
+			tt.Frame()
+		}
+		img := tt.Image()
+		if c := img.RGBAAt(side/2, 8); c.R < 150 || c.G > 100 || c.B > 100 {
+			t.Fatalf("frame %d: the top shows %v, want the first layer's red", frame, c)
+		}
+		if c := img.RGBAAt(side/2, 32); c.G < 150 || c.R > 100 || c.B > 100 {
+			t.Fatalf("frame %d: the middle shows %v, want the fill's green", frame, c)
+		}
+		if c := img.RGBAAt(side/2, 56); c.B < 150 || c.R > 100 || c.G > 100 {
+			t.Fatalf("frame %d: the bottom shows %v, want the second layer's blue", frame, c)
+		}
 	}
 }

@@ -5316,9 +5316,15 @@ closed window is retained.
   layer composites masks under a pan and zoom, the CPU renderer skips
   the cells of pixels that sample none of a large mask's ink
   (`raster.inkCells`), and the pixels whose samples are empty. A layer composites what
-  its paths would, within the rounding of its 8 bits, and ends with a
-  part painted again by itself (`paintPart`), whose layers its next paint
-  reuses. The first spill is logged once, and so is a path that still
+  its paths would, within the rounding of its 8 bits. The window's scenes
+  draw spilled paths into the layer's own bitmap, which the next paint
+  reuses; any other scene, as a canvas's or an effect's layer, owns the
+  bitmaps its spilled paths draw into (`Scene.NextSpillImage`), reusing
+  them from drawing to drawing and dropping those a drawing did not use on
+  `Reset`. A layer of such a scene lets go of it when the paint finishes
+  (`pathSpill.detach`), keeping only its buffers for reuse, so a canvas
+  that is dropped is collected with its bitmaps. The first spill is logged
+  once, and so is a path that still
   cannot draw (`pathLost`: wider than `pathSpanMax`, or more than
   `pathTilesMax` tiles of it showing). On the
   pixel grid tiles show the pixels of one mask; under a transform off
@@ -5608,10 +5614,11 @@ closed window is retained.
   with them, in textures made for that drawing. A canvas painted again
   keeps the atlases it has while its bitmaps fit them and take a quarter
   of their height or more, so that one drawn every frame makes none in
-  most. The glyphs and paths left out as the canvas was painted, the
-  shared atlas having no room for them, stay left out; the paths that
-  spilled stay in their layer, which the canvas's scene shows
-  (`pathSpill.shown`). The layers of effects and of `Cache` keep the
+  most. The glyphs left out as the canvas was painted, the shared atlas
+  having no room for them, stay left out; the paths that spilled stay in
+  the images the canvas's scene owns for them (`Scene.NextSpillImage`),
+  reusing them across `Canvas.Draw` and dropping those a drawing did not
+  use. The layers of effects and of `Cache` keep the
   window's atlases: every frame painted whole paints their scenes again.
   Near square corners, coverage is exact, the area of a pixel
   inside the box, so lines thinner than a pixel cover as much as they
