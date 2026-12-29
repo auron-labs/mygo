@@ -3,6 +3,7 @@
 package d3d11
 
 import (
+	"bytes"
 	"runtime"
 	"testing"
 
@@ -95,6 +96,59 @@ func TestTransientCanvas(t *testing.T) {
 	}
 	runtime.KeepAlive(layer)
 	runtime.KeepAlive(kept)
+}
+
+// Once the window is idle, a frame shows the canvases as they were drawn,
+// though their scenes no longer draw that; a transient canvas's texture
+// goes, and a kept canvas drawn anew afterwards keeps its specialized
+// pipelines.
+func TestIdleTrimKeepsCanvases(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	s := gputest.CanvasScene()
+	r, err := New(hiddenWindow(t, s.Width, s.Height))
+	if err != nil {
+		t.Skip("no Direct3D 11:", err)
+	}
+	defer r.Release()
+	layer := scene.NewCanvas(4, 4)
+	layer.Transient = true
+	s.Canvases = append(s.Canvases, layer)
+	if err := r.draw(s); err != nil {
+		t.Fatal(err)
+	}
+	want, stride := r.readBack(t)
+	if err := r.present(1); err != nil {
+		t.Fatal(err)
+	}
+	s.Canvases = nil
+	for _, op := range s.Ops {
+		if op.Image != nil && op.Image.Scene != nil {
+			op.Image.Scene.Ops = nil
+		}
+	}
+	r.TrimIdle()
+	if r.canvases[layer.ID()] != nil {
+		t.Error("an idle trim kept a transient canvas's texture")
+	}
+	if err := r.draw(s); err != nil {
+		t.Fatal(err)
+	}
+	got, gotStride := r.readBack(t)
+	if gotStride != stride || !bytes.Equal(got, want) {
+		t.Error("after an idle trim, the canvases were drawn again from their scenes")
+	}
+	c := s.Ops[0].Image
+	c.Changed()
+	if err := r.draw(s); err != nil {
+		t.Fatal(err)
+	}
+	if ct := r.canvases[c.ID()]; ct == nil {
+		t.Error("repainting a live canvas after an idle trim dropped its texture")
+	} else if !ct.b.Classes {
+		t.Error("a canvas repainted after an idle trim lost its specialized pipelines")
+	}
+	runtime.KeepAlive(layer)
 }
 
 // Frames that present sweep the textures of earlier frames' transient
