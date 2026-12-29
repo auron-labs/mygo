@@ -44,7 +44,8 @@ type Backend struct {
 	Quits       int
 
 	mu             sync.Mutex
-	noSession      bool // SetNoSessionState
+	noSession      bool   // SetNoSessionState
+	phone          *Phone // SetPhone
 	windows        []*Window
 	trayIDs        []string
 	trayMonospaced int
@@ -431,6 +432,14 @@ func (b *Backend) NewWindow(o *platform.WindowOptions, h platform.WindowHandler)
 	}
 	if o.Flyout != nil {
 		w.place(*o.Flyout, platform.Size{Width: o.Width, Height: o.Height})
+	}
+	if p := w.onPhone(); p != nil {
+		// A phone's window has its screen's size and no window buttons.
+		w.bounds = platform.Rect{Width: int(p.Width), Height: int(p.Height)}
+		w.TitleBarRoom = platform.TitleBar{}
+		if w.surface != nil {
+			w.surface.Scale = p.Scale
+		}
 	}
 	b.mu.Lock()
 	b.windows = append(b.windows, w)
@@ -960,6 +969,9 @@ func (w *Window) SetBackgroundColor(c platform.Color) {
 }
 
 func (w *Window) SetBounds(r platform.Rect) {
+	if w.onPhone() != nil {
+		return // an app cannot size a phone's window
+	}
 	w.mu.Lock()
 	w.bounds = r
 	w.mu.Unlock()
@@ -2191,6 +2203,9 @@ func (s *Surface) Native() platform.SurfaceNative { return platform.SurfaceNativ
 func (s *Surface) SetMaximizeButton(r platform.RectF) { s.w.MaximizeButton = r }
 
 func (s *Surface) Size() (float64, float64, float64) {
+	if p := s.w.onPhone(); p != nil {
+		return p.Width, p.Height, s.Scale
+	}
 	s.w.mu.Lock()
 	defer s.w.mu.Unlock()
 	return float64(s.w.bounds.Width), float64(s.w.bounds.Height), s.Scale
@@ -2281,8 +2296,14 @@ func (s *Surface) SetCursor(c platform.Cursor) {
 
 func (s *Surface) SetTextInput(t platform.TextInputState) {
 	s.mu.Lock()
+	changed := s.textInput.Active != t.Active
 	s.textInput = t
 	s.mu.Unlock()
+	// The keyboard comes and goes with text input, which changes the insets
+	// the next frame reads.
+	if changed && s.w.onPhone() != nil {
+		s.RequestFrame()
+	}
 }
 
 func (s *Surface) UpdateAccessibility(tree *platform.AccessTree) {

@@ -56,6 +56,51 @@ adb forward tcp:9000 localabstract:app
 
 通过数据线连接的设备使用端口：通过 `devicectl device process launch --environment-variables` 传入 `MYGO_AUTOMATION=tcp::9000`，地址是设备隧道的地址（见 `devicectl device info details`），`mygo-automation open --socket 'tcp:[<address>]:9000'` 可以连上它，就像通过 `adb forward` 连上 `tcp:localhost:9000` 一样。手机所在网络上的任何人都能访问这个端口，所以只在你信任他们的地方使用。输入事件加上 `"touch": true` 即可像手指一样操作。
 
+## 流程
+
+流程（flow）是用户在应用中的一次完整操作，用包 `apptest/flow` 作为 Go 测试编写一次，并为每一步保留截图供人查看：
+
+```go
+func TestSignInFlow(t *testing.T) {
+	f := flow.Start(t, flow.Options{}) // 未另行指定时为 iPhone 17
+	f.Type("Email", "ada@example.com")
+	f.Tap("Sign in")
+	f.WaitText("Welcome, Ada")
+	f.Screenshot("signed in")
+}
+```
+
+应用通过一个只为流程构建的文件参与：
+
+```go
+//go:build flow
+
+package main
+
+import (
+	"github.com/auron-labs/mygo/apptest/flow"
+	_ "github.com/auron-labs/mygo/plugins/automation"
+)
+
+func init() { flow.Install() }
+```
+
+`go test` 带上该文件构建应用，并让它以手机的形态无界面运行，不需要显示器：屏幕、安全区域和文字缩放来自包 `devices`，文本框获得输入时键盘弹出，以手指触摸，`devices/formfactor` 的 `Phone` 返回 true；应用应检查它而不是 `runtime.GOOS`，手机布局才会出现。步骤按标签查找元素并等待它们出现；如果元素被系统栏或键盘遮住，`Tap` 会失败。截图及其联系表位于 `flow-results/<device>/index.html`。
+
+无界面运行只绘制 Go 视图。系统的导航栏、标签栏和键盘由 Swift 和 Kotlin 宿主绘制，所以 `flow.Options.States` 只留出它们占的空间而不绘制，宿主代码也完全不运行：推入页面、选择标签页，或窗口在手机上根本不显示，这些在手机上的表现可能不同。
+
+同一个测试也能驱动模拟器或设备上的应用。带 flow 标签构建，按[上文](#在手机上)启动并监听，然后指定套接字：
+
+```sh
+GOFLAGS=-tags=flow mygo build -debug -platform android
+adb install -r build/android/*.apk   # 或 dist/android，取决于配置中的 "out"
+adb shell "am start -n com.example.app/dev.mygo.MyGoActivity --es mygo.env 'MYGO_AUTOMATION=@app'"
+adb forward tcp:9000 localabstract:app
+MYGO_FLOW_ATTACH=tcp:localhost:9000 MYGO_FLOW_SCREEN=adb go test -count=1 -run Flow .
+```
+
+`MYGO_FLOW_SCREEN=adb` 或 `simctl` 使用系统截图，其中包含系统栏和键盘，应用自身的截取不包含它们。`MYGO_FLOW_DEVICE` 指定无界面运行时模拟的设备，或连接运行时归档所用的设备名。
+
 ## 协议
 
 客户端连接到套接字并写入请求，每行一个 JSON 对象。应用按顺序逐行回答每个请求，前一个得到回答后才回答下一个；希望请求并行运行的客户端（例如对一个窗口执行 `idle`，同时对另一个窗口执行操作）可以打开更多连接。

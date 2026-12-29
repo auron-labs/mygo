@@ -41,11 +41,12 @@ func main() {
 func runApp() error {
 	defer errorreport.Flush()
 	defer errorreport.RecoverAndRepanic()
+	// The lock is the app's by its name, not the executable's.
+	mygo.App.SetName(profile.Name)
 	// A second launch would open the same database; the running instance takes over.
 	if !mygo.App.RequestSingleInstanceLock() {
 		return nil
 	}
-	mygo.App.SetName(profile.Name)
 	keepCrashLog()
 	applicationRuntime := bootstrap.New()
 	applicationContext, cancelApplication := context.WithCancel(context.Background())

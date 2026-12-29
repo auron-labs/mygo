@@ -72,7 +72,7 @@ win := mygo.NewWindow(mygo.WindowOptions{URL: "/", Hidden: true, BackgroundColor
 win.OnReadyToShow(win.Show)
 ```
 
-原生 UI 的窗口两者都不需要：它们没有要加载的页面，绘制出第一帧就会显示（在 Windows 上，窗口会一直不可见，直到绘制出这一帧）。以 `Hidden` 创建的窗口绘制出第一帧后就可以显示，而这一帧是在隐藏状态下绘制的，所以 `OnReadyToShow(win.Show)` 会让它像页面的窗口一样显示。
+原生 UI 的窗口两者都不需要：它们没有要加载的页面，绘制出第一帧就会显示（在 Windows 上，窗口会一直不可见，直到绘制出这一帧）。以 `Hidden` 创建的窗口绘制出第一帧后就可以显示，而这一帧是在隐藏状态下绘制的，所以 `OnReadyToShow(win.Show)` 会让它像页面的窗口一样显示。在手机上，隐藏的窗口没有可供绘制的表面，创建后即可显示。
 
 原生 UI 的视图在 `NewWindow` 返回后才首次运行，因此它可以使用 `NewWindow` 返回的窗口：
 

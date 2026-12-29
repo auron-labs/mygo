@@ -89,6 +89,7 @@ fixture := mygomcp.Fixture{
     Name: "Seeded editor",
     Width: 800, Height: 600, // DIPs, not pixels
     Scale: 1.5,             // omitted/zero means 1
+    // Or, in place of Width, Height and Scale: Device: "iPhone 17",
     Factory: func() (func(), func(), error) {
         state := newTestApplicationState() // project-owned constructor/services
         return state.View, state.Close, nil
@@ -142,7 +143,8 @@ also contain SDK `ImageContent` with `image/png`, not a custom base64 envelope.
 | `mygo_tap` | `observation_id` or `screenshot_id`, `x`, `y`, optional `inspect` and `screenshot` | Touch-screen finger down and up at an image pixel point; no time passes |
 | `mygo_long_press` | as `mygo_tap`, plus integer `hold_ms` (0–1000, default 600) | Finger down, advance simulated time by `hold_ms`, finger up |
 | `mygo_drag` | as `mygo_tap`, plus `to_x`, `to_y`, integer `duration_ms` (0–1000), optional `hold_ms` and `cancel` | Finger down at `x`,`y`, moves to `to_x`,`to_y` in eight steps spread over `duration_ms`, rests `hold_ms`, then lifts (or cancels) |
-| `mygo_set_viewport` | integer `width` and `height` in DIPs, optional `scale`, `inset_top`, `inset_right`, `inset_bottom`, `inset_left` | Resize the fixture's window and set its safe-area insets; invalidates the observation |
+| `mygo_devices` | none (no `session_id`) | The phones that can be named: platform, OS version, portrait size, scale, known `states` and whether the numbers are `captured` or `seeded` |
+| `mygo_set_viewport` | `device` with optional `states`, or integer `width` and `height` in DIPs with `inset_top`, `inset_right`, `inset_bottom`, `inset_left`; optional `scale`, `text_scale`, `dark`, `reserved_divisions`, `reserved_occlusions`, `vertical_bar` | Give the fixture's window a phone's screen or a size and safe area; invalidates the observation |
 | `mygo_type` | `text`, optional `inspect` and `screenshot` | Commit valid UTF-8 through normal editable-focus/selection handling |
 | `mygo_key` | `key`, optional `modifiers` array, `inspect`, and `screenshot` | Complete press/release chord |
 | `mygo_advance` | integer `milliseconds` | Advance simulated time by 0–1000 ms |
@@ -289,19 +291,39 @@ image pixels, with the same observation, `inspect` and `screenshot` rules as
   scrolling, so fixtures never touched also behave as on a phone afterwards.
 - Time passes only inside `hold_ms` and `duration_ms`; each is at most 1000 ms.
 
-`mygo_set_viewport` resizes the fixture's window to `width` × `height` DIPs and
-sets the DIPs the system bars, cutout and keyboard cover at each edge:
+Check a phone layout on a real phone's numbers: name one from `mygo_devices`
+rather than typing sizes.
+
+```json
+{"session_id":"<session>","device":"iPhone 17"}
+{"session_id":"<session>","device":"Pixel 9","states":["keyboard"],"text_scale":1.3,"dark":true}
+```
+
+`states` are what covers the screen: `navigationBar`, `tabBar` and `keyboard`
+combine, and `landscape` stands alone. A state a profile has no numbers for is
+an error; `seeded` profiles have only those published. A device brings its own
+size, safe area, reserved regions, scale and text scale, and a finger for the
+pointer, as a phone reports: controls take their touch sizes, and nothing
+hovers.
+
+Without a device, give `width` × `height` DIPs and the DIPs covered at each
+edge:
 
 ```json
 {"session_id":"<session>","width":390,"height":844,"scale":3,"inset_top":47,"inset_bottom":34}
 ```
 
 The width and height include the covered areas; the view lays out inside the
-insets (`Context.SafeArea`). Insets are set absolutely, so omitted edges become 0.
-Omit `scale` to keep the current one. The call invalidates the current
-observation and returns the new geometry; inspect again before acting. The size
-and scale obey the fixed limits below, including the total pixel budget across
-fixtures. Later `mygo_sessions` results report the new size and scale.
+insets (`Context.SafeArea`). Insets and reserved regions are set absolutely, so
+omitted ones become 0 or the device's. Omit `scale`, `text_scale` or `dark` to
+keep the current one (a device sets its scale and text scale; a size without a
+device has a mouse for its pointer). The system's
+bars and keyboard are not drawn, only the room they take, and the view is not
+told it is on a phone: a fixture's factory decides that. The call invalidates
+the current observation and returns the new geometry; inspect again before
+acting. The size and scale obey the fixed limits below, including the total
+pixel budget across fixtures. Later `mygo_sessions` results report the new size
+and scale.
 
 ### Wait for rendered text
 

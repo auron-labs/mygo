@@ -92,7 +92,7 @@ The tools support:
 
 - **Discovery and inspection:** `mygo_sessions`, `mygo_inspect`, `mygo_screenshot`, `mygo_access`.
 - **Interaction:** `mygo_click_label`, `mygo_click`, `mygo_type`, `mygo_key`, `mygo_scroll`.
-- **Touch and phone layout:** `mygo_tap`, `mygo_long_press`, `mygo_drag`, `mygo_set_viewport`.
+- **Touch and phone layout:** `mygo_tap`, `mygo_long_press`, `mygo_drag`, `mygo_set_viewport`, `mygo_devices`.
 - **Simulated time:** `mygo_advance`, `mygo_wait_text`.
 
 Screenshots contain PNG images. Label clicks use exact text or explicit MyGo
@@ -109,6 +109,19 @@ loop, observation rules, error recovery, timing, and integration details.
 `Run` takes a context, an explicit loopback IP and port, and 1–16 fixtures.
 Use a different port for each harness; `[::1]:8080` also works. Fixture dimensions
 are in DIPs, and `Scale` defaults to 1. Geometry starts as given and changes only through `mygo_set_viewport`.
+
+A fixture can name a phone of package `devices` in place of `Width` and
+`Height`, for its screen, safe area, scale, text scale and a finger for the
+pointer:
+
+```go
+mygomcp.Fixture{Name: "Greeting (phone)", Device: "iPhone 17", Factory: factory}
+```
+
+`States` cover it with a navigation bar, a bar of tabs or the keyboard, where
+the profile knows them. The fixture does not tell your view it is on a phone:
+have `Factory` build the view a phone shows. The system's bars and keyboard
+are not drawn, only the room they take.
 Cancel the context to stop the server and run fixture cleanup.
 
 The endpoint has no authentication. Local processes can invoke your fixtures'

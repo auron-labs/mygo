@@ -34,7 +34,9 @@ func TestNativeMCP(t *testing.T) {
 		return factory()
 	}
 	finished := make(chan error, 1)
-	go func() { finished <- mygomcp.Run(ctx, address, []mygomcp.Fixture{fixture, nativeFixture()}) }()
+	go func() {
+		finished <- mygomcp.Run(ctx, address, []mygomcp.Fixture{fixture, nativeFixture(), phoneFixture()})
+	}()
 	t.Cleanup(func() {
 		cancel()
 		select {
@@ -65,12 +67,13 @@ func TestNativeMCP(t *testing.T) {
 	})
 	var discovered struct {
 		Sessions []struct {
-			ID   string `json:"session_id"`
-			Name string `json:"name"`
+			ID    string  `json:"session_id"`
+			Name  string  `json:"name"`
+			Width float32 `json:"content_width"`
 		} `json:"sessions"`
 	}
 	callNativeTool(ctx, t, session, "mygo_sessions", nil, &discovered)
-	if len(discovered.Sessions) != 2 || discovered.Sessions[0].Name != appName {
+	if len(discovered.Sessions) != 3 || discovered.Sessions[0].Name != appName {
 		t.Fatalf("unexpected fixtures: %+v", discovered)
 	}
 	id := discovered.Sessions[0].ID
@@ -124,6 +127,16 @@ func TestNativeMCP(t *testing.T) {
 	callNativeTool(ctx, t, session, "mygo_inspect", map[string]any{"session_id": discovered.Sessions[1].ID}, &observation)
 	if checkboxY() != beforeY {
 		t.Fatal("fixture state leaked into another fixture")
+	}
+	// The phone's fixture lays out on a phone's screen, without the tray.
+	phone := discovered.Sessions[2]
+	callNativeTool(ctx, t, session, "mygo_inspect", map[string]any{"session_id": phone.ID}, &observation)
+	callNativeTool(ctx, t, session, "mygo_click_label", map[string]any{
+		"session_id": phone.ID, "observation_id": observation.ID, "label": "Go to Settings",
+	}, &observation)
+	callNativeTool(ctx, t, session, "mygo_inspect", map[string]any{"session_id": phone.ID}, &observation)
+	if phone.Width != 402 || !slices.Contains(observation.Labels, "Compact spacing") || slices.Contains(observation.Labels, "Close to tray") {
+		t.Fatalf("phone fixture: %+v %q", phone, observation.Labels)
 	}
 	for _, content := range result.Content {
 		if image, ok := content.(*sdk.ImageContent); ok {

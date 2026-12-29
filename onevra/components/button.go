@@ -26,7 +26,7 @@ const (
 )
 
 // Button creates a labeled button in the Onevra style with a single standard
-// size. Handle clicks with OnClick; give it other content with Children and an
+// size, at least TouchMin high under a coarse pointer. Handle clicks with OnClick; give it other content with Children and an
 // empty label. The label is also the accessible name. ButtonLink uses text
 // height without padding or a background and supports RichText composition; its
 // children must be text.
@@ -47,7 +47,7 @@ func Button(label string, variant ButtonVariant) ui.Element {
 // state styles; none is read while building.
 func styleButton(b ui.Element, variant ButtonVariant) ui.Element {
 	b.BaseStyle(s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true), s.Padding(6, 14), s.Cursor(s.CursorDefault))
-	return b.Style(themed(func(t *ui.Theme) s.Attr { return buttonFace(t, variant) }))
+	return b.Style(themed(func(t *ui.Theme) s.Attr { return s.Of(buttonFace(t, variant), s.MinHeight(TouchMin())) }))
 }
 
 // buttonFace is the look of a variant in a theme: its fill with the hover and

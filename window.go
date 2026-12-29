@@ -804,6 +804,9 @@ func newWindow(opts WindowOptions, bg, tint *background, native uintptr, flyout 
 	}
 	switch {
 	case opts.Hidden:
+		if w.content && drawsOnlyShown {
+			postMain(w.readyToShow)
+		}
 	case w.content:
 		// The window of native UI shows, and its view runs for the first
 		// frame, once NewWindow returned on the main thread, so that the
@@ -2395,7 +2398,8 @@ func (w *Window) OnHide(fn func()) (off func()) { return w.onHide.add(fn, false)
 // visual flash. A page that failed to load makes the window ready too,
 // unless an OnDidFailLoad listener loaded another, which the window then
 // waits for. A window showing Content is ready once it drew its first
-// frame, which a hidden window draws while hidden.
+// frame, which a hidden window draws while hidden; on phones, where a
+// hidden window has nothing to draw on, it is ready as soon as it is made.
 func (w *Window) OnReadyToShow(fn func()) (off func()) { return w.onReadyToShow.add(fn, false) }
 
 // OnResize is called after the window was resized.
@@ -2476,6 +2480,12 @@ func (p *Page) OnDidFailLoad(fn func(err *LoadError)) (off func()) {
 func (p *Page) OnRenderProcessGone(fn func(reason string)) (off func()) {
 	return p.w.onRenderGone.add(fn, false)
 }
+
+// drawsOnlyShown is true where a window of native UI gets its size and
+// what it draws on from the host only as it shows (iOS, Android): one made
+// Hidden never draws the first frame that would make it ready to show, so
+// it is ready at once, and an app that shows it from OnReadyToShow does.
+var drawsOnlyShown = runtime.GOOS == "ios" || runtime.GOOS == "android"
 
 func (w *Window) readyToShow() {
 	if w.readyShow {

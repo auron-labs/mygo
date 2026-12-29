@@ -38,6 +38,66 @@ func TestIconButtonTouchTarget(t *testing.T) {
 	}
 }
 
+// TestFormControlTouchTargets checks that the form controls take the coarse
+// pointer's minimum height and keep their compact sizes under a fine one. A
+// switch's track keeps its size, in a row of the minimum height, but for a
+// compact switch, whose row stays dense.
+func TestFormControlTouchTargets(t *testing.T) {
+	view := func() {
+		on := ui.NewSignal(false)
+		choice := ui.NewSignal("a")
+		ui.Column().Style(s.Align(s.Start)).Children(func() {
+			Button("Button", ButtonPrimary)
+			ToggleButton(on, "Toggle")
+			Checkbox(on, "Checkbox")
+			ui.RadioGroup(func() { Radio(choice, "a", "Radio") })
+			Switch(on, "Switch")
+			Switch(on, "Next")
+			Switch(on, "Compact", SwitchOptions{Compact: true})
+			Switch(on, "After", SwitchOptions{Compact: true})
+		})
+	}
+	for _, c := range []struct {
+		name  string
+		prefs ui.Preferences
+		touch bool
+	}{{"fine", ui.Preferences{TextScale: 1}, false}, {"coarse", coarse(), true}} {
+		tt := ui.NewTesterWith(view, 400, 600, ui.TesterOptions{Preferences: c.prefs})
+		bounds := func(name string) ui.Rect {
+			role := ui.RoleSwitch
+			switch name {
+			case "Button":
+				role = ui.RoleButton
+			case "Toggle":
+				role = ui.RoleToggleButton
+			case "Checkbox":
+				role = ui.RoleCheckBox
+			case "Radio":
+				role = ui.RoleRadio
+			}
+			a, ok := tt.AccessByRole(role, name)
+			if !ok {
+				t.Fatalf("%s: missing %q", c.name, name)
+			}
+			return a.Bounds
+		}
+		heights := map[string]float32{
+			"Button": bounds("Button").H, "Toggle": bounds("Toggle").H,
+			"Checkbox": bounds("Checkbox").H, "Radio": bounds("Radio").H,
+			// The rows are the column's, one under the other.
+			"Switch": bounds("Next").Y - bounds("Switch").Y,
+		}
+		for name, h := range heights {
+			if c.touch != (h >= 44) {
+				t.Errorf("%s: %s is %v high", c.name, name, h)
+			}
+		}
+		if h := bounds("After").Y - bounds("Compact").Y; h >= 44 {
+			t.Errorf("%s: a compact switch's row is %v high", c.name, h)
+		}
+	}
+}
+
 func TestSidebarItemTouchTarget(t *testing.T) {
 	tt := ui.NewTesterWith(func() {
 		SidebarItem("Inbox", lucide.Inbox(), false)

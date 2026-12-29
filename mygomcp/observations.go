@@ -69,10 +69,10 @@ func imagePoint(x *session, px, py float64) (float32, float32, error) {
 	if !finite(px) || !finite(py) || px < 0 || py < 0 || px >= float64(x.shot.width) || py >= float64(x.shot.height) {
 		return 0, 0, &targetError{Code: "out_of_bounds", Message: "coordinates must be finite and inside observation image dimensions"}
 	}
-	dipX := px * float64(x.fixture.Width) / float64(x.shot.width)
-	dipY := py * float64(x.fixture.Height) / float64(x.shot.height)
+	dipX := px * float64(x.geometry.width) / float64(x.shot.width)
+	dipY := py * float64(x.geometry.height) / float64(x.shot.height)
 	// Keep valid near-edge pixels inside content after float32 rounding.
-	return min(float32(dipX), math.Nextafter32(float32(x.fixture.Width), 0)), min(float32(dipY), math.Nextafter32(float32(x.fixture.Height), 0)), nil
+	return min(float32(dipX), math.Nextafter32(x.geometry.width, 0)), min(float32(dipY), math.Nextafter32(x.geometry.height, 0)), nil
 }
 
 func labelTarget(x *session, in clickLabelRequest) (float32, float32, error) {
@@ -121,7 +121,7 @@ func inspectTargets(x *session, labels []string) []targetInfo {
 		}
 		target.Bounds = &targetBounds{X: r.X, Y: r.Y, Width: r.W, Height: r.H}
 		cx, cy := r.X+r.W/2, r.Y+r.H/2
-		target.CenterInContent = r.W > 0 && r.H > 0 && cx >= 0 && cy >= 0 && cx < float32(x.fixture.Width) && cy < float32(x.fixture.Height)
+		target.CenterInContent = r.W > 0 && r.H > 0 && cx >= 0 && cy >= 0 && cx < x.geometry.width && cy < x.geometry.height
 	}
 	return targets
 }
@@ -147,7 +147,7 @@ func captureObservation(x *session, withPNG, delivered bool) (payload, error) {
 	targets := inspectTargets(x, labels)
 	x.sequence++
 	x.shot = &screenshot{id: fmt.Sprintf("%s-shot-%d", x.id, x.sequence), width: w, height: h, targets: targets}
-	info := screenshotInfo{status: currentStatus(x, delivered), ObservationID: x.shot.id, ImageWidth: w, ImageHeight: h, ContentWidth: x.fixture.Width, ContentHeight: x.fixture.Height, Scale: x.fixture.Scale, Labels: labels, Targets: targets}
+	info := screenshotInfo{status: currentStatus(x, delivered), ObservationID: x.shot.id, ImageWidth: w, ImageHeight: h, ContentWidth: x.geometry.width, ContentHeight: x.geometry.height, Scale: x.geometry.scale, Labels: labels, Targets: targets}
 	if withPNG {
 		info.ScreenshotID = info.ObservationID
 	}

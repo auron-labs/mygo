@@ -120,9 +120,10 @@ func (in advanceInput) validate() error {
 type sessionInfo struct {
 	ID         string   `json:"session_id"`
 	Name       string   `json:"name"`
-	Width      int      `json:"content_width"`
-	Height     int      `json:"content_height"`
+	Width      float32  `json:"content_width"`
+	Height     float32  `json:"content_height"`
 	Scale      float32  `json:"scale"`
+	Device     string   `json:"device,omitempty"`
 	Operations []string `json:"operations"`
 	Failed     string   `json:"failed,omitempty"`
 }
@@ -139,8 +140,8 @@ type screenshotInfo struct {
 	ScreenshotID  string       `json:"screenshot_id,omitempty"`
 	ImageWidth    int          `json:"image_width"`
 	ImageHeight   int          `json:"image_height"`
-	ContentWidth  int          `json:"content_width"`
-	ContentHeight int          `json:"content_height"`
+	ContentWidth  float32      `json:"content_width"`
+	ContentHeight float32      `json:"content_height"`
 	Scale         float32      `json:"scale"`
 	Labels        []string     `json:"labels"`
 	Targets       []targetInfo `json:"targets"`
@@ -209,7 +210,7 @@ func (s *service) registerTools(server *mcp.Server) {
 		v, err := s.call(ctx, "", func(*session) (any, error) {
 			list := make([]sessionInfo, 0, len(s.sessions))
 			for _, x := range s.sessions {
-				info := sessionInfo{ID: x.id, Name: x.fixture.Name, Width: x.fixture.Width, Height: x.fixture.Height, Scale: x.fixture.Scale, Operations: []string{"mygo_screenshot", "mygo_inspect", "mygo_click", "mygo_click_label", "mygo_scroll", "mygo_tap", "mygo_long_press", "mygo_drag", "mygo_set_viewport", "mygo_type", "mygo_key", "mygo_advance", "mygo_wait_text", "mygo_access"}}
+				info := sessionInfo{ID: x.id, Name: x.fixture.Name, Width: x.geometry.width, Height: x.geometry.height, Scale: x.geometry.scale, Device: x.geometry.device, Operations: []string{"mygo_screenshot", "mygo_inspect", "mygo_click", "mygo_click_label", "mygo_scroll", "mygo_tap", "mygo_long_press", "mygo_drag", "mygo_set_viewport", "mygo_type", "mygo_key", "mygo_advance", "mygo_wait_text", "mygo_access"}}
 				if x.failed != nil {
 					info.Failed = x.failed.Error()
 					info.Operations = []string{}
@@ -229,6 +230,7 @@ func (s *service) registerTools(server *mcp.Server) {
 	s.registerScrollAndWaitTools(server)
 	s.registerTouchTools(server)
 	s.registerAccessTools(server)
+	registerDeviceTool(server)
 	addTool(server, "mygo_click", "Deliver one left click in image pixels of the latest observation. Set inspect=true for resulting targets without a PNG, or screenshot=true to include a PNG. Requires a fresh observation after any mutation.", func(ctx context.Context, in clickRequest) (payload, error) {
 		return s.operation(ctx, in.SessionID, in.validate, false, func(x *session) (payload, error) {
 			cx, cy, err := pointTarget(x, in)

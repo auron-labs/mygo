@@ -138,6 +138,22 @@ func TestCard(t *testing.T) {
 
 `MYGO_FRAME_STATS=1` 记录慢于 8 毫秒的帧，以及耗时所在，在手机上也一样：模拟器用 `SIMCTL_CHILD_MYGO_FRAME_STATS=1`，Android 上用 `adb shell am start ... --es mygo.env MYGO_FRAME_STATS=1`。
 
-端到端测试从另一个进程驱动运行中的应用，在模拟器和设备上都一样，使用[自动化插件](../plugins/automation.md#在手机上)：读取屏幕上的元素，对它们操作，发送手指和文本，截取屏幕，并等待画面稳定。
+测试可以用包 `devices` 按名称指定手机，而不必手写它的尺寸：
+
+```go
+p, err := devices.Find("iPhone 17")
+tt, err := p.NewTester(card) // 它的尺寸、缩放、文字缩放、安全区域和手指指针
+```
+
+其数据表 `devices/profiles.json` 给出每部手机的窗口、安全区域和保留区域：无任何遮挡时，以及在已知的情况下，位于导航栏下方、标签栏上方、键盘弹出和横屏时（`devices.TabBar` 等）。`captured` 的配置是应用在模拟器、仿真器或设备上读取到的值；`seeded` 的配置来自公开发布的数值，只包含这些数值给出的画面。系统更新后，或要添加手机时，在 MyGo 仓库中采集，并检查数据表的差异：
+
+```sh
+go run ./devices/capture -platform android -name "Pixel 9"   # adb 连接到的设备或仿真器
+go run ./devices/capture -platform ios -name "iPhone 17"     # 已启动的模拟器
+```
+
+仿真器报告的是其设备定义中的屏幕缺口和系统栏，而不是厂商系统的。
+
+端到端测试从另一个进程驱动运行中的应用，在模拟器和设备上都一样，使用[自动化插件](../plugins/automation.md#在手机上)：读取屏幕上的元素，对它们操作，发送手指和文本，截取屏幕，并等待画面稳定。[流程](../plugins/automation.md#流程)把用户的一次完整操作写一次，既能以手机的形态无界面运行，也能在真机上运行，并保留每一步的截图。
 
 在开发版中用四根手指轻点，可以打开原生 UI 的检查器：它显示在手机底部，包括元素、样式、帧时间和问题，就像在桌面上按 F12 打开的那样。

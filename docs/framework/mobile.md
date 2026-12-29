@@ -48,6 +48,21 @@ identifier `<identifier>.dev`, so it sits beside a release install. A frontend's
 through `adb reverse`. An iOS device needs Developer Mode, and a `devUrl` on
 `localhost` must be reachable on the Mac's network address.
 
+## Checking phone layouts
+
+A native starter checks its screen as a phone without one, on any desktop:
+
+- `go test ./...` runs `flow_test.go`, a
+  [flow](../plugins/automation.md#flows) through the app as an iPhone 17. A
+  feature is done when its flow exists and passes;
+  `flow-results/<device>/index.html` is the contact sheet to look through
+  before a release.
+- `go run . -mcp 127.0.0.1:8080` serves a phone's fixture beside the desktop's,
+  which an agent can resize to any phone of `mygo_devices`.
+
+Neither draws the system's bars or keyboard, or runs the Swift and Kotlin
+hosts: run the flows on a simulator or device as well.
+
 ## Building and signing
 
 ```sh

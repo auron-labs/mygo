@@ -6,12 +6,13 @@ import (
 )
 
 // Checkbox creates a check box toggling checked, with a label. The label is
-// also the accessible name.
+// also the accessible name. Under a coarse pointer its row is at least
+// TouchMin high.
 func Checkbox(checked *ui.Signal[bool], label string) ui.Element {
 	// The row is a group, so the box lights up as the pointer comes over its
 	// label too, and the box rings the focus.
 	row := ui.CheckboxBase(checked).Group().FocusRing(false)
-	row.Style(themed(func(t *ui.Theme) s.Attr { return s.Gap(t.Space(2)) }))
+	row.Style(themed(func(t *ui.Theme) s.Attr { return s.Of(s.Gap(t.Space(2)), s.MinHeight(TouchMin())) }))
 	row.Children(func() {
 		box := ui.Box().PassThrough(true).Style(s.NoShrink(true), themed(func(t *ui.Theme) s.Attr {
 			face := s.Of(s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(t.Border.Mix(t.Text, 0.25)),

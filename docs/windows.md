@@ -87,7 +87,8 @@ Windows of native UI need neither: they have no page to load, and show
 with their first frame (on Windows, the window stays out of sight until
 it drew it). One created `Hidden` is ready to show once it drew its first
 frame, which it draws while hidden, so `OnReadyToShow(win.Show)` shows it
-as it does a page's.
+as it does a page's. On phones a hidden window has nothing to draw on, and
+is ready as soon as it is made.
 
 The view of native UI first runs once `NewWindow` returned, so it can use
 the window `NewWindow` returns:

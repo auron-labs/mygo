@@ -1,12 +1,14 @@
 package mygomcp
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/auron-labs/mygo/devices"
 	"github.com/auron-labs/mygo/ui"
 )
 
@@ -61,14 +63,21 @@ func holdMS(hold *float64, def float64) float64 {
 }
 
 type viewportInput struct {
-	SessionID string  `json:"session_id"`
-	Width     int     `json:"width" jsonschema:"Window width in DIPs, including the areas the insets cover"`
-	Height    int     `json:"height" jsonschema:"Window height in DIPs, including the areas the insets cover"`
-	Scale     float32 `json:"scale,omitempty" jsonschema:"Device pixels per DIP, up to 4; omit to keep the current scale"`
-	Top       float64 `json:"inset_top,omitempty" jsonschema:"DIPs covered at the top, as by a status bar or cutout"`
-	Right     float64 `json:"inset_right,omitempty" jsonschema:"DIPs covered at the right"`
-	Bottom    float64 `json:"inset_bottom,omitempty" jsonschema:"DIPs covered at the bottom, as by a home indicator, navigation bar or keyboard"`
-	Left      float64 `json:"inset_left,omitempty" jsonschema:"DIPs covered at the left, as by a landscape cutout"`
+	SessionID  string          `json:"session_id"`
+	Device     string          `json:"device,omitempty" jsonschema:"A phone of mygo_devices, in place of width, height and the insets"`
+	States     []devices.State `json:"states,omitempty" jsonschema:"What covers the device's screen: navigationBar, tabBar and keyboard combine; landscape stands alone"`
+	Width      int             `json:"width,omitempty" jsonschema:"Window width in DIPs, including the areas the insets cover"`
+	Height     int             `json:"height,omitempty" jsonschema:"Window height in DIPs, including the areas the insets cover"`
+	Scale      float32         `json:"scale,omitempty" jsonschema:"Device pixels per DIP, up to 4; omit for the device's, or else to keep the current scale"`
+	Top        float64         `json:"inset_top,omitempty" jsonschema:"DIPs covered at the top, as by a status bar or cutout"`
+	Right      float64         `json:"inset_right,omitempty" jsonschema:"DIPs covered at the right"`
+	Bottom     float64         `json:"inset_bottom,omitempty" jsonschema:"DIPs covered at the bottom, as by a home indicator, navigation bar or keyboard"`
+	Left       float64         `json:"inset_left,omitempty" jsonschema:"DIPs covered at the left, as by a landscape cutout"`
+	TextScale  float32         `json:"text_scale,omitempty" jsonschema:"How many times larger than usual the user's text is, 0.5 to 4; omit for the device's, or else to keep the current one"`
+	Dark       *bool           `json:"dark,omitempty" jsonschema:"The system's appearance; omit to keep it"`
+	Divisions  []rect          `json:"reserved_divisions,omitempty" jsonschema:"Where the screen divides, as a fold"`
+	Occlusions []rect          `json:"reserved_occlusions,omitempty" jsonschema:"What the screen hides, as a camera in it"`
+	Bar        string          `json:"vertical_bar,omitempty" jsonschema:"The side the system stands its bars on in a column: left or right"`
 }
 
 func (in viewportInput) validate() error {
@@ -77,17 +86,67 @@ func (in viewportInput) validate() error {
 			return errors.New("insets must be finite DIPs from 0 through 4096")
 		}
 	}
-	if in.Top+in.Bottom >= float64(in.Height) || in.Left+in.Right >= float64(in.Width) {
+	if in.TextScale != 0 && !(in.TextScale >= 0.5 && in.TextScale <= 4) {
+		return errors.New("text_scale must be from 0.5 through 4")
+	}
+	if in.Bar != "" && in.Bar != "left" && in.Bar != "right" {
+		return errors.New(`vertical_bar must be "left" or "right"`)
+	}
+	switch {
+	case in.Device != "":
+		if in.Width != 0 || in.Height != 0 || in.Top != 0 || in.Right != 0 || in.Bottom != 0 || in.Left != 0 {
+			return errors.New("a device gives its own width, height and insets")
+		}
+	case len(in.States) > 0:
+		return errors.New("states need a device")
+	case in.Width <= 0 || in.Height <= 0:
+		return errors.New("name a device, or give width and height")
+	case in.Top+in.Bottom >= float64(in.Height) || in.Left+in.Right >= float64(in.Width):
 		return errors.New("insets must leave room for content")
 	}
 	return nil
 }
 
+// geometry is the window in asks for, and its text scale, over the
+// session's.
+func (in viewportInput) geometry(x *session) (geometry, float32, error) {
+	var g geometry
+	textScale := x.textScale
+	if in.Device != "" {
+		d, p, err := deviceGeometry(in.Device, in.States, in.Scale)
+		if err != nil {
+			return g, 0, err
+		}
+		g, textScale = d, p.TextScale
+	} else {
+		g = geometry{width: float32(in.Width), height: float32(in.Height), scale: cmp.Or(in.Scale, x.geometry.scale)}
+		g.screen.Insets = devices.Insets{Top: float32(in.Top), Right: float32(in.Right), Bottom: float32(in.Bottom), Left: float32(in.Left)}
+	}
+	divisions, err := rects(in.Divisions)
+	if err != nil {
+		return g, 0, err
+	}
+	occlusions, err := rects(in.Occlusions)
+	if err != nil {
+		return g, 0, err
+	}
+	// Given, they stand in for the device's.
+	if in.Divisions != nil {
+		g.screen.Divisions = divisions
+	}
+	if in.Occlusions != nil {
+		g.screen.Occlusions = occlusions
+	}
+	g.screen.VerticalBar = cmp.Or(in.Bar, g.screen.VerticalBar)
+	return g, cmp.Or(in.TextScale, textScale), nil
+}
+
 type viewportInfo struct {
 	status
-	ContentWidth  int     `json:"content_width"`
-	ContentHeight int     `json:"content_height"`
+	ContentWidth  float32 `json:"content_width"`
+	ContentHeight float32 `json:"content_height"`
 	Scale         float32 `json:"scale"`
+	Device        string  `json:"device,omitempty"`
 }
 
 func (s *service) registerTouchTools(server *mcp.Server) {
@@ -144,31 +203,35 @@ func (s *service) registerTouchTools(server *mcp.Server) {
 			return finishAction(x, in.Inspect, in.Screenshot)
 		})
 	})
-	addTool(server, "mygo_set_viewport", "Resize a fixture's window and set the DIPs the system bars, cutout and keyboard cover at each edge (safe-area insets); the view lays out inside them. Insets are set absolutely: omitted edges are 0. Invalidates the current observation; returns the new geometry, so inspect again.", func(ctx context.Context, in viewportInput) (payload, error) {
+	addTool(server, "mygo_set_viewport", "Give a fixture's window a phone's screen (device, with states for bars and the keyboard; see mygo_devices), or a size and the DIPs the system bars, cutout and keyboard cover at each edge (safe-area insets); the view lays out inside them. Geometry, insets and reserved regions are set absolutely: omitted insets are 0. text_scale and dark change what the user's settings would. The system's bars and keyboard are not drawn, only the room they take. Invalidates the current observation; returns the new geometry, so inspect again.", func(ctx context.Context, in viewportInput) (payload, error) {
 		return s.operation(ctx, in.SessionID, in.validate, true, func(x *session) (payload, error) {
-			scale := in.Scale
-			if scale == 0 {
-				scale = x.fixture.Scale
+			g, textScale, err := in.geometry(x)
+			if err != nil {
+				return payload{}, err
 			}
-			pixels, err := fixturePixels(in.Width, in.Height, scale)
+			pixels, err := fixturePixels(g.width, g.height, g.scale)
 			if err != nil {
 				return payload{}, err
 			}
 			total := pixels
 			for _, other := range s.sessions {
 				if other != x {
-					p, _ := fixturePixels(other.fixture.Width, other.fixture.Height, other.fixture.Scale)
+					p, _ := fixturePixels(other.geometry.width, other.geometry.height, other.geometry.scale)
 					total += p
 				}
 			}
 			if total > maxTotalPixels {
 				return payload{}, errors.New("total fixture pixel allocation exceeds limits")
 			}
-			x.fixture.Width, x.fixture.Height, x.fixture.Scale = in.Width, in.Height, scale
-			x.tester.SetScale(scale)
-			x.tester.Resize(float32(in.Width), float32(in.Height))
-			x.tester.SetInsets(float32(in.Top), float32(in.Right), float32(in.Bottom), float32(in.Left))
-			return payload{metadata: viewportInfo{status: currentStatus(x, true), ContentWidth: in.Width, ContentHeight: in.Height, Scale: scale}}, nil
+			if now := preferences(g, textScale); now != preferences(x.geometry, x.textScale) {
+				x.tester.SetPreferences(now)
+			}
+			x.geometry, x.textScale = g, textScale
+			g.apply(x.tester)
+			if in.Dark != nil {
+				x.tester.SetDark(*in.Dark)
+			}
+			return payload{metadata: viewportInfo{status: currentStatus(x, true), ContentWidth: g.width, ContentHeight: g.height, Scale: g.scale, Device: g.device}}, nil
 		})
 	})
 }

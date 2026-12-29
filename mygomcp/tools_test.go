@@ -161,20 +161,20 @@ func TestHeadlessMCPWorkflow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(tools.Tools) != 15 {
-		t.Fatal("expected fifteen tools")
+	if len(tools.Tools) != 16 {
+		t.Fatal("expected sixteen tools")
 	}
 	for _, tool := range tools.Tools {
 		b, err := json.Marshal(tool.InputSchema)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !bytes.Contains(b, []byte(`"object"`)) || (tool.Name != "mygo_sessions" && !bytes.Contains(b, []byte(`"session_id"`))) {
+		if !bytes.Contains(b, []byte(`"object"`)) || (tool.Name != "mygo_sessions" && tool.Name != "mygo_devices" && !bytes.Contains(b, []byte(`"session_id"`))) {
 			t.Fatalf("bad schema for %s: %s", tool.Name, b)
 		}
 	}
 	shot := takeShot(t, cs, id)
-	if shot.Scale != 1.25 || shot.ImageWidth == shot.ContentWidth {
+	if shot.Scale != 1.25 || float32(shot.ImageWidth) == shot.ContentWidth {
 		t.Fatal(shot)
 	}
 	clickDIP(t, cs, shot, 100, 20)

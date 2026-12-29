@@ -262,10 +262,35 @@ tests: text differs from one to another.
 on phones: `SIMCTL_CHILD_MYGO_FRAME_STATS=1` for a simulator, and on Android
 `adb shell am start ... --es mygo.env MYGO_FRAME_STATS=1`.
 
+A test names a phone instead of typing its geometry, with package `devices`:
+
+```go
+p, err := devices.Find("iPhone 17")
+tt, err := p.NewTester(card) // its size, scale, text scale, safe area and finger for a pointer
+```
+
+Its table, `devices/profiles.json`, gives each phone's window, safe area and
+reserved regions, bare and, where known, under a navigation bar, above a bar of
+tabs, with the keyboard up and in landscape (`devices.TabBar` and the others).
+A `captured` profile is what an app read on a simulator, emulator or device; a
+`seeded` one is from published values, with only the screens they give. After a
+system update, or to add a phone, capture in MyGo's repository and review the
+table's diff:
+
+```sh
+go run ./devices/capture -platform android -name "Pixel 9"   # the device or emulator adb reaches
+go run ./devices/capture -platform ios -name "iPhone 17"     # the booted simulator
+```
+
+An emulator reports the cutout and bars of its device definition, not of a
+vendor's system.
+
 End-to-end tests drive the running app from another process, on simulators and
 devices alike, with [the automation plugin](../plugins/automation.md#on-phones): they
 read the elements on screen, act on them, send fingers and text, capture the
-screen and wait for it to settle.
+screen and wait for it to settle. [Flows](../plugins/automation.md#flows) write
+a user's journey once, run it headless as a phone and on the real one, and keep
+a screenshot of each step.
 
 Tap with four fingers to open the inspector of native UI in a development build:
 along the bottom of a phone, with the elements, their styles, frame times and

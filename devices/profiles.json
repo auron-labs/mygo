@@ -1,0 +1,279 @@
+[
+  {
+    "name": "iPhone 16",
+    "platform": "ios",
+    "os": "18",
+    "scale": 3,
+    "textScale": 1,
+    "source": "seeded",
+    "from": "https://useyourloaf.com/blog/iphone-16-screen-sizes/",
+    "screens": {
+      "bare": {
+        "width": 393,
+        "height": 852,
+        "insets": {
+          "top": 59,
+          "right": 0,
+          "bottom": 34,
+          "left": 0
+        }
+      },
+      "landscape": {
+        "width": 852,
+        "height": 393,
+        "insets": {
+          "top": 0,
+          "right": 59,
+          "bottom": 21,
+          "left": 59
+        }
+      }
+    }
+  },
+  {
+    "name": "iPhone 17",
+    "platform": "ios",
+    "os": "26",
+    "scale": 3,
+    "textScale": 1,
+    "source": "seeded",
+    "from": "https://useyourloaf.com/blog/iphone-17-screen-sizes/",
+    "screens": {
+      "bare": {
+        "width": 402,
+        "height": 874,
+        "insets": {
+          "top": 62,
+          "right": 0,
+          "bottom": 34,
+          "left": 0
+        }
+      },
+      "landscape": {
+        "width": 874,
+        "height": 402,
+        "insets": {
+          "top": 20,
+          "right": 62,
+          "bottom": 20,
+          "left": 62
+        }
+      }
+    }
+  },
+  {
+    "name": "iPhone 17 Pro",
+    "platform": "ios",
+    "os": "26",
+    "scale": 3,
+    "textScale": 1,
+    "source": "seeded",
+    "from": "https://useyourloaf.com/blog/iphone-17-screen-sizes/",
+    "screens": {
+      "bare": {
+        "width": 402,
+        "height": 874,
+        "insets": {
+          "top": 62,
+          "right": 0,
+          "bottom": 34,
+          "left": 0
+        }
+      },
+      "landscape": {
+        "width": 874,
+        "height": 402,
+        "insets": {
+          "top": 20,
+          "right": 62,
+          "bottom": 20,
+          "left": 62
+        }
+      }
+    }
+  },
+  {
+    "name": "iPhone 17 Pro Max",
+    "platform": "ios",
+    "os": "26",
+    "scale": 3,
+    "textScale": 1,
+    "source": "seeded",
+    "from": "https://useyourloaf.com/blog/iphone-17-screen-sizes/",
+    "screens": {
+      "bare": {
+        "width": 440,
+        "height": 956,
+        "insets": {
+          "top": 62,
+          "right": 0,
+          "bottom": 34,
+          "left": 0
+        }
+      },
+      "landscape": {
+        "width": 956,
+        "height": 440,
+        "insets": {
+          "top": 20,
+          "right": 62,
+          "bottom": 20,
+          "left": 62
+        }
+      }
+    }
+  },
+  {
+    "name": "iPhone Air",
+    "platform": "ios",
+    "os": "26",
+    "scale": 3,
+    "textScale": 1,
+    "source": "seeded",
+    "from": "https://useyourloaf.com/blog/iphone-17-screen-sizes/",
+    "screens": {
+      "bare": {
+        "width": 420,
+        "height": 912,
+        "insets": {
+          "top": 68,
+          "right": 0,
+          "bottom": 34,
+          "left": 0
+        }
+      },
+      "landscape": {
+        "width": 912,
+        "height": 420,
+        "insets": {
+          "top": 20,
+          "right": 68,
+          "bottom": 29,
+          "left": 68
+        }
+      }
+    }
+  },
+  {
+    "name": "Pixel 9",
+    "platform": "android",
+    "os": "16",
+    "scale": 2.625,
+    "textScale": 1,
+    "source": "captured",
+    "from": "captured on the emulator (AVD Pixel_9, x86_64), Android 16 (API 36)",
+    "screens": {
+      "bare": {
+        "width": 411.42856,
+        "height": 923.4286,
+        "insets": {
+          "top": 54.095238,
+          "right": 0,
+          "bottom": 24,
+          "left": 0
+        }
+      },
+      "keyboard": {
+        "width": 411.42856,
+        "height": 923.4286,
+        "insets": {
+          "top": 54.095238,
+          "right": 0,
+          "bottom": 336.38095,
+          "left": 0
+        }
+      },
+      "landscape": {
+        "width": 923.4286,
+        "height": 411.42856,
+        "insets": {
+          "top": 52.190475,
+          "right": 0,
+          "bottom": 24,
+          "left": 54.095238
+        }
+      },
+      "navigationBar": {
+        "width": 411.42856,
+        "height": 805.3333,
+        "insets": {
+          "top": 0,
+          "right": 0,
+          "bottom": 24,
+          "left": 0
+        }
+      },
+      "tabBar": {
+        "width": 411.42856,
+        "height": 819.0476,
+        "insets": {
+          "top": 54.095238,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "Pixel 9 Pro XL",
+    "platform": "android",
+    "os": "16",
+    "scale": 3,
+    "textScale": 1,
+    "source": "captured",
+    "from": "captured on the emulator (AVD Pixel_9_Pro_XL, x86_64), Android 16 (API 36)",
+    "screens": {
+      "bare": {
+        "width": 448,
+        "height": 997.3333,
+        "insets": {
+          "top": 53,
+          "right": 0,
+          "bottom": 24,
+          "left": 0
+        }
+      },
+      "keyboard": {
+        "width": 448,
+        "height": 997.3333,
+        "insets": {
+          "top": 53,
+          "right": 0,
+          "bottom": 336,
+          "left": 0
+        }
+      },
+      "landscape": {
+        "width": 997.3333,
+        "height": 448,
+        "insets": {
+          "top": 52,
+          "right": 0,
+          "bottom": 24,
+          "left": 53
+        }
+      },
+      "navigationBar": {
+        "width": 448,
+        "height": 880.3333,
+        "insets": {
+          "top": 0,
+          "right": 0,
+          "bottom": 24,
+          "left": 0
+        }
+      },
+      "tabBar": {
+        "width": 448,
+        "height": 893.3333,
+        "insets": {
+          "top": 53,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        }
+      }
+    }
+  }
+]
