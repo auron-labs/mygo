@@ -280,6 +280,8 @@ func run(dataDir string) (err error) {
 		}
 		dataDir = defaultDir
 	}
+	// The lock is the app's by its name, not the executable's.
+	mygo.App.SetName(appName)
 	// A second launch with the same data directory would open the database
 	// twice; -data-dir runs a separate instance on purpose.
 	if useDefaultDir && !mygo.App.RequestSingleInstanceLock() {
@@ -342,7 +344,6 @@ func run(dataDir string) (err error) {
 			s.showWindow("")
 		}
 	})
-	mygo.App.SetName(appName)
 	mygo.Theme.SetSource(mygo.ThemeSource(prefs.Theme))
 	defer watchTheme(cell, setTheme)()
 	mygo.App.WhenReady(func() {
