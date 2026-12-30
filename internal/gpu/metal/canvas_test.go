@@ -105,9 +105,9 @@ func TestIdleTrimKeepsCanvases(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Canvases = nil
-	for _, op := range s.Ops {
-		if op.Image != nil && op.Image.Scene != nil {
-			op.Image.Scene.Ops = nil
+	for i := range s.Ops {
+		if img := s.ImageOf(&s.Ops[i]); img != nil && img.Scene != nil {
+			img.Scene.Ops = nil
 		}
 	}
 	pool(func() { r.releaseTextures(false) })
