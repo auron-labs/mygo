@@ -2113,7 +2113,7 @@ public func dispatchCall(_ h: HostCalls, _ buf: UnsafeRawBufferPointer) -> [UInt
     case 108:
         h.clearSiteData(ClearSiteDataCall(&r))
         return nil
-    case 107:
+    case 109:
         h.clipboardHolds().encode(&w)
         return w.buf
     default:
