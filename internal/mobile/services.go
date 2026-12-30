@@ -306,9 +306,6 @@ func (t theme) IsDark() bool { return t.b.dark }
 
 func (t theme) SetSource(source string) { t.b.call(&wire.SetAppearance{Source: source}, nil) }
 
-// Preferences are the host's, with a finger for the pointer: a phone's
-// screen is touched, whatever else is attached to it, as its browsers
-// answer pointer: coarse and hover: none.
 func (t theme) Preferences() platform.Preferences {
 	var r wire.ThemeReply
 	t.b.call(&wire.Theme{}, &r)

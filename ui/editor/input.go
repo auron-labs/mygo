@@ -498,6 +498,7 @@ func (ed *editor) pointerMove(ev InputEvent) bool {
 		return true
 	}
 	if ed.gesture.active && ev.Button == ed.gesture.button {
+		ed.settleWraps()
 		ed.dragTo(ed.toContent(ev.X, ev.Y))
 		return true
 	}
