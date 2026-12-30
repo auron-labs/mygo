@@ -1007,8 +1007,13 @@ func (w *Window) Show() {
 	w.mu.Lock()
 	w.visible = true
 	w.suspended = false // a page wakes as it shows
-	w.focused = w.focused || w.focusable()
+	gained := !w.focused && w.focusable()
+	w.focused = w.focused || gained
 	w.mu.Unlock()
+	if gained && w.onPhone() != nil {
+		// A phone's window in front has the focus, and is told so.
+		w.H.Focused()
+	}
 	w.framesOnShow()
 }
 func (w *Window) ShowInactive() {
