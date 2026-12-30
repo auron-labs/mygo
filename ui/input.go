@@ -1245,7 +1245,9 @@ func (e *engine) pointerUp(p Point, button int, canceled bool, mods Modifiers) {
 	}
 	if !canceled && button == 0 && !e.pressTaken && (e.absRect(id).Contains(e.unpose(id, p)) || e.holdsAt(id, p)) {
 		if x := e.ext[id]; x != nil && x.onClick != nil && !e.disabledIn(id, 0) && e.shown(id) {
+			e.tapped = e.byFinger
 			e.click(id, x, e.pressMods)
+			e.tapped = false
 		}
 	}
 	if !canceled && e.tips != nil {
