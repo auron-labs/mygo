@@ -239,7 +239,7 @@ func (g *graphView) buildCanvas() {
 			g.repaint()
 		}
 	})
-	g.navigation.Handle(canvas, g.navigate).OnPointer(g.pointer)
+	g.navigation.Handle(canvas, g.navigate).DragAxis(style.Horizontal, style.Vertical).OnPointer(g.pointer)
 	canvas.Draw(func(p *ui.Painter, r ui.Rect) { g.draw(p, r) })
 	ui.Box().Style(style.Position(style.Absolute),
 		themed(func(t *ui.Theme) style.Attr { return style.Of(style.Top(t.Space(2)), style.Right(t.Space(2))) })).Children(func() {

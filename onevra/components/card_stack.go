@@ -365,7 +365,7 @@ func (st *cardStack) attachInput() {
 	st.stage.OnShortcut(0, ui.KeyRight, func() { st.decide(CardRight) })
 	st.stage.OnShortcut(0, ui.KeyBackspace, st.undo)
 	st.stage.OnShortcut(ui.Cmd, ui.KeyZ, st.undo)
-	st.stage.OnPointer(func(ev ui.PointerEvent) {
+	st.stage.DragAxis(s.Horizontal).OnPointer(func(ev ui.PointerEvent) {
 		if ev.Button != 0 {
 			return
 		}

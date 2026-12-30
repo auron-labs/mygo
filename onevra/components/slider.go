@@ -352,7 +352,8 @@ func sliderRange(c *SliderControl, low, high *ui.Signal[float64], lo, hi, step f
 	e.OnPointer(pointer(-1))
 	e.Children(func() {
 		for k, v := range values {
-			thumb := ui.Box().Key(k).Focusable().FocusRing(false).Role(ui.RoleSlider).OnPointer(pointer(k))
+			// Without the claim, a finger on a thumb scrolls what is around it.
+			thumb := ui.Box().Key(k).Focusable().FocusRing(false).Role(ui.RoleSlider).OnPointer(pointer(k)).DragAxis(s.Horizontal)
 			thumb.Style(s.Position(s.Absolute), s.Top(0),
 				themed(func(t *ui.Theme) s.Attr {
 					frac := sliderFraction(v.Get(), lo, hi)

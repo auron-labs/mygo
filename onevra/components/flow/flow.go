@@ -205,7 +205,7 @@ func (v *view) buildDiagram(root ui.Element) {
 		v.resize(float64(sz.Width), float64(sz.Height))
 		v.refresh()
 	})
-	v.navigation.Handle(canvas, v.navigate).OnPointer(v.pointer)
+	v.navigation.Handle(canvas, v.navigate).DragAxis(style.Horizontal, style.Vertical).OnPointer(v.pointer)
 	v.build(canvas)
 	ui.Box().Style(style.Position(style.Absolute),
 		themed(func(t *ui.Theme) style.Attr { return style.Of(style.Top(t.Space(2)), style.Right(t.Space(2))) })).Children(func() {

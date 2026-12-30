@@ -433,7 +433,7 @@ func (hc *honeycomb) drag() float32 {
 // attachInput makes the view take the pointer: it pans and chooses. The items
 // let the pointer through to it.
 func (hc *honeycomb) attachInput() {
-	hc.view.OnPointer(func(ev ui.PointerEvent) {
+	hc.view.DragAxis(s.Horizontal, s.Vertical).OnPointer(func(ev ui.PointerEvent) {
 		hc.atPointer = ui.Point{X: ev.X, Y: ev.Y}
 		if ev.Button != 0 || len(hc.ids.Peek()) < 1 {
 			return

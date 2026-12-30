@@ -94,6 +94,16 @@ type fingerTrack struct {
 // asked as scrolling arrives.
 func (f *fingerTrack) attach(e ui.Element, axis fingerAxis, enabled func() bool, moved func(dx, dy float32)) {
 	f.axis = axis
+	// Phones raise pointer drags only along the axes claimed where something
+	// around the control scrolls.
+	switch axis {
+	case fingerHorizontal:
+		e.DragAxis(s.Horizontal)
+	case fingerVertical:
+		e.DragAxis(s.Vertical)
+	default:
+		e.DragAxis(s.Horizontal, s.Vertical)
+	}
 	e.OnTouch(func(t ui.Touch) { f.touch(t, moved) })
 	e.OnScroll(func(ev ui.ScrollEvent) bool { return enabled() && f.takesScroll(ev) })
 }

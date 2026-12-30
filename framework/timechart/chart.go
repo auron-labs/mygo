@@ -473,7 +473,7 @@ func (ch *Chart) handleInput(area ui.Element) {
 			r.ZoomAt(at(p.X), 1/float64(p.Scale))
 		}
 	})
-	area.OnPointer(func(ev ui.PointerEvent) {
+	area.DragAxis(style.Horizontal).OnPointer(func(ev ui.PointerEvent) {
 		switch ev.Kind {
 		case ui.PointerPress:
 			if ev.Button != 0 {
