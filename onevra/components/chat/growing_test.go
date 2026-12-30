@@ -2,6 +2,7 @@ package chat
 
 import (
 	"image"
+	"math"
 	"testing"
 	"time"
 
@@ -93,11 +94,15 @@ func TestTurnProgressAndFoldedContent(t *testing.T) {
 	}
 }
 
-// inked reports whether anything is painted in r.
+// inked reports whether anything is painted in r. It reads the pixels wholly
+// inside r: one on its edge is shared with a neighbour where the layout lands
+// between pixels, as a platform's font metrics may put it.
 func inked(img *image.RGBA, r ui.Rect) bool {
-	background := img.RGBAAt(int(r.X), int(r.Y))
-	for y := int(r.Y); y < int(r.Y+r.H); y++ {
-		for x := int(r.X); x < int(r.X+r.W); x++ {
+	x0, y0 := int(math.Ceil(float64(r.X))), int(math.Ceil(float64(r.Y)))
+	x1, y1 := int(math.Floor(float64(r.X+r.W))), int(math.Floor(float64(r.Y+r.H)))
+	background := img.RGBAAt(x0, y0)
+	for y := y0; y < y1; y++ {
+		for x := x0; x < x1; x++ {
 			if img.RGBAAt(x, y) != background {
 				return true
 			}
