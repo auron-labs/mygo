@@ -1588,6 +1588,16 @@ public struct ClearSiteDataCall {
     }
 }
 
+public struct ClipboardHoldsReply {
+    public var text: Bool = false
+    public var image: Bool = false
+    public init() {}
+    func encode(_ w: inout WireWriter) {
+        w.bool(text)
+        w.bool(image)
+    }
+}
+
 /// The calls Go makes of the host, on the main thread.
 public protocol HostCalls: AnyObject {
     /// the app's bundle and the system's settings, asked once at start
@@ -1770,6 +1780,8 @@ public protocol HostCalls: AnyObject {
     func deleteCookie(_ c: DeleteCookieCall)
     /// the data of Types (platform.SiteData) to delete from the store, whatever its age
     func clearSiteData(_ c: ClearSiteDataCall)
+    /// what the clipboard holds, without reading it: a read has iOS ask the user, and Android tell them
+    func clipboardHolds() -> ClipboardHoldsReply
 }
 
 /// Runs a call on h and encodes its reply, nil for a call not waited for.
@@ -2101,6 +2113,9 @@ public func dispatchCall(_ h: HostCalls, _ buf: UnsafeRawBufferPointer) -> [UInt
     case 108:
         h.clearSiteData(ClearSiteDataCall(&r))
         return nil
+    case 107:
+        h.clipboardHolds().encode(&w)
+        return w.buf
     default:
         return nil
     }
