@@ -84,7 +84,7 @@ func FloatingConversationWith(layout *FloatingConversationState, state *Conversa
 				ui.Box().Key("composer-clearance").Style(style.Height(func() float32 { return height() + 22 }), style.NoShrink(true))
 			})
 		})
-		stickToEnd(state.Scroll, state.follow)
+		followEnd(state)
 		// Messages blur behind the footer and the card's lower half, across
 		// the whole width so no unblurred strip shows at the right edge.
 		ui.Dynamic(func() {
@@ -96,7 +96,7 @@ func FloatingConversationWith(layout *FloatingConversationState, state *Conversa
 			// Bare blur: the default background tint would wash out the transcript.
 			components.ScrollEdge(components.ScrollEdgeOptions{Style: components.ScrollEdgeBlur, Bottom: true, Extent: edge, Uncolored: true}).Key("bottom-edge")
 		})
-		ui.Show(func() bool { return !state.follow.Get() }, func() { jumpButton(jumpLabel, height, state.JumpToLatest) })
+		ui.Show(state.away, func() { jumpButton(jumpLabel, height, state.JumpToLatest) })
 		row := ui.Row().Key("floating-composer").Style(style.Position(style.Absolute), style.Attach(style.AnchorBottom, style.AnchorBottom), style.Width(style.Fill), style.Justify(style.Center), style.Padding(0, 20, 8, 20))
 		measured := row.Size()
 		ui.Watch(measured.Get, func(size ui.Size, _ ui.Size) { layout.height.Set(size.Height) })

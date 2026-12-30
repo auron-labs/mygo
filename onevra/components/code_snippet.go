@@ -18,6 +18,9 @@ type CopyButtonOptions struct {
 	OnCopy func(string)
 	// Label and CopiedLabel override the localized "Copy" and "Copied".
 	Label, CopiedLabel string
+	// IconSize is the icon's in DIPs, for a small button beside text. Zero is
+	// 1.25 rem.
+	IconSize float32
 }
 
 // CopyButton creates an icon button that copies text() to the clipboard and
@@ -63,7 +66,13 @@ func CopyButton(text func() string, opts ...CopyButtonOptions) ui.Element {
 			return s.Of(s.Radius(t.Radius), s.Width(side), s.Height(side))
 		}))
 	b.Children(func() {
-		glyph := themed(func(t *ui.Theme) s.Attr { return s.Of(s.Width(t.Rem(1.25)), s.Height(t.Rem(1.25))) })
+		glyph := themed(func(t *ui.Theme) s.Attr {
+			size := o.IconSize
+			if size <= 0 {
+				size = t.Rem(1.25)
+			}
+			return s.Of(s.Width(size), s.Height(size))
+		})
 		ui.Show(done, func() {
 			Icon(lucide.Check()).Style(glyph, s.TextColor(s.Palette.Success))
 		}, func() {

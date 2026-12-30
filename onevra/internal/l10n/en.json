@@ -288,6 +288,14 @@
   "chatNoMatches": "No matches",
   "chatRefreshAgents": "Refresh agents",
   "chatNeedsApproval": "Needs your approval",
+  "chatPreparing": "Preparing {label}",
+  "@chatPreparing": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "chatMoreWaiting": "{count, plural, one {# more request waiting} other {# more requests waiting}}",
   "@chatMoreWaiting": {
     "placeholders": {

@@ -3,6 +3,7 @@ package chat
 import (
 	"github.com/auron-labs/mygo/onevra/components"
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
+	"github.com/auron-labs/mygo/onevra/internal/l10n"
 	s "github.com/auron-labs/mygo/style"
 	"github.com/auron-labs/mygo/ui"
 )
@@ -61,17 +62,20 @@ func AttachmentPreview(options AttachmentPreviewOptions) AttachmentPreviewResult
 	return result
 }
 
-// AttachmentOptions describes a file the host has already prepared. Detail
-// is short trailing text, such as a size. Image is an optional decoded
-// thumbnail; without one, Icon replaces the default file icon, such as
-// lucide.Image for an image still being prepared. An empty RemoveLabel
-// makes the chip read-only, as in a sent prompt; OnRemove runs when it is
-// used.
+// AttachmentOptions describes a file attached to a message, either the next
+// one or one already sent. Detail is short trailing text, such as a size.
+// Image is an optional decoded thumbnail; without one, Icon replaces the
+// default file icon, such as lucide.Image for an image without a thumbnail.
+// RemoveLabel names the remove action, which OnRemove handles; an empty one
+// makes the chip read-only, as in a sent prompt.
 type AttachmentOptions struct {
 	Label, Detail, RemoveLabel string
 	Image                      ui.Reader[ui.ImageSource]
 	Icon                       func() *ui.SVG
 	OnRemove                   func()
+	// Preparing shows an activity indicator in place of the thumbnail or
+	// icon, while the host still reads or converts the file.
+	Preparing bool
 }
 
 // AttachmentResult holds the chip's element.
@@ -88,9 +92,14 @@ func Attachment(options AttachmentOptions) AttachmentResult {
 	result.Root = ui.Row().Style(s.MinWidth(0), s.MaxWidth(220), s.Align(s.Center), s.Gap(6), s.Padding(0, 4), s.Radius(7), s.BorderWidth(1),
 		ruled(strongBorder), filled(func(t *ui.Theme) s.Color { return t.Background.Mix(t.Text, .035) }),
 		themed(func(t *ui.Theme) s.Attr { return s.Height(max(float32(30), components.TouchMin())) })).Children(func() {
-		if options.Image != nil {
+		switch {
+		case options.Preparing:
+			ui.Row().Style(s.Width(22), s.Height(22), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				components.Spinner(components.SpinnerRing).Label(l10n.In(ui.Current().Locale()).Label("chatPreparing", options.Label)).Style(s.Width(12), s.Height(12))
+			})
+		case options.Image != nil:
 			imageOf(options.Image).Fit(ui.Cover).Style(s.Width(22), s.Height(22), s.Radius(4), s.NoShrink(true))
-		} else {
+		default:
 			icon := options.Icon
 			if icon == nil {
 				icon = lucide.FileText

@@ -105,7 +105,7 @@ func ResultSummary(state *SummaryState, options SummaryOptions) SummaryResult {
 			more := components.Button("", components.ButtonGhost).Style(s.Width(s.Fill), s.Radius(0), s.BorderWidth(1, 0, 0, 0), s.BorderColor(s.Palette.Border))
 			more.Label(label).OnClick(func() {
 				state.Expanded.Update(func(v bool) bool { return !v })
-				scope.pause()
+				scope.Pause()
 			})
 			more.Children(func() { ui.Text(label).Style(s.SingleLine(true)) })
 		}

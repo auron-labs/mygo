@@ -17,13 +17,13 @@ const shimmerPeriod = 1800 * time.Millisecond
 // It keeps its natural width unless the caller lets it shrink, for example
 // with s.Shrink(1) and s.MinWidth(0); text that then does not fit ends in an
 // ellipsis. Only drawing animates; the text is shaped once per build.
-// Reduced Motion shows plain text.
+// The font is the theme's, and the colors may be. Reduced Motion shows plain text.
 func Shimmer(text string, size float32, color, highlight s.Color) ui.Element {
 	// Read once as it is built, as the text is shaped once.
 	if ui.Untrack(func() bool { return ui.Current().Preferences().ReduceMotion }) {
 		return components.Text(text).Style(s.Shrink(0), s.SingleLine(true), s.Ellipsis("…"), s.FontSize(size), s.TextColor(color))
 	}
-	font := ui.Font{Size: size}
+	font := ui.Font{Family: ui.Untrack(func() string { return ui.Current().Theme().Font }), Size: size}
 	glyphs := ui.Shape(text, font)
 	width := advance(glyphs)
 	ellipsis := ui.Shape("…", font)
@@ -48,13 +48,14 @@ func Shimmer(text string, size float32, color, highlight s.Color) ui.Element {
 		// The highlight's center travels from before the first glyph to past
 		// the last, so each sweep enters and leaves softly.
 		band := max(w*.25, size*1.25)
+		base, bright := p.Theme().Resolve(color), p.Theme().Resolve(highlight)
 		phase := float32(p.Now().UnixMilli()%shimmerPeriod.Milliseconds()) / float32(shimmerPeriod.Milliseconds())
 		center := -band + phase*(w+3*band)
 		baseline := r.Y + m.Ascent
 		for i := range shown {
 			g := shown[i : i+1]
 			d := float64((g[0].X + g[0].Advance/2 - center) / band)
-			p.Glyphs(g, r.X, baseline, color.Mix(highlight, float32(math.Exp(-d*d*2))*.75))
+			p.Glyphs(g, r.X, baseline, base.Mix(bright, float32(math.Exp(-d*d*2))*.75))
 		}
 	})
 }

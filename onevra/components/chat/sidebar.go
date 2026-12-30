@@ -63,29 +63,38 @@ func (s *SidebarState) init() {
 // build turns in SidebarOptions.Transcript.
 func (s *SidebarState) Turn(options TurnOptions) ui.Element {
 	s.init()
-	// Copies keep the application's slices untouched by the filled states.
-	options.Steps = slices.Clone(options.Steps)
-	for i := range options.Steps {
-		step := &options.Steps[i]
+	options.Steps = s.retainSteps(options.ID, options.Steps)
+	if steps := options.StepsFunc; steps != nil {
+		options.StepsFunc = func() []Step { return s.retainSteps(options.ID, steps()) }
+	}
+	turn := retained(&s.turns, options.ID)
+	turn.scope = &s.transcript
+	return Turn(turn, options)
+}
+
+// retainSteps returns a turn's steps with their nil states filled. They are
+// copies, which keep the application's slices untouched.
+func (s *SidebarState) retainSteps(turn string, steps []Step) []Step {
+	steps = slices.Clone(steps)
+	for i := range steps {
+		step := &steps[i]
 		if len(step.Activities) == 0 {
 			continue
 		}
 		if step.Group == nil {
-			step.Group = retained(&s.groups, options.ID+"\x00"+step.ID)
+			step.Group = retained(&s.groups, turn+"\x00"+step.ID)
 		}
 		step.Activities = slices.Clone(step.Activities)
 		for j := range step.Activities {
 			if a := &step.Activities[j]; a.Content != nil {
 				if a.State == nil {
-					a.State = retained(&s.activities, options.ID+"\x00"+a.ID)
+					a.State = retained(&s.activities, turn+"\x00"+a.ID)
 				}
 				a.State.scope = &s.transcript
 			}
 		}
 	}
-	turn := retained(&s.turns, options.ID)
-	turn.scope = &s.transcript
-	return Turn(turn, options)
+	return steps
 }
 
 func retained[T any](states *map[string]*T, key string) *T {
@@ -259,7 +268,7 @@ func Sidebar(state *SidebarState, options func() SidebarOptions) SidebarResult {
 			}
 		})
 		ui.Show(showHistory, func() { conversationList(words, state, options) }, func() {
-			transcript(&state.transcript, words.Text("chatJumpToLatest"), 12, 14, 28, func() {
+			ConversationWith(&state.transcript, ConversationOptions{JumpLabel: words.Text("chatJumpToLatest"), Compact: true}, func() {
 				ui.Dynamic(func() { sidebarTranscript(words, state, options()) })
 			})
 		})
@@ -522,6 +531,10 @@ func sidebarComposer(words l10n.Messages, state *SidebarState, options func() Si
 			f := options().Composer.OnPaste
 			return f != nil && f(text)
 		}
+	}
+	composer.OnKey = func(k ui.TextKey) bool {
+		f := options().Composer.OnKey
+		return f != nil && f(k)
 	}
 	for _, label := range []struct {
 		value *string
