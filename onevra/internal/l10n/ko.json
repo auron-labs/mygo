@@ -146,5 +146,12 @@
   "pinTab": "탭 고정",
   "unpinTab": "탭 고정 해제",
   "newTab": "새 탭",
-  "details": "세부 정보"
+  "details": "세부 정보",
+  "selectAll": "모두 선택",
+  "clearSelection": "선택 해제",
+  "selectionActions": "선택 항목 작업",
+  "selectedCount": "{count}개 선택됨",
+  "coachSkip": "건너뛰기",
+  "coachNext": "다음",
+  "coachStep": "{count}단계 중 {step}단계"
 }

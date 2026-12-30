@@ -270,3 +270,53 @@ func TestToastsReachEveryActionWithoutHover(t *testing.T) {
 		}
 	}
 }
+
+// countdownWidth is how much of the row of pixels at y the countdown's color
+// fills.
+func countdownWidth(tt *ui.Tester, y int) int {
+	img, accent, n := tt.Image(), theme.LightPalette().Accent, 0
+	ar, ag, ab := accent.R, accent.G, accent.B
+	for x := range img.Rect.Dx() {
+		if c := img.RGBAAt(x, y); c.R == ar && c.G == ag && c.B == ab {
+			n++
+		}
+	}
+	return n
+}
+
+func TestToastsCountdown(t *testing.T) {
+	var closed bool
+	tt := ui.NewTester(func() {
+		c := ui.Current()
+		c.SetTheme(theme.LightPalette())
+		c.AddToast(ui.Toast{ID: "t", Title: "Note deleted", Timeout: 10 * time.Second, Action: "Undo", OnClose: func() { closed = true }})
+		Toasts(ToastOptions{Countdown: true})
+	}, 480, 360)
+	tt.Advance(time.Second)
+	r, ok := tt.AccessByRole(ui.RoleStatus, "Note deleted")
+	if !ok {
+		t.Fatal("no toast")
+	}
+	y := int(r.Bounds.Y+r.Bounds.H) - 2
+	start := countdownWidth(tt, y)
+	tt.Advance(4 * time.Second)
+	half := countdownWidth(tt, y)
+	if start < 200 || half >= start-80 || half < 60 {
+		t.Fatalf("the line went from %d to %d", start, half)
+	}
+	// It rests with the toast's time, under the pointer.
+	tt.MoveTo(ui.Point{X: r.Bounds.X + 40, Y: r.Bounds.Y + 10})
+	tt.Advance(20 * time.Second)
+	if rest := countdownWidth(tt, y); closed || rest < half-8 || rest > half {
+		t.Fatalf("held at %d, from %d, closed %v", rest, half, closed)
+	}
+	tt.MoveTo(ui.Point{X: 5, Y: 350})
+	tt.Advance(3 * time.Second)
+	if left := countdownWidth(tt, y); closed || left >= half-40 {
+		t.Fatalf("ran on to %d, from %d, closed %v", left, half, closed)
+	}
+	tt.Advance(4 * time.Second)
+	if !closed {
+		t.Fatal("the toast outlived its time")
+	}
+}
