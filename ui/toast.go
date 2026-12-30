@@ -105,6 +105,23 @@ type toastEntry struct {
 	cancel func()
 	// focused says the focus is on one of its buttons.
 	focused bool
+	// onTime hears its time start and stop (ToastParts.OnTime).
+	onTime func(ToastTime)
+}
+
+// total is how long the toast shows, negative until closed.
+func (en *toastEntry) total() time.Duration {
+	if en.Timeout == 0 {
+		return toastTimeout
+	}
+	return en.Timeout
+}
+
+// tellTime tells onTime of the toast's time.
+func (en *toastEntry) tellTime() {
+	if en.onTime != nil {
+		en.onTime(ToastTime{Total: en.total(), Left: en.left, Running: en.cancel != nil})
+	}
 }
 
 func (c *Context) toaster() *toaster {
@@ -242,6 +259,32 @@ func (t ToastParts) CloseButton() Element {
 // Dismiss closes the toast.
 func (t ToastParts) Dismiss() { t.ts.close(t.en) }
 
+// ToastTime is the time of a toast showing: Total is how long it shows,
+// Left what is left of it as it last started or stopped, and Running
+// whether it runs, rather than waits for the pointer or the focus to leave
+// the toasts.
+type ToastTime struct {
+	Total, Left time.Duration
+	Running     bool
+}
+
+// OnTime runs fn with the toast's time, now and each time it stops or runs
+// on, for a look that counts it down. It does not run for a toast that shows
+// until closed (a negative Timeout).
+func (t ToastParts) OnTime(fn func(ToastTime)) {
+	en := t.en
+	if en.total() < 0 {
+		return
+	}
+	en.onTime = fn
+	now := ToastTime{Total: en.total(), Left: en.left, Running: en.cancel != nil}
+	if now.Running {
+		// Shown later than added, as one that waited behind newer ones.
+		now.Left = max(en.left-t.ts.c.e.clock().Sub(en.since), 0)
+	}
+	fn(now)
+}
+
 // button makes a button of the toast, whose focus stops its time.
 func (t ToastParts) button() Element {
 	ts := t.ts
@@ -309,10 +352,8 @@ func (ts *toaster) row(t *toastEntry) {
 // add shows t, in place of the toast with its ID.
 func (ts *toaster) add(t Toast) {
 	list := slices.Clone(ts.list.Peek())
-	en := &toastEntry{Toast: t, left: t.Timeout}
-	if en.left == 0 {
-		en.left = toastTimeout
-	}
+	en := &toastEntry{Toast: t}
+	en.left = en.total()
 	if i := slices.IndexFunc(list, func(o *toastEntry) bool { return o.ID == t.ID }); i >= 0 {
 		// Changed where it is, its time anew.
 		if list[i].cancel != nil {
@@ -370,12 +411,14 @@ func (ts *toaster) timers() {
 			en.cancel = nil
 			// What was due as it paused is left due, not without end.
 			en.left = max(en.left-now.Sub(en.since), 0)
+			en.tellTime()
 		case !paused && en.cancel == nil:
 			en.since = now
 			en.cancel = e.schedule(en.left, func() {
 				en.cancel = nil
 				ts.close(en)
 			})
+			en.tellTime()
 		}
 	}
 }

@@ -3,17 +3,26 @@
 // parsed documents and asynchronous work. Builders run on the UI thread and
 // must not start work. Retain state per conversation and turn, not per frame.
 // Sidebar assembles these views into an assistant panel and names its own
-// controls from Onevra's catalog.
+// controls from Onevra's catalog, as Attachment names its activity indicator.
 //
 // Builders make their elements once. What a builder is given (a Turn's
 // options, a Quota's rows) is read as it runs: to show new options, make the
 // element again with ui.Dynamic over the signals that hold them, keeping the
 // state values (TurnState, GroupState, ActivityState and the others) across
-// builds. Views and the labels of Composer follow the signals they read.
+// builds.
+//
+// Options that are functions giving a value are followed instead, as the
+// signals they read change: TurnOptions.StepsFunc, ConversationOptions's
+// JumpHidden, EffortPickerOptions's Selected, ComposerOptions's Running,
+// HasAttachments, SendDisabled and StopDisabled, and the options function of
+// Sidebar. So are the ui.Readers in options. A View, such as
+// TurnOptions.Progress, runs once, but what it makes may bind signals of its
+// own.
 package chat
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,7 +38,10 @@ import (
 type Status uint8
 
 const (
+	// Running is work under way: a turn shows its Progress or Working row.
 	Running Status = iota
+	// Waiting is work held up, as by a question to the user: a turn shows
+	// its Progress, but no Working row.
 	Waiting
 	Completed
 	Failed
@@ -56,6 +68,15 @@ type Activity struct {
 	State *ActivityState
 	// MaxHeight bounds the expanded detail in DIPs; zero uses 400.
 	MaxHeight float32
+	// Quiet shows the activity as a plain line rather than a card, for narrow
+	// hosts and long lists. While it runs, its Action shimmers.
+	Quiet bool
+	// Trailing follows Detail, for example with the lines an edit added.
+	Trailing View
+	// Version tells an activity of TurnOptions.StepsFunc from what it was
+	// before: it is built again when its Version changes, and not otherwise,
+	// whatever its step's Version does.
+	Version uint64
 }
 
 // ActivityState belongs to one stable activity ID. Its zero value is closed;
@@ -96,6 +117,16 @@ func (a *ActivityState) SetExpanded(open bool) {
 // opens the group while it is live and closes it afterwards.
 type GroupState struct{ choice *ui.Signal[uint8] }
 
+// NewGroupState returns the state of a group that is open or closed whether it
+// is live or not.
+func NewGroupState(open bool) *GroupState {
+	choice := uint8(2)
+	if open {
+		choice = 1
+	}
+	return &GroupState{choice: ui.NewSignal(choice)}
+}
+
 func (g *GroupState) init() {
 	if g != nil && g.choice == nil {
 		g.choice = ui.NewSignal(uint8(0))
@@ -123,14 +154,25 @@ func (g *GroupState) set(open bool) {
 	}
 }
 
-// Step is either intermediate prose (Message) or a group of activities with
-// an application-summarized Title such as "Ran 2 commands".
+// Step is intermediate prose (Message), a group of activities with an
+// application-summarized Title such as "Ran 2 commands", or both, the message
+// above the group.
 type Step struct {
 	ID         string
 	Message    View
 	Title      string
 	Activities []Activity
 	Group      *GroupState
+	// Heading shows in place of Title in the group's disclosure button, for
+	// example an icon beside a Shimmer while the group is the live one. Title
+	// still names the button.
+	Heading View
+	// Version tells a step of TurnOptions.StepsFunc from what it was before.
+	// It covers the step's own content: Message is built again when it
+	// changes, and not otherwise; Title and Heading then too, and when the
+	// step starts or stops being the last one of a Running turn. Activities
+	// have a Version of their own.
+	Version uint64
 }
 
 // TurnState retains only presentation state. Do not share it between turns or
@@ -189,17 +231,41 @@ func (s *TurnState) Expanded(status Status, hasFinal, holdOpen bool) bool {
 
 // TurnOptions describes one request and its response. Supply a stable,
 // nonempty ID. Summary labels the completed turn's fold row ("Worked for 2m")
-// and Working the live indicator ("Working for 12s"). Final is explicit: the
-// last step is never inferred to be the answer.
+// and Working the live indicator ("Working for 12s") of a Running one. Final
+// is explicit: the last step is never inferred to be the answer.
 type TurnOptions struct {
 	ID               string
 	Status           Status
 	Summary, Working string
 	Prompt, Final    View
 	Steps            []Step
+	// StepsFunc, in place of Steps, gives the steps of a turn that grows while
+	// it shows. The turn follows the signals it reads and builds only the
+	// steps and activities that are new or whose Version changed; the others
+	// keep their elements, and with them the focus and selection in them.
+	// Every step and activity needs an ID of its own. It is asked for a
+	// folded turn too, which has a fold row only when there are steps.
+	StepsFunc func() []Step
+	// Folded shows in place of the steps while they are folded, for what must
+	// stay in view, such as a warning.
+	Folded View
+	// Progress shows in place of the Working row, which is shown only while
+	// the turn is Running; Progress shows while it is Waiting as well. Unlike
+	// Working it may follow signals, so that a clock does not build the turn
+	// again.
+	Progress View
+	// PromptActions are the prompt's own, such as when it was sent and copy,
+	// under its bubble. Whatever RevealActions is, they show only while the
+	// pointer is over the prompt or the focus is in them, or always under a
+	// coarse pointer, and keep their room.
+	PromptActions View
 	// Footer holds results or errors and Actions response actions such as
 	// copy. Neither folds with the steps.
 	Footer, Actions View
+	// RevealActions shows Actions as PromptActions always show: only while
+	// the pointer is over the turn or the focus is in them, or always under a
+	// coarse pointer. They keep their room. It governs Actions alone.
+	RevealActions bool
 	// HoldOpen delays automatic folding while the user reads older content.
 	// ConversationState.AtLatest is useful for this policy. Focus inside the
 	// steps also protects them automatically, including selectable text.
@@ -211,40 +277,72 @@ type TurnOptions struct {
 func Turn(state *TurnState, options TurnOptions) ui.Element {
 	state.init()
 	scope := remember(&state.scope)
-	foldable := options.Status == Completed && options.Final != nil && len(options.Steps) > 0
+	foldable := options.Status == Completed && options.Final != nil
+	// withSteps builds content while the turn has steps, given growing where
+	// they come from StepsFunc.
+	var growing *ui.Memo[stepList]
+	withSteps := func(content func()) {
+		if len(options.Steps) > 0 {
+			content()
+		}
+	}
+	if options.StepsFunc != nil {
+		growing = followSteps(options.StepsFunc, options.Status == Running)
+		withSteps = func(content func()) {
+			ui.Show(func() bool { return len(growing.Get().ids) > 0 }, func() { inConversation(scope, content) })
+		}
+	}
 	open := ui.NewMemo(func() bool {
 		state.version.Get()
 		reading := scope != nil && !scope.follow.Get()
 		return state.Expanded(options.Status, options.Final != nil, options.HoldOpen || reading || state.body.FocusWithin())
 	})
-	return ui.Column().Key(options.ID).Style(style.Width(style.Fill), style.MinWidth(0), style.NoShrink(true), themed(func(t *ui.Theme) style.Attr { return style.Gap(t.Space(4)) })).Children(func() {
+	root := ui.Column().Key(options.ID)
+	if options.RevealActions {
+		root.Group()
+	}
+	return root.Style(style.Width(style.Fill), style.MinWidth(0), style.NoShrink(true), themed(func(t *ui.Theme) style.Attr { return style.Gap(t.Space(4)) })).Children(func() {
 		if options.Prompt != nil {
-			Message(true, func() { Bubble(options.Prompt) })
+			prompt := Message(true, func() {
+				Bubble(options.Prompt)
+				if options.PromptActions != nil {
+					actionRow(options.PromptActions, true).Key("prompt-actions").Style(style.Justify(style.End), themed(func(t *ui.Theme) style.Attr {
+						// Part of the room they keep is the gap to the steps.
+						return style.Margin(0, 0, -t.Space(3), 0)
+					}))
+				}
+			})
+			if options.PromptActions != nil {
+				prompt.Group()
+			}
 		}
 		if foldable {
-			foldRow(options.Summary, open, func() {
-				state.SetExpanded(!open.Peek())
-				scope.pause()
-			})
-		}
-		if len(options.Steps) > 0 {
-			ui.Show(open, func() {
-				ui.Column().Key("steps").Ref(&state.body).Style(style.Width(style.Fill), style.MinWidth(0), themed(func(t *ui.Theme) style.Attr { return style.Gap(t.Space(4)) })).Children(func() {
-					for i, step := range options.Steps {
-						live := options.Status == Running && i == len(options.Steps)-1
-						ui.Column().Key(step.ID).Style(style.Width(style.Fill), style.MinWidth(0)).Children(func() {
-							if step.Message != nil {
-								step.Message()
-							}
-							if len(step.Activities) > 0 {
-								activityGroup(step, live, scope)
-							}
-						})
-					}
+			withSteps(func() {
+				foldRow(options.Summary, open, func() {
+					state.SetExpanded(!open.Peek())
+					scope.Pause()
 				})
 			})
 		}
-		if options.Status == Running {
+		withSteps(func() {
+			ui.Show(open, func() {
+				inConversation(scope, func() {
+					ui.Column().Key("steps").Ref(&state.body).Style(style.Width(style.Fill), style.MinWidth(0), themed(func(t *ui.Theme) style.Attr { return style.Gap(t.Space(4)) })).Children(func() {
+						if growing != nil {
+							growingSteps(growing, scope)
+							return
+						}
+						for i, step := range options.Steps {
+							stepColumn(stepRow{step, options.Status == Running && i == len(options.Steps)-1}, scope)
+						}
+					})
+				})
+			}, func() { inConversation(scope, options.Folded) })
+		})
+		switch {
+		case options.Progress != nil && (options.Status == Running || options.Status == Waiting):
+			options.Progress()
+		case options.Status == Running:
 			workingRow(options.Working)
 		}
 		if options.Final != nil {
@@ -254,7 +352,88 @@ func Turn(state *TurnState, options TurnOptions) ui.Element {
 			ui.Column().Key("footer").Style(style.Width(style.Fill), style.MinWidth(0)).Children(func() { options.Footer() })
 		}
 		if options.Actions != nil {
-			ui.Row().Key("actions").Style(style.Width(style.Fill), style.Wrap(true), themed(func(t *ui.Theme) style.Attr { return style.Gap(t.Space(1)) })).Children(func() { options.Actions() })
+			actionRow(options.Actions, options.RevealActions).Key("actions")
+		}
+	})
+}
+
+// actionRow is a message's actions, hidden while hide is set until the
+// pointer is over the group around it or the focus is in it.
+func actionRow(actions View, hide bool) ui.Element {
+	row := ui.Row().Style(style.Width(style.Fill), style.Wrap(true), themed(func(t *ui.Theme) style.Attr { return style.Gap(t.Space(1)) }))
+	if hide {
+		row.Style(themed(func(*ui.Theme) style.Attr {
+			if components.TouchMin() > 0 {
+				return style.Of()
+			}
+			return style.Of(style.Opacity(0), style.GroupHover(style.Opacity(1)), style.FocusWithin(style.Opacity(1)))
+		}))
+	}
+	return row.Children(func() { actions() })
+}
+
+// stepRow is a step and whether it is the one a running turn is at.
+type stepRow struct {
+	Step
+
+	live bool
+}
+
+// sameMessage reports whether the message of r is still that of other.
+func (r stepRow) sameMessage(other stepRow) bool { return r.Version == other.Version }
+
+// sameHeading reports whether the group of r is still headed as that of
+// other, whose heading may tell a live group from a settled one.
+func (r stepRow) sameHeading(other stepRow) bool {
+	return r.Version == other.Version && r.live == other.live
+}
+
+// stepList is the steps of a turn that grows, by ID and in order.
+type stepList struct {
+	ids  []string
+	rows map[string]stepRow
+}
+
+// followSteps follows the steps of a turn that grows.
+func followSteps(steps func() []Step, running bool) *ui.Memo[stepList] {
+	return ui.NewMemoFunc(func() stepList {
+		given := steps()
+		l := stepList{make([]string, len(given)), make(map[string]stepRow, len(given))}
+		for i, step := range given {
+			l.ids[i] = step.ID
+			l.rows[step.ID] = stepRow{step, running && i == len(given)-1}
+		}
+		return l
+	}, nil)
+}
+
+// growingSteps builds the steps of a turn that grows. A step keeps its column
+// for as long as it is among them, and each part of it follows what it shows.
+func growingSteps(steps *ui.Memo[stepList], scope *ConversationState) {
+	ui.For(func() []string { return steps.Get().ids }, func(id string) string { return id }, func(id string) {
+		// A step on its way out keeps what it last showed.
+		var last stepRow
+		step := ui.NewMemoFunc(func() stepRow {
+			if row, ok := steps.Get().rows[id]; ok {
+				last = row
+			}
+			return last
+		}, nil)
+		ui.Column().Key(id).Style(style.Width(style.Fill), style.MinWidth(0)).Children(func() {
+			ui.DynamicOnFunc(step.Get, func(step stepRow) { inConversation(scope, step.Message) }, stepRow.sameMessage)
+			ui.Show(func() bool { return len(step.Get().Activities) > 0 }, func() { activityGroup(step.Peek(), step, scope) })
+		})
+	})
+}
+
+// stepColumn is one step that does not change.
+func stepColumn(step stepRow, scope *ConversationState) {
+	ui.Column().Key(step.ID).Style(style.Width(style.Fill), style.MinWidth(0)).Children(func() {
+		if step.Message != nil {
+			step.Message()
+		}
+		if len(step.Activities) > 0 {
+			activityGroup(step, nil, scope)
 		}
 	})
 }
@@ -282,15 +461,17 @@ func chevron(open func() bool, size float32, tone func(*ui.Theme) style.Color) {
 // workingRow shows pulsing dots and the live elapsed label.
 func workingRow(label string) {
 	ui.Row().Key("working").Style(style.Height(22), style.Align(style.Center), style.Gap(8)).Children(func() {
-		waveDots()
+		WorkingDots()
 		if label != "" {
 			components.Text(label).Style(style.FontSize(13.5), style.FontWeight(500), colored(tertiary))
 		}
 	})
 }
 
-func waveDots() {
-	ui.Box().Style(style.Width(18), style.Height(6), style.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
+// WorkingDots is three dots a wave passes through, marking ongoing work in a
+// row such as TurnOptions.Progress. Reduced Motion holds them still.
+func WorkingDots() ui.Element {
+	return ui.Box().Style(style.Width(18), style.Height(6), style.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
 		reduced := p.ReduceMotion()
 		color := tertiary(p.Theme())
 		phase := 0.0
@@ -310,12 +491,19 @@ func waveDots() {
 	})
 }
 
-// activityGroup is a disclosure header with a guide-lined list of rows.
-func activityGroup(step Step, live bool, scope *ConversationState) {
+// activityGroup is a disclosure header with a guide-lined list of rows. It
+// follows the step through follow, which is nil for a step that does not
+// change.
+func activityGroup(step stepRow, follow *ui.Memo[stepRow], scope *ConversationState) {
 	step.Group.init()
-	open := ui.NewMemo(func() bool { return step.Group.expanded(live) })
+	current := func() stepRow { return step }
+	heading := current
+	if follow != nil {
+		current, heading = follow.Get, ui.NewMemoFunc(follow.Get, stepRow.sameHeading).Get
+	}
+	open := ui.NewMemo(func() bool { return step.Group.expanded(current().live) })
 	ui.Column().Key("activities").Style(style.Width(style.Fill), style.MinWidth(0), style.Gap(4)).Children(func() {
-		b := ui.ButtonBase().Label(step.Title).Expanded(open.Get).Style(
+		b := ui.ButtonBase().Label(func() string { return heading().Title }).Expanded(open.Get).Style(
 			style.Width(style.Fill), style.MinWidth(0), style.Justify(style.Start), style.Align(style.Center), style.Gap(6), style.Background(style.Transparent),
 			themed(func(t *ui.Theme) style.Attr {
 				return style.Of(style.Height(max(float32(26), components.TouchMin())), style.TextColor(secondary(t)),
@@ -323,24 +511,65 @@ func activityGroup(step Step, live bool, scope *ConversationState) {
 			}))
 		b.OnClick(func() {
 			step.Group.set(!open.Peek())
-			scope.pause()
+			scope.Pause()
 		})
 		b.Children(func() {
-			components.Text(step.Title).Style(style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"), style.FontSize(12.5), style.FontWeight(500))
+			ui.DynamicOnFunc(heading, func(step stepRow) {
+				if step.Heading != nil {
+					step.Heading()
+					return
+				}
+				components.Text(step.Title).Style(style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"), style.FontSize(12.5), style.FontWeight(500))
+			}, stepRow.sameHeading)
 			chevron(open.Get, 10, tertiary)
 		})
 		ui.Show(open, func() {
-			ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.Margin(0, 0, 0, 6), style.Padding(0, 0, 2, 12), style.BorderColor(style.Palette.Border), style.Gap(8), style.BorderWidth(0, 0, 0, 1)).Children(func() {
-				for _, a := range step.Activities {
-					ActivityRow(a)
+			// Stretched rather than Fill, which would add the margin to it.
+			ui.Column().Style(style.MinWidth(0), style.Margin(0, 0, 0, 6), style.Padding(0, 0, 2, 12), style.BorderColor(style.Palette.Border), style.Gap(func() float32 { return activityGap(current().Activities) }), style.BorderWidth(0, 0, 0, 1)).Children(func() {
+				if follow == nil {
+					inConversation(scope, func() {
+						for _, a := range step.Activities {
+							ActivityRow(a)
+						}
+					})
+					return
 				}
+				ui.For(func() []versionedActivity {
+					activities := current().Activities
+					rows := make([]versionedActivity, len(activities))
+					for i, a := range activities {
+						rows[i] = versionedActivity{a}
+					}
+					return rows
+				}, func(a versionedActivity) string { return a.ID }, func(a versionedActivity) {
+					inConversation(scope, func() { ActivityRow(a.Activity) })
+				})
 			})
 		})
 	})
 }
 
-// ActivityRow renders one activity as a compact card that can expand to its
-// bounded detail. Content costs and truncation are application-owned.
+// versionedActivity is an activity whose row is kept until its Version
+// changes.
+type versionedActivity struct{ Activity }
+
+// Equal is how ui.For tells whether to keep the row.
+func (a versionedActivity) Equal(b versionedActivity) bool {
+	return a.ID == b.ID && a.Version == b.Version
+}
+
+// activityGap keeps the lines of a group together where all are quiet, and
+// separates its rows once one is a card.
+func activityGap(activities []Activity) float32 {
+	if slices.ContainsFunc(activities, func(a Activity) bool { return !a.Quiet }) {
+		return 8
+	}
+	return 0
+}
+
+// ActivityRow renders one activity as a compact card, or a plain line when
+// Quiet, that can expand to its bounded detail. Content costs and truncation
+// are application-owned.
 func ActivityRow(a Activity) ui.Element {
 	detail := a.Content != nil && a.State != nil
 	var scope *ConversationState
@@ -349,46 +578,91 @@ func ActivityRow(a Activity) ui.Element {
 		scope = remember(&a.State.scope)
 	}
 	open := func() bool { return detail && a.State.open.Get() }
-	return ui.Column().Key(a.ID).Style(style.Width(style.Fill), style.MinWidth(0), style.Radius(9), style.BorderWidth(1), style.Overflow(style.Clip),
-		ruled(strongBorder), filled(func(t *ui.Theme) style.Color { return t.Background.Mix(t.Text, .035) })).Children(func() {
+	root := ui.Column().Key(a.ID).Style(style.Width(style.Fill), style.MinWidth(0))
+	if !a.Quiet {
+		root.Style(style.Radius(9), style.BorderWidth(1), style.Overflow(style.Clip),
+			ruled(strongBorder), filled(func(t *ui.Theme) style.Color { return t.Background.Mix(t.Text, .035) }))
+	}
+	return root.Children(func() {
 		header := func(e ui.Element) {
-			e.Style(style.Width(style.Fill), style.MinWidth(0), style.Height(28), style.Padding(0, 8), style.Align(style.Center), style.Gap(8))
-			e.Children(func() {
-				icon := a.Icon
-				if icon == nil {
-					icon = lucide.Wrench
-				}
-				glyphOf(icon, 12, tertiary)
-				components.Text(a.Action).Style(style.Shrink(0), style.FontSize(12.5), style.FontWeight(600), colored(secondary))
-				if a.Detail != "" {
-					components.Text(a.Detail).Style(style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"), style.FontSize(12.5), colored(secondary))
-				} else {
-					ui.Box().Style(style.Grow(1))
-				}
-				switch {
-				case a.Status == Failed:
-					ui.Icon(lucide.X()).Style(style.Width(10), style.Height(10), style.NoShrink(true), style.TextColor(style.Palette.Danger))
-				case a.Status == Running && !detail:
-					pulseDot()
-				}
-				if detail {
-					chevron(open, 10, tertiary)
-				}
-			})
+			e.Style(style.Width(style.Fill), style.MinWidth(0), style.Align(style.Center), style.Gap(8))
+			if a.Quiet {
+				e.Style(themed(func(*ui.Theme) style.Attr { return style.Height(max(float32(26), components.TouchMin())) })).Group()
+			} else {
+				e.Style(style.Height(28), style.Padding(0, 8))
+			}
+			e.Children(func() { activityHeader(a, detail, open) })
 		}
-		if detail {
-			b := ui.ButtonBase().Label(a.Action+" "+a.Detail).Expanded(open).Style(style.Justify(style.Start), style.Background(style.Transparent), style.TextColor(style.Palette.Text),
-				style.Hover(style.Background(style.Palette.Text.Alpha(.03))), style.Focused(style.Background(style.Palette.Text.Alpha(.03))))
-			header(b)
-			b.OnClick(func() {
-				a.State.open.Update(func(v bool) bool { return !v })
-				scope.pause()
-			})
-			ui.Show(open, func() { activityDetail(a) })
-		} else {
+		if !detail {
 			header(ui.Row())
+			return
 		}
+		b := ui.ButtonBase().Label(strings.TrimSpace(a.Action+" "+a.Detail)).Expanded(open).Style(style.Justify(style.Start), style.Background(style.Transparent), style.TextColor(style.Palette.Text))
+		if !a.Quiet {
+			b.Style(style.Hover(style.Background(style.Palette.Text.Alpha(.03))), style.Focused(style.Background(style.Palette.Text.Alpha(.03))))
+		}
+		header(b)
+		b.OnClick(func() {
+			a.State.open.Update(func(v bool) bool { return !v })
+			scope.Pause()
+		})
+		ui.Show(open, func() { inConversation(scope, func() { activityDetail(a) }) })
 	})
+}
+
+// activityHeader is what an activity did, to what, and how it stands.
+func activityHeader(a Activity, detail bool, open func() bool) {
+	icon := a.Icon
+	if icon == nil {
+		icon = lucide.Wrench
+	}
+	glyphOf(icon, 12, tertiary)
+	target := style.Of(style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"), style.FontSize(12.5), colored(secondary))
+	if a.Trailing == nil {
+		target = style.Of(target, style.Grow(1))
+	}
+	switch {
+	case !a.Quiet:
+		components.Text(a.Action).Style(style.Shrink(0), style.FontSize(12.5), style.FontWeight(600), colored(secondary))
+	case a.Status == Running:
+		Shimmer(a.Action, 12.5, style.Palette.TextMuted, style.Palette.Text).Style(style.Shrink(1), style.MinWidth(0))
+	default:
+		components.Text(a.Action).Style(style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"), style.FontSize(12.5), colored(secondary))
+	}
+	if a.Quiet {
+		// The target gives way before the action does.
+		target = style.Of(target, style.Shrink(100), colored(tertiary))
+	}
+	if a.Detail != "" {
+		components.Text(a.Detail).Style(target)
+	}
+	if a.Trailing != nil {
+		ui.Row().Key("trailing").Style(style.NoShrink(true), style.Align(style.Center), style.Gap(6)).Children(func() { a.Trailing() })
+	}
+	if a.Detail == "" || a.Trailing != nil {
+		ui.Box().Style(style.Grow(1))
+	}
+	switch {
+	case a.Status == Failed:
+		ui.Icon(lucide.X()).Style(style.Width(10), style.Height(10), style.NoShrink(true), style.TextColor(style.Palette.Danger))
+	case a.Status == Running && !detail && !a.Quiet:
+		pulseDot()
+	}
+	if !detail {
+		return
+	}
+	if !a.Quiet {
+		chevron(open, 10, tertiary)
+		return
+	}
+	// The chevron of a quiet line shows only when it is of use, in room that
+	// is always its own.
+	ui.Row().Key("disclosure").Style(style.NoShrink(true), style.Dynamic(func() style.Attr {
+		if open() || components.TouchMin() > 0 {
+			return style.Of()
+		}
+		return style.Of(style.Opacity(0), style.GroupHover(style.Opacity(1)), style.GroupFocusWithin(style.Opacity(1)))
+	})).Children(func() { chevron(open, 10, tertiary) })
 }
 
 // activityDetail is the bounded, scrolling content of an open activity. A
@@ -401,9 +675,16 @@ func activityDetail(a Activity) {
 	if a.Status == Running {
 		stickToEnd(a.State.Scroll, ui.NewSignal(true))
 	}
-	components.ScrollView(components.ScrollViewOptions{}).Style(style.Width(style.Fill), style.MaxHeight(height), style.BorderWidth(1, 0, 0, 0), ruled(strongBorder)).
-		TrackScroll(a.State.Scroll).Children(func() {
-		body := ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.Padding(8, 12), style.Gap(8), colored(secondary))
+	view := components.ScrollView(components.ScrollViewOptions{}).Style(style.Width(style.Fill), style.MaxHeight(height)).TrackScroll(a.State.Scroll)
+	padding := style.Padding(8, 12)
+	if a.Quiet {
+		// Under the action rather than its icon.
+		padding = style.Padding(2, 0, 6, 20)
+	} else {
+		view.Style(style.BorderWidth(1, 0, 0, 0), ruled(strongBorder))
+	}
+	view.Children(func() {
+		body := ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), padding, style.Gap(8), colored(secondary))
 		if a.Mono {
 			body.Style(style.Font("monospace"), style.FontSize(12))
 		}
@@ -419,6 +700,32 @@ func stickToEnd(sc *ui.ScrollState, follow *ui.Signal[bool]) {
 		if follow.Peek() {
 			sc.ScrollTo(0, math.MaxFloat32)
 		}
+	})
+}
+
+// resumeWithin is how far from the end, in DIPs, a disclosure that closed may
+// leave the transcript for it to follow again: the room of a row or two that a
+// running turn added while the disclosure was open.
+const resumeWithin = 64
+
+// followEnd keeps the transcript of s at its end while it follows, and has it
+// follow again when what a disclosure opened or closed left it at the end, or
+// what one closed left it near there.
+func followEnd(s *ConversationState) {
+	stickToEnd(s.Scroll, s.follow)
+	c := ui.Current()
+	ui.AfterFrame(func() {
+		if !s.paused {
+			return
+		}
+		s.paused = false
+		// The scroll state learns of this frame's layout only after it.
+		c.Post(func() {
+			closed := s.Scroll.MaxY() < s.pausedMaxY
+			if s.AtLatest() || closed && s.Scroll.Y() >= s.Scroll.MaxY()-resumeWithin {
+				s.JumpToLatest()
+			}
+		})
 	})
 }
 
@@ -542,6 +849,10 @@ type ConversationState struct {
 	Scroll *ui.ScrollState
 	// follow is whether the transcript keeps its end in view as it grows.
 	follow *ui.Signal[bool]
+	// paused is set by Pause until the frame that shows what it was for, and
+	// pausedMaxY is how far the transcript scrolled when it was.
+	paused     bool
+	pausedMaxY float32
 }
 
 func (s *ConversationState) init() {
@@ -553,13 +864,36 @@ func (s *ConversationState) init() {
 	}
 }
 
-// pause stops following the end, as a disclosure opening above it must not
-// move the view. It is a no-op outside a conversation.
-func (s *ConversationState) pause() {
-	if s != nil {
-		s.follow.Set(false)
+// Pause stops the transcript following its end, so that the view stays where
+// it is as a disclosure of the application's own opens or closes in it. This
+// package's disclosures do so themselves. Call it from the handler that
+// toggles the disclosure.
+//
+// It covers the next frame alone, so the change of layout must land in that
+// one: content that arrives later or a height that animates needs a Pause for
+// each frame that changes the layout. Once the frame shows, the transcript
+// follows again if it is at its end, or if it became shorter and is within a
+// row or two of its end; otherwise it stays until the user returns to the end.
+// Outside a conversation, on a nil state, Pause does nothing.
+func (s *ConversationState) Pause() {
+	if s == nil {
+		return
 	}
+	s.init()
+	if !s.paused {
+		s.paused, s.pausedMaxY = true, s.Scroll.MaxY()
+	}
+	s.follow.Set(false)
 }
+
+// Build makes content as part of the transcript: turns in it learn whether the
+// user is reading, and disclosures which transcript to pause. What the
+// transcript's own content function makes directly needs no Build. What is made
+// after that does, so call it in the row of a ui.For, the branch of a ui.Show
+// and the body of a ui.Dynamic; without it, opening a turn's steps or an
+// activity while the transcript follows its end scrolls them away. The parts a
+// Turn makes later find their conversation themselves.
+func (s *ConversationState) Build(content View) { inConversation(s, content) }
 
 // activeConversation is the transcript whose content is being built, which
 // the turns in it learn their reading state and pause following from.
@@ -581,6 +915,10 @@ func (s *ConversationState) AtLatest() bool {
 	return s.Scroll.Y() >= s.Scroll.MaxY()-2
 }
 
+// away reports whether the transcript neither follows its end nor is there,
+// which is when a way back is of use.
+func (s *ConversationState) away() bool { return !s.follow.Get() && !s.AtLatest() }
+
 // JumpToLatest resumes bottom following.
 func (s *ConversationState) JumpToLatest() {
 	s.init()
@@ -596,13 +934,35 @@ const ContentWidth = 720
 // scroll state and yields when the user scrolls up. The button is overlaid so
 // its appearance cannot change viewport height.
 func Conversation(state *ConversationState, jumpLabel string, content View) ui.Element {
-	return transcript(state, jumpLabel, 22, 20, 48, content)
+	return ConversationWith(state, ConversationOptions{JumpLabel: jumpLabel}, content)
 }
 
-// transcript is Conversation with its content padding and the gap between
-// turns, which narrow hosts such as Sidebar tighten.
-func transcript(state *ConversationState, jumpLabel string, padY, padX, gap float32, content View) ui.Element {
+// ConversationOptions tunes a conversation.
+type ConversationOptions struct {
+	// JumpLabel names the button that returns to the end.
+	JumpLabel string
+	// JumpHidden hides that button while it reports true, for a host that
+	// offers its own way back, following the signals it reads. Nil never does.
+	JumpHidden func() bool
+	// Compact tightens the padding and the gap between turns for a sidebar.
+	Compact bool
+}
+
+// ConversationWith is Conversation with options. Wrap what content makes later,
+// such as the rows of a ui.For over the turns, in ConversationState.Build:
+//
+//	chat.ConversationWith(&state, options, func() {
+//		ui.For(turns, turnID, func(t turn) {
+//			state.Build(func() { chat.Turn(&t.state, t.options()) })
+//		})
+//	})
+func ConversationWith(state *ConversationState, options ConversationOptions, content View) ui.Element {
 	state.init()
+	jumpHidden := flag(options.JumpHidden)
+	padY, padX, gap := float32(22), float32(20), float32(48)
+	if options.Compact {
+		padY, padX, gap = 12, 14, 28
+	}
 	return ui.Column().Style(style.Width(style.Fill), style.Grow(1), style.MinHeight(0), style.MinWidth(0)).Children(func() {
 		components.ScrollView(components.ScrollViewOptions{}).Key("viewport").Style(style.Width(style.Fill), style.Grow(1), style.MinHeight(0)).TrackScroll(state.Scroll).Children(func() {
 			ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.NoShrink(true), style.Align(style.Center), style.Padding(padY, padX)).Children(func() {
@@ -611,13 +971,13 @@ func transcript(state *ConversationState, jumpLabel string, padY, padX, gap floa
 				})
 			})
 		})
-		stickToEnd(state.Scroll, state.follow)
-		ui.Show(func() bool { return !state.follow.Get() }, func() {
-			b := components.Button("", components.ButtonSecondary).Label(jumpLabel).OnClick(state.JumpToLatest).Style(
+		followEnd(state)
+		ui.Show(func() bool { return state.away() && !jumpHidden() }, func() {
+			b := components.Button("", components.ButtonSecondary).Label(options.JumpLabel).OnClick(state.JumpToLatest).Style(
 				style.Position(style.Absolute), style.Attach(style.AnchorBottom, style.AnchorBottom), style.Width(28), style.Height(28), style.Padding(0), style.Radius(14),
 				themed(func(t *ui.Theme) style.Attr { return style.Margin(t.Space(2)) }))
 			b.Children(func() { glyphOf(lucide.ArrowDown, 14, nil) })
-			components.Tooltip(b, jumpLabel)
+			components.Tooltip(b, options.JumpLabel)
 		})
 	})
 }
@@ -648,6 +1008,10 @@ type ComposerOptions struct {
 	Trailing View
 	// Attachments appears above the editor; Footer below the card.
 	Attachments, Footer View
+	// HasAttachments reports whether Attachments has anything to show, for a
+	// draft that gains and loses them: without any, they take no room. Nil
+	// always shows the row.
+	HasAttachments func() bool
 	// AcceptFiles makes the card a drop target for files from other apps,
 	// whose paths OnFiles gets. Reading or attaching them remains application
 	// work.
@@ -662,6 +1026,12 @@ type ComposerOptions struct {
 	// application clears the draft after accepting it. OnStop runs for Stop,
 	// and the application owns request cancellation.
 	OnSend, OnStop func()
+	// OnKey sees a key pressed in the editor before the composer does, plain
+	// Enter among them, for menus the draft opens or recalling earlier
+	// messages. Return true to consume it. As with ui.TextAreaElement's
+	// OnTextKey, it sees neither the keys that type text nor those an input
+	// method takes.
+	OnKey func(k ui.TextKey) bool
 	// OnPaste runs for keyboard and menu paste, including non-text clipboard
 	// contents. Return true to consume it; false preserves normal text editing.
 	// Hosts may read the clipboard here, but must prepare attachments off-thread.
@@ -741,7 +1111,14 @@ func Composer(draft *ui.Signal[string], options ComposerOptions) ComposerResult 
 		result.Card = card
 		card.Children(func() {
 			if options.Attachments != nil {
-				ui.Row().Key("attachments").Style(style.Width(style.Fill), style.Wrap(true), style.Gap(6), style.Padding(0, 10, 6, 10)).Children(func() { options.Attachments() })
+				row := func() {
+					ui.Row().Key("attachments").Style(style.Width(style.Fill), style.Wrap(true), style.Gap(6), style.Padding(0, 10, 6, 10)).Children(func() { options.Attachments() })
+				}
+				if options.HasAttachments == nil {
+					row()
+				} else {
+					ui.Show(options.HasAttachments, row)
+				}
 			}
 			result.Input = composerEditor(draft, options, canSend, send)
 			ui.Row().Style(style.Width(style.Fill), style.MinWidth(0), style.Margin(8, 0, 0, 0), style.Padding(0, 10), style.Align(style.Center), style.Gap(8)).Children(func() {
@@ -802,6 +1179,9 @@ func composerEditor(draft *ui.Signal[string], options ComposerOptions, canSend f
 	}
 	area.Placeholder(options.Placeholder)
 	area.OnTextKey(func(k ui.TextKey) bool {
+		if options.OnKey != nil && options.OnKey(k) {
+			return true
+		}
 		if k.Key != ui.KeyEnter || k.Mods != 0 || area.Composing() {
 			return false
 		}

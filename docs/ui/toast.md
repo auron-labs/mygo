@@ -94,6 +94,10 @@ ui.ToastViewportBase(func(v ui.Element) {
 })
 ```
 
+`t.OnTime(fn)` runs `fn` with how long the toast shows and how much of it
+is left, as its time starts and each time it stops or runs on: what a line
+counting the toast down needs.
+
 ## Accessibility
 
 Assistive technology sees each toast as a status (`RoleStatus`) named by

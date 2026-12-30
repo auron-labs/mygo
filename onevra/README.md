@@ -78,8 +78,23 @@ ui.For(items, func(item Item) string { return item.ID }, func(item Item) {
 | [`icons/lucide`](icons/lucide/doc.go) | Lazily parsed Lucide SVG icons |
 
 See the [native application guide](../docs/framework/native.md),
-[native example](../examples/framework-native), and [time chart example](../examples/framework-timechart)
+[native example](../examples/framework-native), [components example](../examples/framework-components), and [time chart example](../examples/framework-timechart)
 for state, persistence, headless testing, and MCP integration.
+
+## Selections, history and tours
+
+`examples/framework-components` shows these together.
+
+- **`BulkActionBar`** shows what can be done with a collection's selection
+  while it is not empty. Give it the selection's size, `selection.Len`, and
+  `Floating` to lay it over the bottom of a list.
+- **`ToastOptions.Countdown`** draws the time left to choose a toast's action,
+  such as Undo. Shells take it in `ShellOptions.Toasts`.
+- **`ActivityTimeline`** groups events by day on a rail, the newest first, and
+  opens an event's `Detail` in place. Days and times show in each event's own
+  location, so give UTC times as `At.Local()`.
+- **`CoachMarks`** walks through a window with a spotlight on each step's
+  target. The application opens it, and remembers whether the user has seen it.
 
 ## Phones and touchscreens
 

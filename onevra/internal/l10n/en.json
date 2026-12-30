@@ -288,6 +288,14 @@
   "chatNoMatches": "No matches",
   "chatRefreshAgents": "Refresh agents",
   "chatNeedsApproval": "Needs your approval",
+  "chatPreparing": "Preparing {label}",
+  "@chatPreparing": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "chatMoreWaiting": "{count, plural, one {# more request waiting} other {# more requests waiting}}",
   "@chatMoreWaiting": {
     "placeholders": {
@@ -360,5 +368,29 @@
   "pinTab": "Pin tab",
   "unpinTab": "Unpin tab",
   "newTab": "New tab",
-  "details": "Details"
+  "details": "Details",
+  "selectAll": "Select all",
+  "clearSelection": "Clear selection",
+  "selectionActions": "Selection actions",
+  "selectedCount": "{count, plural, one {# selected} other {# selected}}",
+  "@selectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "coachSkip": "Skip",
+  "coachNext": "Next",
+  "coachStep": "{step} of {count}",
+  "@coachStep": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

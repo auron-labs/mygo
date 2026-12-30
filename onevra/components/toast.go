@@ -2,6 +2,7 @@ package components
 
 import (
 	"slices"
+	"time"
 
 	"github.com/auron-labs/mygo/onevra/icons/lucide"
 	"github.com/auron-labs/mygo/plugins/glass"
@@ -49,10 +50,14 @@ func (p ToastPlacement) align() s.Alignment {
 // ToastOptions customizes where Toasts places the window's toasts. The zero
 // value stacks at the top center. Inset adds DIPs at the placement's edge beyond
 // the standard margin, for example to clear a title bar; Shell adds its header
-// height to top placements itself.
+// height to top placements itself. Countdown draws a line along the bottom of
+// each toast that has an action, such as Undo, running out with the time left
+// to choose it; it rests while the pointer or the focus holds the toasts, and
+// a toast that stays until closed shows none.
 type ToastOptions struct {
 	Placement ToastPlacement
 	Inset     float32
+	Countdown bool
 }
 
 // Toasts builds the window's MyGo toasts in the Onevra style, replacing MyGo's
@@ -165,9 +170,12 @@ func Toasts(options ...ToastOptions) {
 		parts.Root.Children(func() {
 			content := toastContent(parts, closeLabel)
 			me.content = content.Size()
-			content.Style(fanned(func() (s.Attr, s.Attr) {
-				return s.Opacity(min(1, 1-depth(me))), s.Opacity(1)
-			}, s.GroupHover, s.GroupFocusWithin))
+			// A tucked toast shows its edge alone.
+			shown := func() (s.Attr, s.Attr) { return s.Opacity(min(1, 1-depth(me))), s.Opacity(1) }
+			content.Style(fanned(shown, s.GroupHover, s.GroupFocusWithin))
+			if o.Countdown && parts.Action != "" && parts.Timeout >= 0 {
+				toastCountdown(parts).Style(fanned(shown, s.GroupHover, s.GroupFocusWithin))
+			}
 		})
 		slots.Set(append(slices.Clone(slots.Peek()), me))
 		ui.OnCleanup(func() {
@@ -220,6 +228,45 @@ func fanned(styles func() (tucked, open s.Attr), hover, within func(...s.Attr) s
 		}
 		return s.Of(tucked, hover(open), within(open))
 	})
+}
+
+// toastCountdown draws the toast's remaining time along its bottom edge. It
+// states how long the action stays, so it keeps moving under Reduced Motion.
+func toastCountdown(parts ui.ToastParts) ui.Element {
+	var left ui.ToastTime
+	// from is when the painted time last ran on; zero until it is painted.
+	var from time.Time
+	line := ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Height(2)).AccessHidden(true)
+	line.Draw(func(p *ui.Painter, r ui.Rect) {
+		remaining := left.Left
+		if left.Running {
+			if from.IsZero() {
+				from = p.Now()
+			}
+			remaining = max(0, remaining-p.Now().Sub(from))
+			p.AnimationFrame()
+		}
+		w := r.W * float32(remaining) / float32(left.Total)
+		p.Fill(ui.Rect{X: r.X, Y: r.Y, W: w, H: r.H}, badgeTint(p.Theme(), toastTone(parts.Type)), 0)
+	})
+	parts.OnTime(func(now ui.ToastTime) {
+		left, from = now, time.Time{}
+		line.Repaint()
+	})
+	return line
+}
+
+// toastTone is the badge tone of a toast's type, accent without one.
+func toastTone(kind string) BadgeTone {
+	switch kind {
+	case ToastSuccess:
+		return BadgeSuccess
+	case ToastWarning:
+		return BadgeWarning
+	case ToastError:
+		return BadgeDanger
+	}
+	return BadgeAccent
 }
 
 // toastContent builds the toast's content in a row and returns it.
