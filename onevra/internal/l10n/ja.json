@@ -117,6 +117,7 @@
   "chatNoMatches": "一致する項目がありません",
   "chatRefreshAgents": "エージェントを再検出",
   "chatNeedsApproval": "承認が必要です",
+  "chatPreparing": "{label}を準備中",
   "chatMoreWaiting": "ほかに {count} 件のリクエストが待機中",
   "dismiss": "閉じる",
   "copy": "コピー",

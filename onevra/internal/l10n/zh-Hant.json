@@ -117,6 +117,7 @@
   "chatNoMatches": "沒有符合的項目",
   "chatRefreshAgents": "重新整理代理",
   "chatNeedsApproval": "需要你的核准",
+  "chatPreparing": "正在準備{label}",
   "chatMoreWaiting": "還有 {count} 個請求在等待",
   "dismiss": "關閉",
   "copy": "拷貝",

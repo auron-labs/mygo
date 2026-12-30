@@ -158,3 +158,27 @@ func TestSidebarPickersKeepApplicationControls(t *testing.T) {
 		t.Fatalf("refresh: %v", err)
 	}
 }
+
+func TestSidebarRetainsStatesOfGrowingTurns(t *testing.T) {
+	var state SidebarState
+	steps := func(detail string, version uint64) []Step {
+		return []Step{{ID: "work", Title: "Work", Activities: []Activity{{ID: "call", Version: version, Action: "Run", Detail: detail, Content: text("output")}}}}
+	}
+	grown := options(steps("ls", 1))
+	tt := ui.NewTester(func() {
+		state.Turn(TurnOptions{ID: "turn", Status: Waiting, StepsFunc: grown.Get})
+	}, 360, 640)
+	for _, label := range []string{"Work", "Run ls"} {
+		if err := tt.Click(label); err != nil {
+			t.Fatalf("%s: %v", label, err)
+		}
+	}
+	if !tt.HasText("output") {
+		t.Fatalf("the group and the activity do not open: %v", tt.Texts())
+	}
+	grown.Set(steps("ls -l", 2))
+	tt.Frame()
+	if !tt.HasText("ls -l") || !tt.HasText("output") {
+		t.Fatalf("the activity did not keep its expansion as it changed: %v", tt.Texts())
+	}
+}

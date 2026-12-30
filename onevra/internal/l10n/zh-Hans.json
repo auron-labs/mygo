@@ -117,6 +117,7 @@
   "chatNoMatches": "没有匹配项",
   "chatRefreshAgents": "刷新智能体",
   "chatNeedsApproval": "需要你的批准",
+  "chatPreparing": "正在准备{label}",
   "chatMoreWaiting": "还有 {count} 个请求在等待",
   "dismiss": "关闭",
   "copy": "复制",

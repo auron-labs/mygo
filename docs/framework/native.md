@@ -556,6 +556,28 @@ r := chat.Sidebar(a.sidebar, func() chat.SidebarOptions { // a.sidebar is a *cha
   header, `Notice` shows status above the composer, and `Empty` replaces the
   empty state. `Transcript` replaces the turn list with your own content;
   build its turns with `SidebarState.Turn` to keep their folding.
+- **Your own panel.** Outside the sidebar, put a `chat.Turn` for each request
+  in `chat.ConversationWith` and keep its `ConversationState` with the
+  conversation, so it stays where the user scrolled. Wrap each turn in
+  `ConversationState.Build` when something inside the conversation makes it, as
+  a `ui.For` over the turns, a `ui.Show` or a `ui.Dynamic` does; without it,
+  expanding the turn's steps scrolls them out of view:
+
+  ```go
+  chat.ConversationWith(&conversation, chat.ConversationOptions{JumpLabel: "Latest"}, func() {
+      ui.For(requests, func(r Request) string { return r.ID }, func(r Request) {
+          conversation.Build(func() { chat.Turn(turnState(r.ID), turnOptions(r)) })
+      })
+  })
+  ```
+
+  Give a turn that is still growing `TurnOptions.StepsFunc`. Change a step's
+  `Version` when its message, title or heading changes, and an activity's
+  `Version` when that activity changes, so that only what changed is built
+  again. Call `ConversationState.Pause` as a disclosure of your own in the
+  transcript opens or closes. Under the conversation, `chat.Composer` offers
+  each key to `ComposerOptions.OnKey` before it sends on Enter, so a menu the
+  draft opened can take it.
 - **Labels.** The sidebar names its own controls (Send, Stop, New
   conversation, History) from Onevra's catalog in the window's language.
   Override them with `onevra.chat…` keys in your catalogs, or set the
