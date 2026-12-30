@@ -206,6 +206,63 @@ func TestSetFinderFlagsUsesSystemXattr(t *testing.T) {
 	}
 }
 
+// TestNotarizeRetriesCrashes runs notarize with an xcrun that logs its
+// arguments and, for notarytool, runs the line of the script for that try.
+func TestNotarizeRetriesCrashes(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a shell")
+	}
+	const accepted = `echo '{"id":"1","status":"Accepted","message":"ok"}'`
+	const submit = "notarytool submit app.dmg --keychain-profile notary --wait --output-format json"
+	const staple = "stapler staple app.dmg"
+	for _, tt := range []struct {
+		name  string
+		tries []string
+		calls []string
+		err   string
+	}{
+		{"accepted", []string{accepted}, []string{submit, staple}, ""},
+		{"crashes once", []string{"kill -BUS $$", accepted},
+			[]string{submit, submit + " --no-s3-acceleration", staple}, ""},
+		{"keeps crashing", []string{"kill -BUS $$", "kill -SEGV $$", "kill -BUS $$", accepted},
+			[]string{submit, submit + " --no-s3-acceleration", submit + " --no-s3-acceleration"},
+			"notarization failed (notarytool crashed: signal: bus error"},
+		{"rejected", []string{`echo '{"id":"1","status":"Invalid","message":"bad"}'`, accepted},
+			[]string{submit}, "notarization failed (Invalid bad); see xcrun notarytool log 1"},
+		{"fails", []string{"exit 69", accepted}, []string{submit}, "notarization failed (exit status 69)"},
+		{"stopped", []string{"kill -TERM $$", accepted}, []string{submit}, "notarization failed (signal: terminated)"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			log := filepath.Join(dir, "log")
+			script := "#!/bin/sh\necho \"$*\" >> '" + log + "'\n[ \"$1\" = notarytool ] || exit 0\ncase $(grep -c notarytool '" + log + "') in\n"
+			for i, line := range tt.tries {
+				script += strconv.Itoa(i+1) + ") " + line + " ;;\n"
+			}
+			script += "esac\n"
+			if err := os.WriteFile(filepath.Join(dir, "xcrun"), []byte(script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+			err := notarize(&Notarize{KeychainProfile: "notary"}, "app.dmg")
+			if tt.err == "" && err != nil {
+				t.Errorf("notarize: %v", err)
+			}
+			if tt.err != "" && (err == nil || !strings.HasPrefix(err.Error(), tt.err)) {
+				t.Errorf("notarize: %v, want %q", err, tt.err)
+			}
+			out, err := os.ReadFile(log)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Split(strings.TrimSpace(string(out)), "\n"); !slices.Equal(got, tt.calls) {
+				t.Errorf("calls:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(tt.calls, "\n"))
+			}
+		})
+	}
+}
+
 // TestBuildDMG builds a disk image of a minimal app with hdiutil.
 func TestBuildDMG(t *testing.T) {
 	c, app, icns := dmgTestApp(t)

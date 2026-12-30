@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -355,11 +356,7 @@ func submitNotary(n *Notarize, file, what string) (err error) {
 	if n.Keychain != "" {
 		args = append(args, "--keychain", n.Keychain)
 	}
-	cmd := exec.Command("xcrun", args...)
-	errOut := con.output("notarytool", os.Stderr)
-	cmd.Stderr = errOut
-	out, err := cmd.Output()
-	errOut.flush()
+	out, err := submitRetrying(args)
 	var result struct {
 		ID      string `json:"id"`
 		Status  string `json:"status"`
@@ -369,17 +366,62 @@ func submitNotary(n *Notarize, file, what string) (err error) {
 		_ = json.Unmarshal(out[i:], &result)
 	}
 	if err != nil || result.Status != "Accepted" {
-		msg := fmt.Sprintf("notarization failed (%s", strings.TrimSpace(result.Status+" "+result.Message))
-		if err != nil {
-			msg += fmt.Sprintf(": %v", err)
+		var why []string
+		if s := strings.TrimSpace(result.Status + " " + result.Message); s != "" {
+			why = append(why, s)
 		}
-		msg += ")"
+		if crashed(err) {
+			why = append(why, fmt.Sprintf("notarytool crashed: %v", err))
+		} else if err != nil {
+			why = append(why, err.Error())
+		}
+		msg := "notarization failed (" + strings.Join(why, ": ") + ")"
 		if result.ID != "" {
 			msg += fmt.Sprintf("; see xcrun notarytool log %s --keychain-profile %q", result.ID, n.KeychainProfile)
 		}
 		return fmt.Errorf("%s\n%s", msg, strings.TrimSpace(string(out)))
 	}
 	return nil
+}
+
+// submitRetrying runs notarytool with args and returns what it printed,
+// trying up to twice more when it crashes: notarytool 1.1.2 overflows its
+// stack when the connection of an upload drops and it sends the file again
+// on a new one. A new process uploads from the start instead, without S3
+// Transfer Acceleration, to another host.
+func submitRetrying(args []string) ([]byte, error) {
+	for try := 1; ; try++ {
+		cmd := exec.Command("xcrun", args...)
+		errOut := con.output("notarytool", os.Stderr)
+		cmd.Stderr = errOut
+		out, err := cmd.Output()
+		errOut.flush()
+		if !crashed(err) || try == 3 {
+			return out, err
+		}
+		warnf("notarytool crashed (%v), submitting again", err)
+		if try == 1 {
+			args = append(args, "--no-s3-acceleration")
+		}
+	}
+}
+
+// crashed reports whether err is of a program that a crash ended, rather
+// than one that failed or was stopped.
+func crashed(err error) bool {
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) {
+		return false
+	}
+	status, ok := exit.Sys().(syscall.WaitStatus)
+	if !ok || !status.Signaled() {
+		return false
+	}
+	switch status.Signal() {
+	case syscall.SIGABRT, syscall.SIGBUS, syscall.SIGILL, syscall.SIGSEGV, syscall.SIGTRAP:
+		return true
+	}
+	return false
 }
 
 func fileExists(path string) bool {
