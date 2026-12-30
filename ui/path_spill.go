@@ -66,13 +66,16 @@ type pathSpills struct {
 
 // pathSpill is a layer of spilled paths in a scene.
 type pathSpill struct {
-	// s is the scene it is in, op the index of its OpImage in s.Ops, or -1
-	// until the path that opened it adds it, and img the bitmap it shows.
-	// window tells that s is one of the window's two scenes, which every
-	// paint paints anew.
+	// s is the scene it is drawing into, op the index of its OpImage in
+	// s.Ops, or -1 until the path that opened it adds it, and img the
+	// bitmap it shows: own for one of the window's two scenes, which every
+	// paint paints anew, or the scene's next spill image. A layer of
+	// another scene is detached (s, img nil, op -1) once the paint finishes
+	// it, keeping only its buffers.
 	s      *scene.Scene
 	op     int
 	img    *scene.Image
+	own    *scene.Image
 	window bool
 	// epoch is the paint it was opened in, and open tells that the paint
 	// has not finished it (finishSpills).
@@ -163,19 +166,33 @@ func (p *Painter) openSpill() *pathSpill {
 	for _, c := range sp.layers {
 		// A layer of an earlier paint of the window is free: the window's
 		// scene was painted anew, and what painted into a layer painted
-		// anew too (node.fleeting). One of a canvas or an effect's layer
-		// is, once that was drawn anew without it.
-		if c.epoch != sp.epoch && (c.window || !c.shown()) {
+		// anew too (node.fleeting). A layer of another scene is detached
+		// once that paint finished it.
+		if c.epoch != sp.epoch && (c.window || !c.open) {
 			l = c
 			break
 		}
 	}
 	if l == nil {
-		l = &pathSpill{img: scene.NewImageRGBA(1, 1, make([]byte, 4)), atlas: scene.NewAtlas(1, spillAtlas, spillAtlas)}
+		l = &pathSpill{own: scene.NewImageRGBA(1, 1, make([]byte, 4)), atlas: scene.NewAtlas(1, spillAtlas, spillAtlas)}
 		sp.layers = append(sp.layers, l)
 	}
 	l.reset(s)
 	l.op, l.epoch, l.open, l.window = -1, sp.epoch, true, s == e.cur
+	if l.window {
+		l.img = l.own
+	} else {
+		l.img = s.NextSpillImage()
+		// A canvas drawn again in this paint resets its scene and gets
+		// the same image back: drop the layer still holding it, without
+		// showing it, so its pixels do not show over the new drawing.
+		for _, c := range sp.layers {
+			if c != l && c.open && c.s == s && c.img == l.img {
+				c.open = false
+				c.detach()
+			}
+		}
+	}
 	if sp.last {
 		sp.until = e.paints + pathCrowdedPaints
 	}
@@ -190,6 +207,12 @@ func (p *Painter) openSpill() *pathSpill {
 // shown reports whether the layer's scene still shows it.
 func (l *pathSpill) shown() bool {
 	return l.s != nil && l.op >= 0 && l.op < len(l.s.Ops) && l.s.Ops[l.op].Image == l.img
+}
+
+// detach lets go of the scene and image a layer drew into, keeping its
+// buffers for reuse.
+func (l *pathSpill) detach() {
+	l.s, l.img, l.op = nil, nil, -1
 }
 
 // reset empties the layer, for scene s.
@@ -388,9 +411,11 @@ func (e *engine) finishSpills() {
 			l.flush()
 			l.show()
 		}
-		// Drop the layers no paint opened for a while, unless a canvas
-		// still shows one.
-		if sp.epoch-l.epoch < 2*pathCrowdedPaints || !l.window && l.shown() {
+		if !l.window {
+			l.detach()
+		}
+		// Drop the layers no paint opened for a while.
+		if sp.epoch-l.epoch < 2*pathCrowdedPaints {
 			keep = append(keep, l)
 		}
 	}

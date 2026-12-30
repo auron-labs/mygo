@@ -159,6 +159,7 @@ func (tn *textNode) paintBlurred(p *Painter, l *text.Layout, x, y float32, ts *t
 	} else {
 		content()
 	}
+	ls.TrimSpillImages()
 	st.img.Changed()
 	p.s.Canvases = append(p.s.Canvases, st.img)
 	e.stats.Layers++

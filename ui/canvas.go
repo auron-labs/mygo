@@ -55,6 +55,7 @@ func (cv *Canvas) Draw(p *Painter, fn func(cp *Painter)) {
 	s.MaskAtlas, s.ColorAtlas, s.Text = p.s.MaskAtlas, p.s.ColorAtlas, p.s.Text
 	cp := &Painter{e: p.e, s: s, prev: s, scale: 1, opacity: 1, clip: Rect{W: float32(cv.img.W), H: float32(cv.img.H)}}
 	fn(cp)
+	s.TrimSpillImages()
 	cv.keep()
 	cv.img.Changed()
 	// The frame's renderer draws it, before the frame: canvases drawn in
