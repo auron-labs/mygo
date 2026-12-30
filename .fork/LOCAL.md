@@ -18,9 +18,9 @@
 
 ## Rendering fixes ahead of upstream
 
-Metal keeps canvases' textures through an idle trim, a window paints again for a capture whose masks another window drew over, and `MYGO_ATLAS_LOG=1` logs the atlas generations of Direct3D frames.
+Metal, Vulkan and Direct3D 11 keep live canvases' textures through an idle trim, as nothing can draw their content again, a window paints again for a capture whose masks another window drew over, and `MYGO_ATLAS_LOG=1` logs the atlas generations of Direct3D frames.
 
-- Paths: `internal/gpu/metal/`, `internal/gpu/d3d11/d3d11.go`, `internal/scene/scene.go`, `ui/window.go` (`windowHost.capture`), `ui/occluded_test.go`
+- Paths: `internal/gpu/metal/`, `internal/gpu/d3d11/d3d11.go`, `internal/gpu/vulkan/vulkan.go` (`releaseImages`), `TestIdleTrimKeepsCanvases`, `internal/scene/scene.go`, `ui/window.go` (`windowHost.capture`), `ui/occluded_test.go`
 - Check: `go test ./internal/gpu/... ./ui`
 - Upstream changes: prefer upstream's implementation where it fixes the same behaviour; drop the local one then. `windowHost.capture` also paints again when the last frame drew masks for itself alone (the root node's `fleeting`), which upstream's atlas check does not cover; `TestCaptureAfterAnotherWindowsMasks` checks it.
 
@@ -324,3 +324,51 @@ The layouts the text system shares may have their caret and selection methods ca
 - Paths: `ui/keys.go`, `internal/platform/surface.go`, `internal/mobile/surface.go`, `internal/mobile/keyplace_test.go`, `internal/mobile/android/.../SurfaceWindow.kt`, `internal/web/surface.go`, `internal/web/web_test.go`, `internal/windows/surface.go`, `internal/linux/surface.go`, `docs/ui/input.md`, `docs-zh/ui/input.md`, `internal/uimigrate/uiapi.go` (generated: `go test ./internal/uimigrate -update`)
 - Check: `go test -run TestHardwareKeyPlaces ./internal/mobile`
 - Upstream changes: prefer upstream's keys if it adds the same; regenerate `uiapi.go` instead of resolving conflicts in it.
+
+## Password managers fill sign-in forms on phones
+
+A `ui.TextInput` marked as a username, email, password or new password is offered to the phone's password manager with the others of its form: Android sees virtual autofill children, iOS real `UITextField`s under the surface. Covered, clipped and read-only fields stay in the session, a filled value keeps to `MaxLength`, and exiting fields leave with their inputs.
+
+- Paths: `ui/autofill.go`, `ui/autofill_test.go`, `ui/engine.go`, `ui/keyboard.go`, `ui/textedit.go`, `ui/textedit_paint.go`, `ui/textinput.go`, `ui/touch_text.go`, `ui/webview.go`, `internal/platform/surface.go` (`AutofillSurface`), `internal/mobile/autofill.go`, `internal/mobile/wire/` (generated: `go generate ./internal/mobile/wire`), `internal/mobile/ios/Sources/MyGoHost/AutofillFields.swift`, `SurfaceWindow.swift` and `SurfaceWindow.kt`, `docs/mobile/interface.md`, `docs/ui/text-input.md`
+- Check: `go test -run Autofill ./ui ./internal/mobile`; manual, on phones: `examples/mobile`'s sign-in screen is filled.
+- Upstream changes: take upstream's changes to text inputs and the hosts, keeping what the hosts are told of marked inputs; regenerate the wire code; prefer upstream's API if it adds the same.
+
+## Phones report a finger as the pointer
+
+`Preferences` on phones says the pointer is coarse and cannot hover. Onevra's touch sizes (`TouchMin`) depend on it.
+
+- Paths: `internal/mobile/services.go`, `internal/mobile/phone_test.go`
+- Check: `go test ./internal/mobile`
+- Upstream changes: prefer upstream's implementation where it does the same; drop the local one then.
+
+## Hidden windows of native UI are ready on phones
+
+A window of native UI made `Hidden` on a phone is ready to show as soon as it is made, so an app that shows it from `OnReadyToShow`, as the framework's native starters do, is not left blank.
+
+- Paths: `window.go`, `content_test.go`, `docs/windows.md`, `docs-zh/windows.md`
+- Check: `go test -run 'Hidden|Ready' .`
+- Upstream changes: prefer upstream's implementation where it does the same.
+
+## Phones by name in tests, and flows
+
+`devices` holds phones' screens as data, which `ui.Tester`, the MCP server's fixtures and `mygo_set_viewport` take by name, and `apptest/flow` walks an app through a journey, headless or attached to a device.
+
+- Paths: `devices/`, `apptest/flow/`, `internal/fake`, `mygomcp/`, `docs/mobile/interface.md`, `docs/plugins/automation.md`, and the same passages of `docs-zh/`
+- Check: `go test ./devices/... ./apptest/... ./mygomcp/...`
+- Upstream changes: take upstream's changes to `apptest` and the fake backend and keep these working.
+
+## Faster image scaling on the CPU
+
+On amd64 the CPU renderer blends scaled images' channels at once in SSE2, byte for byte what the Go code draws, and `Image.TakeRGBA` converts a frame in its own memory.
+
+- Paths: `internal/raster/image_scale.go`, `internal/raster/texels_amd64.go`, `texels_amd64.s`, `texels_other.go`, `internal/raster/transform.go`, `internal/raster/raster.go` (`TakeRGBA`), `ui/render.go`, `ui/tester.go`, `ui/window.go`
+- Check: `go test ./internal/raster`
+- Upstream changes: take upstream's changes to what is drawn into both the Go code and the assembly; prefer upstream's implementation where it is as fast.
+
+## Discarded canvases are freed
+
+A `Canvas` whose paths spilled into a layer is collected once dropped: each scene that is not a window's owns its spill images (`Scene.NextSpillImage`), and the layer keeps only its buffers after the paint.
+
+- Paths: `internal/scene/scene.go`, `internal/scene/spill_test.go`, `ui/path_spill.go`, `ui/path_spill_test.go`, `ui/canvas.go`, `ui/effect.go`, `ui/paint.go`, `ui/richtext_blur.go`
+- Check: `go test -run Spill ./ui ./internal/scene`
+- Upstream changes: take upstream's changes to spilled paths and keep canvases collectable; prefer upstream's implementation where the checks pass.
