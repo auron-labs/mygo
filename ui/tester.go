@@ -363,7 +363,7 @@ func appPlace(next func() (runtime.Frame, bool)) string {
 			if library != "" {
 				return library
 			}
-		case !test && (strings.Contains(f.Function, "egoist/mygo/ui/") || strings.Contains(f.Function, "egoist/mygo/plugins/")):
+		case !test && (strings.Contains(f.Function, "auron-labs/mygo/ui/") || strings.Contains(f.Function, "auron-labs/mygo/plugins/")):
 			if library == "" {
 				library = fmt.Sprintf("%s:%d", f.File, f.Line)
 			}
