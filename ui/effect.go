@@ -668,6 +668,7 @@ func (p *Painter) paintLayer(id nodeID, st *effectState, x, y float32) (inLayer 
 		} else {
 			content()
 		}
+		ls.TrimSpillImages()
 		if slideOnly && hasLayerBlocker(ls) {
 			st.apart = true
 			p.flatten(id, st)

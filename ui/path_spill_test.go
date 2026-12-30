@@ -611,6 +611,47 @@ func TestCanvasDrawnTwiceShowsSecondDrawing(t *testing.T) {
 	}
 }
 
+// TestCanvasStopsSpillingReleasesSpillImage draws a spilling path into a
+// canvas once, then redraws it with a fill alone, and checks that the
+// spill image is released without another spill.
+func TestCanvasStopsSpillingReleasesSpillImage(t *testing.T) {
+	defer func(was bool) { spillEveryPath = was }(spillEveryPath)
+	spillEveryPath = true
+	const side = 64
+	cv := NewCanvas(side, side)
+	spilling := true
+	tt, el := drawing(side, side, func(p *Painter, r Rect) {
+		cv.Draw(p, func(cp *Painter) {
+			if spilling {
+				var path Path
+				path.MoveTo(0, 0).LineTo(side, 0).LineTo(side, side).LineTo(0, side).Close()
+				cp.FillPath(&path, style.RGB(200, 30, 30))
+			} else {
+				cp.Fill(Rect{W: side, H: side}, style.RGB(30, 200, 30), 0)
+			}
+		})
+		p.ImageRegion(cv.Bitmap(), Rect{}, r)
+	})
+	var spilled *scene.Image
+	for _, op := range cv.img.Scene.Ops {
+		if op.Kind == scene.OpImage && op.Image != nil {
+			spilled = op.Image
+			break
+		}
+	}
+	if spilled == nil {
+		t.Fatal("the canvas's path did not spill")
+	}
+	w := weak.Make(spilled)
+	spilled = nil
+	spilling = false
+	el.Repaint()
+	tt.Frame()
+	if !collected(w) {
+		t.Fatal("a canvas that stopped spilling kept its spill image")
+	}
+}
+
 // TestCanvasSpillLayersSeparatedByAFill draws two paths with a fill
 // between them, each into a spill layer of its own, and checks that both
 // spill images remain.

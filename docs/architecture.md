@@ -5320,11 +5320,11 @@ closed window is retained.
   draw spilled paths into the layer's own bitmap, which the next paint
   reuses; any other scene, as a canvas's or an effect's layer, owns the
   bitmaps its spilled paths draw into (`Scene.NextSpillImage`), reusing
-  them from drawing to drawing and dropping those a drawing did not use on
-  `Reset`. A layer of such a scene lets go of it when the paint finishes
-  (`pathSpill.detach`), keeping only its buffers for reuse, so a canvas
-  that is dropped is collected with its bitmaps. The first spill is logged
-  once, and so is a path that still
+  them from drawing to drawing and dropping those a drawing did not use
+  when it finishes (`Scene.TrimSpillImages`). A layer of such a scene lets
+  go of it when the paint finishes (`pathSpill.detach`), keeping only its
+  buffers for reuse, so a canvas that is dropped is collected with its
+  bitmaps. The first spill is logged once, and so is a path that still
   cannot draw (`pathLost`: wider than `pathSpanMax`, or more than
   `pathTilesMax` tiles of it showing). On the
   pixel grid tiles show the pixels of one mask; under a transform off
@@ -5618,8 +5618,8 @@ closed window is retained.
   having no room for them, stay left out; the paths that spilled stay in
   the images the canvas's scene owns for them (`Scene.NextSpillImage`),
   reusing them across `Canvas.Draw` and dropping those a drawing did not
-  use. The layers of effects and of `Cache` keep the
-  window's atlases: every frame painted whole paints their scenes again.
+  use (`Scene.TrimSpillImages`). The layers of effects and of `Cache` keep
+  the window's atlases: every frame painted whole paints their scenes again.
   Near square corners, coverage is exact, the area of a pixel
   inside the box, so lines thinner than a pixel cover as much as they
   should, as text decorations need. A fill's border widths travel in its

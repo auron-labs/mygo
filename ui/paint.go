@@ -1104,6 +1104,7 @@ func (p *Painter) paintStretchLayer(
 		} else {
 			sp.paintKids(id, st, clips, kox, koy, kbox, [3]int32{}, [3]int32{}, false)
 		}
+		ls.TrimSpillImages()
 		if hasLayerBlocker(ls) {
 			sl.apart = true
 			sl.drawn = false

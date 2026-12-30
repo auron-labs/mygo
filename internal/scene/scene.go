@@ -532,15 +532,12 @@ func (s *Scene) Reset(width, height int, color Color) {
 	s.Kept = s.Kept[:0]
 	// Keep only the spill images the last drawing used: one that stopped
 	// spilling lets go of the rest.
-	used := min(s.spillUsed, len(s.spillImgs))
-	clear(s.spillImgs[used:])
-	s.spillImgs = s.spillImgs[:used]
+	s.TrimSpillImages()
 	s.spillUsed = 0
 }
 
 // NextSpillImage returns the image the next spilled path of this drawing
 // draws into: the next of those the last drawing used, or a new one.
-// Reset drops the images a drawing did not use.
 func (s *Scene) NextSpillImage() *Image {
 	i := s.spillUsed
 	s.spillUsed++
@@ -548,6 +545,14 @@ func (s *Scene) NextSpillImage() *Image {
 		s.spillImgs = append(s.spillImgs, NewImageRGBA(1, 1, make([]byte, 4)))
 	}
 	return s.spillImgs[i]
+}
+
+// TrimSpillImages drops the spill images the current drawing did not use,
+// for a scene whose drawing has finished.
+func (s *Scene) TrimSpillImages() {
+	used := min(s.spillUsed, len(s.spillImgs))
+	clear(s.spillImgs[used:])
+	s.spillImgs = s.spillImgs[:used]
 }
 
 var lastImageID atomic.Uint64
