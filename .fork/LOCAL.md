@@ -103,6 +103,8 @@ git cherry-pick -n $(git commit-tree $(tree $SHA) -p $base -m theirs)
 bun .claude/skills/maintain-github-fork/scripts/upstream.ts scrub
 ```
 
+The rewrite leaves partial paths in strings, such as `"egoist/mygo/ui/"` matched against a function's name in `ui/tester.go`: change those by hand where the check below lists them.
+
 Conflicts in generated files (`internal/uimigrate/uiapi.go`, the wire code of `internal/mobile`) are resolved by regenerating them.
 
 - Paths: `go.mod` and every Go import, `cmd/mygo` (the `-X github.com/auron-labs/mygo.production=1` flag), `packages/cli/index.js`, the Kotlin of `native/internal/roundtrip` and `plugins/sqlite/internal/sqlitecore`
