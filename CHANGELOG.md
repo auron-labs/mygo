@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.21.0](https://github.com/auron-labs/mygo/compare/v0.20.0...v0.21.0) (2026-12-30)
+
+
+### Features
+
+* **devices:** name phones for tests, and walk an app through flows ([f36fd78](https://github.com/auron-labs/mygo/commit/f36fd789dd44467b284fe9ae6f81a77c27b483ee))
+* **devices:** phone profiles and app flows, with phone fixes for hidden windows and touch targets ([93224b9](https://github.com/auron-labs/mygo/commit/93224b94931f90aa404814ccb37f176ed0bed311))
+* **onevra:** give form controls the touch minimum under a coarse pointer ([1d323f3](https://github.com/auron-labs/mygo/commit/1d323f3f848b55bebfd2040309fa7865ad3c8378))
+
+
+### Bug Fixes
+
+* **framework:** key the starters' single instance lock by the app's name ([1d47da5](https://github.com/auron-labs/mygo/commit/1d47da5f4fb13074ebd0a389161b4d14b9ffcee2))
+* **gpu:** keep live canvases' textures when an idle window trims ([#68](https://github.com/auron-labs/mygo/issues/68)) ([1062fd9](https://github.com/auron-labs/mygo/commit/1062fd939d6af90d12a09cdc9d929586af570d7f))
+* make a hidden window of native UI ready to show on phones ([59611c1](https://github.com/auron-labs/mygo/commit/59611c1a01033978d9be3e44723278b485acb3bb))
+* **mobile:** report a finger as the pointer on phones ([298bfbd](https://github.com/auron-labs/mygo/commit/298bfbd8b85c7bc07ae1c20fdb9e878f0c2523bd))
+
+
+### Performance Improvements
+
+* **raster:** speed up image scaling and RGBA conversion ([577a20b](https://github.com/auron-labs/mygo/commit/577a20b207d49c66dfef53df598714d6d77b2dcc))
+
 ## [0.20.0](https://github.com/auron-labs/mygo/compare/v0.19.0...v0.20.0) (2026-12-29)
 
 
