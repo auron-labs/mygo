@@ -1,5 +1,8 @@
 {
   "@@locale": "pt-PT",
+  "taskChecked": "Marcado",
+  "taskUnchecked": "Desmarcado",
+  "toggleChecklistItem": "Alternar item da lista de tarefas",
   "previousMonth": "Mês anterior",
   "nextMonth": "Mês seguinte",
   "selectedRange": "Intervalo selecionado: {range}",
