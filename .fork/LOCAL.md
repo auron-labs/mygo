@@ -366,3 +366,19 @@ A `Canvas` whose paths spilled into a layer is collected once dropped: each scen
 - Paths: `internal/scene/scene.go`, `internal/scene/spill_test.go`, `ui/path_spill.go`, `ui/path_spill_test.go`, `ui/canvas.go`, `ui/effect.go`, `ui/paint.go`, `ui/richtext_blur.go`
 - Check: `go test -run Spill ./ui ./internal/scene`
 - Upstream changes: take upstream's changes to spilled paths and keep canvases collectable; prefer upstream's implementation where the checks pass.
+
+## iOS builds on Linux
+
+`mygo build -platform ios` builds, signs and `mygo publish -platform ios` uploads device IPAs on Linux with apple-cross-action v2, checking the provisioning profile against the PKCS#12 identity (`MYGO_IOS_CERTIFICATE`) before it compiles. On macOS the Xcode workflow is unchanged.
+
+- Paths: `cmd/mygo/ios_cross.go`, `cmd/mygo/ios_cross_test.go`, `cmd/mygo/ios.go`, `cmd/mygo/store.go`, `cmd/mygo/build.go`, `cmd/mygo/config.go`, `cmd/mygo/doctor.go`, `cmd/mygo/mobile_modules.go`, `cmd/mygo/uti_other.go`, `packages/cli/index.d.ts`, `docs/mobile/building.md`, `docs/cli.md`, `docs/configuration.md`, `docs/architecture.md` ("Phones")
+- Check: `go test -run 'IOS|Cross|TestConfigTypes' ./cmd/mygo`
+- Upstream changes: port upstream's changes to iOS packaging, signing and publishing onto both hosts; prefer upstream's implementation if it builds for iOS on Linux itself.
+
+## A toast's time left
+
+`ui.ToastParts.OnTime` tells a toast's look how long it shows and how much is left as its time starts, stops and runs on. Onevra's `ToastOptions.Countdown` draws it.
+
+- Paths: `ui/toast.go`, `docs/ui/toast.md`, `internal/uimigrate/uiapi.go` (generated: `go test ./internal/uimigrate -update`)
+- Check: `go test -run Toast ./ui ./onevra/components`
+- Upstream changes: take upstream's changes to toasts and keep `OnTime`; prefer upstream's API if it adds the same; regenerate `uiapi.go` instead of resolving conflicts in it.
