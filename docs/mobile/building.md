@@ -3,18 +3,19 @@
 ## Building
 
 ```sh
-mygo build -platform ios             # dist/ios-arm64/<slug>-<version>.ipa, signed
+mygo build -platform ios             # dist/ios-arm64/<slug>-<version>.ipa
 mygo build -platform ios/simulator   # dist/ios-simulator/<name>.app
 mygo build -platform android         # dist/android/<slug>-<version>.apk and .aab
 mygo build -platform android/arm64   # one ABI: arm64, arm or amd64
 ```
 
-The `.ipa` is signed with the installed provisioning profile that best
+On macOS, MyGo signs the `.ipa` with the installed provisioning profile that best
 fits the app's identifier (`ios.identifier` when it is set: the bundle
 identifier of an app settled before it moved to MyGo, which must update the
 app it replaces) and `ios.distribution` (`app-store` by default,
-which is also TestFlight's), whose certificate is in the keychain; it
-carries the privacy manifest App Store Connect asks for, made from what the
+which is also TestFlight's), whose certificate is in the keychain.
+For Linux, see [Building for iOS on Linux](#building-for-ios-on-linux).
+Both builds carry the privacy manifest App Store Connect asks for, made from what the
 app's code uses, unless the project has its own
 `ios/PrivacyInfo.xcprivacy`. The CLI refuses a build that names Apple's private methods, which App
 Review turns down. With `ios.distribution` set to `unsigned`, the `.ipa`
@@ -48,6 +49,80 @@ export default defineConfig({
   android: { permissions: ["CAMERA"], keystore: "upload.jks", keyAlias: "upload" },
 });
 ```
+
+## Building for iOS on Linux
+
+Use [apple-cross-action v2](https://github.com/ShintoKosei/apple-cross-action/tree/v2)
+to build an arm64 device IPA. For distribution, [sign it with a certificate
+and profile](#signing-an-ipa-on-linux). Without signing settings MyGo uses
+a local signature that needs replacing before installation. Set
+`ios.distribution` to `"unsigned"` to omit the signature and profile.
+
+Setup downloads Apple SDK components and Swift and may install system
+packages. Check that you have permission to use the SDK on your host.
+Apple's [standard terms](https://www.apple.com/legal/sla/docs/xcode.pdf)
+restrict its use to Apple hardware running macOS. Only pass the acceptance
+flag if authorized.
+
+Install the toolchain once.
+
+```sh
+git clone --depth 1 --branch v2 https://github.com/ShintoKosei/apple-cross-action.git "$HOME/apple-cross-action"
+"$HOME/apple-cross-action/bin/apple-cross" setup --enable-ios --install-swift --accept-apple-sdk-license
+```
+
+In each new shell, activate it and build from your app directory.
+
+```sh
+export PATH="$HOME/apple-cross-action/bin:$PATH"
+eval "$(apple-cross env)"
+go tool mygo build -platform ios
+```
+
+Keep the checkout alongside the installed tools. MyGo uses its asset compiler
+and IPA writer. The `ios` check in `go tool mygo doctor` reports whether MyGo
+can find the SDK and wrappers. If the linker cannot link for iOS, set
+`LD64_LLD_BIN` to the absolute path of LLVM's `ld64.lld` with iOS support.
+
+For file associations, Linux recognizes common document types including
+Markdown, JSON and PDF. It declares other types from the app's configuration.
+macOS looks up types in LaunchServices.
+
+Use macOS and Xcode for Swift package native modules, app extensions, dark
+or tinted icons, the simulator and `mygo dev` for iOS.
+
+### Signing an IPA on Linux
+
+Export the signing certificate and its private key as a password-protected
+`.p12`. Download the matching provisioning profile from Apple. Keep both
+outside the app's resources. Linux requires the profile's file path,
+absolute or relative to the project.
+
+```json
+{
+  "ios": {
+    "distribution": "app-store",
+    "team": "ABCDE12345",
+    "provisioningProfile": "/run/secrets/app.mobileprovision"
+  }
+}
+```
+
+Set `MYGO_IOS_CERTIFICATE_PASSWORD` through your shell's secret manager or
+CI secrets. With the toolchain active, run
+
+```sh
+export MYGO_IOS_CERTIFICATE=/run/secrets/distribution.p12
+go tool mygo build -platform ios
+```
+
+With a profile, `distribution` defaults to `app-store` for App Store
+Connect and TestFlight. Use `ad-hoc`, `enterprise` or `development` with
+the corresponding profile and signing identity. MyGo checks the profile
+with OpenSSL and matches its certificates to the `.p12` before compiling.
+The action signs with `rcodesign`, which contacts Apple's timestamp server.
+If a signing setting is missing or mismatched, the build fails. Setting
+`distribution` to `unsigned` explicitly skips signing even with a profile.
 
 ## Downloads behind a slow or closed network
 
@@ -149,16 +224,32 @@ mygo build -platform ios && mygo publish -platform ios
 mygo build -platform android && mygo publish -platform android -track beta
 ```
 
-**iOS** uploads the `.ipa` to App Store Connect with `xcrun altool`, where it
-shows in TestFlight once processed. It takes an API key of the team (App Store
-Connect › Users and Access › Integrations), which never goes on the command
-line:
+**iOS** uploads an App Store distribution IPA to App Store Connect using
+`xcrun altool` on macOS or apple-cross-action v2 on Linux. The command
+returns after upload. The build appears in TestFlight once Apple finishes
+processing it. On either host, configure a team API key from App Store
+Connect › Users and Access › Integrations.
 
 | Variable | |
 |---|---|
 | `MYGO_ASC_KEY_ID` | the key's ID |
 | `MYGO_ASC_ISSUER_ID` | the issuer's ID |
 | `MYGO_ASC_KEY` | the path of its `.p8` |
+
+To publish on Linux from a separate CI job, put the
+[action checkout](#building-for-ios-on-linux)'s `bin` directory on `PATH`
+and install Python 3 and OpenSSL. An existing IPA needs no SDK, Swift
+toolchain or signing certificate on the upload host.
+
+```sh
+export PATH="$HOME/apple-cross-action/bin:$PATH"
+go tool mygo publish -platform ios -file /path/to/app.ipa
+```
+
+MyGo checks the main app's embedded profile before uploading. If it is
+missing, expired or for a different distribution, [build with an App Store
+profile](#signing-an-ipa-on-linux). The uploader reads the bundle ID,
+version and build number from the IPA. It leaves tester groups unchanged.
 
 **Android** uploads the `.aab` through Google Play's Android Publisher API:
 an edit, its bundle, a release on the track, then the commit, or the edit

@@ -49,9 +49,11 @@ among them are signed with the app. Directories of resources named after a
 platform, such as resources/darwin or resources/linux-amd64, only ship with
 that platform's apps; darwin/universal combines darwin-arm64 and
 darwin-amd64. Go source files in resources, and the paths there that match
-resourcesExclude in mygo.json, such as "**/*.psd", are left out. MyGo needs
-no cgo, so any platform can be compiled from any machine; signing and disk
-images need macOS. Windows also gets
+resourcesExclude in mygo.json, such as "**/*.psd", are left out. Desktop
+apps cross-compile without cgo. For iOS, use Xcode on macOS or
+apple-cross-action on Linux. Linux signing needs ios.provisioningProfile,
+MYGO_IOS_CERTIFICATE and MYGO_IOS_CERTIFICATE_PASSWORD. Without signing
+settings Linux builds have a local signature. Windows also gets
 "<slug>-setup-<version>-<arch>.exe", made with NSIS, which mygo build
 downloads on Windows when it is not installed; -skip-installer leaves both
 out.
@@ -70,7 +72,7 @@ update-<platform>.json: publish them where updates point to.
 The platform web (or js/wasm) builds an app of native UI for browsers into
 <out>/web: index.html, which loads the app, Go's wasm_exec.js and the app's
 WebAssembly, named by its content: a static site, to serve from anywhere.`)
-	platforms := flags.String("platform", runtime.GOOS+"/"+runtime.GOARCH, "comma separated GOOS/GOARCH targets, e.g. darwin/universal,linux/amd64,windows/amd64, or web for browsers")
+	platforms := flags.String("platform", runtime.GOOS+"/"+runtime.GOARCH, "comma separated GOOS/GOARCH targets, e.g. darwin/universal,linux/amd64,windows/amd64, or web, ios, ios/simulator, android")
 	debug := flags.Bool("debug", false, "keep development features such as the web inspector, and make Android's APK debuggable")
 	skipBuildCommand := flags.Bool("skip-build-command", false, "do not run buildCommand")
 	skipDMG := flags.Bool("skip-dmg", false, "do not create a disk image for macOS")
@@ -722,7 +724,7 @@ func mygoSyso(name string) bool {
 
 // checkSize fails when the compiled program at path has more than max bytes
 // (-max-size); max 0 is no limit. It checks executables, Android's
-// libraries and the WebAssembly of browsers, not iOS's archive, which Xcode
+// libraries and the WebAssembly of browsers, not iOS's archive, which swiftc
 // links.
 func checkSize(path string, max int64) error {
 	if max <= 0 {

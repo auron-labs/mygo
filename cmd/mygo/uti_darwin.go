@@ -21,8 +21,8 @@ var uti struct {
 // systemTypeForExtension is the system's uniform type identifier of files
 // with the extension, as UTType(filenameExtension:) gives it, or "" when
 // the system has none: then it makes up a dynamic one ("dyn.…"), which
-// no document type can name. iOS apps are built on a Mac, whose
-// LaunchServices declares the same public types as iOS.
+// no document type can name. On a Mac, LaunchServices declares the same
+// public types as iOS.
 func systemTypeForExtension(ext string) string {
 	uti.once.Do(func() {
 		cf, err := purego.Dlopen("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", purego.RTLD_LAZY|purego.RTLD_GLOBAL)

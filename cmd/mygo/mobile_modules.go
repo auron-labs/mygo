@@ -101,10 +101,9 @@ func (c *Config) phoneModules(goos string, debug bool) ([]*phoneModule, error) {
 // their dependencies, binary frameworks and resources), and puts their
 // frameworks into the bundle's Frameworks, where package native loads
 // them, and their resource bundles into the bundle.
-func (t *iosToolchain) iosModules(ctx context.Context, c *Config, tk *task, work, bundle string, debug bool) error {
-	mods, err := c.phoneModules("ios", debug)
-	if err != nil || len(mods) == 0 {
-		return err
+func (t *iosToolchain) iosModules(ctx context.Context, mods []*phoneModule, tk *task, work, bundle string, debug bool) error {
+	if len(mods) == 0 {
+		return nil
 	}
 	if _, err := exec.LookPath("xcodebuild"); err != nil {
 		return errors.New("the app's native modules are Swift packages, which xcodebuild builds for iOS: install Xcode")

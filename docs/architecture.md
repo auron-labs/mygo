@@ -1505,9 +1505,11 @@ exclude `ios` and `android`, which their constraints otherwise include.
   host writes as Chromium's are.
 - **Packaging** is the CLI's (`cmd/mygo/ios.go`, `android.go`): for iOS,
   swiftc compiles the embedded host and links it with the Go archive,
-  actool compiles the icon, and the bundle gets the build keys App Store
-  validation checks, a privacy manifest of the APIs the binary uses and the
-  provisioning profile that fits; for Android, the embedded Gradle project
+  and the CLI adds a privacy manifest of the APIs the binary uses. On macOS,
+  actool compiles the icon and Xcode supplies the build keys and signing
+  tools. On Linux, apple-cross-action supplies the device SDK, compiler
+  wrappers, asset compiler and IPA packager (`cmd/mygo/ios_cross.go`).
+  For Android, the embedded Gradle project
   goes into `.mygo/android` and builds with the app's libraries, manifest,
   icons and resources (copied out of the APK's assets on first launch, as
   `PathResources`). `mygo dev` installs and relaunches builds with simctl
