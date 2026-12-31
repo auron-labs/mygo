@@ -238,6 +238,11 @@ Builds production apps: runs `buildCommand`, compiles the app with
 [`targetBuildCommand`](distribution.md#building-programs-per-target). See
 [Building and distributing](distribution.md).
 
+The platform `ios` produces a device IPA with Xcode on macOS or
+[apple-cross-action on Linux](mobile/building.md#building-for-ios-on-linux).
+On Linux, supply a provisioning profile and a PKCS#12 identity for
+[distribution signing](mobile/building.md#signing-an-ipa-on-linux).
+
 The platform `web` (or `js/wasm`) builds an app of native UI for browsers
 into `<out>/web`, a static site to serve from anywhere: `index.html`, which
 loads the app, Go's `wasm_exec.js`, the app's WebAssembly, named by its
@@ -257,6 +262,18 @@ content so that it can be cached for good, and the icon. See
 | `-upload` | uploads the installers and updates to a draft GitHub release of the version (`updates.github`), with `gh`, or to the bucket of `updates.s3` |
 | `-version` | the version of the build, in place of the configuration's `version`, as a release's tag gives it: `-version "$(git describe --tags)"` (its prefix is dropped: `updates.tagPrefix`, or else a leading `v`) |
 | `-max-size` | fails the build when a compiled program (an executable, Android's library or the WebAssembly of browsers, not iOS's archive) is larger than this many MB, a budget of the app's size (default: none) |
+
+## mygo publish
+
+```sh
+mygo publish -platform ios [dir]
+mygo publish -platform ios -file /path/to/app.ipa [dir]
+```
+
+Uploads the current version's IPA or the file selected with `-file` to
+App Store Connect. Use Xcode on macOS or apple-cross-action v2 on Linux.
+See [Publishing](mobile/building.md#publishing) for API credentials and
+Google Play uploads.
 
 ## mygo generate
 

@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -317,13 +318,14 @@ type IOS struct {
 	// devices, as Xcode's Signing & Capabilities shows it.
 	Team string `json:"team"`
 	// ProvisioningProfile is the profile to sign with: its name, UUID or
-	// the path of a .mobileprovision (default: the installed profile that
-	// best fits the identifier and the distribution).
+	// the path of a .mobileprovision. macOS defaults to the installed profile
+	// that best fits the identifier and distribution. Linux needs a file path.
 	ProvisioningProfile string `json:"provisioningProfile"`
-	// Distribution is what the build is for: "app-store" (default, and
+	// Distribution is what the build is for: "app-store" (default on macOS, and
 	// TestFlight), "ad-hoc", "development" or "enterprise"; or "unsigned",
 	// an .ipa with no signature or profile, which needs neither, signed
-	// later, as a sideloading tool signs it.
+	// later, as a sideloading tool signs it. Linux defaults to "app-store"
+	// with a profile, or a local signature without signing settings.
 	Distribution string `json:"distribution"`
 	// MultipleWindows lets WindowOptions.OwnScene open windows of the system's
 	// own on iPad, beside each other (default: the app has one).
@@ -956,7 +958,7 @@ func (c *Config) applyDefaults() {
 	if c.IOS.MinimumSystemVersion == "" {
 		c.IOS.MinimumSystemVersion = "17.0"
 	}
-	if c.IOS.Distribution == "" {
+	if c.IOS.Distribution == "" && runtime.GOOS != "linux" {
 		c.IOS.Distribution = "app-store"
 	}
 	if c.Android.MinSdk == 0 {

@@ -30,7 +30,7 @@ import (
 )
 
 // mygo publish uploads what mygo build made for phones to their stores: the
-// .ipa to App Store Connect with Xcode's altool, the .aab to a track of
+// .ipa to App Store Connect with altool or apple-cross, the .aab to a track of
 // Google Play through its REST API. (mygo build -upload is apart: it uploads
 // the desktop's installers and updates to where updates point to.)
 
@@ -40,7 +40,8 @@ func runPublish(args []string) error {
 iOS uploads the .ipa to App Store Connect with an API key of the team
 (App Store Connect › Users and Access › Integrations): its ID in
 MYGO_ASC_KEY_ID, its issuer in MYGO_ASC_ISSUER_ID and the path of its .p8 in
-MYGO_ASC_KEY. It then shows in TestFlight, once processed.
+MYGO_ASC_KEY. Use Xcode on macOS or apple-cross-action v2 on Linux.
+The build shows in TestFlight once processed.
 
 Android uploads the .aab to a track of Google Play with a service account
 that has access to the app in Play Console: the path of its JSON key, or the
@@ -152,10 +153,10 @@ func ascKeyDir(k ascCredentials) (string, error) {
 	return dir, nil
 }
 
-// publishAppStore uploads the .ipa with altool.
+// publishAppStore uploads an existing IPA without needing its signing identity.
 func publishAppStore(c *Config, file string) error {
-	if runtime.GOOS != "darwin" {
-		return errors.New("uploading to App Store Connect takes a Mac with Xcode")
+	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
+		return errors.New("uploading to App Store Connect requires macOS with Xcode or Linux with apple-cross-action")
 	}
 	ipa, err := storeArtifact(c, file, "ios-arm64", ".ipa", "mygo build -platform ios")
 	if err != nil {
@@ -165,23 +166,31 @@ func publishAppStore(c *Config, file string) error {
 	if err != nil {
 		return err
 	}
-	dir, err := ascKeyDir(k)
-	if err != nil {
-		return err
-	}
-	defer os.RemoveAll(dir)
 	t := con.start("Uploading " + filepath.Base(ipa) + " to App Store Connect")
 	t.set(sizeOf(ipa))
-	cmd := exec.Command("xcrun", altoolUploadArgs(ipa, k)...)
-	cmd.Env = append(os.Environ(), "API_PRIVATE_KEYS_DIR="+dir)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		err = fmt.Errorf("altool: %v\n%s", err, bytes.TrimSpace(out))
+	if runtime.GOOS == "linux" {
+		err = uploadAppStoreLinux(ipa, k)
+	} else {
+		err = uploadWithAltool(ipa, k)
 	}
 	if err := t.end(err, "Uploaded "+filepath.Base(ipa)+" to App Store Connect"); err != nil {
 		return err
 	}
 	logf("It shows in TestFlight once App Store Connect has processed it")
+	return nil
+}
+
+func uploadWithAltool(ipa string, k ascCredentials) error {
+	dir, err := ascKeyDir(k)
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	cmd := exec.Command("xcrun", altoolUploadArgs(ipa, k)...)
+	cmd.Env = append(os.Environ(), "API_PRIVATE_KEYS_DIR="+dir)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("altool: %v\n%s", err, bytes.TrimSpace(out))
+	}
 	return nil
 }
 

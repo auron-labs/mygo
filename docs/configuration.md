@@ -169,8 +169,8 @@ See [Linux](distribution.md#linux).
 | `identifier` | `identifier` | the iOS app's bundle identifier, for one settled before, as an app moving to MyGo that updates the one it replaces: iOS builds and their development app use it, the other platforms `identifier` |
 | `minimumSystemVersion` | `"17.0"` | the oldest iOS the app runs on |
 | `team` | | the ID of the Apple developer team that signs the app for devices |
-| `provisioningProfile` | the installed one that best fits | the profile to sign with: its name, UUID or the path of a `.mobileprovision` |
-| `distribution` | `"app-store"` | what the build is for: `app-store` (and TestFlight), `ad-hoc`, `development` or `enterprise`; or `unsigned`, an `.ipa` with no signature or profile, which needs neither, signed later, as a sideloading tool signs it |
+| `provisioningProfile` | the best installed match on macOS | path to a `.mobileprovision` file. macOS also accepts its name or UUID. [Linux signing](mobile/building.md#signing-an-ipa-on-linux) also needs a PKCS#12 identity |
+| `distribution` | `"app-store"` on macOS or with a profile, local signature on Linux without signing settings | `app-store` (including TestFlight), `ad-hoc`, `development` or `enterprise`. Use `unsigned` for an IPA with no signature or profile |
 | `buildNumber` | `version` | `CFBundleVersion`, which must grow with every upload of a version |
 | `orientations` | both | the orientations the app turns to on iPhones, `portrait` and `landscape`; iPads take every one |
 | `multipleWindows` | `false` | lets `WindowOptions.OwnScene` open windows of the system's own on iPad |

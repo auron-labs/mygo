@@ -29,28 +29,37 @@ import (
 )
 
 // The iOS app is the Swift host (internal/mobile/ios), compiled by swiftc
-// and linked with the app's Go code built as a c-archive: GOOS=ios needs
-// cgo to link, with Xcode's clang, so iOS apps build on a Mac with Xcode.
-// No Xcode project: the CLI compiles, bundles, compiles the icon with
-// actool and signs, as Xcode would.
+// and linked with the app's Go code built as a c-archive. GOOS=ios needs
+// cgo with Xcode's clang on macOS or apple-cross-action's on Linux.
 
-// iosToolchain is Xcode's SDK of devices (iphoneos) or of the simulator.
+// iosToolchain targets devices (iphoneos) or the simulator.
 type iosToolchain struct {
 	simulator      bool
 	goarch         string // arm64, or amd64 for the simulator of an Intel Mac
 	sdkName, sdk   string
 	clang, target  string
 	minimumVersion string
+	appleCross     string // path to apple-cross on Linux
 }
 
 func newIOSToolchain(c *Config, simulator bool) (*iosToolchain, error) {
-	if runtime.GOOS != "darwin" {
-		return nil, errors.New("iOS apps build on a Mac with Xcode")
-	}
 	t := &iosToolchain{simulator: simulator, goarch: "arm64", sdkName: "iphoneos", minimumVersion: c.IOS.MinimumSystemVersion}
 	if simulator {
+		if runtime.GOOS != "darwin" {
+			return nil, errors.New("ios/simulator requires a Mac with Xcode")
+		}
 		t.sdkName = "iphonesimulator"
 		t.goarch = simulatorArch()
+	}
+	t.target = t.clangTarget()
+	if runtime.GOOS == "linux" {
+		if err := t.setupAppleCross(c); err != nil {
+			return nil, err
+		}
+		return t, nil
+	}
+	if runtime.GOOS != "darwin" {
+		return nil, errors.New("iOS builds require macOS with Xcode or Linux with apple-cross-action")
 	}
 	var err error
 	if t.sdk, err = xcrun("--sdk", t.sdkName, "--show-sdk-path"); err != nil {
@@ -59,8 +68,20 @@ func newIOSToolchain(c *Config, simulator bool) (*iosToolchain, error) {
 	if t.clang, err = xcrun("--sdk", t.sdkName, "--find", "clang"); err != nil {
 		return nil, err
 	}
-	t.target = t.clangTarget()
 	return t, nil
+}
+
+func (t *iosToolchain) swiftc(ctx context.Context, args []string) error {
+	cmd := "xcrun"
+	if t.appleCross != "" {
+		cmd = "ios-arm64-swiftc"
+	} else {
+		args = append([]string{"--sdk", t.sdkName, "swiftc"}, args...)
+	}
+	if out, err := exec.CommandContext(ctx, cmd, args...).CombinedOutput(); err != nil {
+		return fmt.Errorf("swiftc failed: %w\n%s", err, bytes.TrimSpace(out))
+	}
+	return nil
 }
 
 // clangTarget is the target triple of the toolchain's compilers.
@@ -103,8 +124,12 @@ func (t *iosToolchain) buildApp(ctx context.Context, c, dc *Config, tk *task, op
 	}
 	// The native modules' generated Go, which the app's compiles with, is
 	// fresh.
-	if _, err := c.phoneModules("ios", opts.debug); err != nil {
+	mods, err := c.phoneModules("ios", opts.debug)
+	if err != nil {
 		return "", err
+	}
+	if t.appleCross != "" && len(mods) != 0 {
+		return "", fmt.Errorf("native module %s needs Xcode to build its Swift package on macOS", mods[0].m.Package)
 	}
 	lib := filepath.Join(work, "libapp.a")
 	ldflags := "-s -w" + packageFlags(dc, "ios")
@@ -121,7 +146,12 @@ func (t *iosToolchain) buildApp(ctx context.Context, c, dc *Config, tk *task, op
 	if overlay != "" {
 		flags = append(flags, "-overlay", overlay)
 	}
-	env := []string{"GOOS=ios", "GOARCH=" + t.goarch, "CGO_ENABLED=1", "CC=" + t.clang + " -target " + t.target + " -isysroot " + t.sdk}
+	env := []string{"GOOS=ios", "GOARCH=" + t.goarch, "CGO_ENABLED=1"}
+	if t.appleCross != "" {
+		env = append(env, "CC=ios-arm64-clang -target "+t.target, "CXX=ios-arm64-clang++ -target "+t.target, "AR=llvm-ar", "IPHONEOS_DEPLOYMENT_TARGET="+t.minimumVersion)
+	} else {
+		env = append(env, "CC="+t.clang+" -target "+t.target+" -isysroot "+t.sdk)
+	}
 	tk.set("compiling Go")
 	if err := goBuild(ctx, c, tk, lib, env, flags...); err != nil {
 		return "", err
@@ -160,19 +190,22 @@ func (t *iosToolchain) buildApp(ctx context.Context, c, dc *Config, tk *task, op
 	}
 	hostObject := filepath.Join(work, "host.o")
 	if !opts.debug || !swiftCompiled(host, t.target, hostObject) {
-		args := []string{"--sdk", t.sdkName, "swiftc", "-parse-as-library", "-module-name", "MyGoHost", "-target", t.target, "-sdk", t.sdk,
+		args := []string{"-parse-as-library", "-module-name", "MyGoHost", "-target", t.target, "-sdk", t.sdk,
 			"-import-objc-header", filepath.Join(host, "MyGo.h"), "-wmo", "-c", "-o", hostObject}
 		if !opts.debug {
 			args = append(args, "-O")
 		}
 		args = append(args, swift...)
-		if out, err := exec.CommandContext(ctx, "xcrun", args...).CombinedOutput(); err != nil {
-			return "", fmt.Errorf("swiftc failed: %v\n%s", err, bytes.TrimSpace(out))
+		if err := t.swiftc(ctx, args); err != nil {
+			return "", err
 		}
 		noteSwiftCompiled(host, t.target, hostObject)
 	}
 	tk.set("linking")
-	link := []string{"--sdk", t.sdkName, "swiftc", "-target", t.target, "-sdk", t.sdk, hostObject, lib, "-o", filepath.Join(bundle, exe), "-Xlinker", "-rpath", "-Xlinker", "@executable_path/Frameworks", "-Xlinker", "-dead_strip", "-lresolv"}
+	link := []string{"-target", t.target, "-sdk", t.sdk, hostObject, lib, "-o", filepath.Join(bundle, exe), "-Xlinker", "-rpath", "-Xlinker", "@executable_path/Frameworks", "-Xlinker", "-dead_strip", "-lresolv"}
+	if t.appleCross != "" && c.IOS.Distribution == "unsigned" {
+		link = append(link, "-Xlinker", "-no_adhoc_codesign")
+	}
 	link = append(link, frameworks...)
 	if t.simulator {
 		flags, err := plugins.simulatorEntitlements(work, dc.Identifier)
@@ -181,11 +214,11 @@ func (t *iosToolchain) buildApp(ctx context.Context, c, dc *Config, tk *task, op
 		}
 		link = append(link, flags...)
 	}
-	if out, err := exec.CommandContext(ctx, "xcrun", link...).CombinedOutput(); err != nil {
-		return "", fmt.Errorf("swiftc failed: %v\n%s", err, bytes.TrimSpace(out))
+	if err := t.swiftc(ctx, link); err != nil {
+		return "", err
 	}
 
-	if err := t.iosModules(ctx, c, tk, work, bundle, opts.debug); err != nil {
+	if err := t.iosModules(ctx, mods, tk, work, bundle, opts.debug); err != nil {
 		return "", err
 	}
 
@@ -276,7 +309,7 @@ func (t *iosToolchain) stageIOSDylibFramework(c *Config, bundle, name, src strin
 	if err := os.WriteFile(dst, data, 0o755); err != nil {
 		return fmt.Errorf("write iOS framework binary %s: %w", stem, err)
 	}
-	if out, err := exec.Command("install_name_tool", "-id", "@rpath/"+stem+".framework/"+stem, dst).CombinedOutput(); err != nil {
+	if out, err := exec.Command("xcrun", "install_name_tool", "-id", "@rpath/"+stem+".framework/"+stem, dst).CombinedOutput(); err != nil {
 		return fmt.Errorf("install_name_tool %s: %v\n%s", stem, err, bytes.TrimSpace(out))
 	}
 	platform := "iPhoneOS"
@@ -307,8 +340,6 @@ func (t *iosToolchain) infoPlist(c *Config, exe string) (map[string]any, error) 
 	if err != nil {
 		return nil, err
 	}
-	sdkBuild, _ := xcrun("--sdk", t.sdkName, "--show-sdk-build-version")
-	xcode, xcodeBuild := xcodeVersion()
 	platform := "iPhoneOS"
 	if t.simulator {
 		platform = "iPhoneSimulator"
@@ -346,11 +377,13 @@ func (t *iosToolchain) infoPlist(c *Config, exe string) (map[string]any, error) 
 		"DTPlatformName":                t.sdkName,
 		"DTPlatformVersion":             sdkVersion,
 		"DTSDKName":                     t.sdkName + sdkVersion,
-		"DTSDKBuild":                    sdkBuild,
-		"DTPlatformBuild":               sdkBuild,
-		"DTXcode":                       xcode,
-		"DTXcodeBuild":                  xcodeBuild,
-		"DTCompiler":                    "com.apple.compilers.llvm.clang.1_0",
+	}
+	if t.appleCross == "" {
+		sdkBuild, _ := xcrun("--sdk", t.sdkName, "--show-sdk-build-version")
+		xcode, build := xcodeVersion()
+		m["DTSDKBuild"], m["DTPlatformBuild"] = sdkBuild, sdkBuild
+		m["DTXcode"], m["DTXcodeBuild"] = xcode, build
+		m["DTCompiler"] = "com.apple.compilers.llvm.clang.1_0"
 	}
 	if t.goarch == "arm64" {
 		m["UIRequiredDeviceCapabilities"] = []any{"arm64"}
@@ -511,6 +544,9 @@ func (t *iosToolchain) compileAssets(c *Config, work, bundle string) (map[string
 		if err := writeLaunchAssets(c, l, catalog); err != nil {
 			return nil, err
 		}
+	}
+	if t.appleCross != "" {
+		return t.appleCrossAssets(catalog, bundle)
 	}
 	out, err := exec.Command("xcrun", append(args, catalog)...).CombinedOutput()
 	if err != nil {
@@ -785,8 +821,7 @@ func checkPrivateAPIs(bin string) error {
 	return nil
 }
 
-// buildIOS builds the app for iOS: a signed .ipa for devices (and the App
-// Store), or with simulator an .app for the simulator.
+// buildIOS builds an .ipa for devices or an .app for the simulator.
 func buildIOS(c *Config, opts buildOptions, simulator bool) ([]string, error) {
 	c = c.forIOS()
 	t, err := newIOSToolchain(c, simulator)
@@ -798,11 +833,16 @@ func buildIOS(c *Config, opts buildOptions, simulator bool) ([]string, error) {
 		return nil, err
 	}
 	var prof *profile
-	if !simulator {
-		// Before building: no point building for a profile that isn't there.
-		if prof, err = signingProfile(c, exts); err != nil {
-			return nil, err
-		}
+	var crossSigning []string
+	// Resolve credentials before compiling the Go archive and Swift host.
+	switch {
+	case t.appleCross != "":
+		crossSigning, err = t.crossSigningArgs(c, opts.work)
+	case !simulator:
+		prof, err = signingProfile(c, exts)
+	}
+	if err != nil {
+		return nil, err
 	}
 	name := "ios-arm64"
 	if simulator {
@@ -820,7 +860,7 @@ func buildIOS(c *Config, opts buildOptions, simulator bool) ([]string, error) {
 	if err == nil {
 		err = checkPrivateAPIs(filepath.Join(bundle, c.executableName()))
 	}
-	if err == nil {
+	if err == nil && t.appleCross == "" {
 		tk.set("signing")
 		switch {
 		case simulator:
@@ -832,7 +872,12 @@ func buildIOS(c *Config, opts buildOptions, simulator bool) ([]string, error) {
 	artifact := bundle
 	if err == nil && !simulator {
 		artifact = filepath.Join(stage, c.slug()+"-"+c.Version+".ipa")
-		err = packIPA(opts.work, bundle, artifact)
+		if t.appleCross != "" {
+			tk.set("packaging with apple-cross")
+			err = t.packCrossIPA(c, opts.work, bundle, artifact, crossSigning)
+		} else {
+			err = packIPA(opts.work, bundle, artifact)
+		}
 		os.RemoveAll(bundle)
 	}
 	if err := tk.end(err, "Built for iOS"); err != nil {
@@ -925,6 +970,10 @@ func readProfile(path string) (*profile, error) {
 	if err != nil {
 		return nil, err
 	}
+	return decodeProfile(path, js)
+}
+
+func decodeProfile(path string, js []byte) (*profile, error) {
 	var d struct {
 		Name, UUID            string
 		TeamIdentifier        []string
@@ -953,7 +1002,7 @@ func readProfile(path string) (*profile, error) {
 		p.kind = "app-store"
 	}
 	for _, c := range d.DeveloperCertificates {
-		der, err := base64.StdEncoding.DecodeString(c)
+		der, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(c), ""))
 		if err == nil {
 			sum := sha1.Sum(der)
 			p.certs = append(p.certs, strings.ToUpper(hex.EncodeToString(sum[:])))

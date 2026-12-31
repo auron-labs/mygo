@@ -8,7 +8,8 @@ starters. Desktop builds are unchanged and need none of it.
 
 ## Prerequisites
 
-- **iOS**: a Mac with Xcode. The Go code links with Xcode's clang, and MyGo
+- **iOS**: a Mac with Xcode, or [Linux with apple-cross-action](../mobile/building.md#building-for-ios-on-linux)
+  for device builds and distribution signing. On a Mac the Go code links with Xcode's clang, and MyGo
   compiles and signs the app without an Xcode project. Devices and the App
   Store need an Apple developer team and a provisioning profile for the app's
   identifier.
@@ -66,7 +67,7 @@ hosts: run the flows on a simulator or device as well.
 ## Building and signing
 
 ```sh
-framework build -platform ios              # build/ios-arm64/<slug>-<version>.ipa, signed
+framework build -platform ios              # build/ios-arm64/<slug>-<version>.ipa
 framework build -platform ios/simulator    # build/ios-simulator/<name>.app
 framework build -platform android          # build/android/<slug>-<version>.apk and .aab
 framework build -platform android/arm64    # one ABI: arm64, arm or amd64
@@ -74,7 +75,7 @@ framework build -platform android/arm64    # one ABI: arm64, arm or amd64
 
 The starters set `"out": "build"`, so outputs land there.
 
-The `.ipa` is signed with the installed provisioning profile that best fits the
+On macOS, MyGo signs the `.ipa` with the installed provisioning profile that best fits the
 app's identifier and `ios.distribution` (`app-store` by default), whose
 certificate is in the keychain; `ios.team` names the developer team. Release
 Android builds are signed with `android.keystore` and `keyAlias`, whose
@@ -114,8 +115,9 @@ framework build -platform android && framework publish -platform android -track 
 For web projects, `framework publish` regenerates the adapters before
 delegating, as `framework dev` and `framework build` do.
 
-iOS uploads the `.ipa` to App Store Connect with `xcrun altool`, where it shows
-in TestFlight once processed. It reads an App Store Connect API key:
+iOS uploads an App Store distribution IPA with `xcrun altool` on macOS or
+[apple-cross-action on Linux](../mobile/building.md#publishing). It appears
+in TestFlight once processed. Both hosts use the same App Store Connect API key.
 
 | Variable | |
 | --- | --- |

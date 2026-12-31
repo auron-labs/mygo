@@ -13,7 +13,7 @@ mygo doctor                    # what is there, and what is missing
 mygo devices                   # what -device takes
 mygo dev -platform ios         # the booted iOS simulator
 mygo dev -platform android     # the device or emulator adb reaches
-mygo build -platform ios       # a signed .ipa
+mygo build -platform ios       # a device .ipa
 mygo build -platform android   # an .apk and an .aab
 mygo publish -platform ios     # the .ipa to App Store Connect
 mygo publish -platform android # the .aab to a track of Google Play
@@ -26,7 +26,9 @@ code of your own.
 
 ## What you need
 
-- **iOS**: a Mac with Xcode. The Go code links with Xcode's clang (cgo,
+- **iOS**: [Linux with apple-cross-action](building.md#building-for-ios-on-linux)
+  for device builds, distribution signing and publishing, or a Mac with Xcode for the full
+  development and release workflow. On a Mac the Go code links with Xcode's clang (cgo,
   which Go needs to link for iOS), and the CLI compiles the app's Swift
   host, its icon and its bundle, and signs it, without an Xcode project.
   Devices and the App Store need an Apple developer team and a

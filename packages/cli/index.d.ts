@@ -391,9 +391,9 @@ export interface IOSConfig {
   minimumSystemVersion?: string;
   /** The ID of the Apple developer team that signs the app for devices. */
   team?: string;
-  /** The provisioning profile to sign with: its name, UUID or the path of a `.mobileprovision` (default: the installed one that best fits). */
+  /** Path to a .mobileprovision. macOS also accepts its name or UUID and defaults to the best installed match. Linux uses MYGO_IOS_CERTIFICATE and MYGO_IOS_CERTIFICATE_PASSWORD. */
   provisioningProfile?: string;
-  /** What the build is for (default: `app-store`, TestFlight too); `unsigned`, an `.ipa` with no signature or profile, signed later. */
+  /** Defaults to `app-store` on macOS or with a profile. Linux uses a local signature without signing settings. Use `unsigned` to sign later. */
   distribution?: "app-store" | "ad-hoc" | "development" | "enterprise" | "unsigned";
   /** `CFBundleVersion`, which must grow with every upload of a version (default: the version). */
   /** Lets WindowOptions.OwnScene open windows of the system's own on iPad. */

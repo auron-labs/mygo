@@ -206,6 +206,13 @@ func probeDoctor(emit func(doctorCheck)) {
 	}
 	if runtime.GOOS == "darwin" {
 		mobile(iosDoctorLines(probeIOS()))
+	} else if runtime.GOOS == "linux" {
+		var tc iosToolchain
+		if err := tc.findAppleCross(); err != nil {
+			emit(doctorCheck{"ios", doctorWarn, err.Error()})
+		} else {
+			emit(doctorCheck{"ios", doctorPass, "apple-cross-action, device SDK in " + tc.sdk})
+		}
 	}
 	mobile(androidDoctorLines(probeAndroid()))
 }
