@@ -216,10 +216,10 @@ func (s TextSnapshot) TextForRange(r TextInputRange) (string, TextInputRange) {
 // within the text.
 func (s TextSnapshot) LineRange(line int) (int, int) {
 	line = max(0, min(line, s.LineCount()-1))
-	a := rope.Prefix(s.root, rope.LineStart(s.root, line)).Runes
+	a := rope.LineStartRunes(s.root, line)
 	z := s.Len()
 	if line+1 < s.LineCount() {
-		z = rope.Prefix(s.root, rope.LineStart(s.root, line+1)).Runes - 1
+		z = rope.LineStartRunes(s.root, line+1) - 1
 	}
 	return a, z
 }
