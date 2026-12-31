@@ -1038,7 +1038,12 @@ func (e *engine) pointerDown(p Point, button, clicks int, mods Modifiers) {
 		}
 	}
 	// The innermost that takes presses, or the focus, unless it or what
-	// holds it is disabled.
+	// holds it is disabled. A DragWindow handle only takes the primary
+	// button; other buttons pass through.
+	want := flagClickable | flagFocusable | flagTextInput
+	if button == 0 {
+		want |= flagDragWindow
+	}
 	var target nodeID
 	e.chain(id, func(a nodeID) bool {
 		n := e.n(a)
@@ -1046,7 +1051,7 @@ func (e *engine) pointerDown(p Point, button, clicks int, mods Modifiers) {
 			target = 0
 			return true
 		}
-		if target == 0 && n.flags&(flagClickable|flagFocusable|flagTextInput|flagDragWindow) != 0 {
+		if target == 0 && n.flags&want != 0 {
 			target = a
 		}
 		return false
