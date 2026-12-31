@@ -128,6 +128,11 @@ A document is edited when its content differs from its file's:
   changes stay unsaved.
 
 `OnStateChange` tells about changes of the state, on the main thread.
+`OnSaved` reports successful explicit Save, Save As and Save Anyway writes on
+the main thread. Its event says which action started the write and includes the
+document's current state: `State.Edited` is true when edits made during or
+after the write remain unsaved. Autosave, recovery copies, canceled or failed
+operations, Revert, and internal close/quit saves do not emit it.
 
 ## Windows
 
@@ -196,6 +201,7 @@ that closes the one shown.
 | `MoveTo(dir)` | moves its file to another folder; `""` asks |
 | `Revert()` | reads its file again, dropping its unsaved changes |
 | `Close()` | closes it, asking to save first where it must: alone, in a window that [shows others](#several-documents-in-a-window) or is kept (`KeepWindow`), else with its window |
+| `OnSaved(fn)` | reports a successful explicit Save, Save As or Save Anyway; `SaveAction` says the action, and the event's current `State.Edited` says whether later edits remain |
 
 Files are written as `NSDocument` and GIO write them: into a new file next
 to the document, flushed to the disk, which then replaces it, so that a
