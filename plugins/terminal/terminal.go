@@ -710,7 +710,7 @@ type Terminal struct {
 	left map[[2]int]time.Time
 	back *time.Timer
 	// fg is the process group last seen in the foreground of proc's
-	// terminal (see resetLeftModes).
+	// terminal (see shellTookBack).
 	fg int
 
 	srcOnce sync.Once
@@ -1111,7 +1111,7 @@ func (t *Terminal) write(p []byte) {
 	onDirChange := t.opts.OnDirChange
 	onShellStatus := t.opts.OnShellStatus
 	if t.term != nil {
-		t.resetLeftModes()
+		t.shellTookBack()
 		if runtime.GOOS == "windows" {
 			t.input.track(p)
 		}
@@ -1182,12 +1182,13 @@ func (t *Terminal) write(p []byte) {
 // cursor. The shell's own bracketed pastes stay.
 const leftModes = "\x1b[?9;1000;1002;1003;1004;1005;1006;1015;1016l\x1b[=0;1u\x1b[>4;0m\x1b[?25h"
 
-// resetLeftModes turns off leftModes when the program's shell takes its
-// terminal back from a job, which a program killed (or crashed) leaves on:
-// otherwise the shell gets the mouse's and keys' reports as text. A job
-// that ends well turned them off already. It runs with t.mu held, before
-// the output that follows, so that the shell sets what it wants again.
-func (t *Terminal) resetLeftModes() {
+// shellTookBack runs when the program's shell takes its terminal back from a
+// job. It turns off leftModes, which a program killed (or crashed) leaves on,
+// or the shell gets the mouse's and keys' reports as text, and ends the work
+// the job's programs said they were doing (OSC 7501); finished work stays. It
+// runs with t.mu held, before the output that follows, so that the shell sets
+// what it wants again.
+func (t *Terminal) shellTookBack() {
 	if t.proc == nil {
 		return
 	}
@@ -1197,6 +1198,9 @@ func (t *Terminal) resetLeftModes() {
 	}
 	if fg != t.fg && fg == t.proc.Pid() && t.fg != 0 {
 		t.vtWrite([]byte(leftModes))
+		if t.prompt.programs != nil {
+			t.prompt.programs.expire()
+		}
 	}
 	t.fg = fg
 }
