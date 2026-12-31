@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 	"unicode"
@@ -977,6 +978,28 @@ func TestKilledJobModes(t *testing.T) {
 	if !tracking(own) {
 		t.Error("the terminal's program lost the mouse's reports")
 	}
+}
+
+// TestProgramStatusShellBack: a job that exits without clearing its report
+// of working has it ended as the shell takes the terminal back; what it
+// finished stays.
+func TestProgramStatusShellBack(t *testing.T) {
+	loadLib(t)
+	var last atomic.Pointer[[]ProgramStatus]
+	term := shell(t, Options{
+		Command:         []string{"/bin/sh", "-i"},
+		OnProgramStatus: func(s []ProgramStatus) { last.Store(&s) },
+	})
+	tt := newTester(func() { View(term).Style(fill) }, 300, 200)
+	waitFor(t, tt, "the prompt", func() bool { return strings.Contains(term.Text(), "$") })
+	term.Send([]byte("sh -c 'printf \"\\033]7501;state=working\\007\\033]7501;state=done:id=fin\\007\"; read x'\r"))
+	waitFor(t, tt, "the work to show", func() bool { return len(term.ProgramStatuses()) == 2 })
+	term.Send([]byte("\r"))
+	want := []ProgramStatus{{ID: "fin", State: ProgramDone}}
+	waitFor(t, tt, "the work to end and be told", func() bool {
+		s := last.Load()
+		return s != nil && slices.Equal(*s, want)
+	})
 }
 
 // TestForeground: an interactive shell's job is in the foreground by

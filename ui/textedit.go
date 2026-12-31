@@ -348,7 +348,7 @@ func (ed *textEdit) start(k int) int {
 	if !ed.multi || k <= 0 {
 		return 0
 	}
-	return ed.runeOfByte(ed.doc.LineStart(k))
+	return rope.LineStartRunes(ed.doc.Root(), k)
 }
 
 // edges returns the first rune of paragraph k and the rune after its
