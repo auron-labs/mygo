@@ -297,7 +297,15 @@ func (h *windowHandler) SurfaceEvent(ev platform.SurfaceEvent) bool {
 					}
 					fileEvent.Files = paths
 				}
-				if h.SurfaceEvent(fileEvent) {
+				// Elements take the files of this process's own drag too,
+				// but it is not a drop on the window from outside.
+				var taken bool
+				if d.Resolved {
+					taken = c.Event(fileEvent)
+				} else {
+					taken = h.SurfaceEvent(fileEvent)
+				}
+				if taken {
 					d.Formats = []transfer.Format{transfer.FileList}
 					if ev.Kind == platform.DataDrop {
 						recordLocalDrop(d)

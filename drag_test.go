@@ -200,6 +200,44 @@ func TestDataDragCompletionCannotExceedSourceOperations(t *testing.T) {
 	}
 }
 
+// An element's OnFileDrop takes the files of a drag this process started;
+// the window's OnFileDrop, which is for files from outside, does not.
+func TestOwnDataDragIsNoWindowFileDrop(t *testing.T) {
+	var element []string
+	var window []*FileDropEvent
+	w, _, s := contentWindow(t, func() {
+		ui.Box().Style(style.Width(100), style.Height(100)).OnFileDrop(func(f []string) { element = f })
+	})
+	w.OnFileDrop(func(e *FileDropEvent) { window = append(window, e) })
+	paths := []string{filepath.Join(t.TempDir(), "a.txt")}
+	data, err := transfer.FileData(paths...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.StartDataDrag(data, DragOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	onMain(func() {
+		session := s.DataDrag().Session
+		send := func(kind platform.SurfaceEventKind, y float64) bool {
+			d := &platform.DataDragEvent{Session: session, HasFiles: true, Offer: transfer.Offer{Formats: data.Formats(), Operations: transfer.Copy}}
+			taken := s.Send(platform.SurfaceEvent{Kind: kind, X: 20, Y: y, Drag: d})
+			s.Frame()
+			return taken
+		}
+		if send(platform.DataDragOver, 150) || send(platform.DataDrop, 150) {
+			t.Error("the window took the app's own drag")
+		}
+		if !send(platform.DataDrop, 20) {
+			t.Error("the element did not take the app's own drag")
+		}
+	})
+	w.CancelDataDrag()
+	if len(window) != 0 || !slices.Equal(element, paths) {
+		t.Fatalf("window %v, element %q", window, element)
+	}
+}
+
 func TestDataDragPreservesRawNativeFilePaths(t *testing.T) {
 	var received []string
 	w, _, s := contentWindow(t, func() {
