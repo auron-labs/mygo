@@ -1,5 +1,88 @@
 # Changelog
 
+## [0.23.0](https://github.com/auron-labs/mygo/compare/v0.22.0...v0.23.0) (2026-12-31)
+
+
+### Features
+
+* **cli:** build, sign and publish iOS apps on Linux ([5fbe73c](https://github.com/auron-labs/mygo/commit/5fbe73ccd04be20e32bbc06545c6e364d4b84283))
+* **cli:** build, sign and publish iOS apps on Linux ([9a23f41](https://github.com/auron-labs/mygo/commit/9a23f41a86f1a5d9ad9bbe4021fc5097cdbd7fa7))
+
+
+### Bug Fixes
+
+* **android:** loop on short AudioTrack writes and fail on zero return ([b8a921c](https://github.com/auron-labs/mygo/commit/b8a921ca5739040dc4be6033369e0f582d67b710))
+* **android:** map KEYCODE_NUMPAD_ENTER to Enter without duplicate fallback ([c685ca0](https://github.com/auron-labs/mygo/commit/c685ca0609b9f34292c5dd3bac302a8c10bf0d1d))
+* **audio:** ramp at the output rate, cap Web Audio at 96 kHz, reconnect iOS player on rate changes ([64e788c](https://github.com/auron-labs/mygo/commit/64e788c3e36c824cc586de94898a5f1c4aa25255))
+* **backgroundaudio:** request POST_NOTIFICATIONS on Android 13+ ([0f00a7a](https://github.com/auron-labs/mygo/commit/0f00a7ae7b0b464ca300a7d0f5092793bde139b8))
+* **cli:** recognize Android keystores passed through Gradle's environment ([90faecf](https://github.com/auron-labs/mygo/commit/90faecfdfb6d3fe0ceef57ea8f2a7614ace94b9f))
+* **cli:** sort a .deb with build metadata after its release ([10e7b95](https://github.com/auron-labs/mygo/commit/10e7b955be63817bc95a3c1a9c2e44caf02c0581))
+* **cli:** submit a disk image again when notarytool crashes ([bb341b6](https://github.com/auron-labs/mygo/commit/bb341b66d49949c646dd9b6bd8ca20ad0ce015b6))
+* **cmd/mygo:** have the Windows installer quit a tray app ([e9f15d7](https://github.com/auron-labs/mygo/commit/e9f15d7fdcd5440cbda1c1e7a8192eae751b0671))
+* **cmd/mygo:** stop installer at an elevated app ([60e167e](https://github.com/auron-labs/mygo/commit/60e167ec23205752151896ede2d3d16cdc8cbab9))
+* **d3d11:** let GetData flush when waiting for the first frame ([034a054](https://github.com/auron-labs/mygo/commit/034a05446608da3e5d3865fdf60d5e5628d1f558))
+* **darwin:** do not hold full-screen transition frames as occluded ([73b95fe](https://github.com/auron-labs/mygo/commit/73b95fe10dcba6cf535feea417b601eeaad8969f))
+* **darwin:** keep a leading BOM so VoiceOver can't abort the app ([d2fb8c4](https://github.com/auron-labs/mygo/commit/d2fb8c40b64fb4072c341d1595082915e96f41b6))
+* **documents:** serialize recovery removal with backup and file I/O ([95b0540](https://github.com/auron-labs/mygo/commit/95b05405866a20c45beae7b6d791a416788b75b7))
+* **editor:** update the completion list on backspace ([f42342c](https://github.com/auron-labs/mygo/commit/f42342cbaa07499b321c26f3f5cfe6434870efac))
+* **i18n:** show a currency's optional fraction digits only when needed, for .# and .## ([6d210fc](https://github.com/auron-labs/mygo/commit/6d210fc8e02805d6f671129b04b92f9ef4b7ef15))
+* **ios:** ignore non-application scenes in lifecycle and presenter checks ([8b6fd0e](https://github.com/auron-labs/mygo/commit/8b6fd0e7ed89a3a843d935d68b300e10c979729e))
+* **ios:** observe Reduce Transparency and Increase Contrast changes ([29ccad6](https://github.com/auron-labs/mygo/commit/29ccad6fe79d64805e8abd226eb400744f224b21))
+* **linux:** apply ProvideXdgActivationToken to tray menu clicks ([28f1b68](https://github.com/auron-labs/mygo/commit/28f1b68b56f58d13e66c90e166914ccf0fabb140))
+* **linux:** clear GTK's minimize_initially flag when hiding or re-showing windows ([8f6e6f5](https://github.com/auron-labs/mygo/commit/8f6e6f577cc7649070574d96fbcf74753b1443e4))
+* **linux:** name autostart desktop entry after program desktop identity ([9984ddf](https://github.com/auron-labs/mygo/commit/9984ddf565187b2fb62add3df6776baaa0df9fc5))
+* macOS accessibility crash, terminal, drag and notarization fixes ([0a49589](https://github.com/auron-labs/mygo/commit/0a495894e8a0d266729aafbb9f63f9b054427378))
+* **mobile:** adopt host transport when backend is created before start ([e933576](https://github.com/auron-labs/mygo/commit/e933576a2335984264204327460a70872a4dfd37))
+* **mobile:** emit raw Touch events for Element.OnTouch on iOS and Android ([68c2161](https://github.com/auron-labs/mygo/commit/68c2161e0f7b5d432264db0db5e5150aca8e63cc))
+* **mobile:** expose scrollable containers, collection info, and long-press to TalkBack ([15c394c](https://github.com/auron-labs/mygo/commit/15c394c271e71a13a004a0901b33d3dd3d6d8a61))
+* **permissionflow:** handle BLUETOOTH_SCAN and legacy location on Android ([6bf6f68](https://github.com/auron-labs/mygo/commit/6bf6f689955637ca6c38af91c3e407edf2359192))
+* **shaderir/glsl:** emit hardware textureLod linear sampling for image*Sample ([7ea26eb](https://github.com/auron-labs/mygo/commit/7ea26ebe6e23e925d9e8f52852896165735bc0c0))
+* **svg:** let !important declarations win the cascade ([85215b2](https://github.com/auron-labs/mygo/commit/85215b296e9cbfbbebce0451e7bf865f6cbeb2e4))
+* **svg:** start in the gap when the dash offset ends a dash ([b3d3edb](https://github.com/auron-labs/mygo/commit/b3d3edb28ab383cf95bd8dd4b0c8b143e628e2a9))
+* **terminal:** build libghostty-vt with fixes of crashes that output can cause ([cbe3e58](https://github.com/auron-labs/mygo/commit/cbe3e58056446fb584e239f8296657aa73b07c42))
+* **terminal:** end a job's program status when the shell takes the terminal back ([893af8d](https://github.com/auron-labs/mygo/commit/893af8d58ff588e278bb0735e41f8e75b0b2f4c3))
+* **terminal:** end paths at an ideographic space, curly quotes and the ellipsis ([78e5c1d](https://github.com/auron-labs/mygo/commit/78e5c1da8e322a99b83a1a7c198f15f66eac3186))
+* **terminal:** runtime keybinds, text-input hook, SyncInput, and Linux IME focus fix ([20ed0ab](https://github.com/auron-labs/mygo/commit/20ed0ab860b9007e1f014300704bd0f3246a3478))
+* **ui,text:** shrink style table cap at rest, intern 3+ shared layers, and evict stale text layouts ([1ccf0cc](https://github.com/auron-labs/mygo/commit/1ccf0cc31de9317b2135c282442ed4da5f8fa17b))
+* **ui/editor:** advance the buffer's version when its line endings change ([a083571](https://github.com/auron-labs/mygo/commit/a083571b422ff58f26e239d034e3f0ac1d7db02f))
+* **ui/editor:** don't continue a line comment marker inside a block comment or string ([f0d68c5](https://github.com/auron-labs/mygo/commit/f0d68c581faa7cf3e11b42741d141b0acfe0c415))
+* **ui/editor:** join blank lines without a stray space ([d04c4e6](https://github.com/auron-labs/mygo/commit/d04c4e66714e8131cddba4ed0e083360c3bbdb06))
+* **ui/editor:** keep the caret between an auto-closed pair on redo ([b24922f](https://github.com/auron-labs/mygo/commit/b24922f32e33c63bb6081548565910733a0232f2))
+* **ui/editor:** pair Markdown fenced code blocks distinctly from inli… ([b478d84](https://github.com/auron-labs/mygo/commit/b478d842c5a634c85d252a89ca078a56ad2ca8af))
+* **ui/editor:** stop the subword left move before the last capital of an acronym ([e2dbab3](https://github.com/auron-labs/mygo/commit/e2dbab3004f9cee43910baec18ff1053f41bb4e7))
+* **ui/markdown:** drop the whole closing delimiter of a math block after a tab ([2931a4f](https://github.com/auron-labs/mygo/commit/2931a4f6b90f2e2e81c7784f299eefc3c87e5887))
+* **ui/markdown:** heal a half-closed display math with one dollar ([3093a17](https://github.com/auron-labs/mygo/commit/3093a175de2ae70fc6ef79e92e9cd7842537fd96))
+* **ui/netimage:** guard default HTTP client against SSRF and unsafe redirects ([af935cb](https://github.com/auron-labs/mygo/commit/af935cb09c3e8ee4f4844db35bbfa0e773ac6618))
+* **ui/netimage:** keep default transport dialer unset in browsers for Fetch ([3c783ee](https://github.com/auron-labs/mygo/commit/3c783ee2e4b51f3cbdad6afa35a7637911fd5b91))
+* **ui/richtext:** drag a selection past a block taller than the editor ([598004c](https://github.com/auron-labs/mygo/commit/598004c6dc051c6ca722923081841a809274ed81))
+* **ui/syntax:** divide after this and super in JavaScript and TypeScript ([885c6b4](https://github.com/auron-labs/mygo/commit/885c6b4cf1d1da5774dd9ea720bf147a43f04743))
+* **ui/syntax:** keep "" inside C# verbatim strings ([cb75eca](https://github.com/auron-labs/mygo/commit/cb75eca1b777c812b8043eca1e852258adfcadff))
+* **ui/syntax:** read a CSS declaration before } as a property, not a selector ([0d2a920](https://github.com/auron-labs/mygo/commit/0d2a920b46ef0f10a9978352c0b298b1f7e1ab9b))
+* **ui:** click what shrinks as it is pressed by a press at its edge ([ca254fe](https://github.com/auron-labs/mygo/commit/ca254fe4ab9dc3eb6341698a44c8dbc45069db90))
+* **ui:** keep an app's own drag from the window's OnFileDrop ([e2e8693](https://github.com/auron-labs/mygo/commit/e2e8693de60c74eefba632adf904e691141e3b2b))
+* **ui:** keep InactiveAccent contrast and intent across WithAccent ([cc38330](https://github.com/auron-labs/mygo/commit/cc38330a7009623604b8d9527c67c33c4a4bff10))
+* **ui:** keep ScrollStates bound by list rows during scrollTracks.sync ([749f65e](https://github.com/auron-labs/mygo/commit/749f65e6336a2697a7722d4028b0d3445dfc4c80))
+* **ui:** keep the layer of a page that slides away with a moving shape on it ([b899141](https://github.com/auron-labs/mygo/commit/b8991414f6bb76e69db4883d385df9dd3711f8de))
+* **ui:** lay out a box again after a list's rows move the nodes ([aca8c81](https://github.com/auron-labs/mygo/commit/aca8c8159b0e90f39f6a308058416099a35b7fcb))
+* **ui:** let non-primary clicks pass through DragWindow handles ([f8651c5](https://github.com/auron-labs/mygo/commit/f8651c5e37e09a7ab65834f0648a9ed1cabfffa4))
+* **ui:** let Tester.Menu, ChooseMenuItem and CloseMenu handle drawn menus ([4742270](https://github.com/auron-labs/mygo/commit/4742270d79c833ecc821f8383a9793b275dab846))
+* **ui:** place text handles and the edit menu where a posed page shows the text ([3d608bb](https://github.com/auron-labs/mygo/commit/3d608bbfcd1bc9376852c95179f509579935ff71))
+* **ui:** refresh cached node, style, and ext slices in fast layout paths ([a12c3b2](https://github.com/auron-labs/mygo/commit/a12c3b22190eb723f0b009cf0217feb499202b78))
+* **ui:** report scrolled or clipped elements distinctly in Tester.Click ([1afa12f](https://github.com/auron-labs/mygo/commit/1afa12fac0a8a03794bdb61ac61fa8e37cfe758d))
+* **updater:** close a release note code fence by its own length and character ([fbbd55c](https://github.com/auron-labs/mygo/commit/fbbd55cfb214dcffee841d2a7edce1b2147b4678))
+* **updater:** keep a # that ends a release note heading, as in "C#" ([200f847](https://github.com/auron-labs/mygo/commit/200f84725398c26fc48b16b0e8f3a3d4f88ca388))
+* **web:** keep the window over an iPhone's keyboard in Safari ([ea94b75](https://github.com/auron-labs/mygo/commit/ea94b750f5bb51f72928e6269dae222d6db67aee))
+* **web:** pinch with two fingers on a touchscreen in browsers ([484f1e2](https://github.com/auron-labs/mygo/commit/484f1e23cfb8ade0ebb09648fe97e9139932469c))
+* **windows-a11y:** add dialog button mnemonics ([aa47102](https://github.com/auron-labs/mygo/commit/aa4710236cab0f11befb475fca7c1d2bc8be257b))
+* **windows:** hold re-entrant WM_CHAR during IME key processing ([5db7e9a](https://github.com/auron-labs/mygo/commit/5db7e9ae20f14e7cc20c2da4794838bdfd8a6911))
+* **windows:** stop advertising NIF_SHOWTIP on version 0 tray icons ([aefcf3c](https://github.com/auron-labs/mygo/commit/aefcf3c302d7729fa262a7cd6531adf115b183c5))
+* **windows:** suppress queued WM_CHAR when deferred IME key replays before it ([dead233](https://github.com/auron-labs/mygo/commit/dead23382bcf4c70b2a00976fd45ddc4dc393579))
+
+
+### Performance Improvements
+
+* **ui:** count where lines start without scanning their chunk ([a789777](https://github.com/auron-labs/mygo/commit/a789777b21bf189e5fc3bbc81c50ced2f4d9548f))
+
 ## [0.22.0](https://github.com/auron-labs/mygo/compare/v0.21.0...v0.22.0) (2026-12-30)
 
 
