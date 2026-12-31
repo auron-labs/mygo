@@ -69,10 +69,8 @@ input at explicit `ui.Point` coordinates, whatever is there.
 
 `Click` and `RightClick` do not scroll an element into view on their own,
 so tests catch controls that are off-screen. To click a control below the
-fold of a `ScrollView` or `List`, scroll it into view first
-(`tt.Scroll(pt, dx, dy)` on the container, or
-`el.ScrollIntoView(ui.ScrollIntoViewOptions{})` followed by `tt.Frame()`),
-then call `tt.Click`.
+fold of a `ScrollView` or `List`, call `tt.ScrollIntoView(s)` (or scroll
+the container with `tt.Scroll(pt, dx, dy)`), then call `tt.Click(s)`.
 
 ## What a tester does
 
@@ -84,7 +82,8 @@ then call `tt.Click`.
   `tt.HoldModifiers(mods)` for modifier keys held during pointer events,
   `tt.UsePointer(pointer, pressure)` for the device the presses come from
   (a pen at a pressure, for `PointerEvent.Pointer` and `Pressure`),
-  `tt.Drag(from, to)`, `tt.Scroll(p, dx, dy)` (precise touchpad scroll),
+  `tt.Drag(from, to)`, `tt.ScrollIntoView(s)` (scrolls the element's
+  scroll containers to bring it into view), `tt.Scroll(p, dx, dy)` (precise touchpad scroll),
   `tt.Wheel(p, dx, dy, precise, mods)` (precise DIPs or mouse wheel lines
   of 40 DIPs each), `tt.SendScroll(p, ev)` (a `ScrollEvent` as the
   platform sends it, its `Phase` and `Momentum` too, to play a touchpad's
