@@ -60,12 +60,19 @@ overlay rather than a button on the page below.
 
 `Click` returns an error and sends nothing when no element shows `s`;
 when matches handle clicks but none can be reached (covered by a dialog's
-backdrop or popup, under a scroll bar, without size, or outside the
-window), though a plain text with no focusable ancestor is still clicked;
-or when no match handles clicks and one is a control by role alone, with
-no handler or focus. `ClickAt`, `RightClickAt`, `MoveTo`, `Press` and
-`Release` send input at explicit `ui.Point` coordinates, whatever is
-there.
+backdrop or popup, under a scroll bar, clipped or scrolled out of view,
+without size, or outside the window), though a plain text with no
+focusable ancestor is still clicked; or when no match handles clicks and
+one is a control by role alone, with no handler or focus. The error names
+the cause. `ClickAt`, `RightClickAt`, `MoveTo`, `Press` and `Release` send
+input at explicit `ui.Point` coordinates, whatever is there.
+
+`Click` and `RightClick` do not scroll an element into view on their own,
+so tests catch controls that are off-screen. To click a control below the
+fold of a `ScrollView` or `List`, scroll it into view first
+(`tt.Scroll(pt, dx, dy)` on the container, or
+`el.ScrollIntoView(ui.ScrollIntoViewOptions{})` followed by `tt.Frame()`),
+then call `tt.Click`.
 
 ## What a tester does
 
