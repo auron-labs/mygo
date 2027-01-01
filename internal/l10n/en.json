@@ -52,6 +52,13 @@
       "level": {"type": "int"}
     }
   },
+  "mixedListIndent": "{action, select, indent {Cannot indent} other {Cannot outdent}} a selection that mixes list items and other paragraphs",
+  "@mixedListIndent": {
+    "description": "Announced when Tab indentation is requested for a selection containing list and non-list paragraphs.",
+    "placeholders": {
+      "action": {"type": "String"}
+    }
+  },
   "historyUnavailable": "{direction, select, undo {Nothing to undo} other {Nothing to redo}}",
   "@historyUnavailable": {
     "description": "Announced when the rich text editor has no undo or redo step.",

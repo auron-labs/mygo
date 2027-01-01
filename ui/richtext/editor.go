@@ -30,6 +30,12 @@ type EditorOptions struct {
 	// NoMarkdown turns off the Markdown shortcuts: "# " at the start of a
 	// paragraph making a heading, **bold** making bold, and the others.
 	NoMarkdown bool
+	// TabIndents reports whether Tab and Shift+Tab indent and outdent
+	// body paragraphs, headings and quotations at this moment. Lists
+	// always use Tab for indentation, and tables, code blocks and
+	// interactive block elements keep their own behavior.
+	// Nil or false keeps the default focus-navigation behavior.
+	TabIndents func() bool
 	// OnChange runs after each edit the user makes in the editor, not
 	// those the app makes through the document: the time to save it.
 	OnChange func()

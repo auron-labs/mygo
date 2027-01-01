@@ -707,9 +707,25 @@ func (ed *editor) keyDown(key ui.Key, mods ui.Modifiers) bool {
 		ed.enter()
 		return true
 	case ui.KeyTab:
-		switch {
-		case m != 0:
+		if m != 0 {
 			return false
+		}
+		var tabIndents, checkedTabIndents bool
+		wantsTabIndent := func() bool {
+			if !checkedTabIndents {
+				checkedTabIndents = true
+				tabIndents = ed.opts.TabIndents != nil && ed.opts.TabIndents()
+			}
+			return tabIndents
+		}
+		switch {
+		case ed.mixedTabIndentSelection() && wantsTabIndent():
+			action := "indent"
+			if shift {
+				action = "outdent"
+			}
+			ed.c.Announce(l10n.In(ed.c.Locale()).MixedListIndent(action))
+			return true
 		case st.Row != NoRow:
 			return ed.tableTab(shift)
 		case st.List != NoList:
@@ -720,10 +736,45 @@ func (ed *editor) keyDown(key ui.Key, mods ui.Modifiers) bool {
 		case st.CodeBlock && !shift:
 			ed.insert("\t")
 			return true
+		case wantsTabIndent() && ed.canTabIndent():
+			if shift {
+				return ed.run("outdent")
+			}
+			return ed.run("indent")
 		}
 		return false
 	}
 	return false
+}
+
+func (ed *editor) canTabIndent() bool {
+	a, z := ed.selection()
+	first, last := ed.text.paragraphSpan(a, z)
+	all := true
+	seqEach(ed.text.seq(), first, func(i int, p *richPara) bool {
+		st := p.style
+		all = st.List == NoList && st.Row == NoRow && !st.CodeBlock && blockAttachment(p) == nil
+		return all && i < last
+	})
+	return all
+}
+
+func (ed *editor) mixedTabIndentSelection() bool {
+	a, z := ed.selection()
+	if a == z {
+		return false
+	}
+	first, last := ed.text.paragraphSpan(a, z)
+	lists, other := false, false
+	seqEach(ed.text.seq(), first, func(i int, p *richPara) bool {
+		if p.style.List == NoList {
+			other = true
+		} else {
+			lists = true
+		}
+		return i < last
+	})
+	return lists && other
 }
 
 // focusBlock gives the focus to the element of the block the caret is
