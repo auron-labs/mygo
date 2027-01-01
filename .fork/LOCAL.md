@@ -83,7 +83,7 @@ A middle-button drag in the code editor selects columns, with a caret on every n
 
 ## Module path
 
-The fork's module is `github.com/auron-labs/mygo`, not `github.com/egoist/mygo`, so upstream's commits are applied with the path rewritten, not cherry-picked as they are (a plain cherry-pick conflicts on most import blocks). The rewrite keeps `/releases/` URLs, which fetch upstream's prebuilt assets, other repositories such as `github.com/egoist/mygo-showcase`, and the credit to upstream in `README.md` and `CONTRIBUTING.md`; `.fork/` is never rewritten. Regular expressions that spell the path escaped (`github\.com\/egoist\/mygo`) are rewritten too. The Kotlin package of a native module follows its import path (`com.github.auron_labs.mygo`), and so does its JNI name (`com_github_auron_1labs_mygo`). Replay a commit as a three-way merge between its parent and itself, both rewritten, keeping its author, date and message and the `(cherry picked from commit ...)` line that marks it as accounted for. Rewriting the patch and applying it does not work: `git apply --3way` fails on hunks whose context names the module.
+The fork's module is `github.com/auron-labs/mygo`, not `github.com/egoist/mygo`, so upstream's commits are applied with the path rewritten, not cherry-picked as they are (a plain cherry-pick conflicts on most import blocks). The rewrite keeps `/releases/` URLs, which fetch upstream's prebuilt assets, other repositories such as `github.com/egoist/mygo-showcase`, and the credit to upstream in `README.md` and `CONTRIBUTING.md`; `.fork/` is never rewritten. Regular expressions that spell the path escaped (`github\.com\/egoist\/mygo`) are rewritten too. The Kotlin package of a native module follows its import path (`com.github.auron_labs.mygo`), and so does its JNI name (`com_github_auron_1labs_mygo`). The rewrite renames no files: move new Kotlin sources from `com/github/egoist/mygo` to `com/github/auron_labs/mygo` by hand. Replay a commit as a three-way merge between its parent and itself, both rewritten, keeping its author, date and message and the `(cherry picked from commit ...)` line that marks it as accounted for. Rewriting the patch and applying it does not work: `git apply --3way` fails on hunks whose context names the module.
 
 ```sh
 SHA=<full upstream sha>
@@ -273,11 +273,11 @@ A text that grows at its end, as a reply streamed into a panel, keeps the lines 
 
 ## Phone sheets fit their content
 
-A `ui/mobile` sheet's content ends at the visible edge of its current detent (above the safe area), so a scrolling list in a half-open sheet reaches its last row. `SheetOptions.FitContent` makes a sheet hug its content plus the bottom safe inset, up to `MaxDetent` of the window (0.9 by default), scrolling past it.
+`SheetOptions.FitContent` makes a `ui/mobile` sheet hug its content plus the bottom safe inset, up to `MaxDetent` of the window (0.9 by default), scrolling past it. A sheet's content ends at the visible edge of its current detent (above the safe area), so a scrolling list in a half-open sheet reaches its last row, which upstream's `hidden` box now does.
 
 - Paths: `ui/mobile/sheet.go`, `ui/mobile/sheet_more_test.go`, `ui/mobile/mobile_test.go`, `docs/mobile/interface.md`
 - Check: `go test -run 'TestSheet' ./ui/mobile`
-- Upstream changes: take upstream's changes to sheets and keep both behaviours; prefer upstream's option if it adds the same.
+- Upstream changes: take upstream's changes to sheets and keep `FitContent`; prefer upstream's option if it adds the same.
 
 ## `Tester.Focus` finds the control
 
@@ -333,7 +333,7 @@ A `ui.TextInput` marked as a username, email, password or new password is offere
 
 - Paths: `ui/autofill.go`, `ui/autofill_test.go`, `ui/engine.go`, `ui/keyboard.go`, `ui/textedit.go`, `ui/textedit_paint.go`, `ui/textinput.go`, `ui/touch_text.go`, `ui/webview.go`, `internal/platform/surface.go` (`AutofillSurface`), `internal/mobile/autofill.go`, `internal/mobile/wire/` (generated: `go generate ./internal/mobile/wire`), `internal/mobile/ios/Sources/MyGoHost/AutofillFields.swift`, `SurfaceWindow.swift` and `SurfaceWindow.kt`, `docs/mobile/interface.md`, `docs/ui/text-input.md`
 - Check: `go test -run Autofill ./ui ./internal/mobile`; manual, on phones: `examples/mobile`'s sign-in screen is filled.
-- Upstream changes: take upstream's changes to text inputs and the hosts, keeping what the hosts are told of marked inputs; regenerate the wire code; prefer upstream's API if it adds the same.
+- Upstream changes: take upstream's changes to text inputs and the hosts, keeping what the hosts are told of marked inputs, and place web views and marked inputs by the same `placeBox` (`ui/webview.go`); regenerate the wire code; prefer upstream's API if it adds the same.
 
 ## Hidden windows of native UI are ready on phones
 
