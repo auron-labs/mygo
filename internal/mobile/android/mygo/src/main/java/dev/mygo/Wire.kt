@@ -309,6 +309,22 @@ class SetAutofillFieldsCall(
     }
 }
 
+class DrawInWindowCall(
+    @JvmField var id: Long = 0L,
+) {
+    constructor(r: WireReader) : this() {
+        id = r.int()
+    }
+}
+
+class DrawInWindowReply(
+    @JvmField var handle: Long = 0L,
+) {
+    fun encode(w: WireWriter) {
+        w.int(handle)
+    }
+}
+
 class ShowWindowCall(
     @JvmField var id: Long = 0L,
 ) {
@@ -1676,6 +1692,8 @@ interface HostCalls {
     fun placeViews(c: PlaceViewsCall)
     /** the text inputs marked for autofill where the surface's frames show them; Fields: encoded by Go (encodeAutofillFields) */
     fun setAutofillFields(c: SetAutofillFieldsCall)
+    /** the frames of a surface go into the host's window from now on, among the views it shows, as Android's do while it shows any: the ANativeWindow they go to, 0 for none */
+    fun drawInWindow(c: DrawInWindowCall): DrawInWindowReply
     fun showWindow(c: ShowWindowCall)
     fun hideWindow(c: HideWindowCall)
     fun closeWindow(c: CloseWindowCall)
@@ -1858,106 +1876,107 @@ fun dispatchCall(h: HostCalls, buf: ByteArray): ByteArray? {
         9 -> h.firstFrame(FirstFrameCall(r))
         10 -> h.placeViews(PlaceViewsCall(r))
         11 -> h.setAutofillFields(SetAutofillFieldsCall(r))
-        12 -> h.showWindow(ShowWindowCall(r))
-        13 -> h.hideWindow(HideWindowCall(r))
-        14 -> h.closeWindow(CloseWindowCall(r))
-        15 -> h.setBackground(SetBackgroundCall(r))
-        16 -> h.focus(FocusCall(r))
-        17 -> h.setTitle(SetTitleCall(r))
-        18 -> h.createTabs(CreateTabsCall(r))
-        19 -> h.addTab(AddTabCall(r))
-        20 -> h.showTabs(ShowTabsCall(r))
-        21 -> h.selectTab(SelectTabCall(r))
-        22 -> h.setTabBadge(SetTabBadgeCall(r))
-        23 -> h.closeTabs(CloseTabsCall(r))
-        24 -> h.pushWindow(PushWindowCall(r))
-        25 -> h.popWindow(PopWindowCall(r))
-        26 -> { h.setStack(SetStackCall(r)).encode(w); return w.toByteArray() }
-        27 -> h.stackShown(StackShownCall(r))
-        28 -> h.loadURL(LoadURLCall(r))
-        29 -> h.loadHTML(LoadHTMLCall(r))
-        30 -> h.reload(ReloadCall(r))
-        31 -> h.stopLoading(StopLoadingCall(r))
-        32 -> h.goBack(GoBackCall(r))
-        33 -> h.goForward(GoForwardCall(r))
-        34 -> h.eval(EvalCall(r))
-        35 -> h.callAsync(CallAsyncCall(r))
-        36 -> h.setZoom(SetZoomCall(r))
-        37 -> h.setUserAgent(SetUserAgentCall(r))
-        38 -> h.setUserScripts(SetUserScriptsCall(r))
-        39 -> h.capturePage(CapturePageCall(r))
-        40 -> { h.userAgent(UserAgentCall(r)).encode(w); return w.toByteArray() }
-        41 -> h.schemeRespond(SchemeRespondCall(r))
-        42 -> h.schemeData(SchemeDataCall(r))
-        43 -> h.schemeFinish(SchemeFinishCall(r))
-        44 -> h.schemeFail(SchemeFailCall(r))
-        45 -> h.messageBox(MessageBoxCall(r))
-        46 -> h.openFiles(OpenFilesCall(r))
-        47 -> h.shareFile(ShareFileCall(r))
-        48 -> { h.clipboardText().encode(w); return w.toByteArray() }
-        49 -> h.setClipboardText(SetClipboardTextCall(r))
-        50 -> { h.openURL(OpenURLCall(r)).encode(w); return w.toByteArray() }
-        51 -> { h.secretGet(SecretGetCall(r)).encode(w); return w.toByteArray() }
-        52 -> { h.secretSet(SecretSetCall(r)).encode(w); return w.toByteArray() }
-        53 -> { h.secretDelete(SecretDeleteCall(r)).encode(w); return w.toByteArray() }
-        54 -> h.notify(NotifyCall(r))
-        55 -> h.removeNotification(RemoveNotificationCall(r))
-        56 -> h.removeAllNotifications()
-        57 -> h.notificationActionDone(NotificationActionDoneCall(r))
-        58 -> h.keepAwake(KeepAwakeCall(r))
-        59 -> h.keepRunning(KeepRunningCall(r))
-        60 -> { h.networkStatus().encode(w); return w.toByteArray() }
-        61 -> h.watchNetwork()
-        62 -> { h.battery().encode(w); return w.toByteArray() }
-        63 -> h.setSystemBars(SetSystemBarsCall(r))
-        64 -> h.setOrientations(SetOrientationsCall(r))
-        65 -> h.share(ShareCall(r))
-        66 -> h.saveFile(SaveFileCall(r))
-        67 -> { h.clipboardImage().encode(w); return w.toByteArray() }
-        68 -> h.setClipboardImage(SetClipboardImageCall(r))
-        69 -> h.popupMenu(PopupMenuCall(r))
-        70 -> h.setBarItems(SetBarItemsCall(r))
-        71 -> h.pluginCall(PluginCallCall(r))
-        72 -> { h.audioOpen(AudioOpenCall(r)).encode(w); return w.toByteArray() }
-        73 -> { h.audioWrite(AudioWriteCall(r)).encode(w); return w.toByteArray() }
-        74 -> { h.audioClose().encode(w); return w.toByteArray() }
-        75 -> h.haptic(HapticCall(r))
-        76 -> h.requestFrame(RequestFrameCall(r))
-        77 -> h.setTextInput(SetTextInputCall(r))
-        78 -> h.setCursor(SetCursorCall(r))
-        79 -> h.accessibilityChanged(AccessibilityChangedCall(r))
-        80 -> h.announce(AnnounceCall(r))
-        81 -> h.showMenu(ShowMenuCall(r))
-        82 -> h.hideMenu(HideMenuCall(r))
-        83 -> h.setBackAvailable(SetBackAvailableCall(r))
-        84 -> h.showMagnifier(ShowMagnifierCall(r))
-        85 -> h.hideMagnifier(HideMagnifierCall(r))
-        86 -> { h.textMetrics(TextMetricsCall(r)).encode(w); return w.toByteArray() }
-        87 -> { h.measureText(MeasureTextCall(r)).encode(w); return w.toByteArray() }
-        88 -> { h.textAdvances(TextAdvancesCall(r)).encode(w); return w.toByteArray() }
-        89 -> { h.measureTextRun(MeasureTextRunCall(r)).encode(w); return w.toByteArray() }
-        90 -> { h.drawText(DrawTextCall(r)).encode(w); return w.toByteArray() }
-        91 -> { h.registerFont(RegisterFontCall(r)).encode(w); return w.toByteArray() }
-        92 -> h.setFrameRate(SetFrameRateCall(r))
-        93 -> h.setTabTitle(SetTabTitleCall(r))
-        94 -> h.presentSheet(PresentSheetCall(r))
-        95 -> h.dismissSheet(DismissSheetCall(r))
-        96 -> h.setSheetDetent(SetSheetDetentCall(r))
-        97 -> h.setTitleScroll(SetTitleScrollCall(r))
-        98 -> h.pictureInPicture(PictureInPictureCall(r))
-        99 -> { h.releasePictureInPicture(ReleasePictureInPictureCall(r)).encode(w); return w.toByteArray() }
-        100 -> h.togglePictureInPicture(TogglePictureInPictureCall(r))
-        101 -> h.pictureInPictureRestored(PictureInPictureRestoredCall(r))
-        102 -> h.setAppBadge(SetAppBadgeCall(r))
-        103 -> { h.deviceInfo().encode(w); return w.toByteArray() }
-        104 -> { h.newDataStore(NewDataStoreCall(r)).encode(w); return w.toByteArray() }
-        105 -> h.closeDataStore(CloseDataStoreCall(r))
-        106 -> h.listCookies(ListCookiesCall(r))
-        107 -> h.setCookie(SetCookieCall(r))
-        108 -> h.deleteCookie(DeleteCookieCall(r))
-        109 -> h.clearSiteData(ClearSiteDataCall(r))
-        110 -> { h.clipboardHolds().encode(w); return w.toByteArray() }
-        111 -> { h.unregisterFont(UnregisterFontCall(r)).encode(w); return w.toByteArray() }
+        12 -> { h.drawInWindow(DrawInWindowCall(r)).encode(w); return w.toByteArray() }
+        13 -> h.showWindow(ShowWindowCall(r))
+        14 -> h.hideWindow(HideWindowCall(r))
+        15 -> h.closeWindow(CloseWindowCall(r))
+        16 -> h.setBackground(SetBackgroundCall(r))
+        17 -> h.focus(FocusCall(r))
+        18 -> h.setTitle(SetTitleCall(r))
+        19 -> h.createTabs(CreateTabsCall(r))
+        20 -> h.addTab(AddTabCall(r))
+        21 -> h.showTabs(ShowTabsCall(r))
+        22 -> h.selectTab(SelectTabCall(r))
+        23 -> h.setTabBadge(SetTabBadgeCall(r))
+        24 -> h.closeTabs(CloseTabsCall(r))
+        25 -> h.pushWindow(PushWindowCall(r))
+        26 -> h.popWindow(PopWindowCall(r))
+        27 -> { h.setStack(SetStackCall(r)).encode(w); return w.toByteArray() }
+        28 -> h.stackShown(StackShownCall(r))
+        29 -> h.loadURL(LoadURLCall(r))
+        30 -> h.loadHTML(LoadHTMLCall(r))
+        31 -> h.reload(ReloadCall(r))
+        32 -> h.stopLoading(StopLoadingCall(r))
+        33 -> h.goBack(GoBackCall(r))
+        34 -> h.goForward(GoForwardCall(r))
+        35 -> h.eval(EvalCall(r))
+        36 -> h.callAsync(CallAsyncCall(r))
+        37 -> h.setZoom(SetZoomCall(r))
+        38 -> h.setUserAgent(SetUserAgentCall(r))
+        39 -> h.setUserScripts(SetUserScriptsCall(r))
+        40 -> h.capturePage(CapturePageCall(r))
+        41 -> { h.userAgent(UserAgentCall(r)).encode(w); return w.toByteArray() }
+        42 -> h.schemeRespond(SchemeRespondCall(r))
+        43 -> h.schemeData(SchemeDataCall(r))
+        44 -> h.schemeFinish(SchemeFinishCall(r))
+        45 -> h.schemeFail(SchemeFailCall(r))
+        46 -> h.messageBox(MessageBoxCall(r))
+        47 -> h.openFiles(OpenFilesCall(r))
+        48 -> h.shareFile(ShareFileCall(r))
+        49 -> { h.clipboardText().encode(w); return w.toByteArray() }
+        50 -> h.setClipboardText(SetClipboardTextCall(r))
+        51 -> { h.openURL(OpenURLCall(r)).encode(w); return w.toByteArray() }
+        52 -> { h.secretGet(SecretGetCall(r)).encode(w); return w.toByteArray() }
+        53 -> { h.secretSet(SecretSetCall(r)).encode(w); return w.toByteArray() }
+        54 -> { h.secretDelete(SecretDeleteCall(r)).encode(w); return w.toByteArray() }
+        55 -> h.notify(NotifyCall(r))
+        56 -> h.removeNotification(RemoveNotificationCall(r))
+        57 -> h.removeAllNotifications()
+        58 -> h.notificationActionDone(NotificationActionDoneCall(r))
+        59 -> h.keepAwake(KeepAwakeCall(r))
+        60 -> h.keepRunning(KeepRunningCall(r))
+        61 -> { h.networkStatus().encode(w); return w.toByteArray() }
+        62 -> h.watchNetwork()
+        63 -> { h.battery().encode(w); return w.toByteArray() }
+        64 -> h.setSystemBars(SetSystemBarsCall(r))
+        65 -> h.setOrientations(SetOrientationsCall(r))
+        66 -> h.share(ShareCall(r))
+        67 -> h.saveFile(SaveFileCall(r))
+        68 -> { h.clipboardImage().encode(w); return w.toByteArray() }
+        69 -> h.setClipboardImage(SetClipboardImageCall(r))
+        70 -> h.popupMenu(PopupMenuCall(r))
+        71 -> h.setBarItems(SetBarItemsCall(r))
+        72 -> h.pluginCall(PluginCallCall(r))
+        73 -> { h.audioOpen(AudioOpenCall(r)).encode(w); return w.toByteArray() }
+        74 -> { h.audioWrite(AudioWriteCall(r)).encode(w); return w.toByteArray() }
+        75 -> { h.audioClose().encode(w); return w.toByteArray() }
+        76 -> h.haptic(HapticCall(r))
+        77 -> h.requestFrame(RequestFrameCall(r))
+        78 -> h.setTextInput(SetTextInputCall(r))
+        79 -> h.setCursor(SetCursorCall(r))
+        80 -> h.accessibilityChanged(AccessibilityChangedCall(r))
+        81 -> h.announce(AnnounceCall(r))
+        82 -> h.showMenu(ShowMenuCall(r))
+        83 -> h.hideMenu(HideMenuCall(r))
+        84 -> h.setBackAvailable(SetBackAvailableCall(r))
+        85 -> h.showMagnifier(ShowMagnifierCall(r))
+        86 -> h.hideMagnifier(HideMagnifierCall(r))
+        87 -> { h.textMetrics(TextMetricsCall(r)).encode(w); return w.toByteArray() }
+        88 -> { h.measureText(MeasureTextCall(r)).encode(w); return w.toByteArray() }
+        89 -> { h.textAdvances(TextAdvancesCall(r)).encode(w); return w.toByteArray() }
+        90 -> { h.measureTextRun(MeasureTextRunCall(r)).encode(w); return w.toByteArray() }
+        91 -> { h.drawText(DrawTextCall(r)).encode(w); return w.toByteArray() }
+        92 -> { h.registerFont(RegisterFontCall(r)).encode(w); return w.toByteArray() }
+        93 -> h.setFrameRate(SetFrameRateCall(r))
+        94 -> h.setTabTitle(SetTabTitleCall(r))
+        95 -> h.presentSheet(PresentSheetCall(r))
+        96 -> h.dismissSheet(DismissSheetCall(r))
+        97 -> h.setSheetDetent(SetSheetDetentCall(r))
+        98 -> h.setTitleScroll(SetTitleScrollCall(r))
+        99 -> h.pictureInPicture(PictureInPictureCall(r))
+        100 -> { h.releasePictureInPicture(ReleasePictureInPictureCall(r)).encode(w); return w.toByteArray() }
+        101 -> h.togglePictureInPicture(TogglePictureInPictureCall(r))
+        102 -> h.pictureInPictureRestored(PictureInPictureRestoredCall(r))
+        103 -> h.setAppBadge(SetAppBadgeCall(r))
+        104 -> { h.deviceInfo().encode(w); return w.toByteArray() }
+        105 -> { h.newDataStore(NewDataStoreCall(r)).encode(w); return w.toByteArray() }
+        106 -> h.closeDataStore(CloseDataStoreCall(r))
+        107 -> h.listCookies(ListCookiesCall(r))
+        108 -> h.setCookie(SetCookieCall(r))
+        109 -> h.deleteCookie(DeleteCookieCall(r))
+        110 -> h.clearSiteData(ClearSiteDataCall(r))
+        111 -> { h.clipboardHolds().encode(w); return w.toByteArray() }
+        112 -> { h.unregisterFont(UnregisterFontCall(r)).encode(w); return w.toByteArray() }
     }
     return null
 }
@@ -2562,7 +2581,7 @@ object Event {
         w.float(dy)
         return w.toByteArray()
     }
-    /** Frame, which the host waits for, as Android's does while the surface shows views: the frame moves them (PlaceViews) before the window draws for the same refresh */
+    /** Frame, which the host waits for, as Android's does while the surface draws in its window (DrawInWindow): the window then draws the frame for the same refresh, with the views where it put them (PlaceViews) */
     @JvmStatic fun frameWithViews(id: Long, time: Double): ByteArray {
         val w = WireWriter()
         w.uvarint(72)

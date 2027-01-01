@@ -165,6 +165,8 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
 
     func placeViews(_ c: PlaceViewsCall) { surface(c.id)?.placeViews(c.places) }
     func setAutofillFields(_ c: SetAutofillFieldsCall) { surface(c.id)?.setAutofillFields(c.fields) }
+    /// Android's: the surface's layer and the views are in one window here.
+    func drawInWindow(_ c: DrawInWindowCall) -> DrawInWindowReply { DrawInWindowReply() }
 
     func showWindow(_ c: ShowWindowCall) {
         guard let w = windows[c.id] else { return }
