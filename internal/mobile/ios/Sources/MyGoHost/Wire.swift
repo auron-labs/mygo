@@ -1598,6 +1598,22 @@ public struct ClipboardHoldsReply {
     }
 }
 
+public struct UnregisterFontCall {
+    public var family: String = ""
+    public init() {}
+    init(_ r: inout WireReader) {
+        family = r.string()
+    }
+}
+
+public struct UnregisterFontReply {
+    public var error: String = ""
+    public init() {}
+    func encode(_ w: inout WireWriter) {
+        w.string(error)
+    }
+}
+
 /// The calls Go makes of the host, on the main thread.
 public protocol HostCalls: AnyObject {
     /// the app's bundle and the system's settings, asked once at start
@@ -1782,6 +1798,8 @@ public protocol HostCalls: AnyObject {
     func clearSiteData(_ c: ClearSiteDataCall)
     /// what the clipboard holds, without reading it: a read has iOS ask the user, and Android tell them
     func clipboardHolds() -> ClipboardHoldsReply
+    /// removes fonts registered under Family
+    func unregisterFont(_ c: UnregisterFontCall) -> UnregisterFontReply
 }
 
 /// Runs a call on h and encodes its reply, nil for a call not waited for.
@@ -2115,6 +2133,9 @@ public func dispatchCall(_ h: HostCalls, _ buf: UnsafeRawBufferPointer) -> [UInt
         return nil
     case 109:
         h.clipboardHolds().encode(&w)
+        return w.buf
+    case 110:
+        h.unregisterFont(UnregisterFontCall(&r)).encode(&w)
         return w.buf
     default:
         return nil
