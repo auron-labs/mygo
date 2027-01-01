@@ -702,7 +702,7 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 			// It ends the press without a click, and the menu shows over
 			// what it chose.
 			t.lx, t.ly = x, y
-			f.cancelPress()
+			f.cancelPressAt(Point{x, y})
 			f.touchSurface(func(s platform.TouchSurface) { s.HideMagnifier() })
 			if e.focused != 0 {
 				f.wordChosen(e.focused)
@@ -882,7 +882,6 @@ func (f *fingers) cancel() {
 	}
 	if was.selecting {
 		// The selection stays as the finger left it.
-		f.t.lx, f.t.ly = was.lx, was.ly
 		f.touchSurface(func(s platform.TouchSurface) { s.HideMagnifier() })
 	}
 	if !was.waiting {
@@ -1320,12 +1319,17 @@ func (f *fingers) pressOn(id nodeID) {
 }
 
 // cancelPress ends the press of a finger that pans, without a click.
-func (f *fingers) cancelPress() {
+// What is pressed hears it where the finger last was for it: it follows the
+// finger nowhere on the way, as to where the finger went down.
+func (f *fingers) cancelPress() { f.cancelPressAt(f.e.pointer) }
+
+// cancelPressAt is cancelPress with the finger at p.
+func (f *fingers) cancelPressAt(p Point) {
 	e := f.e
 	// Nor does the focus move, even where it pressed nothing.
 	e.liftFocus.on = false
 	if e.pressed != 0 {
-		e.pointerUp(Point{f.t.lx, f.t.ly}, 0, true, e.mods)
+		e.pointerUp(p, 0, true, e.mods)
 	} else if e.gesture != nil {
 		// What drags is not pressed anymore, or takes no presses.
 		e.gesture.release(e.pointer, true)
