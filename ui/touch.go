@@ -658,7 +658,7 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 				t.taker = d
 				return false
 			}
-			if f.dragsPress(axis) {
+			if f.dragsPress(axis, toward) {
 				t.taker = e.pressed
 				return false
 			}
@@ -1144,13 +1144,18 @@ func lsqSlope(t, x []float64) (float64, bool) {
 	return b1 / d, true
 }
 
-// dragsPress reports whether the pressed element takes a finger drag along axis.
-func (f *fingers) dragsPress(axis panAxes) bool {
+// dragsPress reports whether the pressed element takes a finger drag along
+// axis, toward its start or its end (dragAlong). What scrolls that way inside
+// it comes first, whether the finger moved at once or rested until it pressed.
+func (f *fingers) dragsPress(axis panAxes, toward float32) bool {
 	p := f.e.pressed
-	if p == 0 {
+	if p == 0 || !f.drags(p, f.t.x0, f.t.y0, axis) {
 		return false
 	}
-	return f.drags(p, f.t.x0, f.t.y0, axis)
+	if t := f.e.ext[p].more.touch; t == nil || t.drags == 0 {
+		return true
+	}
+	return f.dragAlong(f.t.x0, f.t.y0, axis, toward) == p
 }
 
 // drags reports whether id takes a finger drag along axis rather than panning:
