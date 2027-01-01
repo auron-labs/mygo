@@ -501,23 +501,17 @@ func (e *engine) placeBox(id nodeID) (placedBox, bool) {
 	if b.Empty() {
 		return placedBox{}, false
 	}
-	clip := e.clipOf(id).Intersect(b)
 	// In a posed element, as a panel scaled by half, what it holds shows
-	// where the poses move and scale its box, laid out at its own size.
+	// where the poses move and scale its box, laid out at its own size: a
+	// picture of it, as the platform shows it. What clips it and covers it
+	// does where it shows, as a scroll view around.
 	lw, lh := b.W, b.H
-	posed := func(r Rect) Rect { return r }
-	if lb, sb := e.absRect(id), e.shownBox(id); lb != sb && lb.W > 0 && lb.H > 0 {
-		sx, sy := sb.W/lb.W, sb.H/lb.H
-		posed = func(r Rect) Rect { return Rect{sb.X + (r.X-lb.X)*sx, sb.Y + (r.Y-lb.Y)*sy, r.W * sx, r.H * sy} }
-	}
+	b = e.posedRect(id, b)
+	clip := e.shownClip(id).Intersect(b)
 	var covers []platform.RectF
 	if !clip.Empty() {
 		covers = e.covers(id, clip)
-		for i, c := range covers {
-			covers[i] = rectF(posed(Rect{float32(c.X), float32(c.Y), float32(c.W), float32(c.H)}))
-		}
 	}
-	b, clip = posed(b), posed(clip)
 	// On whole pixels, as the hole is.
 	s := e.scale
 	px := func(r Rect) Rect {
@@ -531,8 +525,8 @@ func (e *engine) placeBox(id nodeID) (placedBox, bool) {
 	return p, true
 }
 
-// covers returns the boxes, within clip, of what paints over id and takes
-// the pointer: there the pointer is the surface's, not the page's. Those
+// covers returns the boxes, within clip, where what paints over id and
+// takes the pointer shows: there the pointer is the surface's, not the page's. Those
 // inside a box already found add nothing.
 func (e *engine) covers(id nodeID, clip Rect) []platform.RectF {
 	var out []platform.RectF
@@ -540,7 +534,7 @@ func (e *engine) covers(id nodeID, clip Rect) []platform.RectF {
 		if !e.takesPointer(c) {
 			return
 		}
-		r := e.absRect(c).Intersect(cc).Intersect(clip)
+		r := e.shownBox(c).Intersect(cc).Intersect(clip)
 		if r.Empty() {
 			return
 		}
@@ -563,7 +557,7 @@ func (e *engine) covers(id nodeID, clip Rect) []platform.RectF {
 		case l.flags&layerModal != 0:
 			r = clip
 		case l.panel != 0 && e.shown(l.panel):
-			r = e.absRect(l.panel).Intersect(clip)
+			r = e.shownBox(l.panel).Intersect(clip)
 		}
 		if !r.Empty() {
 			out = append(out, rectF(r))
