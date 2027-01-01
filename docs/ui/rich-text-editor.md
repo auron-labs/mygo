@@ -390,6 +390,9 @@ read as they move through the text. Task items expose their checked state
 as checkbox children. On Windows, their text ranges are available through
 UI Automation and their Toggle action changes the document. The caret
 command also toggles a task without moving the caret and requests an
-announcement of the new state. A block's element is inside the editor.
-Screen-reader behavior depends on the client and should be verified with the
-intended screen reader.
+announcement of the new state. The editor's undo and redo commands
+announce short changed text or the number of characters for long changes,
+and use the step's name when the change is too complex to describe reliably.
+With no step available, they announce that there is nothing to undo or redo.
+A block's element is inside the editor. Screen-reader behavior depends on
+the client and should be verified with the intended screen reader.
