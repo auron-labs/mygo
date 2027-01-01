@@ -190,11 +190,12 @@ const (
 	EventSheetDismissed          = 69
 	EventSheetDetent             = 70
 	EventScrollsAt               = 71
-	EventPictureInPictureChanged = 72
-	EventPictureInPictureRestore = 73
-	EventOpenShare               = 74
-	EventStackPopAttempt         = 75
-	EventSiteDataDone            = 76
+	EventFrameWithViews          = 72
+	EventPictureInPictureChanged = 73
+	EventPictureInPictureRestore = 74
+	EventOpenShare               = 75
+	EventStackPopAttempt         = 76
+	EventSiteDataDone            = 77
 )
 
 // AppInfo is the app's bundle and the system's settings, asked once at start.
@@ -3418,6 +3419,23 @@ func (m *ScrollsAtReply) Encode(w *Writer) {
 	w.Bool(m.Taken)
 }
 
+// FrameWithViewsEvent is Frame, which the host waits for, as Android's does while the surface shows views: the frame moves them (PlaceViews) before the window draws for the same refresh.
+type FrameWithViewsEvent struct {
+	ID   int
+	Time float64
+}
+
+func (m *FrameWithViewsEvent) Decode(r *Reader) {
+	m.ID = r.Int()
+	m.Time = r.Float()
+}
+
+type FrameWithViewsReply struct {
+}
+
+func (m *FrameWithViewsReply) Encode(w *Writer) {
+}
+
 // PictureInPictureChangedEvent is Player's video went into or out of picture in picture.
 type PictureInPictureChangedEvent struct {
 	Player int
@@ -3478,7 +3496,7 @@ func (m *SiteDataDoneEvent) Decode(r *Reader) {
 // EventWaits reports whether the host waits for the reply of event op.
 func EventWaits(op uint64) bool {
 	switch op {
-	case EventBackground, EventTerminating, EventAutofillEdited, EventBackPressed, EventWillNavigate, EventNewWindow, EventPermissionRequested, EventSurfaceDestroyed, EventKey, EventTextReplace, EventTextMark, EventTextUnmark, EventTextDelete, EventTextSelect, EventTextCommand, EventTextState, EventTextRange, EventTextBounds, EventTextIndexAt, EventAccessibilityTree, EventAccessibilityAction, EventScrollsAt:
+	case EventBackground, EventTerminating, EventAutofillEdited, EventBackPressed, EventWillNavigate, EventNewWindow, EventPermissionRequested, EventSurfaceDestroyed, EventKey, EventTextReplace, EventTextMark, EventTextUnmark, EventTextDelete, EventTextSelect, EventTextCommand, EventTextState, EventTextRange, EventTextBounds, EventTextIndexAt, EventAccessibilityTree, EventAccessibilityAction, EventScrollsAt, EventFrameWithViews:
 		return true
 	}
 	return false

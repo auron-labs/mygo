@@ -2769,10 +2769,18 @@ public enum Event {
         w.float(dy)
         return w.buf
     }
+    /// Frame, which the host waits for, as Android's does while the surface shows views: the frame moves them (PlaceViews) before the window draws for the same refresh
+    public static func frameWithViews(id: Int, time: Double) -> [UInt8] {
+        var w = WireWriter()
+        w.uvarint(72)
+        w.int(id)
+        w.float(time)
+        return w.buf
+    }
     /// Player's video went into or out of picture in picture
     public static func pictureInPictureChanged(player: Int, active: Bool) -> [UInt8] {
         var w = WireWriter()
-        w.uvarint(72)
+        w.uvarint(73)
         w.int(player)
         w.bool(active)
         return w.buf
@@ -2780,14 +2788,14 @@ public enum Event {
     /// the user asked for Player's video back from picture in picture; the host completes it on PictureInPictureRestored
     public static func pictureInPictureRestore(player: Int) -> [UInt8] {
         var w = WireWriter()
-        w.uvarint(73)
+        w.uvarint(74)
         w.int(player)
         return w.buf
     }
     /// text or a link shared with the app on Android
     public static func openShare(text: String, url: String) -> [UInt8] {
         var w = WireWriter()
-        w.uvarint(74)
+        w.uvarint(75)
         w.string(text)
         w.string(url)
         return w.buf
@@ -2795,7 +2803,7 @@ public enum Event {
     /// the user tapped the back button of the screen with Key and PreventPop on iOS
     public static func stackPopAttempt(id: Int, key: String) -> [UInt8] {
         var w = WireWriter()
-        w.uvarint(75)
+        w.uvarint(76)
         w.int(id)
         w.string(key)
         return w.buf
@@ -2803,7 +2811,7 @@ public enum Event {
     /// the answer to a call of a website data store: Cookies are ListCookies' lines; Unsupported tells the store cannot do what was asked
     public static func siteDataDone(req: Int, cookies: [String], error: String, unsupported: Bool) -> [UInt8] {
         var w = WireWriter()
-        w.uvarint(76)
+        w.uvarint(77)
         w.int(req)
         w.strings(cookies)
         w.string(error)
@@ -3003,5 +3011,11 @@ public struct ScrollsAtReply {
     public init() {}
     init(_ r: inout WireReader) {
         taken = r.bool()
+    }
+}
+
+public struct FrameWithViewsReply {
+    public init() {}
+    init(_ r: inout WireReader) {
     }
 }
