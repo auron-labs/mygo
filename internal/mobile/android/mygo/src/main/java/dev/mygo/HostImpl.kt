@@ -486,6 +486,8 @@ object HostImpl : HostCalls {
         return r
     }
 
+    /** Views have no size of their own here yet: CreateWindow answers none. */
+    override fun measureView(c: MeasureViewCall) = MeasureViewReply()
     override fun placeViews(c: PlaceViewsCall) { surface(c.id)?.placeViews(c.places) }
     override fun setAutofillFields(c: SetAutofillFieldsCall) { surface(c.id)?.setAutofillFields(c.fields) }
 

@@ -252,10 +252,32 @@ class CreateWindowCall(
 class CreateWindowReply(
     @JvmField var error: String = "",
     @JvmField var layer: Long = 0L,
+    @JvmField var width: Double = 0.0,
+    @JvmField var height: Double = 0.0,
 ) {
     fun encode(w: WireWriter) {
         w.string(error)
         w.int(layer)
+        w.float(width)
+        w.float(height)
+    }
+}
+
+class MeasureViewCall(
+    @JvmField var id: Long = 0L,
+    @JvmField var width: Double = 0.0,
+) {
+    constructor(r: WireReader) : this() {
+        id = r.int()
+        width = r.float()
+    }
+}
+
+class MeasureViewReply(
+    @JvmField var height: Double = 0.0,
+) {
+    fun encode(w: WireWriter) {
+        w.float(height)
     }
 }
 
@@ -1646,6 +1668,8 @@ interface HostCalls {
     fun log(c: LogCall)
     /** the screen's content: a web view, in the data store Store (NewDataStore; 0 for the default one), or a surface for native UI */
     fun createWindow(c: CreateWindowCall): CreateWindowReply
+    /** the height a view a surface holds takes at Width, narrower than the size it takes by itself, which CreateWindow answers and ViewResized tells (Width and Height, 0 for none) */
+    fun measureView(c: MeasureViewCall): MeasureViewReply
     /** the window's content presented its first frame */
     fun firstFrame(c: FirstFrameCall)
     /** where a surface shows the windows it holds (Parent), under it, in the order painted; the others hide. Places: encoded by Go (encodePlaces) */
@@ -1830,109 +1854,110 @@ fun dispatchCall(h: HostCalls, buf: ByteArray): ByteArray? {
         5 -> { h.screen().encode(w); return w.toByteArray() }
         6 -> h.log(LogCall(r))
         7 -> { h.createWindow(CreateWindowCall(r)).encode(w); return w.toByteArray() }
-        8 -> h.firstFrame(FirstFrameCall(r))
-        9 -> h.placeViews(PlaceViewsCall(r))
-        10 -> h.setAutofillFields(SetAutofillFieldsCall(r))
-        11 -> h.showWindow(ShowWindowCall(r))
-        12 -> h.hideWindow(HideWindowCall(r))
-        13 -> h.closeWindow(CloseWindowCall(r))
-        14 -> h.setBackground(SetBackgroundCall(r))
-        15 -> h.focus(FocusCall(r))
-        16 -> h.setTitle(SetTitleCall(r))
-        17 -> h.createTabs(CreateTabsCall(r))
-        18 -> h.addTab(AddTabCall(r))
-        19 -> h.showTabs(ShowTabsCall(r))
-        20 -> h.selectTab(SelectTabCall(r))
-        21 -> h.setTabBadge(SetTabBadgeCall(r))
-        22 -> h.closeTabs(CloseTabsCall(r))
-        23 -> h.pushWindow(PushWindowCall(r))
-        24 -> h.popWindow(PopWindowCall(r))
-        25 -> { h.setStack(SetStackCall(r)).encode(w); return w.toByteArray() }
-        26 -> h.stackShown(StackShownCall(r))
-        27 -> h.loadURL(LoadURLCall(r))
-        28 -> h.loadHTML(LoadHTMLCall(r))
-        29 -> h.reload(ReloadCall(r))
-        30 -> h.stopLoading(StopLoadingCall(r))
-        31 -> h.goBack(GoBackCall(r))
-        32 -> h.goForward(GoForwardCall(r))
-        33 -> h.eval(EvalCall(r))
-        34 -> h.callAsync(CallAsyncCall(r))
-        35 -> h.setZoom(SetZoomCall(r))
-        36 -> h.setUserAgent(SetUserAgentCall(r))
-        37 -> h.setUserScripts(SetUserScriptsCall(r))
-        38 -> h.capturePage(CapturePageCall(r))
-        39 -> { h.userAgent(UserAgentCall(r)).encode(w); return w.toByteArray() }
-        40 -> h.schemeRespond(SchemeRespondCall(r))
-        41 -> h.schemeData(SchemeDataCall(r))
-        42 -> h.schemeFinish(SchemeFinishCall(r))
-        43 -> h.schemeFail(SchemeFailCall(r))
-        44 -> h.messageBox(MessageBoxCall(r))
-        45 -> h.openFiles(OpenFilesCall(r))
-        46 -> h.shareFile(ShareFileCall(r))
-        47 -> { h.clipboardText().encode(w); return w.toByteArray() }
-        48 -> h.setClipboardText(SetClipboardTextCall(r))
-        49 -> { h.openURL(OpenURLCall(r)).encode(w); return w.toByteArray() }
-        50 -> { h.secretGet(SecretGetCall(r)).encode(w); return w.toByteArray() }
-        51 -> { h.secretSet(SecretSetCall(r)).encode(w); return w.toByteArray() }
-        52 -> { h.secretDelete(SecretDeleteCall(r)).encode(w); return w.toByteArray() }
-        53 -> h.notify(NotifyCall(r))
-        54 -> h.removeNotification(RemoveNotificationCall(r))
-        55 -> h.removeAllNotifications()
-        56 -> h.notificationActionDone(NotificationActionDoneCall(r))
-        57 -> h.keepAwake(KeepAwakeCall(r))
-        58 -> h.keepRunning(KeepRunningCall(r))
-        59 -> { h.networkStatus().encode(w); return w.toByteArray() }
-        60 -> h.watchNetwork()
-        61 -> { h.battery().encode(w); return w.toByteArray() }
-        62 -> h.setSystemBars(SetSystemBarsCall(r))
-        63 -> h.setOrientations(SetOrientationsCall(r))
-        64 -> h.share(ShareCall(r))
-        65 -> h.saveFile(SaveFileCall(r))
-        66 -> { h.clipboardImage().encode(w); return w.toByteArray() }
-        67 -> h.setClipboardImage(SetClipboardImageCall(r))
-        68 -> h.popupMenu(PopupMenuCall(r))
-        69 -> h.setBarItems(SetBarItemsCall(r))
-        70 -> h.pluginCall(PluginCallCall(r))
-        71 -> { h.audioOpen(AudioOpenCall(r)).encode(w); return w.toByteArray() }
-        72 -> { h.audioWrite(AudioWriteCall(r)).encode(w); return w.toByteArray() }
-        73 -> { h.audioClose().encode(w); return w.toByteArray() }
-        74 -> h.haptic(HapticCall(r))
-        75 -> h.requestFrame(RequestFrameCall(r))
-        76 -> h.setTextInput(SetTextInputCall(r))
-        77 -> h.setCursor(SetCursorCall(r))
-        78 -> h.accessibilityChanged(AccessibilityChangedCall(r))
-        79 -> h.announce(AnnounceCall(r))
-        80 -> h.showMenu(ShowMenuCall(r))
-        81 -> h.hideMenu(HideMenuCall(r))
-        82 -> h.setBackAvailable(SetBackAvailableCall(r))
-        83 -> h.showMagnifier(ShowMagnifierCall(r))
-        84 -> h.hideMagnifier(HideMagnifierCall(r))
-        85 -> { h.textMetrics(TextMetricsCall(r)).encode(w); return w.toByteArray() }
-        86 -> { h.measureText(MeasureTextCall(r)).encode(w); return w.toByteArray() }
-        87 -> { h.textAdvances(TextAdvancesCall(r)).encode(w); return w.toByteArray() }
-        88 -> { h.measureTextRun(MeasureTextRunCall(r)).encode(w); return w.toByteArray() }
-        89 -> { h.drawText(DrawTextCall(r)).encode(w); return w.toByteArray() }
-        90 -> { h.registerFont(RegisterFontCall(r)).encode(w); return w.toByteArray() }
-        91 -> h.setFrameRate(SetFrameRateCall(r))
-        92 -> h.setTabTitle(SetTabTitleCall(r))
-        93 -> h.presentSheet(PresentSheetCall(r))
-        94 -> h.dismissSheet(DismissSheetCall(r))
-        95 -> h.setSheetDetent(SetSheetDetentCall(r))
-        96 -> h.setTitleScroll(SetTitleScrollCall(r))
-        97 -> h.pictureInPicture(PictureInPictureCall(r))
-        98 -> { h.releasePictureInPicture(ReleasePictureInPictureCall(r)).encode(w); return w.toByteArray() }
-        99 -> h.togglePictureInPicture(TogglePictureInPictureCall(r))
-        100 -> h.pictureInPictureRestored(PictureInPictureRestoredCall(r))
-        101 -> h.setAppBadge(SetAppBadgeCall(r))
-        102 -> { h.deviceInfo().encode(w); return w.toByteArray() }
-        103 -> { h.newDataStore(NewDataStoreCall(r)).encode(w); return w.toByteArray() }
-        104 -> h.closeDataStore(CloseDataStoreCall(r))
-        105 -> h.listCookies(ListCookiesCall(r))
-        106 -> h.setCookie(SetCookieCall(r))
-        107 -> h.deleteCookie(DeleteCookieCall(r))
-        108 -> h.clearSiteData(ClearSiteDataCall(r))
-        109 -> { h.clipboardHolds().encode(w); return w.toByteArray() }
-        110 -> { h.unregisterFont(UnregisterFontCall(r)).encode(w); return w.toByteArray() }
+        8 -> { h.measureView(MeasureViewCall(r)).encode(w); return w.toByteArray() }
+        9 -> h.firstFrame(FirstFrameCall(r))
+        10 -> h.placeViews(PlaceViewsCall(r))
+        11 -> h.setAutofillFields(SetAutofillFieldsCall(r))
+        12 -> h.showWindow(ShowWindowCall(r))
+        13 -> h.hideWindow(HideWindowCall(r))
+        14 -> h.closeWindow(CloseWindowCall(r))
+        15 -> h.setBackground(SetBackgroundCall(r))
+        16 -> h.focus(FocusCall(r))
+        17 -> h.setTitle(SetTitleCall(r))
+        18 -> h.createTabs(CreateTabsCall(r))
+        19 -> h.addTab(AddTabCall(r))
+        20 -> h.showTabs(ShowTabsCall(r))
+        21 -> h.selectTab(SelectTabCall(r))
+        22 -> h.setTabBadge(SetTabBadgeCall(r))
+        23 -> h.closeTabs(CloseTabsCall(r))
+        24 -> h.pushWindow(PushWindowCall(r))
+        25 -> h.popWindow(PopWindowCall(r))
+        26 -> { h.setStack(SetStackCall(r)).encode(w); return w.toByteArray() }
+        27 -> h.stackShown(StackShownCall(r))
+        28 -> h.loadURL(LoadURLCall(r))
+        29 -> h.loadHTML(LoadHTMLCall(r))
+        30 -> h.reload(ReloadCall(r))
+        31 -> h.stopLoading(StopLoadingCall(r))
+        32 -> h.goBack(GoBackCall(r))
+        33 -> h.goForward(GoForwardCall(r))
+        34 -> h.eval(EvalCall(r))
+        35 -> h.callAsync(CallAsyncCall(r))
+        36 -> h.setZoom(SetZoomCall(r))
+        37 -> h.setUserAgent(SetUserAgentCall(r))
+        38 -> h.setUserScripts(SetUserScriptsCall(r))
+        39 -> h.capturePage(CapturePageCall(r))
+        40 -> { h.userAgent(UserAgentCall(r)).encode(w); return w.toByteArray() }
+        41 -> h.schemeRespond(SchemeRespondCall(r))
+        42 -> h.schemeData(SchemeDataCall(r))
+        43 -> h.schemeFinish(SchemeFinishCall(r))
+        44 -> h.schemeFail(SchemeFailCall(r))
+        45 -> h.messageBox(MessageBoxCall(r))
+        46 -> h.openFiles(OpenFilesCall(r))
+        47 -> h.shareFile(ShareFileCall(r))
+        48 -> { h.clipboardText().encode(w); return w.toByteArray() }
+        49 -> h.setClipboardText(SetClipboardTextCall(r))
+        50 -> { h.openURL(OpenURLCall(r)).encode(w); return w.toByteArray() }
+        51 -> { h.secretGet(SecretGetCall(r)).encode(w); return w.toByteArray() }
+        52 -> { h.secretSet(SecretSetCall(r)).encode(w); return w.toByteArray() }
+        53 -> { h.secretDelete(SecretDeleteCall(r)).encode(w); return w.toByteArray() }
+        54 -> h.notify(NotifyCall(r))
+        55 -> h.removeNotification(RemoveNotificationCall(r))
+        56 -> h.removeAllNotifications()
+        57 -> h.notificationActionDone(NotificationActionDoneCall(r))
+        58 -> h.keepAwake(KeepAwakeCall(r))
+        59 -> h.keepRunning(KeepRunningCall(r))
+        60 -> { h.networkStatus().encode(w); return w.toByteArray() }
+        61 -> h.watchNetwork()
+        62 -> { h.battery().encode(w); return w.toByteArray() }
+        63 -> h.setSystemBars(SetSystemBarsCall(r))
+        64 -> h.setOrientations(SetOrientationsCall(r))
+        65 -> h.share(ShareCall(r))
+        66 -> h.saveFile(SaveFileCall(r))
+        67 -> { h.clipboardImage().encode(w); return w.toByteArray() }
+        68 -> h.setClipboardImage(SetClipboardImageCall(r))
+        69 -> h.popupMenu(PopupMenuCall(r))
+        70 -> h.setBarItems(SetBarItemsCall(r))
+        71 -> h.pluginCall(PluginCallCall(r))
+        72 -> { h.audioOpen(AudioOpenCall(r)).encode(w); return w.toByteArray() }
+        73 -> { h.audioWrite(AudioWriteCall(r)).encode(w); return w.toByteArray() }
+        74 -> { h.audioClose().encode(w); return w.toByteArray() }
+        75 -> h.haptic(HapticCall(r))
+        76 -> h.requestFrame(RequestFrameCall(r))
+        77 -> h.setTextInput(SetTextInputCall(r))
+        78 -> h.setCursor(SetCursorCall(r))
+        79 -> h.accessibilityChanged(AccessibilityChangedCall(r))
+        80 -> h.announce(AnnounceCall(r))
+        81 -> h.showMenu(ShowMenuCall(r))
+        82 -> h.hideMenu(HideMenuCall(r))
+        83 -> h.setBackAvailable(SetBackAvailableCall(r))
+        84 -> h.showMagnifier(ShowMagnifierCall(r))
+        85 -> h.hideMagnifier(HideMagnifierCall(r))
+        86 -> { h.textMetrics(TextMetricsCall(r)).encode(w); return w.toByteArray() }
+        87 -> { h.measureText(MeasureTextCall(r)).encode(w); return w.toByteArray() }
+        88 -> { h.textAdvances(TextAdvancesCall(r)).encode(w); return w.toByteArray() }
+        89 -> { h.measureTextRun(MeasureTextRunCall(r)).encode(w); return w.toByteArray() }
+        90 -> { h.drawText(DrawTextCall(r)).encode(w); return w.toByteArray() }
+        91 -> { h.registerFont(RegisterFontCall(r)).encode(w); return w.toByteArray() }
+        92 -> h.setFrameRate(SetFrameRateCall(r))
+        93 -> h.setTabTitle(SetTabTitleCall(r))
+        94 -> h.presentSheet(PresentSheetCall(r))
+        95 -> h.dismissSheet(DismissSheetCall(r))
+        96 -> h.setSheetDetent(SetSheetDetentCall(r))
+        97 -> h.setTitleScroll(SetTitleScrollCall(r))
+        98 -> h.pictureInPicture(PictureInPictureCall(r))
+        99 -> { h.releasePictureInPicture(ReleasePictureInPictureCall(r)).encode(w); return w.toByteArray() }
+        100 -> h.togglePictureInPicture(TogglePictureInPictureCall(r))
+        101 -> h.pictureInPictureRestored(PictureInPictureRestoredCall(r))
+        102 -> h.setAppBadge(SetAppBadgeCall(r))
+        103 -> { h.deviceInfo().encode(w); return w.toByteArray() }
+        104 -> { h.newDataStore(NewDataStoreCall(r)).encode(w); return w.toByteArray() }
+        105 -> h.closeDataStore(CloseDataStoreCall(r))
+        106 -> h.listCookies(ListCookiesCall(r))
+        107 -> h.setCookie(SetCookieCall(r))
+        108 -> h.deleteCookie(DeleteCookieCall(r))
+        109 -> h.clearSiteData(ClearSiteDataCall(r))
+        110 -> { h.clipboardHolds().encode(w); return w.toByteArray() }
+        111 -> { h.unregisterFont(UnregisterFontCall(r)).encode(w); return w.toByteArray() }
     }
     return null
 }
@@ -2060,9 +2085,18 @@ object Event {
         w.int(field)
         return w.toByteArray()
     }
-    @JvmStatic fun pluginResult(req: Long, result: String, error: String, code: String): ByteArray {
+    /** the size a view a surface holds takes by itself changed (0 for none), or the height it takes at the width MeasureView asked */
+    @JvmStatic fun viewResized(id: Long, width: Double, height: Double): ByteArray {
         val w = WireWriter()
         w.uvarint(17)
+        w.int(id)
+        w.float(width)
+        w.float(height)
+        return w.toByteArray()
+    }
+    @JvmStatic fun pluginResult(req: Long, result: String, error: String, code: String): ByteArray {
+        val w = WireWriter()
+        w.uvarint(18)
         w.int(req)
         w.string(result)
         w.string(error)
@@ -2072,7 +2106,7 @@ object Event {
     /** an event of a plugin's native code: Data is JSON */
     @JvmStatic fun pluginEvent(plugin: String, name: String, data: String): ByteArray {
         val w = WireWriter()
-        w.uvarint(18)
+        w.uvarint(19)
         w.string(plugin)
         w.string(name)
         w.string(data)
@@ -2080,28 +2114,28 @@ object Event {
     }
     @JvmStatic fun networkChanged(online: Boolean, metered: Boolean): ByteArray {
         val w = WireWriter()
-        w.uvarint(19)
+        w.uvarint(20)
         w.bool(online)
         w.bool(metered)
         return w.toByteArray()
     }
     @JvmStatic fun shareResult(req: Long, error: String): ByteArray {
         val w = WireWriter()
-        w.uvarint(20)
+        w.uvarint(21)
         w.int(req)
         w.string(error)
         return w.toByteArray()
     }
     @JvmStatic fun menuPicked(req: Long, item: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(21)
+        w.uvarint(22)
         w.int(req)
         w.int(item)
         return w.toByteArray()
     }
     @JvmStatic fun barItemClicked(id: Long, index: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(22)
+        w.uvarint(23)
         w.int(id)
         w.int(index)
         return w.toByteArray()
@@ -2109,7 +2143,7 @@ object Event {
     /** the user chose tab Index */
     @JvmStatic fun tabSelected(id: Long, index: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(23)
+        w.uvarint(24)
         w.int(id)
         w.int(index)
         return w.toByteArray()
@@ -2117,7 +2151,7 @@ object Event {
     /** the user took screens off a window's stack (SetStack): Depth stay */
     @JvmStatic fun stackPopped(id: Long, depth: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(24)
+        w.uvarint(25)
         w.int(id)
         w.int(depth)
         return w.toByteArray()
@@ -2125,28 +2159,28 @@ object Event {
     /** the window left its stack: the back button, a swipe, Android's back, or PopWindow */
     @JvmStatic fun popped(id: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(25)
+        w.uvarint(26)
         w.int(id)
         return w.toByteArray()
     }
     /** Android's back: whether the app took it */
     @JvmStatic fun backPressed(id: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(26)
+        w.uvarint(27)
         w.int(id)
         return w.toByteArray()
     }
     /** a message the page's bridge posted */
     @JvmStatic fun message(id: Long, text: String): ByteArray {
         val w = WireWriter()
-        w.uvarint(27)
+        w.uvarint(28)
         w.int(id)
         w.string(text)
         return w.toByteArray()
     }
     @JvmStatic fun willNavigate(id: Long, url: String, mainFrame: Boolean, userInitiated: Boolean, unasked: Boolean, reload: Boolean): ByteArray {
         val w = WireWriter()
-        w.uvarint(28)
+        w.uvarint(29)
         w.int(id)
         w.string(url)
         w.bool(mainFrame)
@@ -2158,7 +2192,7 @@ object Event {
     /** window.open or a link to _blank: whether the app opened it */
     @JvmStatic fun newWindow(id: Long, url: String, userInitiated: Boolean): ByteArray {
         val w = WireWriter()
-        w.uvarint(29)
+        w.uvarint(30)
         w.int(id)
         w.string(url)
         w.bool(userInitiated)
@@ -2167,7 +2201,7 @@ object Event {
     /** what the page is at, after any change of it */
     @JvmStatic fun pageState(id: Long, url: String, title: String, loading: Boolean, canGoBack: Boolean, canGoForward: Boolean): ByteArray {
         val w = WireWriter()
-        w.uvarint(30)
+        w.uvarint(31)
         w.int(id)
         w.string(url)
         w.string(title)
@@ -2178,27 +2212,27 @@ object Event {
     }
     @JvmStatic fun navigationStarted(id: Long, url: String): ByteArray {
         val w = WireWriter()
-        w.uvarint(31)
+        w.uvarint(32)
         w.int(id)
         w.string(url)
         return w.toByteArray()
     }
     @JvmStatic fun navigationCommitted(id: Long, url: String): ByteArray {
         val w = WireWriter()
-        w.uvarint(32)
+        w.uvarint(33)
         w.int(id)
         w.string(url)
         return w.toByteArray()
     }
     @JvmStatic fun loadFinished(id: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(33)
+        w.uvarint(34)
         w.int(id)
         return w.toByteArray()
     }
     @JvmStatic fun loadFailed(id: Long, url: String, code: Long, description: String): ByteArray {
         val w = WireWriter()
-        w.uvarint(34)
+        w.uvarint(35)
         w.int(id)
         w.string(url)
         w.int(code)
@@ -2207,27 +2241,27 @@ object Event {
     }
     @JvmStatic fun closedByPage(id: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(35)
+        w.uvarint(36)
         w.int(id)
         return w.toByteArray()
     }
     /** the user went to a window of its own scene, or (0) to the app's first */
     @JvmStatic fun windowFront(id: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(36)
+        w.uvarint(37)
         w.int(id)
         return w.toByteArray()
     }
     @JvmStatic fun processGone(id: Long, reason: String): ByteArray {
         val w = WireWriter()
-        w.uvarint(37)
+        w.uvarint(38)
         w.int(id)
         w.string(reason)
         return w.toByteArray()
     }
     @JvmStatic fun permissionRequested(id: Long, kinds: List<String>, origin: String): ByteArray {
         val w = WireWriter()
-        w.uvarint(38)
+        w.uvarint(39)
         w.int(id)
         w.strings(kinds)
         w.string(origin)
@@ -2236,7 +2270,7 @@ object Event {
     /** a request of one of the app's schemes (Header: names and values in turn) */
     @JvmStatic fun schemeRequest(id: Long, req: Long, method: String, url: String, header: List<String>, body: ByteArray, hasBody: Boolean): ByteArray {
         val w = WireWriter()
-        w.uvarint(39)
+        w.uvarint(40)
         w.int(id)
         w.int(req)
         w.string(method)
@@ -2248,13 +2282,13 @@ object Event {
     }
     @JvmStatic fun schemeCancel(req: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(40)
+        w.uvarint(41)
         w.int(req)
         return w.toByteArray()
     }
     @JvmStatic fun asyncResult(req: Long, result: String, error: String): ByteArray {
         val w = WireWriter()
-        w.uvarint(41)
+        w.uvarint(42)
         w.int(req)
         w.string(result)
         w.string(error)
@@ -2262,7 +2296,7 @@ object Event {
     }
     @JvmStatic fun captured(req: Long, png: ByteArray, error: String): ByteArray {
         val w = WireWriter()
-        w.uvarint(42)
+        w.uvarint(43)
         w.int(req)
         w.bytes(png)
         w.string(error)
@@ -2270,14 +2304,14 @@ object Event {
     }
     @JvmStatic fun messageBoxResult(req: Long, response: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(43)
+        w.uvarint(44)
         w.int(req)
         w.int(response)
         return w.toByteArray()
     }
     @JvmStatic fun filesResult(req: Long, paths: List<String>, error: String): ByteArray {
         val w = WireWriter()
-        w.uvarint(44)
+        w.uvarint(45)
         w.int(req)
         w.strings(paths)
         w.string(error)
@@ -2285,7 +2319,7 @@ object Event {
     }
     @JvmStatic fun notifyDone(req: Long, error: String): ByteArray {
         val w = WireWriter()
-        w.uvarint(45)
+        w.uvarint(46)
         w.int(req)
         w.string(error)
         return w.toByteArray()
@@ -2293,7 +2327,7 @@ object Event {
     /** the answer to a SecretGet or SecretSet that was Pending, on any thread */
     @JvmStatic fun secretResult(req: Long, value: ByteArray, found: Boolean, error: String, code: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(46)
+        w.uvarint(47)
         w.int(req)
         w.bytes(value)
         w.bool(found)
@@ -2303,14 +2337,14 @@ object Event {
     }
     @JvmStatic fun notificationClicked(notificationID: String): ByteArray {
         val w = WireWriter()
-        w.uvarint(47)
+        w.uvarint(48)
         w.string(notificationID)
         return w.toByteArray()
     }
     /** the user tapped the action Action of a notification, which the host removed; nonzero Req asks Go to answer with NotificationActionDone once the listeners ran */
     @JvmStatic fun notificationAction(req: Long, notificationID: String, action: String): ByteArray {
         val w = WireWriter()
-        w.uvarint(48)
+        w.uvarint(49)
         w.int(req)
         w.string(notificationID)
         w.string(action)
@@ -2319,7 +2353,7 @@ object Event {
     /** the display refreshes: draw a frame if one was asked for; Time is the target presentation timestamp in seconds of the host's monotonic clock, or 0 */
     @JvmStatic fun frame(id: Long, time: Double): ByteArray {
         val w = WireWriter()
-        w.uvarint(49)
+        w.uvarint(50)
         w.int(id)
         w.float(time)
         return w.toByteArray()
@@ -2327,7 +2361,7 @@ object Event {
     /** the native surface to draw on (a CAMetalLayer, an ANativeWindow), 0 when gone */
     @JvmStatic fun surfaceChanged(id: Long, handle: Long, width: Double, height: Double, scale: Double, refresh: Double): ByteArray {
         val w = WireWriter()
-        w.uvarint(50)
+        w.uvarint(51)
         w.int(id)
         w.int(handle)
         w.float(width)
@@ -2339,14 +2373,14 @@ object Event {
     /** the native surface goes: the host waits for Go to let go of it */
     @JvmStatic fun surfaceDestroyed(id: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(51)
+        w.uvarint(52)
         w.int(id)
         return w.toByteArray()
     }
     /** a finger, a pen or a mouse: Phase is "down", "move", "up" or "cancel", Kind "touch", "pen" or "mouse"; Buttons has bits for the primary, the secondary and the middle one, Time is seconds of the host's monotonic clock, pen angles are degrees, and Mods is the modifier keys held */
     @JvmStatic fun touch(id: Long, pointer: Long, phase: String, kind: String, x: Double, y: Double, pressure: Double, buttons: Long, time: Double, tiltX: Long, tiltY: Long, twist: Long, mods: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(52)
+        w.uvarint(53)
         w.int(id)
         w.int(pointer)
         w.string(phase)
@@ -2365,7 +2399,7 @@ object Event {
     /** a mouse's or a trackpad's scrolling, in DIPs, with the modifier keys held */
     @JvmStatic fun scroll(id: Long, x: Double, y: Double, dx: Double, dy: Double, precise: Boolean, phase: String, mods: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(53)
+        w.uvarint(54)
         w.int(id)
         w.float(x)
         w.float(y)
@@ -2379,7 +2413,7 @@ object Event {
     /** a hardware keyboard's key: Down, its name (as ui names keys), the text it types, and Code, its place on the keyboard: a USB HID usage on iOS, Linux's evdev code on Android, 0 for none */
     @JvmStatic fun key(id: Long, down: Boolean, key: String, text: String, mods: Long, repeated: Boolean, code: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(54)
+        w.uvarint(55)
         w.int(id)
         w.bool(down)
         w.string(key)
@@ -2392,7 +2426,7 @@ object Event {
     /** the keyboard put Text in Start to End of the document, or with no range in place of the marked text or the selection; answers TextStateReply */
     @JvmStatic fun textReplace(id: Long, hasRange: Boolean, start: Long, end: Long, text: String): ByteArray {
         val w = WireWriter()
-        w.uvarint(55)
+        w.uvarint(56)
         w.int(id)
         w.bool(hasRange)
         w.int(start)
@@ -2403,7 +2437,7 @@ object Event {
     /** the input method composes Text over Start to End, or with no range over the marked text or the selection; SelStart and SelEnd are in Text; answers TextStateReply */
     @JvmStatic fun textMark(id: Long, hasRange: Boolean, start: Long, end: Long, text: String, selStart: Long, selEnd: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(56)
+        w.uvarint(57)
         w.int(id)
         w.bool(hasRange)
         w.int(start)
@@ -2416,14 +2450,14 @@ object Event {
     /** the marked text stays as text; answers TextStateReply */
     @JvmStatic fun textUnmark(id: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(57)
+        w.uvarint(58)
         w.int(id)
         return w.toByteArray()
     }
     /** the keyboard deleted Before units before the selection and After after it; answers TextStateReply */
     @JvmStatic fun textDelete(id: Long, before: Long, after: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(58)
+        w.uvarint(59)
         w.int(id)
         w.int(before)
         w.int(after)
@@ -2432,7 +2466,7 @@ object Event {
     /** the keyboard moved the selection; answers TextStateReply */
     @JvmStatic fun textSelect(id: Long, start: Long, end: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(59)
+        w.uvarint(60)
         w.int(id)
         w.int(start)
         w.int(end)
@@ -2441,7 +2475,7 @@ object Event {
     /** an editing action of the keyboard or the edit menu: "newline", "tab", "deleteBackward", "deleteForward", "cut", "copy", "paste", "selectAll", "left", …; answers TextStateReply */
     @JvmStatic fun textCommand(id: Long, command: String): ByteArray {
         val w = WireWriter()
-        w.uvarint(60)
+        w.uvarint(61)
         w.int(id)
         w.string(command)
         return w.toByteArray()
@@ -2449,14 +2483,14 @@ object Event {
     /** the text around the selection, and the selection */
     @JvmStatic fun textState(id: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(61)
+        w.uvarint(62)
         w.int(id)
         return w.toByteArray()
     }
     /** a part of the document outside the text the host has */
     @JvmStatic fun textRange(id: Long, start: Long, end: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(62)
+        w.uvarint(63)
         w.int(id)
         w.int(start)
         w.int(end)
@@ -2465,7 +2499,7 @@ object Event {
     /** where the range is on screen: its first line's rectangle */
     @JvmStatic fun textBounds(id: Long, start: Long, end: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(63)
+        w.uvarint(64)
         w.int(id)
         w.int(start)
         w.int(end)
@@ -2474,7 +2508,7 @@ object Event {
     /** the offset nearest a point of the window */
     @JvmStatic fun textIndexAt(id: Long, x: Double, y: Double): ByteArray {
         val w = WireWriter()
-        w.uvarint(64)
+        w.uvarint(65)
         w.int(id)
         w.float(x)
         w.float(y)
@@ -2483,21 +2517,21 @@ object Event {
     /** the keyboard went away */
     @JvmStatic fun textInputEnded(id: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(65)
+        w.uvarint(66)
         w.int(id)
         return w.toByteArray()
     }
     /** the accessible elements, encoded as Nodes: for each, its ID, parent, role, label, value, hint, frame and actions, and the window it holds the place of, one the surface holds (PlaceViews), or 0 */
     @JvmStatic fun accessibilityTree(id: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(66)
+        w.uvarint(67)
         w.int(id)
         return w.toByteArray()
     }
     /** an assistive technology's action on an element: "press", "increment", "decrement", "focus", "scrollIntoView", "scrollDown", … */
     @JvmStatic fun accessibilityAction(id: Long, node: Long, action: String): ByteArray {
         val w = WireWriter()
-        w.uvarint(67)
+        w.uvarint(68)
         w.int(id)
         w.int(node)
         w.string(action)
@@ -2506,14 +2540,14 @@ object Event {
     /** the sheet left the screen: dragged away, tapped outside, back, or DismissSheet */
     @JvmStatic fun sheetDismissed(id: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(68)
+        w.uvarint(69)
         w.int(id)
         return w.toByteArray()
     }
     /** the user moved a sheet to Detents[Index] */
     @JvmStatic fun sheetDetent(id: Long, index: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(69)
+        w.uvarint(70)
         w.int(id)
         w.int(index)
         return w.toByteArray()
@@ -2521,7 +2555,7 @@ object Event {
     /** whether the content of window ID takes a vertical finger drag at (X, Y) in direction DY (> 0 down, < 0 up) */
     @JvmStatic fun scrollsAt(id: Long, x: Double, y: Double, dy: Double): ByteArray {
         val w = WireWriter()
-        w.uvarint(70)
+        w.uvarint(71)
         w.int(id)
         w.float(x)
         w.float(y)
@@ -2531,7 +2565,7 @@ object Event {
     /** Player's video went into or out of picture in picture */
     @JvmStatic fun pictureInPictureChanged(player: Long, active: Boolean): ByteArray {
         val w = WireWriter()
-        w.uvarint(71)
+        w.uvarint(72)
         w.int(player)
         w.bool(active)
         return w.toByteArray()
@@ -2539,14 +2573,14 @@ object Event {
     /** the user asked for Player's video back from picture in picture; the host completes it on PictureInPictureRestored */
     @JvmStatic fun pictureInPictureRestore(player: Long): ByteArray {
         val w = WireWriter()
-        w.uvarint(72)
+        w.uvarint(73)
         w.int(player)
         return w.toByteArray()
     }
     /** text or a link shared with the app on Android */
     @JvmStatic fun openShare(text: String, url: String): ByteArray {
         val w = WireWriter()
-        w.uvarint(73)
+        w.uvarint(74)
         w.string(text)
         w.string(url)
         return w.toByteArray()
@@ -2554,7 +2588,7 @@ object Event {
     /** the user tapped the back button of the screen with Key and PreventPop on iOS */
     @JvmStatic fun stackPopAttempt(id: Long, key: String): ByteArray {
         val w = WireWriter()
-        w.uvarint(74)
+        w.uvarint(75)
         w.int(id)
         w.string(key)
         return w.toByteArray()
@@ -2562,7 +2596,7 @@ object Event {
     /** the answer to a call of a website data store: Cookies are ListCookies' lines; Unsupported tells the store cannot do what was asked */
     @JvmStatic fun siteDataDone(req: Long, cookies: List<String>, error: String, unsupported: Boolean): ByteArray {
         val w = WireWriter()
-        w.uvarint(75)
+        w.uvarint(76)
         w.int(req)
         w.strings(cookies)
         w.string(error)
