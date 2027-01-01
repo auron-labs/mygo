@@ -1,5 +1,68 @@
 # Changelog
 
+## [0.24.0](https://github.com/auron-labs/mygo/compare/v0.23.0...v0.24.0) (2027-01-01)
+
+
+### Features
+
+* **controls:** Android's own controls in native UI ([ec98a44](https://github.com/auron-labs/mygo/commit/ec98a44f9db321a20b1e123ad3f825bb9fa62c1f))
+* **controls:** the system's own controls in native UI ([2508e80](https://github.com/auron-labs/mygo/commit/2508e804345ad33b3a8432614adf033487899b7d))
+* **ios:** move native views with the frames that show them ([d3f1641](https://github.com/auron-labs/mygo/commit/d3f16415c4622fc194715a31df90aa8fd24a74b5))
+* **mobile:** scale, round and fade the views native UI holds ([1a1550b](https://github.com/auron-labs/mygo/commit/1a1550bab716ecdeec6c7065c0ca4f32c4c4d410))
+* **native:** generate NativeHostingView, for views made of SwiftUI ([99e47d2](https://github.com/auron-labs/mygo/commit/99e47d2a97c5a3fed36da9beb6ea8987f961a76f))
+* **ui/editor:** highlight whitespace-only diff changes in place and expose WhitespaceHunks/WhitespaceLines ([79537ae](https://github.com/auron-labs/mygo/commit/79537aee695a25c6d8d31d30326581940d123270))
+* **ui/markdown:** add Theme.TableFill and Theme.TableFit for responsive table sizing ([04a1491](https://github.com/auron-labs/mygo/commit/04a14910c3b9f6762f15909434969e13be55c9d5))
+* **ui/video:** tell why a video does not play: ErrFormat, ErrNoDecoder, ErrDecode ([a5db819](https://github.com/auron-labs/mygo/commit/a5db819c7e59b285c68d5e48233e835e6d2edf8a))
+* **ui:** add Tester.ScrollIntoView for scrolled-out controls ([eec4205](https://github.com/auron-labs/mygo/commit/eec42053108664605d70e73df86a242ccc955a51))
+* **ui:** add Theme.ControlHeight and align Tabs default height ([ed5c954](https://github.com/auron-labs/mygo/commit/ed5c954281448268264a9368434087c98fe2fb44))
+* **ui:** add UnregisterFont across all text engines ([5c3cf0f](https://github.com/auron-labs/mygo/commit/5c3cf0ff1930e719dfaffd7edab22fe7af3bf907))
+* **ui:** give native views the size they take by themselves ([43e9b71](https://github.com/auron-labs/mygo/commit/43e9b7171273d3a938a74cddc5037f1c6bb81769))
+* **ui:** show native views above what the window draws ([02e021f](https://github.com/auron-labs/mygo/commit/02e021fc4692cb16f963a09a81572c9d971d24f4))
+
+
+### Bug Fixes
+
+* **android,gl:** fall back to raster.Renderer + gl.Presenter on software GL ([f8e5ac4](https://github.com/auron-labs/mygo/commit/f8e5ac409c2df2f6ba52c7cc444cbd19f2a38cfc))
+* **android:** keep BottomNavigationView behind the soft keyboard in Tabs ([efc58df](https://github.com/auron-labs/mygo/commit/efc58dfe74e3564ae9488a32306277219d42e286))
+* **android:** overlay BottomNavigationView in Tabs to prevent black flash on HideTabs ([419adb0](https://github.com/auron-labs/mygo/commit/419adb040078538224fe4b6678f2ca699ef92ff9))
+* **android:** recreate BottomNavigationView when theme changes ([59d4de7](https://github.com/auron-labs/mygo/commit/59d4de7c730731482aa2a2af99fa5e38387b3bc8))
+* **android:** show native views and the drawing in one frame, open their pages faster ([c5812a2](https://github.com/auron-labs/mygo/commit/c5812a22167d62f7776eff52d221fc1140d4f7b0))
+* **audiocapture/ios:** keep haptics while recording ([c62fc0c](https://github.com/auron-labs/mygo/commit/c62fc0cced3890489a70951dbd93883ef9d6081e))
+* **audio:** report unsupported Ogg Opus format clearly when no Opus decoder is registered ([6ef0f2a](https://github.com/auron-labs/mygo/commit/6ef0f2aece43f06f8ea47d4b38756c8d5d38a664))
+* **controls:** keep the Kotlin sources under the module's package path ([a803bc9](https://github.com/auron-labs/mygo/commit/a803bc96ea8a74381143b9fb0e9f72f88c16229a))
+* **documents-a11y:** report explicit saves ([0a0152d](https://github.com/auron-labs/mygo/commit/0a0152d687cb4992d6ac2895e3f0f3c0b1b41ac8))
+* **gpu/d3d11:** present opaque Windows native UI via DirectComposition ([92d0263](https://github.com/auron-labs/mygo/commit/92d0263c7260e3b2516531a725d69f412ab31208))
+* have native views leave scrolls, keys and presses to the native UI around them ([be2b227](https://github.com/auron-labs/mygo/commit/be2b227b82012a590cc55907815564b2af756b6d))
+* **linux:** a press keeps the pointer's motion past a resize edge ([196fa1e](https://github.com/auron-labs/mygo/commit/196fa1e9215740e283c11d7f706323cfb2b16910))
+* **linux:** show a window over the others when focus follows at once ([9337c38](https://github.com/auron-labs/mygo/commit/9337c3877cb27988f78ee0b6cec7ca78058468e3))
+* **metal:** release idle command queue and skip sparse drawable prefetch ([9befb6d](https://github.com/auron-labs/mygo/commit/9befb6deece61be2a3838fed29ee39b88f3afa9d))
+* **richtext-a11y:** announce explicit formatting ([c0b68b7](https://github.com/auron-labs/mygo/commit/c0b68b798728be1aeb81da6939cba62785aff4d0))
+* **richtext-a11y:** announce undo and redo ([5751c3a](https://github.com/auron-labs/mygo/commit/5751c3a78c9e1ee35bbfb79cd942830f7f930dae))
+* **richtext-a11y:** expose checklist items to screen readers ([5f827f5](https://github.com/auron-labs/mygo/commit/5f827f5c99006a42260a4e8d1d768e9bafb00813))
+* **richtext-a11y:** opt into Tab indentation ([ed1cef5](https://github.com/auron-labs/mygo/commit/ed1cef501ed815507d493942a67e1772b213fd94))
+* **richtext:** don't swallow Shift+A/C/Y and route shortcuts through OnCommand ([8b3f76e](https://github.com/auron-labs/mygo/commit/8b3f76ee9e9d179935dc982c4f6584ff961172ed))
+* **richtext:** expose tables to accessibility tools ([fa44bfd](https://github.com/auron-labs/mygo/commit/fa44bfd8e6d167fcdd886bc5b8fd5efe02708281))
+* **richtext:** skip attachment decorations and stop leaking attachment attributes into typing ([ae34cc6](https://github.com/auron-labs/mygo/commit/ae34cc6f98a82abda4b0458ad68dcf3664be36bc))
+* **ui/mobile:** end a sheet's content in the window at every detent ([af36850](https://github.com/auron-labs/mygo/commit/af3685092753ba9172a49ac4751ae8148e987c7d))
+* **ui/mobile:** hold a sheet pulled past its tallest detent below the top ([7144155](https://github.com/auron-labs/mygo/commit/71441550dc3c14c35d8889f973523395714b04b9))
+* **ui/richtext:** keep the fragment of links pasted as RTF ([0d239b0](https://github.com/auron-labs/mygo/commit/0d239b03dd9ad27c4b121e657b0ea5a07763906e))
+* **ui/richtext:** skip EditorOptions.OnKey during active IME composition ([f9a9aa3](https://github.com/auron-labs/mygo/commit/f9a9aa3f07995d096fc57beacbec39bac6f43916))
+* **ui/richtext:** toggle task boxes on pointer release ([4120ddf](https://github.com/auron-labs/mygo/commit/4120ddf4cc794d8937292254782e7e08ad3b1e01))
+* **ui:** cancel a finger's press where the finger last was ([de11b90](https://github.com/auron-labs/mygo/commit/de11b90e0ff99073028c735742ffedd5301eb9c2))
+* **ui:** defer GPU shader/canvas restore frames until prepareGPU finishes ([ac44aaa](https://github.com/auron-labs/mygo/commit/ac44aaa45926cee1d95ad9589d04072a1fecdf0d))
+* **ui:** discard canceled table column drags ([b5b8b73](https://github.com/auron-labs/mygo/commit/b5b8b732fc4770ea226c576e58d49255c8893ec5))
+* **ui:** fit ellipsized single-line text box width to drawn line ([fee098d](https://github.com/auron-labs/mygo/commit/fee098d4c11a6d186f92ff4c3b498fea2498843e))
+* **ui:** keep presses on a page sliding away from the one under it ([39928c7](https://github.com/auron-labs/mygo/commit/39928c73f20a247cca07003bd5289ef6196b3c50))
+* **ui:** keep virtual containers' height cache valid across row and width updates ([5c78046](https://github.com/auron-labs/mygo/commit/5c78046d18689a83525f3213bcfcb7253d100729))
+* **uimigrate:** regenerate ui's API for NativeViewAbove ([2d42840](https://github.com/auron-labs/mygo/commit/2d42840d1a2bdbb8c5b1f5a56d8d7d0fd42209c5))
+* **ui:** scroll first inside what drags, also under a finger that rested ([40d1e27](https://github.com/auron-labs/mygo/commit/40d1e27b0bb1aac7e8a4bf8e565bc41e9eee46ce))
+* **ui:** scroll horizontal-only containers with vertical mouse wheel ([0038dc4](https://github.com/auron-labs/mygo/commit/0038dc43119fc40949470f5836ff8f6d0d26878a))
+* **ui:** size TextArea.Lines by the laid-out lines ([9af00a3](https://github.com/auron-labs/mygo/commit/9af00a3c5ce125876ad36e3937e5a2cef86e7b3b))
+* **ui:** track per-scope Themed signals and run Themed functions in enclosing scope ([61a18e3](https://github.com/auron-labs/mygo/commit/61a18e36912fe92d4ad4de6bae5decb68e9ac75d))
+* **ui:** wait for finger lift before pressing text inputs on touch ([9017ce1](https://github.com/auron-labs/mygo/commit/9017ce1a56085ed3474a94f83693da5f0c32797d))
+* **webview:** have the keyboard follow the focus out of a page ([4e12e82](https://github.com/auron-labs/mygo/commit/4e12e829c7acd6c2dcd828e612c5eedf566571e9))
+* **windows:** anchor overflow tray menus upward and preserve placement on reopen ([9bd88a4](https://github.com/auron-labs/mygo/commit/9bd88a4952ab84514bbaec0440e71eedf5169d92))
+
 ## [0.23.0](https://github.com/auron-labs/mygo/compare/v0.22.0...v0.23.0) (2026-12-31)
 
 
