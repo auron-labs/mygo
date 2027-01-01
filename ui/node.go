@@ -1046,7 +1046,7 @@ func (e *engine) mark(id nodeID, bits uint32) {
 			up &^= dirtyLayout << 16
 			for q := n.parent; q != 0; q = e.nodes[q].parent {
 				qn := &e.nodes[q]
-				if qn.ipass == 0 && qn.hpass == 0 {
+				if qn.flags&flagVirtual != 0 || qn.ipass == 0 && qn.hpass == 0 {
 					break
 				}
 				qn.ipass, qn.hpass, qn.hConst = 0, 0, false
@@ -1097,7 +1097,7 @@ func (e *engine) mark(id nodeID, bits uint32) {
 			}
 			for q := pn.parent; q != 0; q = e.nodes[q].parent {
 				qn := &e.nodes[q]
-				if qn.ipass == 0 && qn.hpass == 0 {
+				if qn.flags&flagVirtual != 0 || qn.ipass == 0 && qn.hpass == 0 {
 					break
 				}
 				qn.ipass, qn.hpass, qn.hConst = 0, 0, false
@@ -1136,7 +1136,7 @@ func (e *engine) mark(id nodeID, bits uint32) {
 			if lay != 0 {
 				for q := pn.parent; q != 0; q = e.nodes[q].parent {
 					qn := &e.nodes[q]
-					if qn.ipass == 0 && qn.hpass == 0 {
+					if qn.flags&flagVirtual != 0 || qn.ipass == 0 && qn.hpass == 0 {
 						break
 					}
 					qn.ipass, qn.hpass, qn.hConst = 0, 0, false
@@ -1169,7 +1169,7 @@ func (e *engine) deferredAround(id nodeID) nodeID {
 		if qn.deferred {
 			return q
 		}
-		if qn.dirty&(dirtyLayout<<16) == 0 {
+		if qn.flags&flagVirtual != 0 || qn.dirty&(dirtyLayout<<16) == 0 {
 			return 0
 		}
 	}
