@@ -359,6 +359,9 @@ type engine struct {
 	// inertRoots are elements in sight that take neither the pointer nor the
 	// keyboard, as a Router's page going away.
 	inertRoots []nodeID
+	// inertCovers are those of them that still keep the pointer from what
+	// they cover, as a page sliding away over the one it goes back to.
+	inertCovers []nodeID
 	// said are texts for assistive technology to read out, as a Router's
 	// page title, said those the last frame told it.
 	said, saidNow []string

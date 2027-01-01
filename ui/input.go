@@ -279,7 +279,8 @@ func (e *engine) hitIn(id nodeID, p Point, ox, oy float32) nodeID {
 	if n.lifted && e.hitLift != id {
 		return 0 // flying, it is found over its layer (lifter)
 	}
-	if n.flags&(flagHidden|flagRemoved|flagExiting) != 0 || len(e.inertRoots) > 0 && slices.Contains(e.inertRoots, id) {
+	covers := e.inertCover(id)
+	if n.flags&(flagHidden|flagRemoved|flagExiting) != 0 || e.inertRoot(id) && !covers {
 		return 0
 	}
 	if x := e.ext[id]; x != nil && x.ignore {
@@ -307,6 +308,12 @@ func (e *engine) hitIn(id nodeID, p Point, ox, oy float32) nodeID {
 		}
 	}
 	in := n.kind != kindGroup && e.holds(id, Rect{x, y, n.w, n.h}, p)
+	if covers {
+		if in {
+			return id
+		}
+		return 0
+	}
 	if n.kind == kindGroup {
 		x, y = ox, oy
 	} else if !in {
@@ -2055,7 +2062,8 @@ func (e *engine) hitAny(id nodeID, p Point, ox, oy float32, inert bool) nodeID {
 
 func (e *engine) hitWalk(id nodeID, p Point, ox, oy float32, mode hitMode) nodeID {
 	n := e.n(id)
-	if n.flags&(flagHidden|flagRemoved|flagExiting) != 0 || mode != hitAnyInert && len(e.inertRoots) > 0 && slices.Contains(e.inertRoots, id) {
+	covers := mode != hitAnyInert && e.inertCover(id)
+	if n.flags&(flagHidden|flagRemoved|flagExiting) != 0 || mode != hitAnyInert && e.inertRoot(id) && !covers {
 		return 0
 	}
 	if x := e.ext[id]; x != nil && x.ignore {
@@ -2086,6 +2094,12 @@ func (e *engine) hitWalk(id nodeID, p Point, ox, oy float32, mode hitMode) nodeI
 		}
 	}
 	in := group || e.holds(id, Rect{x, y, n.w, n.h}, p)
+	if covers {
+		if in {
+			return id
+		}
+		return 0
+	}
 	if !in {
 		// Outside its box, what is inside it may reach p, as hitIn finds
 		// it, unless it clips it.
