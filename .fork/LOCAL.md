@@ -129,7 +129,7 @@ Conflicts in generated files (`internal/uimigrate/uiapi.go`, the wire code of `i
 
 ## Terminal command events
 
-`terminal.Options.OnCommand` reports shell commands from OSC 133 C and D markers, with their command lines (`cmdline` or `cmdline_url`) and finish statuses, for local shells and `Conn` sources. The zsh shell integration emits the typed command line; when Powerlevel10k emits its own integration marks, the integration uses those and suppresses only its empty-prompt C/D pair. `Mirror`'s synthetic C and D row marks carry `aid=mygo-mirror`, which the tracker suppresses as command events while retaining their prompt-row semantics. `ShellStatus` and `OnShellStatus` (upstream's) read the same markers, also when only `OnCommand` is set (idle or running, last exit code), and zsh's directory report (OSC 7) skips subshells, command substitutions and redirected output.
+`terminal.Options.OnCommand` reports shell commands from OSC 133 C and D markers, with their command lines (`cmdline` or `cmdline_url`) and finish statuses, for local shells and `Conn` sources. The zsh shell integration emits the typed command line; when Powerlevel10k emits its own integration marks, the integration uses those and suppresses only its empty-prompt C/D pair. A job's unfinished program statuses (OSC 7501) end as the shell takes the terminal back from it (`shellTookBack`); finished ones stay. `Mirror`'s synthetic C and D row marks carry `aid=mygo-mirror`, which the tracker suppresses as command events while retaining their prompt-row semantics. `ShellStatus` and `OnShellStatus` (upstream's) read the same markers, also when only `OnCommand` is set (idle or running, last exit code), and zsh's directory report (OSC 7) skips subshells, command substitutions and redirected output.
 
 - Paths: `plugins/terminal/terminal.go` (`Options.OnCommand`, `Options.OnShellStatus`, `events`, `write`, `fire`), `plugins/terminal/osc133.go` (`promptTracker`, `ShellStatus`, and the OSC 7501 of upstream's `OnProgramStatus`), `plugins/terminal/shell_status_test.go`, `plugins/terminal/shell_integration.go`, `plugins/terminal/mirror.go`, their tests, `docs/plugins/terminal.md`, `docs-zh/plugins/terminal.md`
 - Check: `go test ./plugins/terminal`
@@ -382,3 +382,19 @@ A `Canvas` whose paths spilled into a layer is collected once dropped: each scen
 - Paths: `ui/toast.go`, `docs/ui/toast.md`, `internal/uimigrate/uiapi.go` (generated: `go test ./internal/uimigrate -update`)
 - Check: `go test -run Toast ./ui ./onevra/components`
 - Upstream changes: take upstream's changes to toasts and keep `OnTime`; prefer upstream's API if it adds the same; regenerate `uiapi.go` instead of resolving conflicts in it.
+
+## An app's own drag is no file drop on its window
+
+`Window.OnFileDrop` is told only of files dragged from outside the app; an element's `OnFileDrop` takes the files of an in-app drag too.
+
+- Paths: `content.go` (`windowHandler.SurfaceEvent`), `drag_test.go` (`TestOwnDataDragIsNoWindowFileDrop`), `docs/windows.md`
+- Check: `go test -run TestOwnDataDragIsNoWindowFileDrop .`
+- Upstream changes: take upstream's changes to drags and keep this; prefer upstream's implementation where the check passes.
+
+## Line starts are counted without scanning their chunk
+
+`TextSnapshot.LineRange` and the text editor find the rune a line starts at with `rope.LineStartRunes`, which keeps large texts cheap to edit.
+
+- Paths: `ui/textbuffer.go` (`LineRange`), `ui/textedit.go` (`start`)
+- Check: `go test -run 'Text' ./ui`
+- Upstream changes: prefer upstream's implementation where it is as fast.
