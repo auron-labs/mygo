@@ -1411,6 +1411,9 @@ func (e *engine) setFocus(id nodeID, keyboard bool) {
 				}
 			}
 		}
+		if w, ok := e.web.(keyboardFollower); ok {
+			w.focusSet(id, id)
+		}
 		return
 	}
 	old := e.focused
@@ -1481,6 +1484,9 @@ func (e *engine) setFocus(id nodeID, keyboard bool) {
 	e.focusOrigin = id
 	e.moveWithin(id)
 	e.mark(e.root, dirtyAccess)
+	if w, ok := e.web.(keyboardFollower); ok {
+		w.focusSet(from, id)
+	}
 	if e.wakeFocus != nil {
 		e.wakeFocus(from, id)
 	}
