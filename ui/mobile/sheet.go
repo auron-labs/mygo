@@ -153,13 +153,19 @@ func Sheet(open *ui.Signal[bool], o SheetOptions, content func()) {
 		ds, t := detents(), tall()
 		return (t - ds[min(i, len(ds)-1)]) / t * 100
 	}
+	lowest := func() float32 {
+		low := float32(0)
+		for i := range detents() {
+			low = max(low, rest(i))
+		}
+		return low
+	}
 	dismiss := func() {
 		if !o.NoDismiss {
 			open.Set(false)
 		}
 	}
 	safe := c.SafeArea()
-	size := c.Size()
 	ui.Show(shown, func() {
 		// Laid out below the window, it comes up from there: set before
 		// then, it would show at its detent at once.
@@ -233,6 +239,47 @@ func Sheet(open *ui.Signal[bool], o SheetOptions, content func()) {
 						open.Set(false)
 					}
 				}
+				// hidden is how much of the panel's end is below the window,
+				// in percent of its height, where it rests or as it goes
+				// among its detents: the content ends above it. Not past the
+				// lowest detent, going away, where the content goes along.
+				// A sheet of one detent, or one that goes away, lays out
+				// nothing for it.
+				hidden := ui.NewAnimated(ui.Untrack(func() float32 { return rest(0) }), settleTransition().Animation)
+				type endState struct {
+					to       float32
+					dragging bool
+					closed   bool
+				}
+				ends := func() endState {
+					i := detent.Get()
+					if i == closed {
+						return endState{closed: true}
+					}
+					to := rest(i)
+					if h := ui.Untrack(panel.Bounds).H; h > 0 {
+						to += d.at.Get() / h * 100
+					}
+					return endState{
+						to:       max(0, min(to, lowest())),
+						dragging: d.dragging.Get(),
+					}
+				}
+				ui.Watch(ends, func(e, prev endState) {
+					switch {
+					case e.closed:
+						hidden.Stop()
+					case e.dragging:
+						hidden.Jump(e.to)
+					default:
+						if prev.dragging {
+							// Match panel's Transition, which drops drag
+							// velocity when d.transition() switches from nil.
+							hidden.Stop()
+						}
+						hidden.Set(e.to)
+					}
+				})
 				panel.Children(func() {
 					// Its color goes on a window down from its middle, past
 					// its round corners: pulled up past its last detent,
@@ -245,22 +292,17 @@ func Sheet(open *ui.Signal[bool], o SheetOptions, content func()) {
 							style.AlignSelf(style.Center), style.NoShrink(true), style.Top(8))
 						ui.Box().Style(style.Height(12), style.NoShrink(true))
 					}
-					// Clear of the home indicator, which it reaches down under,
-					// and of the part of the panel below the current detent.
+					// Clear of the home indicator, which it reaches down under.
 					// A fit-content sheet's content shrinks to the cap and
 					// scrolls; one at a detent fills its height.
 					ui.Column().Style(style.Dynamic(func() style.Attr {
-						hidden := float32(0)
-						if i := detent.Get(); i != closed {
-							ds := detents()
-							hidden = max(tall()-ds[min(i, len(ds)-1)], 0) * size.Get().Height
-						}
-						pad := style.Padding(0, 0, safe.Get().Bottom+hidden, 0)
+						pad := style.Padding(0, 0, safe.Get().Bottom, 0)
 						if o.FitContent {
 							return style.Of(pad, style.Overflow(style.Scroll))
 						}
-						return style.Of(style.Grow(1), pad)
+						return style.Of(style.Grow(1), style.MinHeight(0), pad)
 					})).Children(content)
+					ui.Box().Style(style.NoShrink(true), style.Dynamic(func() style.Attr { return style.Height(style.Percent(hidden.Get())) }))
 				})
 			})
 		})
