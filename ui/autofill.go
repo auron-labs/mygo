@@ -258,7 +258,7 @@ func (a *autofills) place() {
 		if invisible {
 			continue
 		}
-		pb, ok := e.placeBox(in.node)
+		pb, ok := e.placeBox(in.node, false)
 		if !ok {
 			continue
 		}

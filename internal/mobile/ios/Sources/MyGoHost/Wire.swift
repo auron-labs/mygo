@@ -1656,7 +1656,7 @@ public protocol HostCalls: AnyObject {
     func measureView(_ c: MeasureViewCall) -> MeasureViewReply
     /// the window's content presented its first frame
     func firstFrame(_ c: FirstFrameCall)
-    /// where a surface shows the windows it holds (Parent), under it, in the order painted; the others hide. Places: encoded by Go (encodePlaces)
+    /// where a surface shows the windows it holds (Parent), under it or above it, in the order painted; the others hide. Places: encoded by Go (encodePlaces)
     func placeViews(_ c: PlaceViewsCall)
     /// the text inputs marked for autofill where the surface's frames show them; Fields: encoded by Go (encodeAutofillFields)
     func setAutofillFields(_ c: SetAutofillFieldsCall)

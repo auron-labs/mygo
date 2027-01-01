@@ -84,7 +84,26 @@ func WebView(v NativeWebView) Element {
 // returned errors.ErrUnsupported: the element is then a plain box, which
 // paints its background and children, so a view can show something else
 // in the view's place.
-func NativeView(v PlatformView) Element {
+func NativeView(v PlatformView) Element { return nativeView(v, false) }
+
+// NativeViewAbove is NativeView with the view above what the window draws
+// rather than under it, for a view that is more than its box: one that
+// draws out of it, as a shadow or a focus ring, or through which shows
+// what is behind it, as the system's glass.
+//
+//	ui.NativeViewAbove(app.playButton).Style(s.Position(s.Absolute), s.Bottom(16))
+//
+// What the window paints in the same layer is under it, even what comes
+// after it, its children too. The layers over it, popovers, menus and dialogs,
+// show over it. A dialog that holds a view above in turn is the one exception:
+// while it is open, this view shows as NativeView shows it. So do all where
+// the platform shows no view above (Android).
+//
+// It shows all it draws, cut by what the element is in, as a scroll view, and
+// to the element's own corners only when it has a Radius.
+func NativeViewAbove(v PlatformView) Element { return nativeView(v, true) }
+
+func nativeView(v PlatformView, above bool) Element {
 	c := cur()
 	var h uintptr
 	if v != nil {
@@ -114,7 +133,11 @@ func NativeView(v PlatformView) Element {
 		el.baseStyle(style.AlignSelf(style.Stretch))
 	}
 	w.show(el.id, pv)
-	w.sized(w.elems[len(w.elems)-1])
+	we := w.elems[len(w.elems)-1]
+	w.sized(we)
+	if h, ok := c.e.host.(webHost); ok && above {
+		we.above = h.viewsAbove()
+	}
 	return el
 }
 
@@ -141,6 +164,12 @@ type webHost interface {
 	// returning what stands for it there, or nil where it cannot; gone
 	// runs once the view is closed or released.
 	embedView(h uintptr, gone func()) platform.WebView
+	// viewsAbove reports whether a view embedded can show above the
+	// surface.
+	viewsAbove() bool
+	// splitsFrames reports whether the window shows part of a frame over
+	// such views (scene.Scene.Split).
+	splitsFrames() bool
 	// placeWebViews shows the web views where the last frame shows them.
 	placeWebViews(list []platform.WebViewPlacement)
 }
@@ -152,6 +181,16 @@ func (h *windowHost) embedView(view uintptr, gone func()) platform.WebView {
 		return nil
 	}
 	return viewhost.Embed(h.conn.Surface, view, gone)
+}
+
+func (h *windowHost) viewsAbove() bool {
+	s, ok := h.conn.Surface.(platform.ViewSurface)
+	return ok && s.ViewsAbove()
+}
+
+func (h *windowHost) splitsFrames() bool {
+	r, ok := h.gpu.(interface{ CanSplit() bool })
+	return ok && r.CanSplit()
 }
 
 func (h *windowHost) placeWebViews(list []platform.WebViewPlacement) {
@@ -188,6 +227,10 @@ type webElem struct {
 	native             platform.WebView
 	opacity            float32
 	contentW, contentH int32
+	// above says the view shows above the window's surface
+	// (NativeViewAbove), and through that something the window paints is
+	// over it, so that it shows through a hole meanwhile (settleAbove).
+	above, through bool
 	// faded says an element around it, or it, faded out whole in the
 	// frame that painted it last, which painted no hole.
 	faded bool
@@ -197,6 +240,10 @@ type webElem struct {
 // what is inside it: the window's web views (webViews), once it has
 // any.
 type fader interface{ fadedOut(id nodeID) }
+
+// settler paints the frame again where views of the platform go above it
+// or through it (webViews.settleAbove).
+type settler interface{ settleAbove() bool }
 
 // fadedOut has the web views in id, faded out whole, placed where they
 // are at an opacity of none, for the host to fade their pages away by.
@@ -223,6 +270,7 @@ func (e *engine) webs() *webViews {
 	w := &webViews{e: e, dirty: true}
 	e.web = w
 	e.beforeFrame(w.placeGrowing)
+	e.beforeFrame(w.noteAbove)
 	e.afterFrame(w.place)
 	e.on(platform.WebViewPress, w.press)
 	e.on(platform.WebViewKey, w.key)
@@ -290,6 +338,15 @@ func (w *webViews) access(we *webElem, t *platform.AccessTree, parent int) {
 // hole paints the hole showing we's web view: the element's content box,
 // rounded as its border's inner edge less its padding.
 func (w *webViews) hole(p *Painter, we *webElem, r Rect) {
+	if we.above && !we.through {
+		if l, t, rr, bb := w.e.style(we.id).edges(); !p.copying && r.W > l+rr && r.H > t+bb {
+			we.faded = false
+			if p.opacity != we.opacity {
+				we.opacity, w.dirty = p.opacity, true
+			}
+		}
+		return
+	}
 	_, fade, ok := w.e.hole(p, we.id, r)
 	if !ok {
 		return
@@ -303,6 +360,67 @@ func (w *webViews) hole(p *Painter, we *webElem, r Rect) {
 	if fade != we.opacity {
 		we.opacity = fade
 		w.dirty = true
+	}
+}
+
+// settleAbove finds, once the frame painted, what it painted over the views
+// above the surface, as a menu. Where the renderer can, that shows in a
+// layer of its own over them (scene.Scene.Split), all that is over the
+// topmost layer of the window with such a view; else, and for the views of
+// the layers under that one, they show through the frame meanwhile. It
+// reports whether that changed, for the frame to paint again, with their
+// holes or without.
+func (w *webViews) settleAbove() bool {
+	e := w.e
+	s := e.prev
+	s.Split = 0
+	// end is where the scene has painted the layer id is in.
+	end := func(id nodeID) int {
+		if n := e.n(e.topOf(id)); n.painted {
+			return int(n.opA + n.opN)
+		}
+		return len(s.Ops)
+	}
+	up := len(s.Ops)
+	if h, ok := e.host.(webHost); ok && h.splitsFrames() {
+		up = 0
+		for _, we := range w.elems {
+			if we.above && e.alive(we.id, we.gen) && e.shown(we.id) {
+				up = max(up, end(we.id))
+			}
+		}
+	}
+	changed := false
+	for _, we := range w.elems {
+		if !we.above || !e.alive(we.id, we.gen) {
+			continue
+		}
+		b := e.posedRect(we.id, e.contentBox(we.id))
+		box := scene.Rect{X: b.X * e.scale, Y: b.Y * e.scale, W: b.W * e.scale, H: b.H * e.scale}
+		through := s.DrawsIn(end(we.id), up, box)
+		if through != we.through {
+			we.through, w.dirty, changed = through, true, true
+			e.mark(we.id, dirtyPaint)
+		}
+		if !through && s.Split == 0 && s.DrawsIn(up, len(s.Ops), box) {
+			s.Split = up
+		}
+	}
+	return changed
+}
+
+// noteAbove tells the frame where views show above it (scene.Above).
+func (w *webViews) noteAbove() {
+	e := w.e
+	s := e.scale
+	e.prev.Above = e.prev.Above[:0]
+	for _, we := range w.elems {
+		if !we.above || we.through || !e.alive(we.id, we.gen) || !e.shown(we.id) || !e.n(we.id).painted {
+			continue
+		}
+		for _, r := range [2]Rect{e.shownClip(we.id), e.posedRect(we.id, e.contentBox(we.id))} {
+			e.prev.Above = append(e.prev.Above, scene.Rect{X: r.X * s, Y: r.Y * s, W: r.W * s, H: r.H * s})
+		}
 	}
 }
 
@@ -430,12 +548,13 @@ func (w *webViews) placePhase(growingOnly bool) {
 				contentChanged = true
 			}
 		}
-		pb, ok := e.placeBox(we.id)
+		above := we.above && !we.through
+		pb, ok := e.placeBox(we.id, above)
 		if !ok || !pb.visible {
 			continue
 		}
 		p := platform.WebViewPlacement{WebView: n, Frame: rectF(pb.frame), Clip: rectF(pb.clip),
-			Width: float64(pb.width), Height: float64(pb.height), Opacity: float64(we.opacity)}
+			Width: float64(pb.width), Height: float64(pb.height), Opacity: float64(we.opacity), Above: above}
 		for i, r := range pb.radii {
 			p.Radii[i] = float64(r)
 		}
@@ -443,6 +562,9 @@ func (w *webViews) placePhase(growingOnly bool) {
 		list = append(list, p)
 		shown = append(shown, we)
 		sizes = append(sizes, [2]int32{cw, ch})
+	}
+	if slices.ContainsFunc(list, func(p platform.WebViewPlacement) bool { return p.Above }) {
+		list, shown, sizes = aboveLast(list, shown, sizes)
 	}
 	e.windowWebViews(list)
 	if !contentChanged && slices.EqualFunc(list, w.placed, samePlacement) {
@@ -465,6 +587,20 @@ func (w *webViews) placePhase(growingOnly bool) {
 	h.placeWebViews(list)
 }
 
+// aboveLast returns the placements with the views above the surface after
+// the others, each in the order painted, with what goes with them.
+func aboveLast(list []platform.WebViewPlacement, shown []*webElem, sizes [][2]int32) ([]platform.WebViewPlacement, []*webElem, [][2]int32) {
+	l, sh, sz := make([]platform.WebViewPlacement, 0, len(list)), make([]*webElem, 0, len(list)), make([][2]int32, 0, len(list))
+	for _, above := range [2]bool{false, true} {
+		for i, p := range list {
+			if p.Above == above {
+				l, sh, sz = append(l, p), append(sh, shown[i]), append(sz, sizes[i])
+			}
+		}
+	}
+	return l, sh, sz
+}
+
 func placementsGrow(old, next []platform.WebViewPlacement) bool {
 	if len(old) == 0 || len(next) < len(old) {
 		return false
@@ -476,7 +612,7 @@ func placementsGrow(old, next []platform.WebViewPlacement) bool {
 			return false
 		}
 		n := next[idx]
-		if n.Opacity < o.Opacity || !rectFCovers(n.Clip, o.Clip) {
+		if n.Above != o.Above || n.Opacity < o.Opacity || !rectFCovers(n.Clip, o.Clip) {
 			return false
 		}
 		if !rectFCovers(o.Clip, n.Clip) {
@@ -494,7 +630,7 @@ func rectFCovers(outer, inner platform.RectF) bool {
 // samePlacement reports whether a and b place a web view alike.
 func samePlacement(a, b platform.WebViewPlacement) bool {
 	return a.WebView == b.WebView && a.Frame == b.Frame && a.Clip == b.Clip && a.Width == b.Width &&
-		a.Height == b.Height && a.Radii == b.Radii && a.Opacity == b.Opacity && slices.Equal(a.Covers, b.Covers)
+		a.Height == b.Height && a.Above == b.Above && a.Radii == b.Radii && a.Opacity == b.Opacity && slices.Equal(a.Covers, b.Covers)
 }
 
 // placedBox is where an element's content box shows in the window, after
@@ -510,8 +646,10 @@ type placedBox struct {
 
 // placeBox returns where id's content box shows, posed and rounded to
 // whole pixels, its clip, the boxes over it that take the pointer, and the
-// radii of its hole. It reports false for a box with no room.
-func (e *engine) placeBox(id nodeID) (placedBox, bool) {
+// radii of its hole. It reports false for a box with no room. What shows
+// above the surface, rather than through a hole, shows what it draws out of
+// its box too, and only the layers over its own cover it.
+func (e *engine) placeBox(id nodeID, above bool) (placedBox, bool) {
 	b := e.contentBox(id)
 	if b.Empty() {
 		return placedBox{}, false
@@ -522,9 +660,20 @@ func (e *engine) placeBox(id nodeID) (placedBox, bool) {
 	// does where it shows, as a scroll view around.
 	lw, lh := b.W, b.H
 	b = e.posedRect(id, b)
-	clip := e.shownClip(id).Intersect(b)
+	cut := e.shownClip(id)
+	clip := cut.Intersect(b)
+	if above {
+		// What it draws out of its box shows as far as this from it.
+		const reach = 64
+		clip = cut.Intersect(Rect{b.X - reach, b.Y - reach, b.W + 2*reach, b.H + 2*reach})
+	}
+	visible := !b.Empty() && !clip.Empty()
 	var covers []platform.RectF
-	if !clip.Empty() {
+	switch {
+	case !visible:
+	case above:
+		covers = e.layerCovers(nil, id, clip.Intersect(b))
+	default:
 		covers = e.covers(id, clip)
 	}
 	// On whole pixels, as the hole is.
@@ -533,7 +682,7 @@ func (e *engine) placeBox(id nodeID) (placedBox, bool) {
 		return Rect{round(r.X*s) / s, round(r.Y*s) / s, round((r.X+r.W)*s)/s - round(r.X*s)/s, round((r.Y+r.H)*s)/s - round(r.Y*s)/s}
 	}
 	b, clip = px(b), px(clip)
-	p := placedBox{frame: b, clip: clip, covers: covers, width: lw, height: lh, visible: !clip.Empty()}
+	p := placedBox{frame: b, clip: clip, covers: covers, width: lw, height: lh, visible: visible}
 	for i, r := range e.holeRadii(id, e.absRect(id), s) {
 		p.radii[i] = r / s
 	}
@@ -561,6 +710,12 @@ func (e *engine) covers(id nodeID, clip Rect) []platform.RectF {
 		}
 		out = append(out, f)
 	})
+	return e.layerCovers(out, id, clip)
+}
+
+// layerCovers appends to out the boxes, within clip, that the layers above
+// id's take the pointer in.
+func (e *engine) layerCovers(out []platform.RectF, id nodeID, clip Rect) []platform.RectF {
 	// The layers above take the pointer in their panels, and a modal one
 	// everywhere.
 	for i := e.rootIndex(e.topOf(id)); i < len(e.layers); i++ {

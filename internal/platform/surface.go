@@ -167,6 +167,9 @@ type ViewSurface interface {
 	// applies (Focus, TabInto, Close, which takes the view out of the
 	// window and lets go of it). The surface keeps view while it shows it.
 	EmbedView(view uintptr) (WebView, error)
+	// ViewsAbove reports whether the surface can show such a view above
+	// it too (WebViewPlacement.Above).
+	ViewsAbove() bool
 }
 
 // AutofillSurface is a Surface that tells its host about the text inputs
